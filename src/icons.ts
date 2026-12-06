@@ -40,6 +40,7 @@ const PATHS = {
   zoomIn: `<g ${S} stroke-width="1.8"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6L20 20M8.3 10.8h5M10.8 8.3v5"/></g>`,
   zoomOut: `<g ${S} stroke-width="1.8"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6L20 20M8.3 10.8h5"/></g>`,
   save: `<g ${S} stroke-width="1.8"><path d="M5 4.5h11l3.5 3.5v11a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 6 4.5z"/><path d="M8 4.5v4.5h7V4.5M8 20v-5.5h8V20"/></g>`,
+  mic: `<g ${S} stroke-width="1.8"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.8 11.5a6.2 6.2 0 0 0 12.4 0M12 17.7v3"/></g>`,
   flag: `<g ${S} stroke-width="1.8"><path d="M6 20.5V4.5M6 5h11l-2.5 4 2.5 4H6"/></g>`,
   swap: `<g ${S} stroke-width="1.8"><path d="M4.5 8.5h14M15 5l3.5 3.5L15 12M19.5 15.5h-14M9 12l-3.5 3.5L9 19"/></g>`,
   chevronDown: `<path d="M5.5 9L12 15.5 18.5 9" ${S} stroke-width="2"/>`,

@@ -1276,6 +1276,27 @@ export class AudioEngine {
     return this.beatAt(atMs / 1000 + v.offset - v.delay);
   }
 
+  /**
+   * The beat the music is laid out at, at audio-clock `time` (the scheduler's clock, before the
+   * output latency) -- for timing what comes in against the music (the voice light). Null while it
+   * stands still, waits for the sound, or follows a shared rehearsal.
+   */
+  beatAtContextTime(time: number): number | null {
+    if (!this.playing || this.waiting || this.canonical) return null;
+    return this.beatAt(time);
+  }
+
+  /** The audio-clock time `beat` of the current playback is laid out at (see beatAtContextTime). */
+  contextTimeAtBeat(beat: number): number | null {
+    if (!this.playing || this.waiting || this.canonical) return null;
+    return this.playStartCtxTime + (beat - this.playStartBeat) * this.secPerBeat;
+  }
+
+  /** Seconds per beat at the current tempo. */
+  get secondsPerBeat(): number {
+    return this.secPerBeat;
+  }
+
   private beatAt(ctxTime: number): number {
     return Math.max(this.playStartBeat, this.playStartBeat + (ctxTime - this.playStartCtxTime) / this.secPerBeat);
   }

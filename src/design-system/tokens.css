@@ -856,6 +856,13 @@
   --ds-score-loop-fill-alpha: 0.035;
   --ds-score-loop-edge-alpha: 0.3;
   --ds-score-lantern-playhead-alpha: 0.72;
+  /* D54 voice light: the singer's own light on the roll (voiceLightRender.ts) */
+  --ds-score-voice-light-core: #fff1d6;
+  --ds-score-voice-light-glow-alpha: 0.34;
+  --ds-score-voice-light-halo-alpha: 0.62;
+  --ds-score-voice-light-trace-alpha: 0.8;
+  --ds-score-voice-light-hit-alpha: 0.6;
+  --ds-score-voice-light-afterglow: 2.2;
   --ds-score-ruler-beat-alpha: 0.16;
   --ds-score-ruler-label-alpha: 0.62;
   --ds-score-ruler-signature-alpha: 0.85;
@@ -1434,6 +1441,13 @@
   --ds-score-loop-fill-alpha: 0.035;
   --ds-score-loop-edge-alpha: 0.3;
   --ds-score-lantern-playhead-alpha: 0.72;
+  /* D54 voice light: the singer's own light on the roll (voiceLightRender.ts) */
+  --ds-score-voice-light-core: #3b2416;
+  --ds-score-voice-light-glow-alpha: 0.2;
+  --ds-score-voice-light-halo-alpha: 0.38;
+  --ds-score-voice-light-trace-alpha: 0.85;
+  --ds-score-voice-light-hit-alpha: 0.42;
+  --ds-score-voice-light-afterglow: 2.2;
   --ds-score-ruler-beat-alpha: 0.16;
   --ds-score-ruler-label-alpha: 0.62;
   --ds-score-ruler-signature-alpha: 0.85;
@@ -1997,6 +2011,13 @@
   --ds-score-loop-fill-alpha: 0.035;
   --ds-score-loop-edge-alpha: 0.3;
   --ds-score-lantern-playhead-alpha: 0.72;
+  /* D54 voice light: the singer's own light on the roll (voiceLightRender.ts) */
+  --ds-score-voice-light-core: #fff6ec;
+  --ds-score-voice-light-glow-alpha: 0.34;
+  --ds-score-voice-light-halo-alpha: 0.6;
+  --ds-score-voice-light-trace-alpha: 0.8;
+  --ds-score-voice-light-hit-alpha: 0.6;
+  --ds-score-voice-light-afterglow: 2.2;
   --ds-score-ruler-beat-alpha: 0.16;
   --ds-score-ruler-label-alpha: 0.62;
   --ds-score-ruler-signature-alpha: 0.85;

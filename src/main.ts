@@ -27,6 +27,7 @@ import { pt, domainError } from './i18n';
 import { parseMusicXML, splitStaves } from './musicxml';
 import { parseMIDI } from './midi';
 import { AudioEngine, onAudioStateChange, startTonesLeadSec, unlockAudio, type PartMixState, type Sound } from './audioEngine';
+import { VoiceLight, type VoiceSource } from './voice/voiceLight';
 import { PianoRoll, RULER_HEIGHT_PX, type LoopRegion } from './pianoRoll';
 import { StaffView } from './staffView';
 import { OverviewStrip } from './overview';
@@ -282,6 +283,8 @@ let currentScore: Score | null = null;
 let currentPartColor: ((partId: string) => string) | null = null;
 let audioEngine: AudioEngine | null = null;
 let pianoRoll: PianoRoll | null = null;
+/** The voice light (D54): the singer's pitch from the microphone, on the roll; practising alone only. */
+let voiceLight: VoiceLight | null = null;
 let staffView: StaffView | null = null;
 let overview: OverviewStrip | null = null;
 // Which view is currently visible -- a personal display preference like zoom, not synced across
@@ -563,6 +566,9 @@ function renderModeControls() {
   if(sessionMode==='ensemble')modeBadge.append(createPlayerPart('i','live-dot',{attrs:{'aria-hidden':true}}));
   modeBadge.hidden = !serverLibraryEnabled || inPublicFolder();
   fillBindings(modeBadge);
+  // The voice light listens only while practising alone: together, the room is full of sound.
+  if (sessionMode !== 'solo' && voiceLight?.active) voiceLight.stop();
+  syncVoiceLightButton();
 }
 
 // Follow the music (piano roll rows zoom to what's being sung): on by default, remembered per
@@ -1583,6 +1589,7 @@ async function loadSongLocally(song: SongEntry, replaceAt?:number) {
   // Shown first so the canvases have a real layout size when the views measure themselves.
   setViewMode('player');
   pianoRoll = new PianoRoll(canvas, played, partColor);
+  pianoRoll.setVoiceLight(voiceLight);
   pianoRoll.setLoopRegion(null);
   pianoRoll.setAutoFit(followActive());
   staffView = new StaffView(staffCanvas, score, partColor);
@@ -1798,6 +1805,7 @@ async function applyPlaybackStateNow(state: PlaybackState) {
   };
   if (!state.playing) {
     audioEngine.stop();
+    voiceLight?.playbackStopped();
     audioEngine.setPausedBeat(state.originBeat);
     customStartBeat = state.originBeat > 0 ? state.originBeat : null;
     travel();
@@ -1810,6 +1818,7 @@ async function applyPlaybackStateNow(state: PlaybackState) {
   // no shared instant to translate, so AudioEngine.play() falls back to its own "now" default.
   const startAtEpochMs = state.originServerTimeMs > 0 ? state.originServerTimeMs - sync.getServerTimeOffsetMs() : undefined;
   audioEngine.play(state.originBeat, state.bpm, state.transpose, startAtEpochMs, state.countInBeats, state.countInPulseBeats, state.startTones);
+  voiceLight?.playbackStarted(state.originBeat);
   travel();
   syncPlayButtons(true);
   startRenderLoop();
@@ -2359,7 +2368,7 @@ function sectionsBlock(): HTMLElement | null {
   return block;
 }
 
-function playerPreferenceBlock(action:'metronome'|'start-tones',label:string,hint:string):HTMLElement {
+function playerPreferenceBlock(action:'metronome'|'start-tones'|'voice-light',label:string,hint:string):HTMLElement {
   const block=createPlayerPart('div','switch-block'),copy=createPlayerPart('span','switch-copy');
   const name=document.createElement('b');name.textContent=label;
   copy.append(name,createPlayerPart('span','note',{text:hint}));
@@ -2368,10 +2377,17 @@ function playerPreferenceBlock(action:'metronome'|'start-tones',label:string,hin
 }
 function metronomeBlock(): HTMLElement { return playerPreferenceBlock('metronome',t('metronome'),t('countInHint')); }
 function startTonesBlock(): HTMLElement { return playerPreferenceBlock('start-tones',t('startTones'),t('startTonesHint')); }
+/** The voice light's switch in the controls sheet (phones show it there): practising alone only. */
+function voiceLightBlock(): HTMLElement {
+  const block=playerPreferenceBlock('voice-light',t('voiceLight'),t('voiceLightHeadphones'));
+  block.dataset.voiceLight='';block.hidden=sessionMode!=='solo';
+  return block;
+}
 
 function openControlsSheet(opener: HTMLElement) {
   const body = createPanelPart('div','sheet-body');
-  body.append(tempoBlock(), keyBlock(), metronomeBlock(), startTonesBlock());
+  body.append(tempoBlock(), keyBlock(), metronomeBlock(), startTonesBlock(), voiceLightBlock());
+  syncVoiceLightButton();
   if(syncEnabled()){const count=createButton({text:'',variant:'landing-mode'});count.dataset.bind='count-in';count.textContent=t('syncCountIn',{bars:sharedState?.countIn.bars??0});count.onclick=()=>sendShared({type:'setCountIn',bars:sharedState?.countIn.bars?0:1});body.append(count);}
   const sections = sectionsBlock();
   if (sections) body.appendChild(sections);
@@ -2776,6 +2792,9 @@ document.addEventListener('click', (e) => {
       break;
     case 'start-tones':
       pushState({ startTonesOn: !startTonesOn });
+      break;
+    case 'voice-light':
+      void toggleVoiceLight();
       break;
     case 'bpm-down':
       applyBpm(bpm - (bpm > 60 ? 5 : 2));
@@ -3311,6 +3330,7 @@ function updateVoiceLights(beat: number) {
 
 /** Renders only whichever view is currently visible -- the hidden one costs nothing per frame. */
 function renderActiveView(displayBeatValue: number, playheadBeatValue: number) {
+  if (voiceLight?.active) updateVoiceTarget();
   if (activeView === 'staff') staffView?.render(displayBeatValue, playheadBeatValue);
   else {
     pianoRoll?.render(displayBeatValue, playheadBeatValue);
@@ -3319,6 +3339,71 @@ function renderActiveView(displayBeatValue: number, playheadBeatValue: number) {
   }
   overview?.render(playheadBeatValue);
   updateVoiceLights(playheadBeatValue);
+}
+
+/**
+ * The voice the singer sings, as the mix says it: the one voice soloed; else the one voice left
+ * audible ("only this voice"); else the one voice muted (sung oneself, the rest accompanying). With
+ * none of these the light is neutral and nothing is judged.
+ */
+function sungPart(): string | null {
+  const parts = currentScore?.parts ?? [];
+  const state = (id: string) => partMix.get(id) ?? 'normal';
+  const solo = parts.filter((p) => state(p.id) === 'solo');
+  if (solo.length === 1) return solo[0].id;
+  const heard = parts.filter((p) => state(p.id) !== 'muted');
+  if (heard.length === 1 && parts.length > 1) return heard[0].id;
+  const muted = parts.filter((p) => state(p.id) === 'muted');
+  if (muted.length === 1) return muted[0].id;
+  return null;
+}
+
+function updateVoiceTarget() {
+  if (!voiceLight || !pianoRoll) return;
+  const part = sungPart();
+  voiceLight.setTarget(part ? pianoRoll.partNotes(part) : [], transpose, part ? currentPartColor?.(part) ?? null : null);
+}
+
+function syncVoiceLightButton() {
+  const on = !!voiceLight?.active;
+  document.querySelectorAll<HTMLElement>('[data-action=voice-light]').forEach((el) => {
+    if (el.getAttribute('role') === 'switch') updateSwitch(el, { variant: 'player-preference', label: t('voiceLight'), checked: on });
+    else {
+      el.hidden = sessionMode !== 'solo';
+      updateButton(el as HTMLButtonElement, { pressed: on });
+    }
+  });
+  document.querySelectorAll<HTMLElement>('[data-voice-light]').forEach((el) => (el.hidden = sessionMode !== 'solo'));
+}
+
+/** Switches the voice light on (the microphone, or a recording standing in for it) or off. */
+async function toggleVoiceLight(source?: VoiceSource) {
+  if (sessionMode !== 'solo' || !audioEngine) return;
+  const engine = audioEngine;
+  voiceLight ??= new VoiceLight({
+    context: () => engine.context,
+    beatAt: (time) => audioEngine?.beatAtContextTime(time) ?? null,
+    timeAt: (beat) => audioEngine?.contextTimeAtBeat(beat) ?? null,
+    secPerBeat: () => audioEngine?.secondsPerBeat ?? 0.6,
+    outputDelay: () => audioEngine?.outputDelay() ?? 0,
+    changed: () => scheduleRender(),
+  });
+  pianoRoll?.setVoiceLight(voiceLight);
+  if (voiceLight.active && !source) {
+    voiceLight.stop();
+    syncVoiceLightButton();
+    return;
+  }
+  unlockAudio();
+  try {
+    await voiceLight.start(source ?? { kind: 'microphone' });
+    updateVoiceTarget();
+    if (audioEngine?.isPlaying()) voiceLight.playbackStarted(audioEngine.getCurrentBeat());
+    if (!source) toast(activeView === 'staff' ? t('voiceLightRollOnly') : t('voiceLightHeadphones'));
+  } catch {
+    toast(t('voiceLightNoMic'));
+  }
+  syncVoiceLightButton();
 }
 
 function renderNow() {
@@ -3349,12 +3434,14 @@ function audioTick() {
 
   if (loopEnabled) {
     audioEngine.play(loopRegion ? loopRegion.start : 0, bpm, transpose);
+    voiceLight?.playbackStarted(loopRegion ? loopRegion.start : 0);
     return;
   }
 
   const resetBeat = loopRegion ? loopRegion.start : 0;
   viewOffsetBeats += beat - resetBeat;
   audioEngine.stop();
+  voiceLight?.playbackStopped();
   audioEngine.setPausedBeat(resetBeat);
   recenterSmoothly();
   syncPlayButtons(false);

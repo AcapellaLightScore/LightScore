@@ -8,6 +8,8 @@ import { Lantern, type Flare } from './lantern';
 import { deviceChoice } from './design';
 import { drawRulerSignature, signatureChanges, transposeFifths, type SignatureChange } from './signatures';
 import { drawPlayheadMarker, printInPlace, printsMusic, RULER_WEAR } from './printMaterial';
+import type { VoiceLight } from './voice/voiceLight';
+import { drawHitNote, drawVoiceLight } from './voice/voiceLightRender';
 
 export const BASE_PIXELS_PER_BEAT = 70;
 // The only place a click/drag sets the playback start point or defines a loop region -- clicks in
@@ -181,6 +183,8 @@ export class PianoRoll {
   private slursByPart: Map<string, SlurArc[]>;
   private dpr = 1;
   private previewNote: { startBeat: number; midi: number } | null = null;
+  /** The singer's own light (D54), drawn while the microphone listens; set from main.ts. */
+  private voiceLight: VoiceLight | null = null;
   private themeRevision = -1;
   private lyricBitmaps = new Map<string, { canvas: HTMLCanvasElement; cssWidth: number; cssHeight: number }>();
   private lyricMeasureCtx: CanvasRenderingContext2D | null = null;
@@ -569,6 +573,15 @@ export class PianoRoll {
   }
 
   /** Shows the pitch name label at a clicked note's position (or clears it, if null). */
+  setVoiceLight(light: VoiceLight | null) {
+    this.voiceLight = light;
+  }
+
+  /** A voice's notes, as the roll holds them (the voice light judges against these same objects). */
+  partNotes(partId: string): readonly NoteEvent[] {
+    return this.notesByPart.get(partId) ?? [];
+  }
+
   setPreviewNote(note: { startBeat: number; midi: number } | null) {
     this.previewNote = note;
   }
@@ -871,6 +884,7 @@ export class PianoRoll {
     // In front of the paper: the lamp's glow and the light spilling from its holes.
     if (lit) this.lantern!.over(ctx);
     this.drawSoundingNotes(ctx, sounding, rowHeight, scale);
+    if (this.voiceLight?.active) this.drawVoice(ctx, beatToX, bufferBeatToX, playheadXPos, playheadBeat, rowHeight, scale, width, contentAreaHeight);
 
     // Preview note label: set by a click on a note (see hitTestNote); shows its pitch name at the
     // start of that note. Drawn fresh each frame since it's transient UI state, not score content.
@@ -916,6 +930,28 @@ export class PianoRoll {
         ctx.fill();
       }
     }
+  }
+
+  /** The voice light (D54): notes sung in tune lit from the front, then the trace and the light. */
+  private drawVoice(ctx: CanvasRenderingContext2D, beatToX: (b: number) => number, bufferBeatToX: (b: number) => number, readingX: number, readingBeat: number, rowHeight: number, scale: number, width: number, areaHeight: number) {
+    const light = this.voiceLight!;
+    const pillH = this.pillHeight(rowHeight) * scale;
+    const rowTop = (midi: number) => (this.rowY(midi) - rowHeight - this.scrollY + BAR_PAD_PX) * scale;
+    if (light.color) {
+      for (const [note, result] of light.trace.results) {
+        if (!result.hit) continue;
+        const x = bufferBeatToX(note.startBeat);
+        const w = note.durationBeats * this.pixelsPerBeat;
+        if (x > width || x + w < 0) continue;
+        const y = rowTop(note.midi + this.transpose);
+        if (y + pillH < 0 || y > areaHeight) continue;
+        drawHitNote(ctx, this.theme, light.color, x + 1, y, Math.max(w - 3, 7), pillH);
+      }
+    }
+    drawVoiceLight(ctx, {
+      trace: light.trace, color: light.color, theme: this.theme, beatToX, pitchY: (midi) => rowTop(midi) + pillH / 2,
+      readingX, readingBeat, playing: light.playing, secPerBeat: light.secPerBeat, width, height: areaHeight, rowHeight: rowHeight * scale,
+    });
   }
 
   /** The notes sounding at the playhead: their pills (in content-area coordinates), colour and note. */
