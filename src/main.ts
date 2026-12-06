@@ -3386,7 +3386,8 @@ async function toggleVoiceLight(source?: VoiceSource) {
     timeAt: (beat) => audioEngine?.contextTimeAtBeat(beat) ?? null,
     secPerBeat: () => audioEngine?.secondsPerBeat ?? 0.6,
     outputDelay: () => audioEngine?.outputDelay() ?? 0,
-    changed: () => scheduleRender(),
+    // While the music plays the render loop draws every frame anyway; standing still, a new reading asks for one.
+    changed: () => { if (rafId == null) scheduleRender(); },
   });
   pianoRoll?.setVoiceLight(voiceLight);
   if (voiceLight.active && !source) {

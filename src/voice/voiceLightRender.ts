@@ -99,7 +99,7 @@ export function drawVoiceLight(ctx: CanvasRenderingContext2D, f: VoiceLightFrame
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   // The lasting line: where the voice went, in its colour -- on a fine shadow, so it still reads
-  // where it runs through a note of the same colour, and with a breath of light along its middle.
+  // where it runs through a note of the same colour.
   if (lines.length) {
     ctx.beginPath();
     for (const line of lines) path(ctx, line);
@@ -109,9 +109,6 @@ export function drawVoiceLight(ctx: CanvasRenderingContext2D, f: VoiceLightFrame
     ctx.strokeStyle = tint.rgba(traceAlpha);
     ctx.lineWidth = 1.8;
     ctx.stroke();
-    ctx.strokeStyle = core.rgba(traceAlpha * 0.35);
-    ctx.lineWidth = 0.7;
-    ctx.stroke();
   }
   // The afterglow, fading toward the past: a wide soft glow and a hot core near the light.
   if (f.playing && lines.length) {
@@ -119,7 +116,15 @@ export function drawVoiceLight(ctx: CanvasRenderingContext2D, f: VoiceLightFrame
     const x0 = f.beatToX(f.readingBeat - reachBeats);
     const x1 = f.readingX;
     if (x1 - x0 > 2) {
-      const recent = lines.filter((l) => l[l.length - 1].x >= x0);
+      // Only the last seconds glow: each stretch cut to them (a long stretch would otherwise be
+      // stroked whole, its faded part included, every frame).
+      const recent: { x: number; y: number }[][] = [];
+      for (const l of lines) {
+        if (l[l.length - 1].x < x0) continue;
+        let i = 0;
+        while (i < l.length - 1 && l[i + 1].x < x0) i++;
+        if (l.length - i > 1) recent.push(i ? l.slice(i) : l);
+      }
       if (recent.length) {
         const fade = (c: Color, alpha: number) => {
           const g = ctx.createLinearGradient(x0, 0, x1, 0);
@@ -133,11 +138,8 @@ export function drawVoiceLight(ctx: CanvasRenderingContext2D, f: VoiceLightFrame
         const wide = Math.max(6, Math.min(16, f.rowHeight * 0.6));
         ctx.beginPath();
         for (const line of recent) path(ctx, line);
-        ctx.strokeStyle = fade(tint, glowAlpha * 0.6);
-        ctx.lineWidth = wide;
-        ctx.stroke();
         ctx.strokeStyle = fade(tint, glowAlpha);
-        ctx.lineWidth = wide * 0.4;
+        ctx.lineWidth = wide * 0.7;
         ctx.stroke();
         // The core in the voice's own colour, laid on (not added): it must read even where it crosses
         // the white-hot note at the reading line.

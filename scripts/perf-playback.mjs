@@ -28,6 +28,8 @@ const SCENARIOS = {
   'roll-dense': { piece: 'dense', view: 'roll', fromBar: 40 },
   'roll-dense-voice': { piece: 'dense', view: 'roll', fromBar: 40, sound: 'voice' },
   'roll-dense-mixer': { piece: 'dense', view: 'roll', fromBar: 40, mixer: true },
+  // The voice light (D54) on: a sung recording stands in for the microphone, one voice on Solo.
+  'roll-dense-voicelight': { piece: 'dense', view: 'roll', fromBar: 40, voiceLight: true },
   'roll-dense-gel': { piece: 'dense', view: 'roll', fromBar: 40, theme: 'gel' },
   'staff-demo': { piece: 'demo', view: 'staff' },
   'staff-dense': { piece: 'dense', view: 'staff', fromBar: 40 },
@@ -46,6 +48,8 @@ window.perfHooks = {
   toggle: () => togglePlay(),
   solo: (index) => { toggleTrueSolo(currentScore.parts[index].id); scheduleRender(); },
   engine: () => audioEngine,
+  voiceLight: (url) => toggleVoiceLight({ kind: 'recording', url, secPerBeat: 0.001 }),
+  soloButton: (index) => { setPartMixState(currentScore.parts[index].id, 'solo'); applyMixToViews(); },
   state: () => ({ playing: !!audioEngine?.isPlaying(), beat: engineBeat(), total: currentScore?.totalBeats, parts: currentScore?.parts.length, notes: currentScore?.notes.length, view: activeView, bpm, follow: followPref, sound: playbackSound, roll: pianoRoll?.debugInfo(), drift: audioEngine?.clockDrift() }),
 };`;
 
@@ -124,6 +128,28 @@ function collectors() {
       frames: (window.__frames ?? []).slice(),
     };
   };
+}
+
+/** A voice-like line for the voice light to read (16-bit mono WAV): steps between pitches, vibrato, breaths. */
+function singing(seconds, rate = 22050) {
+  const n = seconds * rate;
+  const data = Buffer.alloc(44 + n * 2);
+  let phase = 0;
+  let midi = 50;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    if (i % Math.round(rate * 0.45) === 0) midi = 45 + ((midi * 7 + 3) % 15);
+    const hz = 440 * 2 ** ((midi - 69 + 0.2 * Math.sin(2 * Math.PI * 5.3 * t)) / 12);
+    phase += (2 * Math.PI * hz) / rate;
+    const breath = t % 6 > 5.6 ? 0 : 1;
+    let v = 0;
+    for (let k = 1; k <= 10; k++) v += Math.sin(k * phase) / k;
+    data.writeInt16LE(Math.round(v * 0.12 * breath * 32767 * 0.5), 44 + i * 2);
+  }
+  data.write('RIFF', 0); data.writeUInt32LE(36 + n * 2, 4); data.write('WAVE', 8); data.write('fmt ', 12);
+  data.writeUInt32LE(16, 16); data.writeUInt16LE(1, 20); data.writeUInt16LE(1, 22); data.writeUInt32LE(rate, 24);
+  data.writeUInt32LE(rate * 2, 28); data.writeUInt16LE(2, 32); data.writeUInt16LE(16, 34); data.write('data', 36); data.writeUInt32LE(n * 2, 40);
+  return data;
 }
 
 const quantile = (sorted, q) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] : 0);
@@ -298,6 +324,11 @@ try {
       await page.evaluate((key) => window.perfHooks.load(key), scenario.piece);
       await page.evaluate((view) => window.perfHooks.view(view), scenario.view);
       if (scenario.fromBar) await page.evaluate((bar) => window.perfHooks.seekBar(bar), scenario.fromBar);
+      if (scenario.voiceLight) {
+        await page.route('**/voice-perf.wav', (r) => r.fulfill({ body: singing(60), contentType: 'audio/wav' }));
+        await page.evaluate(() => window.perfHooks.soloButton(0));
+        await page.evaluate(() => window.perfHooks.voiceLight('/voice-perf.wav'));
+      }
       // The piano's samples decoded before the measurement, as on a second Play.
       await page.waitForTimeout(1500);
       const cdp = await context.newCDPSession(page);
