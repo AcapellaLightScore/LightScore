@@ -8,9 +8,12 @@ with text, start_time, end_time). It only places the songs and supplies the word
 alignment later works on the audio itself.
 
 SONGS.tsv, one song per line (tab-separated, '#' starts a comment):
-  start  end  lang  name
+  start  end  lang  name  [TEXT[:FIRST-LAST]]
 Times in seconds of the session; a song holds the words that start inside [start, end). Parts of the
 session that are not listed (warm-ups, vocalises, passages the transcript got wrong) are left out.
+With TEXT (a lyrics file, found next to SONGS.tsv, in --texts or as given; optionally only lines
+FIRST-LAST, '#' lines not counted) the transcript is not used: the whole stretch becomes one take with
+that text, for passages the transcript missed. Syllable marks (Eve-ning) and breath marks (|) are dropped.
 
 FIXES.tsv (optional): corrections of the transcript, applied per song before the lines are written:
   song  wrong  right          (song '*' for every song; plain text, whole-word match)
@@ -100,6 +103,17 @@ def lines_of(text: str) -> list[str]:
     return [p.strip() for p in parts if re.search(r'[A-Za-zÄÖÜäöüß]', p)]
 
 
+def given_text(spec: str, folders: list[str]) -> list[str]:
+    m = re.match(r'^(.*?)(?::(\d+)-(\d+))?$', spec)
+    name, first, last = m.group(1), m.group(2), m.group(3)
+    path = next((os.path.join(d, name) for d in folders if d and os.path.exists(os.path.join(d, name))), name)
+    lines = [l.strip() for l in open(path, encoding='utf-8') if l.strip() and not l.lstrip().startswith('#')]
+    if first:
+        lines = lines[int(first) - 1:int(last)]
+    lines = [re.sub(r'(?<=\w)-(?=\w)', '', l).replace('|', ' ') for l in lines]
+    return [re.sub(r'\s+', ' ', l).strip() for l in lines]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('session')
@@ -107,6 +121,7 @@ def main():
     ap.add_argument('songs')
     ap.add_argument('out')
     ap.add_argument('--fixes')
+    ap.add_argument('--texts', help='folder with lyrics files named in SONGS.tsv')
     ap.add_argument('--pause', type=float, default=0.6, help='quiet seconds that end a take')
     ap.add_argument('--wordless', type=float, default=2.5, help='seconds without words that end a take even if not quiet')
     ap.add_argument('--pad', type=float, default=0.3)
@@ -127,6 +142,17 @@ def main():
     index, labels, problems = [], [], []
     for no, row in enumerate(read_tsv(a.songs), 1):
         start, end, lang, name = float(row[0]), float(row[1]), row[2], row[3]
+        if len(row) >= 5 and row[4]:
+            lines = given_text(row[4], [os.path.dirname(os.path.abspath(a.songs)), a.texts or '', '.'])
+            folder = os.path.join(a.out, lang)
+            os.makedirs(folder, exist_ok=True)
+            stem = f'{no:02d}-{name}-01'
+            sf.write(os.path.join(folder, stem + '.wav'), x[int(start * sr): int(end * sr)], sr, subtype=info.subtype if info.subtype in ('PCM_16', 'PCM_24') else 'PCM_24')
+            with open(os.path.join(a.out, 'texte', stem + '.txt'), 'w', encoding='utf-8') as f:
+                f.write('\n'.join(lines) + '\n')
+            index.append({'take': stem, 'lang': lang, 'start': f'{start:.2f}', 'end': f'{end:.2f}', 'seconds': f'{end - start:.1f}', 'text': ' / '.join(lines)})
+            labels.append(f'{start:.3f}\t{end:.3f}\t{stem}')
+            continue
         ws = [w for w in words if start <= w['start'] < end]
         if not ws:
             problems.append(f'{name}: no words between {start} and {end}')

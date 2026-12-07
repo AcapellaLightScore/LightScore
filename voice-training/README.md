@@ -8,7 +8,12 @@ recordings, vocal track only) and their lyrics. German and English in one model.
    (transcript with word times, e.g. ElevenLabs Scribe; `songs.tsv` places the songs and leaves out
    vocalises, `fixes.tsv` corrects misheard words and writes out numbers). Takes are cut at real pauses
    and at singing without words; `session-labels.txt` shows the cuts in Audacity.
-   Session 2026-12-07 (`Emanorick93/Bass`, `Sing.wav`): 403 takes, 68.6 min (de 33.6, en 35.1).
+   A song line may name a lyrics file instead (`TEXT[:FIRST-LAST]`) for stretches the transcript missed.
+   **Bass lines and scat** (`vocalise.py SESSION.wav sessions/DATE/vocalises.tsv RECORDINGS_DIR`): the
+   phone recogniser hears the syllables (bam, dum, di, tung, hummed mm) without any text; takes that read
+   as syllables become takes with that text (g2p reads scat syllables by rule), takes that read as words
+   are listed with what was heard, so their lyrics can be given in `songs.tsv`.
+   Session 2026-12-07 (`Emanorick93/Bass`, `Sing.wav`): 405 song takes (72.9 min) + 40 scat takes (6.9 min).
 1. **Check** the recordings: `python check_recordings.py RECORDINGS_DIR --out report.md`
    (format, level, clipping, noise, playback heard in the pauses, room reverb; a traffic light per file).
 2. **Prepare** the dataset: `python prepare.py RECORDINGS_DIR OUT_DIR --voice bass`

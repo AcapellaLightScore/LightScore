@@ -1,14 +1,17 @@
 # Session Sing.wav (dataset Emanorick93/Bass), 1:40:03, transcript: ElevenLabs Scribe v2 (Sing_deu.json).
 # start	end	lang	name
-# Left out: 0-105 and 124-145 (Carol of the Bells, mostly without words), 848-1097 (Enten verses 2-3 and
-# du-du bass line: transcript lost track), 3443-3457 (Circle of Life intro, other language),
-# 3617-3985 (dum bass line), 5431-6003 (bam/mmm bass line).
+# Bass lines and scat syllables: vocalises.tsv (vocalise.py). The transcript lost track in 848-1097 and
+# 3617-3985: what was sung there with words was found by the phone recogniser (vocalise.py lists it)
+# and is given its text below (Enten verses 2-3, reserve lines en 1-30).
+# Still left out (lyrics unknown, ask the singer): 995-1061 (Space Oddity?), 3672-3820 (English songs),
+# 5703-5760 (song in another language?), 3443-3457 (Circle of Life intro, other language).
 105	124	en	carol-of-the-bells
 144.7	334.5	en	somewhere-a-child
 336	442.5	en	love-of-my-life
 449	594	de	mach-das-radio-an
 594	773	de	erlkoenig
 775	848.5	de	enten-haben-keine-ohren
+861.5	952.6	de	enten-strophen	enten-strophen.txt
 1097.5	1259	en	mona
 1261	1425	en	fairytale-of-new-york
 1425.5	1570	en	falling-slowly
@@ -26,6 +29,7 @@
 3202.5	3311	de	ruf-doch-mal-an
 3311	3443.4	en	more-than-words
 3457.5	3617	en	circle-of-life
+3821	3984.2	en	saetze-en-1-30	../../texts/en.txt:1-30
 3985	4127	en	saetze-en
 4128	4359	de	saetze-de
 4359	4512.9	en	speak-low

@@ -5,7 +5,7 @@ words can be checked.
 """
 import os, re, subprocess
 import cmudict
-from phones import ARPA, GERMAN, arpa_tokens, german_tokens
+from phones import ARPA, GERMAN, GERMAN_VOWELS, arpa_tokens, german_tokens
 
 MFA_REPO = 'https://github.com/MontrealCorpusTools/mfa-models.git'
 MFA_PATH = 'dictionary/german/mfa/german_mfa.dict'
@@ -63,6 +63,12 @@ class G2P:
         return 'de' if de > en else 'en' if en > de else hint
 
     def german(self, word: str) -> tuple[list[str], str]:
+        vocable = VOCABLE.match(word)
+        # Not a dictionary word, or one the dictionary reads as a letter name or abbreviation with a
+        # short open vowel ("di", "ba"): a sung syllable.
+        if vocable and (word not in self.de or (not vocable.group(3) and self.de[word][0][-1] in VOCABLE_SHORT.values())
+                        or (vocable.group(1) and self.de[word][0][0] in GERMAN_VOWELS)):   # "mi" spelt out as ɛm-iː
+            return vocable_phones(vocable), 'vocable'
         # The MFA dictionary spells ß as ss throughout (weiss, gross, strasse).
         if 'ß' in word and word not in self.de and word.replace('ß', 'ss') in self.de:
             word = word.replace('ß', 'ss')
@@ -135,6 +141,25 @@ class G2P:
             return phones, [arpa_tokens(p) for p in phones], src
         phones, src = self.german(word)
         return phones, [german_tokens(p) for p in phones], src
+
+
+# Scat syllables (bam, dum, di, tung, mm): read by rule, not by a dictionary or espeak (which spells
+# out "mm" letter by letter). An open syllable has a long vowel, one closed by a nasal a short one.
+VOCABLE = re.compile(r'^(?:(b|d|t|g|k|l|m|n|h|j|w)?(au|ai|eu|[aeiouäöü])(m|n|ng|l)?|(mm|nn))$')
+VOCABLE_LONG = {'a': 'aː', 'e': 'eː', 'i': 'iː', 'o': 'oː', 'u': 'uː', 'ä': 'ɛː', 'ö': 'øː', 'ü': 'yː', 'au': 'aw', 'ai': 'aj', 'eu': 'ɔʏ'}
+VOCABLE_SHORT = {'a': 'a', 'e': 'ɛ', 'i': 'ɪ', 'o': 'ɔ', 'u': 'ʊ', 'ä': 'ɛ', 'ö': 'œ', 'ü': 'ʏ', 'au': 'aw', 'ai': 'aj', 'eu': 'ɔʏ'}
+VOCABLE_CONS = {'b': 'b', 'd': 'd', 't': 't', 'g': 'ɡ', 'k': 'k', 'l': 'l', 'm': 'm', 'n': 'n', 'h': 'h', 'j': 'j', 'w': 'v', 'ng': 'ŋ'}
+
+
+def vocable_phones(m: re.Match) -> list[str]:
+    onset, vowel, coda, hum = m.groups()
+    if hum:
+        return [hum[0]]
+    out = [VOCABLE_CONS[onset]] if onset else []
+    out.append((VOCABLE_SHORT if coda else VOCABLE_LONG)[vowel])
+    if coda:
+        out.append(VOCABLE_CONS[coda])
+    return out
 
 
 def edit(a: list[str], b: list[str]) -> int:
