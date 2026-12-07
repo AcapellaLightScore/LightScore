@@ -1,0 +1,331 @@
+"""Turns sung songs and their lyrics into a DiffSinger dataset: each song aligned phone by phone,
+cut at its pauses into segments of 5-15 s, every segment labelled with phones (SP for silence, AP for
+breaths), word groups, and the notes sung (read from the voice: pitch per syllable, slurs where the
+pitch moves within one).
+
+  python prepare.py RECORDINGS_DIR OUT_DIR [--voice bass] [--cache CACHE] [--only NAME]
+
+RECORDINGS_DIR holds the audio (any folders; a folder named de/ or en/ is the language's hint) and
+texte/ (or lyrics/) with one text file per song, named like it. Out: wavs/, transcriptions.csv,
+review.csv (segments worth a look), labels/ (Audacity label tracks per song), coverage.md.
+"""
+import argparse, csv, json, math, os, re, sys
+from collections import Counter
+import numpy as np
+import soundfile as sf
+import torch, torchaudio
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from align import Aligner, STRIDE  # noqa: E402
+from g2p import G2P, fetch_german_dict, words_of  # noqa: E402
+from phones import is_vowel  # noqa: E402
+
+RATE = 44100
+FRAME = 0.01
+AUDIO = ('.wav', '.aif', '.aiff', '.flac')
+NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+
+
+def note_name(midi: int) -> str:
+    return f'{NAMES[midi % 12]}{midi // 12 - 1}'
+
+
+def midi_of(name: str) -> int:
+    m = re.match(r'([A-G]#?)(-?\d+)$', name)
+    return NAMES.index(m.group(1)) + 12 * (int(m.group(2)) + 1) if m else -1
+
+
+def load(path: str) -> np.ndarray:
+    x, sr = sf.read(path, dtype='float32', always_2d=True)
+    e = np.sqrt((x ** 2).mean(axis=0))
+    x = x[:, int(np.argmax(e))] if x.shape[1] > 1 and e.min() < 0.05 * e.max() else x.mean(axis=1)
+    x = x - x.mean()
+    if sr != RATE:
+        x = torchaudio.functional.resample(torch.from_numpy(x), sr, RATE).numpy()
+    return x
+
+
+def levels(x: np.ndarray) -> np.ndarray:
+    n = int(FRAME * RATE)
+    m = len(x) // n
+    return 20 * np.log10(np.sqrt((x[: m * n].reshape(m, n) ** 2).mean(axis=1)) + 1e-9)
+
+
+def pitch(x: np.ndarray) -> np.ndarray:
+    """MIDI pitch per 10 ms frame (NaN where unvoiced), Praat's autocorrelation."""
+    import parselmouth
+    snd = parselmouth.Sound(x.astype(np.float64), RATE)
+    p = snd.to_pitch_ac(time_step=FRAME, pitch_floor=50, pitch_ceiling=1100, voicing_threshold=0.45)
+    hz = p.selected_array['frequency']
+    t0 = p.xs()[0]
+    midi = np.where(hz > 0, 69 + 12 * np.log2(np.maximum(hz, 1) / 440), np.nan)
+    # Align to frame 0 = time 0.
+    pad = int(round(t0 / FRAME))
+    return np.concatenate([np.full(pad, np.nan), midi])
+
+
+def find_lyrics(audio: str, root: str) -> str | None:
+    stem = os.path.splitext(os.path.basename(audio))[0].lower()
+    for d in ('texte', 'lyrics', 'text', 'texts'):
+        folder = os.path.join(root, d)
+        if os.path.isdir(folder):
+            for f in os.listdir(folder):
+                if os.path.splitext(f)[0].lower() == stem:
+                    return os.path.join(folder, f)
+    side = os.path.splitext(audio)[0] + '.txt'
+    return side if os.path.exists(side) else None
+
+
+def lyric_lines(text: str) -> list[str]:
+    lines = []
+    for line in text.splitlines():
+        line = re.sub(r'\[[^\]]*\]', ' ', line).strip()     # [Refrain], [Strophe 2]: section marks
+        if words_of(line):
+            lines.append(line)
+    return lines
+
+
+def song_words(lines, g2p: G2P, hint: str):
+    words = []
+    for li, line in enumerate(lines):
+        ws = words_of(line)
+        lang = g2p.language(ws, hint)
+        for w in ws:
+            phones, tokens, src = g2p.word(w, lang)
+            if phones:
+                words.append({'word': w, 'lang': lang, 'phones': phones, 'tokens': tokens, 'source': src, 'line': li})
+    return words
+
+
+def groups_of(seq: list[tuple[str, str]]) -> list[int]:
+    """DiffSinger's word division: a group starts at each vowel (and at SP/AP); consonants join the group before."""
+    sizes: list[int] = []
+    for lang, ph in seq:
+        if ph in ('SP', 'AP') or is_vowel(lang, ph) or not sizes:
+            sizes.append(1)
+        else:
+            sizes[-1] += 1
+    return sizes
+
+
+def notes_for(t0: float, t1: float, midi: np.ndarray) -> list[tuple[str, float, int]]:
+    """The notes sung between t0 and t1: one per stable pitch (slurs after the first)."""
+    a, b = int(t0 / FRAME), max(int(t0 / FRAME) + 1, int(t1 / FRAME))
+    seg = midi[a:b]
+    voiced = ~np.isnan(seg)
+    if voiced.sum() < 3:
+        return [('rest', t1 - t0, 0)]
+    vals = np.round(np.where(voiced, seg, np.nan))
+    # Fill gaps with the last pitch, then merge runs shorter than 80 ms into their neighbours.
+    last = np.nanmedian(vals)
+    for i in range(len(vals)):
+        if np.isnan(vals[i]):
+            vals[i] = last
+        last = vals[i]
+    runs = []
+    for v in vals:
+        if runs and runs[-1][0] == v:
+            runs[-1][1] += 1
+        else:
+            runs.append([v, 1])
+    merged = []
+    for v, n in runs:
+        if merged and (n * FRAME < 0.08 or merged[-1][0] == v):
+            merged[-1][1] += n
+        else:
+            merged.append([v, n])
+    if len(merged) > 1 and merged[0][1] * FRAME < 0.08:
+        merged[1][1] += merged[0][1]
+        merged.pop(0)
+    total = sum(n for _, n in merged)
+    out = []
+    for i, (v, n) in enumerate(merged):
+        out.append((note_name(int(v)), (t1 - t0) * n / total, 1 if i else 0))
+    return out
+
+
+def prepare_song(audio_path, lyrics_path, hint, al: Aligner, g2p: G2P, voice: str, out: str, stats: dict):
+    name = re.sub(r'[^a-zA-Z0-9_-]+', '-', os.path.splitext(os.path.basename(audio_path))[0]).strip('-').lower()
+    x = load(audio_path)
+    lines = lyric_lines(open(lyrics_path, encoding='utf-8').read())
+    words = song_words(lines, g2p, hint)
+    if not words:
+        return [], [{'segment': name, 'reason': 'no lyrics'}]
+    phones = [p for w in words for p in w['phones']]
+    tokens = [t for w in words for t in w['tokens']]
+    em = al.emissions(x, RATE)
+    spans = al.align(em, phones, tokens)
+    lv = levels(x)
+    floor = float(np.percentile(lv, 5))
+    loud = float(np.percentile(lv, 95))
+    gate = max(floor + 10, loud - 35)
+    midi = pitch(x)
+    # Phones back onto their words; the end of a word's sound before a pause.
+    k = 0
+    for w in words:
+        w['spans'] = spans[k:k + len(w['phones'])]
+        k += len(w['phones'])
+        w['start'] = w['spans'][0].start
+        w['score'] = float(np.mean([s.score for s in w['spans']]))
+    for i, w in enumerate(words):
+        last = w['spans'][-1]
+        a, b = int(last.start / FRAME), int(last.end / FRAME)
+        above = np.flatnonzero(lv[a:b] > gate)
+        w['end'] = min(last.end, (a + above[-1] + 1) * FRAME) if len(above) else last.start + 0.05
+        nxt = words[i + 1]['start'] if i + 1 < len(words) else len(x) / RATE
+        w['gap'] = max(0.0, nxt - w['end'])
+    # Audacity labels: the words, for checking by ear.
+    os.makedirs(os.path.join(out, 'labels'), exist_ok=True)
+    with open(os.path.join(out, 'labels', name + '.txt'), 'w') as f:
+        for w in words:
+            f.write(f"{w['start']:.3f}\t{w['end']:.3f}\t{w['word']}\n")
+    # Segments: cut in pauses of 0.3 s and more, aiming at 5-15 s.
+    segs, cur = [], []
+    for i, w in enumerate(words):
+        cur.append(i)
+        length = w['end'] - words[cur[0]]['start']
+        # A long pause (over a second) always ends a segment: silence teaches the model nothing.
+        if (length >= 5 and w['gap'] >= 0.3) or (length >= 2 and w['gap'] >= 1.0) or length >= 15 or i == len(words) - 1:
+            segs.append(cur)
+            cur = []
+    rows, review = [], []
+    seg_no = 0
+    for idx in segs:
+        if len(idx) == 0:
+            continue
+        first, last = words[idx[0]], words[idx[-1]]
+        prev_end = words[idx[0] - 1]['end'] if idx[0] > 0 else 0.0
+        t0 = max(prev_end + 0.5 * (first['start'] - prev_end), first['start'] - 0.25)
+        t1 = min(last['end'] + 0.25, last['end'] + 0.5 * last['gap'])
+        if t1 - t0 < 1.0:
+            continue
+        seq: list[tuple[str, str]] = []
+        durs: list[float] = []
+        cursor = t0
+        if first['start'] - t0 > 0.01:
+            seq.append(('', 'SP'))
+            durs.append(first['start'] - t0)
+            cursor = first['start']
+        for j in idx:
+            w = words[j]
+            for s, ph in zip(w['spans'], w['phones']):
+                end = s.end if s is not w['spans'][-1] else w['end']
+                seq.append((w['lang'], ph))
+                durs.append(max(0.01, end - cursor))
+                cursor = end
+            if j != idx[-1] and w['gap'] >= 0.12:
+                gap_end = words[j + 1]['start']
+                # A breath: noise in the last part of the pause, before the next phrase.
+                a, b = int(max(cursor, gap_end - 0.6) / FRAME), int(gap_end / FRAME)
+                breath = b - a > 10 and np.mean(lv[a:b] > floor + 12) > 0.4 and np.nanmean(np.isnan(midi[a:b]) if b > a else 1) > 0.7
+                if breath and gap_end - cursor > 0.35:
+                    split = gap_end - min(0.6, (gap_end - cursor) * 0.6)
+                    seq.append(('', 'SP'))
+                    durs.append(split - cursor)
+                    seq.append(('', 'AP'))
+                    durs.append(gap_end - split)
+                else:
+                    seq.append(('', 'SP'))
+                    durs.append(gap_end - cursor)
+                cursor = gap_end
+        if t1 - cursor > 0.01:
+            seq.append(('', 'SP'))
+            durs.append(t1 - cursor)
+        sizes = groups_of(seq)
+        notes, k, t = [], 0, t0
+        for n in sizes:
+            g_dur = sum(durs[k:k + n])
+            if seq[k][1] in ('SP', 'AP'):
+                notes.append(('rest', g_dur, 0))
+            else:
+                notes += notes_for(t, t + g_dur, midi)
+            k += n
+            t += g_dur
+        assert sum(sizes) == len(seq) and abs(sum(durs) - sum(d for _, d, _ in notes)) < 1e-3, seg_no
+        seg_name = f'{voice}_{name}_{seg_no:03d}'
+        seg_no += 1
+        os.makedirs(os.path.join(out, 'wavs'), exist_ok=True)
+        sf.write(os.path.join(out, 'wavs', seg_name + '.wav'), x[int(t0 * RATE): int(t1 * RATE)], RATE, subtype='PCM_16')
+        ph_seq = [ph if not lang else f'{lang}/{ph.rstrip("012")}' for lang, ph in seq]
+        rows.append({'name': seg_name, 'ph_seq': ' '.join(ph_seq), 'ph_dur': ' '.join(f'{d:.4f}' for d in durs),
+                     'ph_num': ' '.join(map(str, sizes)), 'note_seq': ' '.join(n for n, _, _ in notes),
+                     'note_dur': ' '.join(f'{d:.4f}' for _, d, _ in notes), 'note_slur': ' '.join(str(s) for _, _, s in notes)})
+        # Worth a look: unsure placement, words from the fallback reader, crushed phones, very long pieces.
+        reasons = []
+        worst = min(words[j]['score'] for j in idx)
+        if worst < -3.0:
+            reasons.append(f'alignment unsure ({worst:.1f})')
+        odd = [words[j]['word'] for j in idx if words[j]['source'].startswith('espeak') or 'check' in words[j]['source']]
+        if odd:
+            reasons.append('words to check: ' + ', '.join(sorted(set(odd))))
+        short = sum(1 for d, (_, ph) in zip(durs, seq) if ph not in ('SP', 'AP') and d < 0.025)
+        if short > 2:
+            reasons.append(f'{short} phones under 25 ms')
+        if t1 - t0 > 16:
+            reasons.append(f'long ({t1 - t0:.1f} s)')
+        if reasons:
+            review.append({'segment': seg_name, 'start': f'{t0:.2f}', 'end': f'{t1:.2f}', 'reason': '; '.join(reasons),
+                           'text': ' '.join(words[j]['word'] for j in idx)})
+        for (lang, ph), d in zip(seq, durs):
+            stats['phones'][f'{lang}/{ph.rstrip("012")}' if lang else ph] += 1
+        for nm, d, _ in notes:
+            if nm != 'rest':
+                stats['notes'][nm] += d
+        stats['seconds'] += t1 - t0
+    return rows, review
+
+
+def coverage(stats: dict, rows: list) -> str:
+    lines = [f"# Coverage\n\n{len(rows)} segments, {stats['seconds'] / 60:.1f} min.\n", '## Phones (count; under 20 is thin)\n']
+    for lang in ('de', 'en'):
+        items = sorted(((p, n) for p, n in stats['phones'].items() if p.startswith(lang + '/')), key=lambda t: t[1])
+        lines.append(f"**{lang}:** " + ', '.join(f"{p.split('/')[1]} {n}" + (' ⚠' if n < 20 else '') for p, n in items) + '\n')
+    lines.append('## Notes sung (seconds per pitch)\n')
+    for nm in sorted(stats['notes'], key=midi_of):
+        lines.append(f"- {nm}: {stats['notes'][nm]:.1f} s")
+    return '\n'.join(lines) + '\n'
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('recordings')
+    ap.add_argument('out')
+    ap.add_argument('--voice', default='bass')
+    ap.add_argument('--cache', default=os.path.expanduser('~/.cache/lightscore-voice'))
+    ap.add_argument('--only')
+    a = ap.parse_args()
+    g2p = G2P(fetch_german_dict(a.cache))
+    al = Aligner(threads=os.cpu_count())
+    files = sorted(os.path.join(r, f) for r, _, fs in os.walk(a.recordings) for f in fs if f.lower().endswith(AUDIO))
+    stats = {'phones': Counter(), 'notes': Counter(), 'seconds': 0.0}
+    all_rows, all_review, missing = [], [], []
+    os.makedirs(a.out, exist_ok=True)
+    for path in files:
+        if a.only and a.only.lower() not in path.lower():
+            continue
+        lyr = find_lyrics(path, a.recordings)
+        if not lyr:
+            missing.append(os.path.relpath(path, a.recordings))
+            continue
+        parts = os.path.relpath(path, a.recordings).lower().split(os.sep)
+        hint = 'en' if 'en' in parts else 'de'
+        rows, review = prepare_song(path, lyr, hint, al, g2p, a.voice, a.out, stats)
+        print(f'{os.path.basename(path)}: {len(rows)} segments, {len(review)} to review', flush=True)
+        all_rows += rows
+        all_review += review
+    cols = ['name', 'ph_seq', 'ph_dur', 'ph_num', 'note_seq', 'note_dur', 'note_slur']
+    with open(os.path.join(a.out, 'transcriptions.csv'), 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=cols)
+        w.writeheader()
+        w.writerows(all_rows)
+    with open(os.path.join(a.out, 'review.csv'), 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=['segment', 'start', 'end', 'reason', 'text'])
+        w.writeheader()
+        w.writerows(all_review)
+    with open(os.path.join(a.out, 'coverage.md'), 'w') as f:
+        f.write(coverage(stats, all_rows) + (f"\nNo lyrics found for: {', '.join(missing)}\n" if missing else ''))
+    print(json.dumps({'segments': len(all_rows), 'minutes': round(stats['seconds'] / 60, 1), 'review': len(all_review), 'missing_lyrics': missing}))
+
+
+if __name__ == '__main__':
+    main()

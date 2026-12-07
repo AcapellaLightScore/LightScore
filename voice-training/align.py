@@ -28,7 +28,7 @@ class Span:
     phone: str
     start: float
     end: float
-    score: float          # mean log-probability of its frames (0 = certain)
+    score: float          # mean log-probability of its spike frames (0 = certain, below -3 = unsure)
 
 
 class Aligner:
@@ -98,7 +98,7 @@ class Aligner:
         for p, name in enumerate(phones):
             start = max(0.0, first[p] * STRIDE - LAG)
             end = max(start + STRIDE, (first[p + 1] * STRIDE - LAG) if p + 1 < len(phones) else (last[p] + 1) * STRIDE)
-            out.append(Span(name, start, end, float(np.log(max(1e-6, np.mean(sc[p]))))))
+            out.append(Span(name, start, end, float(np.mean(sc[p]))))   # forced_align scores are log-probabilities
         # The spike's own end, for finding where the voice stops (see voiced_end).
         for p, s in enumerate(out):
             s.spike_end = (last[p]) * STRIDE  # type: ignore[attr-defined]
