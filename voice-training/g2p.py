@@ -58,6 +58,7 @@ class G2P:
 
     def language(self, words: list[str], hint: str = 'de') -> str:
         """The language of a line: by which dictionary knows more of its words (umlauts count for German)."""
+        words = [w for w in words if not VOCABLE.match(w)]     # scat syllables belong to no language
         de = sum(1 for w in words if w in self.de) + 2 * sum(1 for w in words if re.search('[äöüß]', w))
         en = sum(1 for w in words if w in self.cmu)
         return 'de' if de > en else 'en' if en > de else hint

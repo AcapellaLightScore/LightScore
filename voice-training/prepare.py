@@ -16,7 +16,7 @@ import soundfile as sf
 import torch, torchaudio
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from align import Aligner, STRIDE  # noqa: E402
+from align import Aligner, Span, STRIDE  # noqa: E402
 from g2p import G2P, fetch_german_dict, words_of  # noqa: E402
 from phones import is_vowel  # noqa: E402
 
@@ -61,7 +61,13 @@ def pitch(x: np.ndarray) -> np.ndarray:
     midi = np.where(hz > 0, 69 + 12 * np.log2(np.maximum(hz, 1) / 440), np.nan)
     # Align to frame 0 = time 0.
     pad = int(round(t0 / FRAME))
-    return np.concatenate([np.full(pad, np.nan), midi])
+    midi = np.concatenate([np.full(pad, np.nan), midi])
+    # Averaged over 170 ms (about one vibrato cycle), so the vibrato's swing does not read as notes.
+    voiced = ~np.isnan(midi)
+    k = np.ones(17)
+    num = np.convolve(np.where(voiced, midi, 0.0), k, mode='same')
+    den = np.convolve(voiced.astype(float), k, mode='same')
+    return np.where(voiced, num / np.maximum(den, 1), np.nan)
 
 
 def find_lyrics(audio: str, root: str) -> str | None:
@@ -100,8 +106,11 @@ def song_words(lines, g2p: G2P, hint: str):
 def groups_of(seq: list[tuple[str, str]]) -> list[int]:
     """DiffSinger's word division: a group starts at each vowel (and at SP/AP); consonants join the group before."""
     sizes: list[int] = []
-    for lang, ph in seq:
-        if ph in ('SP', 'AP') or is_vowel(lang, ph) or not sizes:
+    rest = ('SP', 'AP')
+    for i, (lang, ph) in enumerate(seq):
+        # A hum (m or n alone between rests) carries its note like a vowel.
+        hum = ph in ('m', 'n') and (i == 0 or seq[i - 1][1] in rest) and (i + 1 == len(seq) or seq[i + 1][1] in rest)
+        if ph in rest or is_vowel(lang, ph) or hum or not sizes:
             sizes.append(1)
         else:
             sizes[-1] += 1
@@ -115,13 +124,17 @@ def notes_for(t0: float, t1: float, midi: np.ndarray) -> list[tuple[str, float, 
     voiced = ~np.isnan(seg)
     if voiced.sum() < 3:
         return [('rest', t1 - t0, 0)]
-    vals = np.round(np.where(voiced, seg, np.nan))
-    # Fill gaps with the last pitch, then merge runs shorter than 80 ms into their neighbours.
-    last = np.nanmedian(vals)
-    for i in range(len(vals)):
-        if np.isnan(vals[i]):
-            vals[i] = last
-        last = vals[i]
+    # Rounded with hysteresis: a voice between two semitones, or with vibrato, keeps its note until it
+    # moves more than 0.7 semitones away from it (plain rounding flickers D#2 E2 D#2 E2). Gaps keep
+    # the last note; runs shorter than 80 ms are merged into their neighbours below.
+    smooth = np.where(voiced, seg, np.nan)
+    first = smooth[voiced][:5]
+    cur = float(np.round(np.median(first)))
+    vals = np.empty(len(smooth))
+    for i, v in enumerate(smooth):
+        if not np.isnan(v) and abs(v - cur) > 0.7:
+            cur = float(np.round(v))
+        vals[i] = cur
     runs = []
     for v in vals:
         if runs and runs[-1][0] == v:
@@ -153,12 +166,21 @@ def prepare_song(audio_path, lyrics_path, hint, al: Aligner, g2p: G2P, voice: st
         return [], [{'segment': name, 'reason': 'no lyrics'}]
     phones = [p for w in words for p in w['phones']]
     tokens = [t for w in words for t in w['tokens']]
-    em = al.emissions(x, RATE)
-    spans = al.align(em, phones, tokens)
     lv = levels(x)
     floor = float(np.percentile(lv, 5))
     loud = float(np.percentile(lv, 95))
     gate = max(floor + 10, loud - 35)
+    if all(w['word'] in ('mm', 'nn') for w in words):
+        # A hum: the recogniser hears no phones in it, so the sound itself is the one long m (or n):
+        # from the first to the last voiced frame (a hum can fill the take, so the level gate cannot tell).
+        above = np.flatnonzero(~np.isnan(pitch(x)))
+        if not len(above):
+            return [], [{'segment': name, 'reason': 'hum too quiet'}]
+        words = words[:1]
+        spans = [Span(words[0]['phones'][0], above[0] * FRAME, (above[-1] + 1) * FRAME, 0.0)]
+    else:
+        em = al.emissions(x, RATE)
+        spans = al.align(em, phones, tokens)
     midi = pitch(x)
     # Phones back onto their words; the end of a word's sound before a pause.
     k = 0
