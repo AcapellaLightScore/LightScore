@@ -1,0 +1,149 @@
+"""Lyrics to phones. English: CMUdict (General American). German: the Montreal Forced Aligner's German
+dictionary (CC BY 4.0; uvular R, vocalised R as ɐ), compounds split into dictionary words, and
+espeak-ng as the last resort for both. Each word reports where its phones came from, so unknown
+words can be checked.
+"""
+import os, re, subprocess
+import cmudict
+from phones import ARPA, GERMAN, arpa_tokens, german_tokens
+
+MFA_REPO = 'https://github.com/MontrealCorpusTools/mfa-models.git'
+MFA_PATH = 'dictionary/german/mfa/german_mfa.dict'
+
+
+def fetch_german_dict(cache: str) -> str:
+    """The MFA German dictionary, fetched once into `cache` (a sparse git checkout, about 5 MB)."""
+    path = os.path.join(cache, 'mfa-models', MFA_PATH)
+    if not os.path.exists(path):
+        os.makedirs(cache, exist_ok=True)
+        repo = os.path.join(cache, 'mfa-models')
+        subprocess.run(['git', 'clone', '-q', '--depth', '1', '--filter=blob:none', '--sparse', MFA_REPO, repo], check=True)
+        subprocess.run(['git', '-C', repo, 'sparse-checkout', 'set', 'dictionary/german/mfa'], check=True)
+    return path
+
+
+# Aspiration and the palatal allophones of k/g are not separate sounds for a singer.
+ASPIRATED = {'pʰ': 'p', 'tʰ': 't', 'kʰ': 'k', 'cʰ': 'k', 'c': 'k', 'ɟ': 'ɡ'}
+SYLLABIC = {'n̩': ['ə', 'n'], 'm̩': ['ə', 'm'], 'l̩': ['ə', 'l']}
+
+# espeak-ng's German and English IPA, as the phones used here.
+ESPEAK_DE = {'ɑː': ['aː'], 'ɾ': ['ʁ'], 'r': ['ʁ'], 'ɜ': ['ɐ'], 'ɔø': ['ɔʏ'], 'aɪ': ['aj'], 'aʊ': ['aw'], 'ɑ': ['a'], 'ɐ': ['ɐ'], 'ʔ': []}
+ESPEAK_EN = {
+    'ɑː': ['aa1'], 'ɑ': ['aa1'], 'æ': ['ae1'], 'ʌ': ['ah1'], 'ə': ['ah0'], 'ɐ': ['ah0'], 'ɔː': ['ao1'], 'ɔ': ['ao1'], 'aʊ': ['aw1'],
+    'aɪ': ['ay1'], 'ɛ': ['eh1'], 'ɜː': ['er1'], 'ɚ': ['er0'], 'eɪ': ['ey1'], 'ɪ': ['ih1'], 'ᵻ': ['ih0'], 'i': ['iy0'], 'iː': ['iy1'],
+    'oʊ': ['ow1'], 'ɔɪ': ['oy1'], 'ʊ': ['uh1'], 'uː': ['uw1'], 'u': ['uw1'], 'ɾ': ['dx'], 'əl': ['ah0', 'l'], 'ɑːɹ': ['aa1', 'r'],
+    'ɔːɹ': ['ao1', 'r'], 'oːɹ': ['ao1', 'r'], 'ɛɹ': ['eh1', 'r'], 'ɪɹ': ['ih1', 'r'], 'ʊɹ': ['uh1', 'r'], 'aɪɚ': ['ay1', 'er0'],
+    'aɪə': ['ay1', 'ah0'], 'b': ['b'], 'd': ['d'], 'f': ['f'], 'ɡ': ['g'], 'h': ['hh'], 'dʒ': ['jh'], 'k': ['k'], 'l': ['l'], 'm': ['m'],
+    'n': ['n'], 'ŋ': ['ng'], 'p': ['p'], 'ɹ': ['r'], 's': ['s'], 'ʃ': ['sh'], 't': ['t'], 'tʃ': ['ch'], 'θ': ['th'], 'ð': ['dh'],
+    'v': ['v'], 'w': ['w'], 'j': ['y'], 'z': ['z'], 'ʒ': ['zh'], 'ʔ': ['q'], 'n̩': ['ah0', 'n'],
+}
+
+
+def espeak(word: str, voice: str) -> list[str]:
+    out = subprocess.run(['espeak-ng', '-v', voice, '-q', '--ipa', '--sep=_', word], capture_output=True, text=True).stdout
+    return [p.strip('ˈˌ') for p in out.replace('\n', '_').replace(' ', '_').split('_') if p.strip('ˈˌ')]
+
+
+class G2P:
+    def __init__(self, german_dict: str):
+        self.cmu = cmudict.dict()
+        self.de: dict[str, list[list[str]]] = {}
+        for line in open(german_dict, encoding='utf-8'):
+            parts = line.rstrip('\n').split('\t')
+            if len(parts) >= 2:
+                self.de.setdefault(parts[0], []).append(parts[-1].split())
+
+    def known(self, word: str, lang: str) -> bool:
+        return word in (self.cmu if lang == 'en' else self.de)
+
+    def language(self, words: list[str], hint: str = 'de') -> str:
+        """The language of a line: by which dictionary knows more of its words (umlauts count for German)."""
+        de = sum(1 for w in words if w in self.de) + 2 * sum(1 for w in words if re.search('[äöüß]', w))
+        en = sum(1 for w in words if w in self.cmu)
+        return 'de' if de > en else 'en' if en > de else hint
+
+    def german(self, word: str) -> tuple[list[str], str]:
+        if word in self.de:
+            # Sung German keeps the schwa of "-en", "-el", "-em": prefer the variant without syllabic consonants.
+            variants = [self._german_clean(v) for v in self.de[word]]
+            # Several pronunciations (some casual, "wir" as "mɐ"): the one closest to espeak's careful
+            # reading. Far from it even so, the word is marked for a look (the dictionary has slips).
+            ref = self._german_clean([q for p in espeak(word, 'de') for q in ESPEAK_DE.get(p, [p])])
+            pick = min(variants, key=lambda v: edit(v, ref))
+            far = edit(pick, ref) > max(2, 0.34 * len(ref))
+            return pick, 'dictionary (check)' if far else 'dictionary'
+        parts = self._compound(word)
+        if parts:
+            return [p for part in parts for p in self.german(part)[0]], 'compound ' + '+'.join(parts)
+        phones = []
+        for p in espeak(word, 'de'):
+            phones += ESPEAK_DE.get(p, [p] if p in GERMAN else [])
+        return self._german_clean(phones), 'espeak'
+
+    def _german_clean(self, phones: list[str]) -> list[str]:
+        out = []
+        for p in phones:
+            p = ASPIRATED.get(p, p)
+            out += SYLLABIC.get(p, [p])
+        return [p for p in out if p in GERMAN]
+
+    def _compound(self, word: str) -> list[str] | None:
+        """Splits a compound into dictionary words, allowing the linking s/es/n/en/e. Of all splits the
+        one with the fewest parts, then the longest shortest part, then the longest last part wins
+        ("abend+stille", not "abends+tille")."""
+        best = None
+        for parts in self._splits(word, 0):
+            key = (len(parts), -min(len(p) for p in parts), -len(parts[-1]))
+            if best is None or key < best[0]:
+                best = (key, parts)
+        return best[1] if best else None
+
+    def _splits(self, word: str, depth: int):
+        if depth > 3:
+            return
+        for i in range(3, len(word) - 2):
+            head, rest = word[:i], word[i:]
+            if head not in self.de:
+                continue
+            for link in ('', 's', 'es', 'n', 'en', 'e'):
+                if not rest.startswith(link):
+                    continue
+                tail = rest[len(link):]
+                if len(tail) < 3:
+                    continue
+                first = head + link if link and head + link in self.de else head
+                if tail in self.de:
+                    yield [first, tail]
+                for deeper in self._splits(tail, depth + 1):
+                    yield [first] + deeper
+
+    def english(self, word: str) -> tuple[list[str], str]:
+        if word in self.cmu:
+            return [p.lower() for p in self.cmu[word][0]], 'dictionary'
+        phones = []
+        for p in espeak(word, 'en-us'):
+            phones += ESPEAK_EN.get(p, [])
+        return phones, 'espeak'
+
+    def word(self, word: str, lang: str) -> tuple[list[str], list[list[str]], str]:
+        """(phones, recogniser tokens per phone, source) for one word."""
+        if lang == 'en':
+            phones, src = self.english(word)
+            return phones, [arpa_tokens(p) for p in phones], src
+        phones, src = self.german(word)
+        return phones, [german_tokens(p) for p in phones], src
+
+
+def edit(a: list[str], b: list[str]) -> int:
+    d = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        prev, d[0] = d[0], i
+        for j, y in enumerate(b, 1):
+            prev, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, prev + (x != y))
+    return d[-1]
+
+
+def words_of(line: str) -> list[str]:
+    """A lyric line as lower-case words (apostrophes kept for English contractions)."""
+    line = line.lower().replace('’', "'").replace('-', ' ')
+    return [w.strip("'") for w in re.findall(r"[a-zäöüß']+", line) if w.strip("'")]
