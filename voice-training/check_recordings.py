@@ -107,8 +107,10 @@ def check(path):
         if tail[0] - tail.min() < 20:
             continue
         # Only the part of the decay above the floor (where it flattens into the room's noise).
-        keep = np.flatnonzero(tail > max(floor, tail.min()) + 6)
-        n = (keep[-1] + 1) if len(keep) else 0
+        # The decay ends where the level first reaches that floor; a phrase starting soon after must
+        # not count as part of it (it would read as endless reverb).
+        below = np.flatnonzero(tail <= max(floor, tail.min()) + 6)
+        n = int(below[0]) if len(below) else len(tail)
         if n < 4:
             slopes.append(1000.0)
             continue

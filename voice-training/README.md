@@ -3,12 +3,19 @@
 Own singing voices for LightScore, trained from recordings of real songs (sung to the original
 recordings, vocal track only) and their lyrics. German and English in one model.
 
+0. **One long session instead of songs?** Split it first:
+   `python split_session.py SESSION.wav TRANSCRIPT.json sessions/DATE/songs.tsv RECORDINGS_DIR --fixes sessions/DATE/fixes.tsv`
+   (transcript with word times, e.g. ElevenLabs Scribe; `songs.tsv` places the songs and leaves out
+   vocalises, `fixes.tsv` corrects misheard words and writes out numbers). Takes are cut at real pauses
+   and at singing without words; `session-labels.txt` shows the cuts in Audacity.
+   Session 2026-12-07 (`Emanorick93/Bass`, `Sing.wav`): 403 takes, 68.6 min (de 33.6, en 35.1).
 1. **Check** the recordings: `python check_recordings.py RECORDINGS_DIR --out report.md`
    (format, level, clipping, noise, playback heard in the pauses, room reverb; a traffic light per file).
 2. **Prepare** the dataset: `python prepare.py RECORDINGS_DIR OUT_DIR --voice bass`
    - Lyrics to phones (`g2p.py`: CMUdict, the MFA German dictionary with uvular R, espeak-ng fallback).
    - Phone alignment on the sung audio (`align.py`, CTC with wav2vec2-xlsr-53-espeak-cv-ft, Apache-2.0).
-     On hand-labelled sung takes: median boundary error 18 ms, 94 % within 100 ms.
+     On hand-labelled sung takes: median boundary error 18 ms, 94 % within 100 ms. The recogniser hears
+     a German R as r/ɾ: the ʁ and ɐ tokens score as the sum of those (`SAME_SOUND` in align.py).
    - Cutting into 5-15 s segments at pauses, SP/AP for silences and breaths, word groups, notes
      read from the voice (Praat pitch).
    - Out: `wavs/`, `transcriptions.csv`, `review.csv`, `labels/` (Audacity label tracks per song),

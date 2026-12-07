@@ -1,0 +1,39 @@
+# Session Sing.wav (dataset Emanorick93/Bass), 1:40:03, transcript: ElevenLabs Scribe v2 (Sing_deu.json).
+# start	end	lang	name
+# Left out: 0-105 and 124-145 (Carol of the Bells, mostly without words), 848-1097 (Enten verses 2-3 and
+# du-du bass line: transcript lost track), 3443-3457 (Circle of Life intro, other language),
+# 3617-3985 (dum bass line), 5431-6003 (bam/mmm bass line).
+105	124	en	carol-of-the-bells
+144.7	334.5	en	somewhere-a-child
+336	442.5	en	love-of-my-life
+449	594	de	mach-das-radio-an
+594	773	de	erlkoenig
+775	848.5	de	enten-haben-keine-ohren
+1097.5	1259	en	mona
+1261	1425	en	fairytale-of-new-york
+1425.5	1570	en	falling-slowly
+1570.5	1652	de	probiers-mal-mit-gemuetlichkeit
+1654	1728	en	bare-necessities
+1731	1968	en	sound-of-silence
+1968.5	2142	en	hallelujah
+2148	2350	en	everybody-knows
+2353	2453	en	everybody-wants-to-be-a-cat
+2455	2575	de	katzen-brauchen-viel-musik
+2582	2747	en	memory
+2748	2896	de	erinnerung
+2896.5	3068	de	deutsche-bahn
+3069	3202.5	de	alles-im-gruenen-bereich
+3202.5	3311	de	ruf-doch-mal-an
+3311	3443.4	en	more-than-words
+3457.5	3617	en	circle-of-life
+3985	4127	en	saetze-en
+4128	4359	de	saetze-de
+4359	4512.9	en	speak-low
+4512.9	4695	de	andere-welt
+4696	4793	de	guter-tag
+4794	4864	en	hakuna-matata
+4865	4944	en	phantom-of-the-opera
+4946	5071	de	alien
+5072	5167	de	ich-will-zu-dir
+5167	5303	de	seemann
+5306	5431	de	alter-schwede

@@ -21,6 +21,9 @@ STRIDE = 0.02            # seconds per CTC frame
 # CTC spikes come late: on hand-labelled sung takes (Lem corpus) the median onset error was 45-53 ms
 # before and 18 ms after moving every boundary 40 ms earlier (85 % within 50 ms, 94 % within 100 ms).
 LAG = 0.04
+# Tokens whose sounds the recogniser does not keep apart for these singers (see Aligner.emissions).
+# Only tokens no other phone is written with may take on others: ʁ and ɐ are German-only here.
+SAME_SOUND = {'ʁ': ('r', 'ɾ', 'ʀ'), 'ɐ': ('ɾ', 'r', 'ə', 'ɐɐ')}
 
 
 @dataclass
@@ -71,6 +74,15 @@ class Aligner:
             if b >= len(x):
                 break
             start += hop
+        # The model yields a frame less than the audio's length rounded up: those last frames are silence.
+        empty = (out > -1e4 + 1).sum(dim=1) == 0
+        out[empty, self.blank] = 0.0
+        # Sounds the model hears as one of several tokens (a German R is heard as r or ɾ as often as
+        # as ʁ, the vocalised R after a long vowel as ɾ): their token scores as the sum of all of them.
+        for token, alike in SAME_SOUND.items():
+            ids = [self.vocab[t] for t in (token, *alike) if t in self.vocab]
+            if token in self.vocab and len(ids) > 1:
+                out[:, self.vocab[token]] = torch.logsumexp(out[:, ids], dim=1)
         return out
 
     def tokens(self, phone_tokens: list[list[str]]) -> list[list[int]]:
