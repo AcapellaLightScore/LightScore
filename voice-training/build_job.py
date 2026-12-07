@@ -1,0 +1,237 @@
+"""Builds a DiffSinger training job from prepared datasets (prepare.py): the data split by language
+(one speaker across both, as DiffSinger recommends), the dictionaries, the acoustic and variance
+configs, and train.sh, which runs the whole training on a GPU machine and writes checkpoints and the
+ONNX export to /out.
+
+  python build_job.py JOB_DIR --voice bass=PREPARED_DIR [--voice tenor=...] [--updates 100000]
+
+The configs follow DiffSinger's templates (configs/templates) at the commit pinned in train.sh.
+"""
+import argparse, csv, os, shutil, sys
+from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from phones import ARPA, GERMAN  # noqa: E402
+
+DIFFSINGER_COMMIT = '17d8140'
+
+# The same sound in both languages: one embedding, told apart by the language id.
+MERGED = [
+    ('m', 'm'), ('n', 'n'), ('ŋ', 'ng'), ('f', 'f'), ('v', 'v'), ('s', 's'), ('z', 'z'), ('ʃ', 'sh'), ('ʒ', 'zh'),
+    ('tʃ', 'ch'), ('dʒ', 'jh'), ('b', 'b'), ('d', 'd'), ('ɡ', 'g'), ('p', 'p'), ('t', 't'), ('k', 'k'), ('h', 'hh'),
+    ('l', 'l'), ('j', 'y'), ('aj', 'ay'), ('aw', 'aw'), ('iː', 'iy'), ('ɪ', 'ih'), ('ɛ', 'eh'), ('ʊ', 'uh'), ('uː', 'uw'),
+    ('ɔʏ', 'oy'), ('ʔ', 'q'),
+]
+
+
+def de_phones():
+    out = set(GERMAN) - {'pʰ', 'tʰ', 'kʰ', 'cʰ', 'c', 'ɟ', 'n̩', 'm̩', 'l̩', 'ɫ', 'ɱ'}
+    return sorted(out)
+
+
+def en_phones():
+    return sorted(ARPA)
+
+
+def yaml_list(items, indent):
+    pad = ' ' * indent
+    return ''.join(f'{pad}- {i}\n' for i in items)
+
+
+def datasets_block(parts):
+    out = ''
+    for (voice, lang), info in parts.items():
+        tests = yaml_list(info['test'], 6) if info['test'] else ''
+        out += f"  - raw_data_dir: data/{voice}_{lang}/raw\n    speaker: {voice}\n    spk_id: {info['spk']}\n    language: {lang}\n    test_prefixes:" + ('\n' + tests if tests else ' []\n')
+    return out
+
+
+COMMON = """dictionaries:
+  de: dictionaries/de.txt
+  en: dictionaries/en.txt
+extra_phonemes: []
+merged_phoneme_groups:
+{merged}
+datasets:
+{datasets}
+binary_data_dir: data/binary_{kind}
+binarization_args:
+  num_workers: 0
+pe: parselmouth
+use_lang_id: true
+num_lang: 2
+use_spk_id: {use_spk}
+num_spk: {num_spk}
+"""
+
+ACOUSTIC = """base_config:
+  - configs/acoustic.yaml
+
+{common}
+vocoder: NsfHifiGAN
+vocoder_ckpt: checkpoints/vocoder/model.ckpt
+val_with_vocoder: false
+
+use_energy_embed: false
+use_breathiness_embed: false
+use_voicing_embed: false
+use_tension_embed: false
+use_key_shift_embed: true
+use_speed_embed: true
+
+augmentation_args:
+  random_pitch_shifting:
+    enabled: true
+    range: [-5., 5.]
+    scale: 0.75
+  fixed_pitch_shifting:
+    enabled: false
+    targets: [-5., 5.]
+    scale: 0.5
+  random_time_stretching:
+    enabled: true
+    range: [0.5, 2.]
+    scale: 0.75
+
+max_batch_frames: 50000
+max_batch_size: 64
+max_updates: {updates}
+val_check_interval: 4000
+num_ckpt_keep: 4
+permanent_ckpt_start: {permanent}
+permanent_ckpt_interval: 20000
+pl_trainer_precision: '16-mixed'
+"""
+
+VARIANCE = """base_config:
+  - configs/variance.yaml
+
+{common}
+predict_dur: true
+predict_pitch: true
+predict_energy: false
+predict_breathiness: false
+predict_voicing: false
+predict_tension: false
+use_melody_encoder: true
+
+max_batch_frames: 80000
+max_batch_size: 48
+max_updates: {updates}
+val_check_interval: 2000
+num_ckpt_keep: 4
+pl_trainer_precision: '16-mixed'
+"""
+
+TRAIN_SH = r"""#!/usr/bin/env bash
+# Trains the voice on a GPU machine (a Hugging Face Job, Colab, any CUDA box with PyTorch).
+# Inputs: this folder at $JOB (default: the folder this script is in). Outputs to $OUT (default /out):
+# checkpoints, logs and the ONNX export. Steps already done (found in $OUT) are skipped, so a run that
+# stopped can simply be started again.
+set -euo pipefail
+JOB=${JOB:-$(cd "$(dirname "$0")" && pwd)}
+OUT=${OUT:-/out}
+STEPS=${STEPS:-acoustic,variance,export}
+mkdir -p "$OUT"
+exec > >(tee -a "$OUT/train.log") 2>&1
+echo "== $(date -u) start; GPU: $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null || echo none)"
+WORK=/tmp/diffsinger
+if [ ! -d "$WORK" ]; then
+  git clone -q https://github.com/openvpi/DiffSinger.git "$WORK"
+  git -C "$WORK" checkout -q __COMMIT__
+fi
+cp -r "$JOB"/data "$JOB"/dictionaries "$WORK"/
+cp "$JOB"/configs/*.yaml "$WORK"/configs/
+cd "$WORK"
+pip install -q -r requirements.txt
+# Newer onnxsim writes metadata that onnx then refuses to merge in the export (seen with onnx 1.23 / onnxsim 0.8.1).
+pip install -q onnxsim==0.6.5
+mkdir -p checkpoints
+# Earlier checkpoints come back from $OUT, so training resumes where it stopped.
+[ -d "$OUT/checkpoints" ] && cp -rn "$OUT"/checkpoints/* checkpoints/ 2>/dev/null || true
+run() {  # kind
+  local kind=$1 exp=__VOICE___$1
+  if [ -f "$OUT/done-$kind" ]; then echo "== $kind already trained"; return; fi
+  [ -d "data/binary_$kind" ] || python scripts/binarize.py --config "configs/${kind}_job.yaml"
+  python scripts/train.py --config "configs/${kind}_job.yaml" --exp_name "$exp" &
+  local pid=$!
+  # Copy checkpoints out every 20 minutes while training (a stopped run loses at most that).
+  while kill -0 $pid 2>/dev/null; do sleep 1200; mkdir -p "$OUT/checkpoints"; cp -r "checkpoints/$exp" "$OUT/checkpoints/" 2>/dev/null || true; done
+  wait $pid
+  mkdir -p "$OUT/checkpoints"; cp -r "checkpoints/$exp" "$OUT/checkpoints/"
+  touch "$OUT/done-$kind"
+}
+[[ $STEPS == *acoustic* ]] && run acoustic
+[[ $STEPS == *variance* ]] && run variance
+if [[ $STEPS == *export* ]]; then
+  mkdir -p "$OUT/onnx"
+  python scripts/export.py acoustic --exp __VOICE___acoustic --out "$OUT/onnx/acoustic" || echo "acoustic export failed"
+  python scripts/export.py variance --exp __VOICE___variance --out "$OUT/onnx/variance" || echo "variance export failed"
+fi
+echo "== $(date -u) done"
+"""
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('job')
+    ap.add_argument('--voice', action='append', required=True, help='name=PREPARED_DIR')
+    ap.add_argument('--updates', type=int, default=100000)
+    ap.add_argument('--variance-updates', type=int, default=80000)
+    a = ap.parse_args()
+    job = a.job
+    os.makedirs(os.path.join(job, 'configs'), exist_ok=True)
+    os.makedirs(os.path.join(job, 'dictionaries'), exist_ok=True)
+    parts = {}
+    used = defaultdict(set)
+    has_breath = False
+    voices = [v.split('=', 1) for v in a.voice]
+    for spk, (voice, prepared) in enumerate(voices):
+        rows = list(csv.DictReader(open(os.path.join(prepared, 'transcriptions.csv'), encoding='utf-8')))
+        by_lang = defaultdict(list)
+        for r in rows:
+            langs = [p.split('/')[0] for p in r['ph_seq'].split() if '/' in p]
+            lang = max(set(langs), key=langs.count) if langs else 'de'
+            by_lang[lang].append(r)
+            has_breath = has_breath or 'AP' in r['ph_seq'].split()
+            for p in r['ph_seq'].split():
+                if '/' in p:
+                    l, ph = p.split('/', 1)
+                    used[l].add(ph)
+        for lang, items in by_lang.items():
+            raw = os.path.join(job, 'data', f'{voice}_{lang}', 'raw')
+            os.makedirs(os.path.join(raw, 'wavs'), exist_ok=True)
+            with open(os.path.join(raw, 'transcriptions.csv'), 'w', newline='', encoding='utf-8') as f:
+                w = csv.DictWriter(f, fieldnames=list(items[0].keys()))
+                w.writeheader()
+                w.writerows(items)
+            for r in items:
+                shutil.copy2(os.path.join(prepared, 'wavs', r['name'] + '.wav'), os.path.join(raw, 'wavs', r['name'] + '.wav'))
+            # A few segments spread through the set are held out for validation (one in twenty, up to five).
+            n = 0 if len(items) < 3 else max(1, min(5, len(items) // 20))
+            idx = [round((k + 0.5) * len(items) / n) for k in range(n)] if n else []
+            parts[(voice, lang)] = {'spk': spk, 'test': [items[min(i, len(items) - 1)]['name'] for i in idx]}
+    if not any(p['test'] for p in parts.values()):
+        raise SystemExit('too little data: no segment can be held out for validation')
+    # Dictionaries: every phone sung, as its own entry (the words are turned into phones by g2p.py).
+    # DiffSinger wants each phone of its set to occur in the data, so only those sung are listed.
+    for lang in ('de', 'en'):
+        with open(os.path.join(job, 'dictionaries', f'{lang}.txt'), 'w', encoding='utf-8') as f:
+            for ph in sorted(used[lang]):
+                f.write(f'{ph}\t{ph}\n')
+    if not has_breath:
+        raise SystemExit('no breath (AP) found in the data: DiffSinger needs at least one')
+    merged = ''.join(f'  - [de/{d}, en/{e}]\n' for d, e in MERGED if d in used['de'] and e in used['en'])
+    common = COMMON.format(merged=merged, datasets=datasets_block(parts), use_spk=str(len(voices) > 1).lower(), num_spk=len(voices), kind='{kind}')
+    with open(os.path.join(job, 'configs', 'acoustic_job.yaml'), 'w', encoding='utf-8') as f:
+        f.write(ACOUSTIC.format(common=common.replace('{kind}', 'acoustic'), updates=a.updates, permanent=max(20000, a.updates // 2)))
+    with open(os.path.join(job, 'configs', 'variance_job.yaml'), 'w', encoding='utf-8') as f:
+        f.write(VARIANCE.format(common=common.replace('{kind}', 'variance'), updates=a.variance_updates))
+    with open(os.path.join(job, 'train.sh'), 'w') as f:
+        f.write(TRAIN_SH.replace('__COMMIT__', DIFFSINGER_COMMIT).replace('__VOICE__', voices[0][0] if len(voices) == 1 else 'voices'))
+    os.chmod(os.path.join(job, 'train.sh'), 0o755)
+    print({k: len(os.listdir(os.path.join(job, 'data', f'{k[0]}_{k[1]}', 'raw', 'wavs'))) for k in parts})
+
+
+if __name__ == '__main__':
+    main()
