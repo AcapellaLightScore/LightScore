@@ -40,8 +40,22 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   Then: vocoder fine-tune on the owner's voice, new renderer (breaths, legato), render Evening Rise bass.
 - Reserve texts for gap filling: voice-training/texts/{de,en}.txt.
 
+## Session 2026-12-07 (Sing.wav) – status
+- Dataset Emanorick93/Bass holds one long take (Sing.wav, 48 kHz/24 bit, 96 min) + Sing.mp3; ElevenLabs
+  Scribe transcript came as an upload (Sing_deu.json, not in the repo; ask the owner for it again or
+  re-download if a new session needs it). HF token is a network secret on the Default environment.
+- Pipeline now: split_session.py (songs.tsv, fixes.tsv; lyrics files for passages Scribe missed) +
+  vocalise.py (scat/bass lines read by the phone recogniser; hums as mm) -> check_recordings.py ->
+  prepare.py. Session files: voice-training/sessions/2026-12-07/. Lyrics files outside the repo
+  (Enten verses: data dir texte-extra/enten-strophen.txt; text is in songs.tsv comment history).
+- Result: 576 segments, 75.5 min (incl. 47 scat/hum segments). Recording check all green.
+- Owner says texts are ~99 % right (sang partly from memory, Scribe text = what was sung); pitch is
+  one continuous register (bass + tenor in one voice, high notes real).
+- Still left out (lyrics unknown, clips sent to owner): 16:17-17:50 (Space Oddity?), 61:12-63:41
+  (English songs), 95:03-96:00 (other language?), parts of Carol of the Bells 0:41-2:19.
+- Aligner fixes: German R heard as r/ɾ (SAME_SOUND), end frames; notes smoothed over vibrato + hysteresis.
+
 ## Next steps
 1. Owner tests the voice light live; fix what they report.
-2. With the token: `hf download Emanorick93/Bass --repo-type dataset`, run check_recordings.py,
-   send the traffic-light report, then prepare.py, coverage, review list.
-3. Set up and start training on HF Jobs.
+2. Owner identifies the unknown clips (or gives lyrics); add them to songs.tsv, rerun split + vocalise + prepare.
+3. With the owner's OK (costs): build_job.py and train on HF Jobs (a10g-large, $1.50/h, bucket for outputs).
