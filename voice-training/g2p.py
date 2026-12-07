@@ -63,6 +63,9 @@ class G2P:
         return 'de' if de > en else 'en' if en > de else hint
 
     def german(self, word: str) -> tuple[list[str], str]:
+        # The MFA dictionary spells ß as ss throughout (weiss, gross, strasse).
+        if 'ß' in word and word not in self.de and word.replace('ß', 'ss') in self.de:
+            word = word.replace('ß', 'ss')
         if word in self.de:
             # Sung German keeps the schwa of "-en", "-el", "-em": prefer the variant without syllabic consonants.
             variants = [self._german_clean(v) for v in self.de[word]]
