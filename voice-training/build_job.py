@@ -99,7 +99,7 @@ augmentation_args:
 max_batch_frames: 50000
 max_batch_size: 64
 max_updates: {updates}
-val_check_interval: 4000
+val_check_interval: {val_acoustic}
 num_ckpt_keep: 4
 permanent_ckpt_start: {permanent}
 permanent_ckpt_interval: 20000
@@ -121,7 +121,7 @@ use_melody_encoder: true
 max_batch_frames: 80000
 max_batch_size: 48
 max_updates: {updates}
-val_check_interval: 2000
+val_check_interval: {val_variance}
 num_ckpt_keep: 4
 pl_trainer_precision: '16-mixed'
 """
@@ -227,9 +227,11 @@ def main():
     merged = ''.join(f'  - [de/{d}, en/{e}]\n' for d, e in MERGED if d in used['de'] and e in used['en'])
     common = COMMON.format(merged=merged, datasets=datasets_block(parts), use_spk=str(len(voices) > 1).lower(), num_spk=len(voices), kind='{kind}')
     with open(os.path.join(job, 'configs', 'acoustic_job.yaml'), 'w', encoding='utf-8') as f:
-        f.write(ACOUSTIC.format(common=common.replace('{kind}', 'acoustic'), updates=a.updates, permanent=max(20000, a.updates // 2)))
+        f.write(ACOUSTIC.format(common=common.replace('{kind}', 'acoustic'), updates=a.updates, permanent=max(20000, a.updates // 2),
+                                val_acoustic=min(4000, max(50, a.updates // 3))))
     with open(os.path.join(job, 'configs', 'variance_job.yaml'), 'w', encoding='utf-8') as f:
-        f.write(VARIANCE.format(common=common.replace('{kind}', 'variance'), updates=a.variance_updates))
+        f.write(VARIANCE.format(common=common.replace('{kind}', 'variance'), updates=a.variance_updates,
+                                val_variance=min(2000, max(50, a.variance_updates // 3))))
     with open(os.path.join(job, 'train.sh'), 'w') as f:
         f.write(TRAIN_SH.replace('__COMMIT__', DIFFSINGER_COMMIT).replace('__VOICE__', voices[0][0] if len(voices) == 1 else 'voices'))
     os.chmod(os.path.join(job, 'train.sh'), 0o755)
