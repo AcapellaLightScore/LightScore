@@ -5,7 +5,9 @@ written as the take's lyrics in the layout prepare.py reads (de/NN-name-PP.wav, 
 
   python vocalise.py SESSION.wav VOCALISES.tsv RECORDINGS_DIR [--first-number 90]
 
-VOCALISES.tsv, one stretch per line (tab-separated, '#' starts a comment):  start  end  name
+VOCALISES.tsv, one stretch per line (tab-separated, '#' starts a comment):  start  end  name  [all]
+With 'all' every take of the stretch is kept as heard, also where it reads like words: for improvised
+bass parts that mix syllables with bits of lyrics.
 Only takes that read as syllables (few kinds, repeated: bam ba bam, di bi di) are kept; a take that
 reads like words (singing with lyrics the transcript missed) is skipped and listed, with its reading,
 so it can be given its text in SONGS.tsv instead.
@@ -127,7 +129,9 @@ def main():
     os.makedirs(os.path.join(a.out, 'de'), exist_ok=True)
     os.makedirs(os.path.join(a.out, 'texte'), exist_ok=True)
     index, skipped = [], []
-    for no, (start, end, name) in enumerate(rows, a.first_number):
+    for no, row in enumerate(rows, a.first_number):
+        start, end, name = row[:3]
+        keep_all = len(row) > 3 and row[3] == 'all'
         for p, (t0, t1) in enumerate(takes_in(lv, gate, float(start), float(end)), 1):
             t0, t1 = max(0.0, t0 - 0.15), t1 + 0.15
             clip = x[int(t0 * sr): int(t1 * sr)]
@@ -150,7 +154,7 @@ def main():
             kinds = len(set(syl)) / len(syl)
             rate = len(syl) / (t1 - t0)
             # Few syllables over a long stretch: the recogniser missed most of it (or it was hummed in part).
-            if scat < 0.9 or (kinds > 0.6 and len(syl) > 6) or (syl != ['mm'] and rate < 0.6):
+            if not keep_all and (scat < 0.9 or (kinds > 0.6 and len(syl) > 6) or (syl != ['mm'] and rate < 0.6)):
                 skipped.append(f'{stem} {t0:.1f}-{t1:.1f}: ' + ' '.join(syl[:30]))
                 continue
             sf.write(os.path.join(a.out, 'de', stem + '.wav'), clip, sr, subtype=info.subtype if info.subtype in ('PCM_16', 'PCM_24') else 'PCM_24')

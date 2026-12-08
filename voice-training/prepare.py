@@ -26,12 +26,12 @@ AUDIO = ('.wav', '.aif', '.aiff', '.flac')
 NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 
 
-def note_name(midi: int) -> str:
-    return f'{NAMES[midi % 12]}{midi // 12 - 1}'
+def note_name(midi: int, cents: int = 0) -> str:
+    return f'{NAMES[midi % 12]}{midi // 12 - 1}' + (f'{cents:+d}' if cents else '')
 
 
 def midi_of(name: str) -> int:
-    m = re.match(r'([A-G]#?)(-?\d+)$', name)
+    m = re.match(r'([A-G]#?)(-?\d+)(?:[+-]\d+)?$', name)
     return NAMES.index(m.group(1)) + 12 * (int(m.group(2)) + 1) if m else -1
 
 
@@ -124,14 +124,17 @@ def notes_for(t0: float, t1: float, midi: np.ndarray) -> list[tuple[str, float, 
     voiced = ~np.isnan(seg)
     if voiced.sum() < 3:
         return [('rest', t1 - t0, 0)]
-    # Rounded with hysteresis: a voice between two semitones, or with vibrato, keeps its note until it
-    # moves more than 0.7 semitones away from it (plain rounding flickers D#2 E2 D#2 E2). Gaps keep
-    # the last note; runs shorter than 80 ms are merged into their neighbours below.
+    # Notes are found on the pitch with the take's own tuning taken out (the singer's reference need not
+    # be A = 440 Hz), rounded with hysteresis: a voice between two semitones, or with vibrato, keeps its
+    # note until it moves more than 0.7 semitones away from it (plain rounding flickers D#2 E2 D#2 E2).
+    # Gaps keep the last note; runs shorter than 80 ms are merged into their neighbours below.
     smooth = np.where(voiced, seg, np.nan)
-    first = smooth[voiced][:5]
-    cur = float(np.round(np.median(first)))
-    vals = np.empty(len(smooth))
-    for i, v in enumerate(smooth):
+    dev = 2 * np.pi * (smooth[voiced] - np.round(smooth[voiced]))
+    tuning = float(np.angle(np.mean(np.exp(1j * dev))) / (2 * np.pi))
+    rel = smooth - tuning
+    cur = float(np.round(np.median(rel[voiced][:5])))
+    vals = np.empty(len(rel))
+    for i, v in enumerate(rel):
         if not np.isnan(v) and abs(v - cur) > 0.7:
             cur = float(np.round(v))
         vals[i] = cur
@@ -151,9 +154,16 @@ def notes_for(t0: float, t1: float, midi: np.ndarray) -> list[tuple[str, float, 
         merged[1][1] += merged[0][1]
         merged.pop(0)
     total = sum(n for _, n in merged)
-    out = []
+    out, k = [], 0
     for i, (v, n) in enumerate(merged):
-        out.append((note_name(int(v)), (t1 - t0) * n / total, 1 if i else 0))
+        # Each note is labelled where it was really sung, in cents (DiffSinger reads "E2+23"): the
+        # pitch model then learns the movement around the note, not the singer's intonation.
+        here = smooth[k:k + n]
+        k += n
+        here = here[~np.isnan(here)]
+        sung = float(np.median(here)) if len(here) else v + tuning
+        semi = int(np.round(sung))
+        out.append((note_name(semi, round(100 * (sung - semi))), (t1 - t0) * n / total, 1 if i else 0))
     return out
 
 
@@ -292,7 +302,7 @@ def prepare_song(audio_path, lyrics_path, hint, al: Aligner, g2p: G2P, voice: st
             stats['phones'][f'{lang}/{ph.rstrip("012")}' if lang else ph] += 1
         for nm, d, _ in notes:
             if nm != 'rest':
-                stats['notes'][nm] += d
+                stats['notes'][re.sub(r'[+-]\d+$', '', nm)] += d
         stats['seconds'] += t1 - t0
     return rows, review
 

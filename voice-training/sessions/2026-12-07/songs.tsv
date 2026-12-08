@@ -3,8 +3,8 @@
 # Bass lines and scat syllables: vocalises.tsv (vocalise.py). The transcript lost track in 848-1097 and
 # 3617-3985: what was sung there with words was found by the phone recogniser (vocalise.py lists it)
 # and is given its text below (Enten verses 2-3, reserve lines en 1-30).
-# Still left out (lyrics unknown, ask the singer): 995-1061 (Space Oddity?), 3672-3820 (English songs),
-# 5703-5760 (song in another language?), 3443-3457 (Circle of Life intro, other language).
+# Improvised bass parts (Space Oddity, Carol of the Bells), Lady Marlene and the falsetto passage are
+# in vocalises.tsv with 'all' (as heard). Left out: 3443-3457 (Circle of Life intro, other language).
 105	124	en	carol-of-the-bells
 144.7	334.5	en	somewhere-a-child
 336	442.5	en	love-of-my-life

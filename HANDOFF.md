@@ -51,8 +51,10 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 - Result: 576 segments, 75.5 min (incl. 47 scat/hum segments). Recording check all green.
 - Owner says texts are ~99 % right (sang partly from memory, Scribe text = what was sung); pitch is
   one continuous register (bass + tenor in one voice, high notes real).
-- Still left out (lyrics unknown, clips sent to owner): 16:17-17:50 (Space Oddity?), 61:12-63:41
-  (English songs), 95:03-96:00 (other language?), parts of Carol of the Bells 0:41-2:19.
+- Owner identified the rest: improvised bass parts (Space Oddity, Pentatonix Carol of the Bells), Lady
+  Marlene (Katzenjammer), falsetto ja-dah-da: all in vocalises.tsv with 'all' (kept as heard).
+- Owner does not sing to A=440 (measured -40..+40 cents, varies per note): notes now carry cents.
+  Owner wants questions settled before training.
 - Aligner fixes: German R heard as r/ɾ (SAME_SOUND), end frames; notes smoothed over vibrato + hysteresis.
 
 ## Next steps

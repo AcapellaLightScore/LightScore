@@ -13,7 +13,13 @@ recordings, vocal track only) and their lyrics. German and English in one model.
    phone recogniser hears the syllables (bam, dum, di, tung, hummed mm) without any text; takes that read
    as syllables become takes with that text (g2p reads scat syllables by rule), takes that read as words
    are listed with what was heard, so their lyrics can be given in `songs.tsv`.
-   Session 2026-12-07 (`Emanorick93/Bass`, `Sing.wav`): 405 song takes (72.9 min) + 40 scat takes (6.9 min).
+   A stretch marked `all` keeps every take as heard (improvised bass parts with bits of lyrics).
+   Session 2026-12-07 (`Emanorick93/Bass`, `Sing.wav`): 405 song takes (72.9 min) + 73 scat takes (12.8 min).
+   **Tuning:** the singer's reference need not be A = 440 Hz (measured: per segment anywhere from -40 to
+   +40 cents, also from note to note). Notes are found with the take's tuning taken out and labelled
+   where they were sung, in cents (`E2+23`; DiffSinger reads them as fractional MIDI). The acoustic
+   model learns from the real pitch curve anyway; the pitch model learns only the movement around the
+   notes, so a score on the 440 grid is rendered in tune.
 1. **Check** the recordings: `python check_recordings.py RECORDINGS_DIR --out report.md`
    (format, level, clipping, noise, playback heard in the pauses, room reverb; a traffic light per file).
 2. **Prepare** the dataset: `python prepare.py RECORDINGS_DIR OUT_DIR --voice bass`

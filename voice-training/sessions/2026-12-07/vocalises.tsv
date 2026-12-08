@@ -1,5 +1,10 @@
-# start	end	name   (bass lines and scat syllables; vocalise.py)
-0	145	carol-of-the-bells-bass
-848	1097	enten-bass
-3617	3820	bass-linie-dum
-5431	5760	bass-linie-bam
+# start	end	name	[all]   (bass lines and scat syllables; vocalise.py)
+# 'all': improvised parts mixing syllables and bits of lyrics, kept as the recogniser hears them.
+0	105	carol-of-the-bells-bass	all	# Pentatonix arrangement, bass part with improvisation
+124	145	carol-of-the-bells-bass-2	all
+848	861.5	enten-bass
+952.6	1097	space-oddity-bass	all	# bass part of an arrangement, improvised, few lyrics
+3617	3672	bass-linie-dum
+3672	3821	lady-marlene	all	# Katzenjammer, lyrics as heard
+5431	5703	bass-linie-bam	all
+5703	5760	falsett-ja-dah-da	all	# falsetto
