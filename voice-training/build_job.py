@@ -58,6 +58,9 @@ binary_data_dir: data/binary_{kind}
 binarization_args:
   num_workers: 0
 pe: parselmouth
+# A bass reaches G1 (49 Hz); DiffSinger's default floor is 65 Hz (C2) and would cut those notes off.
+f0_min: 40
+f0_max: 1100
 use_lang_id: true
 num_lang: 2
 use_spk_id: {use_spk}

@@ -167,6 +167,12 @@ def notes_for(t0: float, t1: float, midi: np.ndarray) -> list[tuple[str, float, 
     return out
 
 
+def is_breath(lv: np.ndarray, midi: np.ndarray, floor: float, t0: float, t1: float) -> bool:
+    """Noise well above the room but without pitch between t0 and t1: a breath."""
+    a, b = int(t0 / FRAME), int(t1 / FRAME)
+    return b - a > 10 and float(np.mean(lv[a:b] > floor + 12)) > 0.4 and float(np.mean(np.isnan(midi[a:b]))) > 0.7
+
+
 def prepare_song(audio_path, lyrics_path, hint, al: Aligner, g2p: G2P, voice: str, out: str, stats: dict):
     name = re.sub(r'[^a-zA-Z0-9_-]+', '-', os.path.splitext(os.path.basename(audio_path))[0]).strip('-').lower()
     x = load(audio_path)
@@ -228,13 +234,26 @@ def prepare_song(audio_path, lyrics_path, hint, al: Aligner, g2p: G2P, voice: st
         first, last = words[idx[0]], words[idx[-1]]
         prev_end = words[idx[0] - 1]['end'] if idx[0] > 0 else 0.0
         t0 = max(prev_end + 0.5 * (first['start'] - prev_end), first['start'] - 0.25)
+        # The breath before a phrase usually sits in the pause the cut was made in: if there is one in
+        # the 0.6 s before the first word, the segment starts with it (AP).
+        lead = max(prev_end + 0.05, first['start'] - 0.6, 0.0)
+        lead_breath = first['start'] - lead > 0.15 and is_breath(lv, midi, floor, lead, first['start'])
+        if lead_breath:
+            t0 = min(t0, max(0.0, lead - 0.05))
         t1 = min(last['end'] + 0.25, last['end'] + 0.5 * last['gap'])
         if t1 - t0 < 1.0:
             continue
         seq: list[tuple[str, str]] = []
         durs: list[float] = []
         cursor = t0
-        if first['start'] - t0 > 0.01:
+        if lead_breath:
+            if lead - t0 > 0.01:
+                seq.append(('', 'SP'))
+                durs.append(lead - t0)
+            seq.append(('', 'AP'))
+            durs.append(first['start'] - max(t0, lead))
+            cursor = first['start']
+        elif first['start'] - t0 > 0.01:
             seq.append(('', 'SP'))
             durs.append(first['start'] - t0)
             cursor = first['start']
@@ -248,8 +267,7 @@ def prepare_song(audio_path, lyrics_path, hint, al: Aligner, g2p: G2P, voice: st
             if j != idx[-1] and w['gap'] >= 0.12:
                 gap_end = words[j + 1]['start']
                 # A breath: noise in the last part of the pause, before the next phrase.
-                a, b = int(max(cursor, gap_end - 0.6) / FRAME), int(gap_end / FRAME)
-                breath = b - a > 10 and np.mean(lv[a:b] > floor + 12) > 0.4 and np.nanmean(np.isnan(midi[a:b]) if b > a else 1) > 0.7
+                breath = is_breath(lv, midi, floor, max(cursor, gap_end - 0.6), gap_end)
                 if breath and gap_end - cursor > 0.35:
                     split = gap_end - min(0.6, (gap_end - cursor) * 0.6)
                     seq.append(('', 'SP'))

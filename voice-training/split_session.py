@@ -124,7 +124,7 @@ def main():
     ap.add_argument('--texts', help='folder with lyrics files named in SONGS.tsv')
     ap.add_argument('--pause', type=float, default=0.6, help='quiet seconds that end a take')
     ap.add_argument('--wordless', type=float, default=2.5, help='seconds without words that end a take even if not quiet')
-    ap.add_argument('--pad', type=float, default=0.3)
+    ap.add_argument('--pad', type=float, default=0.6, help='sound kept before the first word (room for the breath)')
     a = ap.parse_args()
 
     words = words_of(json.load(open(a.transcript, encoding='utf-8')))
