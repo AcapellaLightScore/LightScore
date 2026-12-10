@@ -113,6 +113,7 @@ def main():
     ap.add_argument('--vocoder', required=True)
     ap.add_argument('--diffsinger', required=True, help='a DiffSinger checkout (for the vocoder code)')
     ap.add_argument('--key-shift', type=float, default=0.0, help='semitones (sung pitch moves, timbre stays)')
+    ap.add_argument('--compare', help='a second vocoder: the same singing is also written with it, as OUT-compare.wav')
     ap.add_argument('--steps', type=int, default=20)
     ap.add_argument('--depth', type=float, default=0.6)
     ap.add_argument('--expr', type=float, default=1.0, help='pitch expressiveness 0-1: lower = steadier notes, less drift')
@@ -163,6 +164,9 @@ def main():
         'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64)})[0]
     wav = vocode(mel, f0, a.vocoder, a.diffsinger)
     sf.write(a.out, wav / max(1.0, float(np.abs(wav).max()) / 0.95), RATE)
+    if a.compare:
+        other = vocode(mel, f0, a.compare, a.diffsinger)
+        sf.write(os.path.splitext(a.out)[0] + '-compare.wav', other / max(1.0, float(np.abs(other).max()) / 0.95), RATE)
     print(f'{a.out}: {len(wav) / RATE:.1f} s, phones: {" ".join(seq)}')
 
 
