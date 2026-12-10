@@ -64,6 +64,12 @@ class G2P:
         return 'de' if de > en else 'en' if en > de else hint
 
     def german(self, word: str) -> tuple[list[str], str]:
+        # Scat without a vowel (dm, bn, db): a hummed attack, never a word (the dictionary reads "dm"
+        # as D-Mark, espeak spells "bm" out letter by letter).
+        bare = re.fullmatch(r'([bdtgkh])([mn]|[bdtgk])', word)
+        if bare:
+            c1, c2 = (VOCABLE_CONS.get(c, c) for c in bare.groups())
+            return ([c1, c2] if c2 in ('m', 'n') else [c1, 'ə', c2]), 'vocable'
         vocable = VOCABLE.match(word)
         # Not a dictionary word, or one the dictionary reads as a letter name or abbreviation with a
         # short open vowel ("di", "ba"): a sung syllable.

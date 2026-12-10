@@ -42,6 +42,7 @@ def main():
     ap.add_argument('--fix', action='append', default=[])
     ap.add_argument('--parts', help='part ids to render (default: all)')
     ap.add_argument('--keep-wav', action='store_true')
+    ap.add_argument('--tutti-only', action='store_true', help='only the mix of all voices')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     root = ET.parse(a.score).getroot()
@@ -78,7 +79,7 @@ def main():
         return np.pad(x, (0, n - len(x)))
 
     write(os.path.join(a.out, 'tutti'), sum(pan(padded(tracks[nm]), spread[nm]) for nm in names))
-    for nm in names:
+    for nm in ([] if a.tutti_only else names):
         stem = os.path.join(a.out, slug(nm))
         write(stem + '-allein', pan(padded(tracks[nm]), 0.0))
         others = [o for o in names if o != nm]

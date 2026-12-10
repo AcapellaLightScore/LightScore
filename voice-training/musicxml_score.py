@@ -2,7 +2,8 @@
 
   python musicxml_score.py SCORE.musicxml PART OUT.txt [--lang en] [--fix ot=of] [--octave 0] [--no-breaths]
 
-PART is the part's id (P6) or its name (B). Syllables become words (begin/middle/end), tied notes one
+PART is the part's id (P6) or its name (B). Tempo changes are folded into the lengths (all beats are
+at the first tempo). Syllables become words (begin/middle/end), tied notes one
 note, notes without a syllable a melisma on the syllable before. At the end of a sentence part (comma,
 full stop) a breath is taken from the last note when no rest follows.
 """
@@ -10,6 +11,16 @@ import argparse, re
 import xml.etree.ElementTree as ET
 
 STEPS = 'CDEFGAB'
+SCAT = re.compile(r'^[bdtgklmnhjw]?(?:[aeiouäöü]|au|ai|ei)+h*(?:m|n|ng)?$|^[bdtgkh][mn]$|^m+h*$')
+
+
+def known_words() -> set:
+    """Words of both dictionaries (lower case), to tell a word from scat syllables."""
+    import os, sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from g2p import G2P, fetch_german_dict
+    g = G2P(fetch_german_dict(os.path.expanduser('~/.cache/lightscore-voice')))
+    return set(g.de) | set(g.cmu)
 
 
 def note_name(step: str, alter: int, octave: int) -> str:
@@ -32,17 +43,29 @@ def main():
     names = {sp.get('id'): sp.findtext('part-name') for sp in root.iter('score-part')}
     part = next(p for p in root.iter('part') if p.get('id') == a.part or names.get(p.get('id')) == a.part)
     tempo = next((float(s.get('tempo')) for s in root.iter('sound') if s.get('tempo')), 80.0)
+    first_tempo = tempo
+    # Tempo marks usually stand in the top part only: the map is read from all parts, by measure.
+    tempo_at = {}
+    for p in root.iter('part'):
+        for i, m in enumerate(p.findall('measure')):
+            for snd in m.iter('sound'):
+                if snd.get('tempo'):
+                    tempo_at.setdefault(i, float(snd.get('tempo')))
+    first_lyric = next((l.findtext('text') for l in part.iter('lyric') if l.findtext('text')), 'a')
 
     # Events: ('note', name, beats, syllable, syllabic, tie_stop) or ('rest', beats).
     events, divisions = [], 1
-    for m in part.findall('measure'):
+    for mi, m in enumerate(part.findall('measure')):
         d = m.find('attributes/divisions')
         if d is not None:
             divisions = int(d.text)
+        # A tempo mark in the measure counts from its start (good enough for choir scores).
+        tempo = tempo_at.get(mi, tempo)
         for n in m.findall('note'):
             if n.find('chord') is not None or n.find('grace') is not None:
                 continue
-            beats = int(n.findtext('duration')) / divisions
+            # Lengths in quarter beats at the first tempo; a later tempo scales them.
+            beats = int(n.findtext('duration')) / divisions * first_tempo / tempo
             if n.find('rest') is not None:
                 events.append(['rest', beats])
                 continue
@@ -58,7 +81,7 @@ def main():
             events.append(['note', name, beats, text, syllabic])
 
     # Words: a list of syllables, each a list of (note, beats); the word's text; punctuation after it.
-    words, cur, rests = [], None, []
+    words, cur, last_syllable = [], None, None
     for e in events:
         if e[0] == 'rest':
             if words and words[-1][0] == 'rest':
@@ -72,26 +95,44 @@ def main():
             # A melisma: the note belongs to the syllable before.
             if words and words[-1][0] == 'word':
                 words[-1][1][-1].append((name, beats))
-            continue
+                continue
+            # No syllable after a rest: choir scores mean the last one again (never drop the note,
+            # or this voice falls out of time with the others).
+            text, syllabic = (last_syllable or re.sub(r'[^\w\'’-]', '', first_lyric) or 'a'), 'single'
         clean = re.sub(r'[^\w\'’-]', '', text)
+        last_syllable = clean or last_syllable
         punct = text[len(text.rstrip('.,;:!?')):]
         if syllabic in ('middle', 'end') and cur is not None:
             cur[1].append([(name, beats)])
             cur[2] += clean
             cur[3] = punct
+            cur[4].append(clean)
         else:
-            cur = ['word', [[(name, beats)]], clean, punct]
+            cur = ['word', [[(name, beats)]], clean, punct, [clean]]
             words.append(cur)
         if syllabic in ('single', 'end', None):
             cur = None
 
+    # Scat written with hyphens (Uhh-uh-uh) is syllables, not a word: kept apart when the joined word
+    # is in no dictionary and every syllable looks like scat.
+    known = known_words()
+    split = []
+    for w in words:
+        if w[0] == 'word' and len(w[1]) > 1 and w[2].lower() not in known and len(w[4]) == len(w[1]) \
+                and all(SCAT.match(t.lower()) for t in w[4]):
+            for k, (syl, t) in enumerate(zip(w[1], w[4])):
+                split.append(['word', [syl], t, w[3] if k == len(w[1]) - 1 else '', [t]])
+        else:
+            split.append(w)
+    words = split
+
     # Breaths at sentence marks, taken from the end of the word's last note when no rest follows.
-    lines = [f'{a.lang} {tempo:g}']
+    lines = [f'{a.lang} {first_tempo:g}']
     for i, w in enumerate(words):
         if w[0] == 'rest':
             lines.append(f'rest  {w[1]:g}')
             continue
-        _, syls, text, punct = w
+        _, syls, text, punct, _ = w
         text = fixes.get(text, text)
         breath = 0.0
         nxt = words[i + 1] if i + 1 < len(words) else None

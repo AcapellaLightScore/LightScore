@@ -82,6 +82,15 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
         notes.extend(zip(ns, fs))
         heads.append(ns[0])
 
+    # Lengths are rounded on the running clock, not note by note: over hundreds of notes the rounding
+    # would otherwise drift, and voices rendered apart would no longer line up.
+    clock = [0.0]
+
+    def frames(seconds: float) -> int:
+        start = int(round(clock[0] / FRAME))
+        clock[0] += seconds
+        return max(1, int(round(clock[0] / FRAME)) - start)
+
     group(['SP'], frames(0.4), None)
     for word, ns, secs in items:
         if word == 'rest':
