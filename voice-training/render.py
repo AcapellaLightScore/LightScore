@@ -124,7 +124,22 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
             word_div[-1] += len(lead)
         # A vocalised R after a vowel (war, sehr: aː ɐ) is a group of its own, as in training, but not a
         # syllable of its own: it takes its time from the vowel before it, on the same note.
-        glide = [k > 0 and g[0].endswith('/ɐ') for k, g in enumerate(groups)]
+        # Only right after a vowel (war: aː ɐ), and only where the word has more vowels than written
+        # syllables; after a consonant -er is a syllable (spä-ter, je-der).
+        n_syl = len(ns)
+        glide = [k > 0 and g[0].endswith('/ɐ') and is_vowel(lang, groups[k - 1][-1].split('/', 1)[1])
+                 for k, g in enumerate(groups)]
+        if len(groups) <= n_syl:
+            glide = [False] * len(groups)
+        else:
+            # Keep only as many glides as there are vowels too many, the last ones first.
+            surplus = len(groups) - n_syl
+            for k in range(len(groups) - 1, -1, -1):
+                if glide[k]:
+                    if surplus > 0:
+                        surplus -= 1
+                    else:
+                        glide[k] = False
         main = [k for k in range(len(groups)) if not glide[k]] or [0]
         # Fewer vowels than written syllables (the score splits a word the dictionary reads shorter):
         # the extra syllables' notes become a melisma on the last vowel.

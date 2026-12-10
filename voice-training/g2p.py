@@ -22,6 +22,11 @@ def fetch_german_dict(cache: str) -> str:
     return path
 
 
+# Slips of the MFA German dictionary, found by ear (word: phones).
+GERMAN_FIXES = {
+    'zoo': ['ts', 'oː'],
+}
+
 # Aspiration and the palatal allophones of k/g are not separate sounds for a singer.
 ASPIRATED = {'pʰ': 'p', 'tʰ': 't', 'kʰ': 'k', 'cʰ': 'k', 'c': 'k', 'ɟ': 'ɡ'}
 SYLLABIC = {'n̩': ['ə', 'n'], 'm̩': ['ə', 'm'], 'l̩': ['ə', 'l']}
@@ -64,6 +69,8 @@ class G2P:
         return 'de' if de > en else 'en' if en > de else hint
 
     def german(self, word: str) -> tuple[list[str], str]:
+        if word in GERMAN_FIXES:
+            return list(GERMAN_FIXES[word]), 'fixed'
         # Scat without a vowel (dm, bn, db): a hummed attack, never a word (the dictionary reads "dm"
         # as D-Mark, espeak spells "bm" out letter by letter).
         bare = re.fullmatch(r'([bdtgkh])([mn]|[bdtgk])', word)
@@ -86,6 +93,10 @@ class G2P:
             # reading. Far from it even so, the word is marked for a look (the dictionary has slips).
             ref = self._german_clean([q for p in espeak(word, 'de') for q in ESPEAK_DE.get(p, [p])])
             pick = min(variants, key=lambda v: edit(v, ref))
+            # Spelt ä, read ɛː by espeak, but eː in the dictionary (später): sung open, as written.
+            if 'ä' in word and 'ɛː' in ref and 'ɛː' not in pick and 'eː' in pick:
+                pick = list(pick)
+                pick[pick.index('eː')] = 'ɛː'
             far = edit(pick, ref) > max(2, 0.34 * len(ref))
             return pick, 'dictionary (check)' if far else 'dictionary'
         parts = self._compound(word)
