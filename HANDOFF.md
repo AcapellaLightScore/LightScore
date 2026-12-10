@@ -57,7 +57,15 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   Owner wants questions settled before training.
 - Aligner fixes: German R heard as r/ɾ (SAME_SOUND), end frames; notes smoothed over vibrato + hysteresis.
 
+## Training bass-v1 (done 2026-12-10)
+- HF Jobs, a10g-large, job 6b1923216c8590431153adf1 (attempt 2; attempt 1 was canceled when the prepaid
+  credit ran out, resumed from checkpoint 8000). 16.8 h, about $28 in total incl. smoke test.
+- Data: 612 segments, 81.7 min (de 310, en 302), 185 breaths, notes in cents, f0_min 40 Hz.
+- Outputs in bucket Emanorick93/lightscore-stimme/bass-v1: checkpoints (acoustic 100k, variance 80k),
+  onnx/acoustic and onnx/variance (dsconfig.yaml must be edited before use, e.g. for OpenUtau).
+- Acoustic val mel_loss is noisy (random diffusion time); aux_mel_loss steady 0.029-0.031.
+
 ## Next steps
 1. Owner tests the voice light live; fix what they report.
-2. Owner identifies the unknown clips (or gives lyrics); add them to songs.tsv, rerun split + vocalise + prepare.
-3. With the owner's OK (costs): build_job.py and train on HF Jobs (a10g-large, $1.50/h, bucket for outputs).
+2. Listen: render test phrases (DE + EN) with the ONNX models + OpenVPI pc_nsf_hifigan vocoder.
+3. Then: vocoder fine-tune on the owner's voice, renderer (breaths, legato), Evening Rise bass.
