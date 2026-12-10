@@ -122,15 +122,43 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
         if lead:
             seq.extend(lead)
             word_div[-1] += len(lead)
+        # A vocalised R after a vowel (war, sehr: aː ɐ) is a group of its own, as in training, but not a
+        # syllable of its own: it takes its time from the vowel before it, on the same note.
+        glide = [k > 0 and g[0].endswith('/ɐ') for k, g in enumerate(groups)]
+        main = [k for k in range(len(groups)) if not glide[k]] or [0]
         # Fewer vowels than written syllables (the score splits a word the dictionary reads shorter):
         # the extra syllables' notes become a melisma on the last vowel.
-        if len(ns) > len(groups):
-            k = len(groups) - 1
+        if len(ns) > len(main):
+            k = len(main) - 1
             ns = ns[:k] + [[n for x in ns[k:] for n in x]]
             secs = secs[:k] + [[b for x in secs[k:] for b in x]]
-        for k, g in enumerate(groups):
-            i = min(k, len(ns) - 1)
-            group(g, [frames(x) for x in secs[min(k, len(secs) - 1)]], ns[i])
+        # Per group: its notes and their lengths. More vowels than syllables: the last syllable is
+        # shared out, never repeated (repeating lengthened the word and the voice fell out of time).
+        plan = []
+        for j, k in enumerate(main):
+            last = k == main[-1]
+            members = [k] + [q for q in range(k + 1, len(groups)) if glide[q] and (q < (main[j + 1] if j + 1 < len(main) else len(groups)))]
+            if j >= len(ns):
+                continue
+            plan.append((members, ns[j], list(secs[j])))
+        extra = [k for k in main[len(ns):]]
+        if extra and plan:
+            members, nts, ss = plan[-1]
+            share = sum(ss) / (1 + len(extra))
+            ss = [b * (1 - len(extra) / (1 + len(extra))) for b in ss]
+            plan[-1] = (members, nts, ss)
+            for k in extra:
+                plan.append(([k], [nts[-1]], [share]))
+        for members, nts, ss in plan:
+            if len(members) == 1:
+                group(groups[members[0]], [frames(x) for x in ss], nts)
+                continue
+            # The vowel keeps most of the syllable; each R glide gets 30 % of its last note, at most 0.2 s.
+            cut = min(0.2, ss[-1] * 0.3)
+            n_gl = len(members) - 1
+            group(groups[members[0]], [frames(x) for x in ss[:-1]] + [frames(ss[-1] - cut)], nts)
+            for q in members[1:]:
+                group(groups[q], [frames(cut / n_gl)], [nts[-1]])
     group(['SP'], frames(0.4), None)
     return seq, word_div, word_dur, notes, heads
 
