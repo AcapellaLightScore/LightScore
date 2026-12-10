@@ -14,6 +14,17 @@ STEPS = 'CDEFGAB'
 SCAT = re.compile(r'^[bdtgklmnhjw]?(?:[aeiouäöü]|au|ai|ei)+h*(?:m|n|ng)?$|^[bdtgkh][mn]$|^m+h*$')
 
 
+def english_spelling(word: str) -> str:
+    """Sung contractions as dictionary words: ev'ry -> every, pickin' -> picking, 'cause -> cause."""
+    w = word.replace('’', "'")
+    low = w.lower()
+    if low.startswith("ev'ry"):
+        w = w[:2] + 'e' + w[3:]
+    if low.endswith("in'") and len(low) > 4:
+        w = w[:-1] + 'g'
+    return w.lstrip("'")
+
+
 def known_words() -> set:
     """Words of both dictionaries (lower case), to tell a word from scat syllables."""
     import os, sys
@@ -37,20 +48,22 @@ def main():
     ap.add_argument('--octave', type=int, default=0, help='move the voice by octaves')
     ap.add_argument('--no-breaths', action='store_true')
     ap.add_argument('--breath', type=float, default=0.5, help='beats taken for a breath')
+    ap.add_argument('--tempo', type=float, help='quarter notes per minute, where the score has no tempo (or to change it)')
     a = ap.parse_args()
     fixes = dict(f.split('=', 1) for f in a.fix)
     root = ET.parse(a.score).getroot()
     names = {sp.get('id'): sp.findtext('part-name') for sp in root.iter('score-part')}
     part = next(p for p in root.iter('part') if p.get('id') == a.part or names.get(p.get('id')) == a.part)
-    tempo = next((float(s.get('tempo')) for s in root.iter('sound') if s.get('tempo')), 80.0)
+    tempo = a.tempo or next((float(s.get('tempo')) for s in root.iter('sound') if s.get('tempo')), 80.0)
     first_tempo = tempo
+    first_tempo_score = next((float(s.get('tempo')) for s in root.iter('sound') if s.get('tempo')), None)
     # Tempo marks usually stand in the top part only: the map is read from all parts, by measure.
     tempo_at = {}
     for p in root.iter('part'):
         for i, m in enumerate(p.findall('measure')):
             for snd in m.iter('sound'):
-                if snd.get('tempo'):
-                    tempo_at.setdefault(i, float(snd.get('tempo')))
+                if snd.get('tempo') and not (a.tempo and i == 0):
+                    tempo_at.setdefault(i, float(snd.get('tempo')) * (a.tempo / first_tempo_score if a.tempo and first_tempo_score else 1))
     first_lyric = next((l.findtext('text') for l in part.iter('lyric') if l.findtext('text')), 'a')
 
     # Events: ('note', name, beats, syllable, syllabic, tie_stop) or ('rest', beats).
@@ -102,7 +115,11 @@ def main():
         clean = re.sub(r'[^\w\'’-]', '', text)
         last_syllable = clean or last_syllable
         punct = text[len(text.rstrip('.,;:!?')):]
-        if syllabic in ('middle', 'end') and cur is not None:
+        # A syllable cut at an apostrophe (Ev' | ry-bo-dy) is often marked single: it still begins the word.
+        joined = False
+        if syllabic in ('begin', 'middle', 'end') and cur is None and words and words[-1][0] == 'word' and words[-1][2].endswith(("'", '’')):
+            cur, joined = words[-1], True
+        if (syllabic in ('middle', 'end') or joined) and cur is not None:
             cur[1].append([(name, beats)])
             cur[2] += clean
             cur[3] = punct
@@ -134,6 +151,8 @@ def main():
             continue
         _, syls, text, punct, _ = w
         text = fixes.get(text, text)
+        if a.lang == 'en':
+            text = english_spelling(text)
         breath = 0.0
         nxt = words[i + 1] if i + 1 < len(words) else None
         if not a.no_breaths and punct and nxt is not None and nxt[0] == 'word':
