@@ -1,0 +1,10 @@
+en 92
+# high tenor phrase (chest up to G4), own reserve line
+Joy        D4     1
+and        E4     0.5
+sorrow     F#4,E4 1,0.5
+both       D4     1
+belong     E4,F#4 0.5,0.5
+to         G4     0.5
+the        F#4    0.5
+journey    G4,A4  1.5,2.5

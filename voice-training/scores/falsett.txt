@@ -1,0 +1,9 @@
+de 120
+# falsetto scat, high
+ja   A4  1
+dah  C5  0.5
+da   D5  0.5
+dah  E5  1
+da   D5  0.5
+da   C5  0.5
+dah  A4  2

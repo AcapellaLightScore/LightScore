@@ -1,0 +1,26 @@
+de 168
+# fast scat line, eighth notes, tenor-baritone range (Bb major, swing feel written straight)
+du   F3   0.5
+ba   G3   0.5
+di   A3   0.5
+ba   Bb3  0.5
+du   C4   0.5
+ba   D4   0.5
+di   C4   0.5
+dam  A3   1
+du   F3   0.5
+ba   G3   0.5
+du   Bb3  0.5
+di   A3   0.5
+ba   G3   0.5
+di   F3   0.5
+du   D3   0.5
+bam  F3   1.5
+rest 0.5
+di   Bb3  0.5
+bi   C4   0.5
+di   D4   0.5
+bi   Eb4  0.5
+di   D4   0.5
+ba   C4   0.5
+dum  Bb3  2

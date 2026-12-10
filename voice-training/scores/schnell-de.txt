@@ -1,0 +1,10 @@
+de 132
+# syllabic German, eighths, tenor range (own reserve line)
+Wir      D4    0.5
+singen   E4,F4 0.5,0.5
+lang     G4    1
+und      F4    0.5
+leise    E4,D4 0.5,0.5
+in       C4    0.5
+den      D4    0.5
+Abend    E4,C4 1,2

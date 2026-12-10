@@ -111,6 +111,7 @@ def main():
     ap.add_argument('--key-shift', type=float, default=0.0, help='semitones (sung pitch moves, timbre stays)')
     ap.add_argument('--steps', type=int, default=20)
     ap.add_argument('--depth', type=float, default=0.6)
+    ap.add_argument('--expr', type=float, default=1.0, help='pitch expressiveness 0-1: lower = steadier notes, less drift')
     ap.add_argument('--cache', default=os.path.expanduser('~/.cache/lightscore-voice'))
     a = ap.parse_args()
 
@@ -149,7 +150,7 @@ def main():
     base = np.repeat(nm[0], nd[0])[None].astype(np.float32)
     pitch = sess(os.path.join(var, 'bass_variance.pitch.onnx')).run(None, {
         'encoder_out': enc, 'ph_dur': ph_dur[None].astype(np.int64), 'note_midi': nm, 'note_rest': rest, 'note_dur': nd,
-        'pitch': base, 'expr': np.ones((1, n_frames), np.float32), 'retake': np.ones((1, n_frames), bool),
+        'pitch': base, 'expr': np.full((1, n_frames), a.expr, np.float32), 'retake': np.ones((1, n_frames), bool),
         'steps': np.array(a.steps, np.int64)})[0]
     f0 = (440.0 * 2 ** ((pitch - 69) / 12)).astype(np.float32)
     mel = sess(os.path.join(aco, 'bass_acoustic.onnx')).run(None, {
