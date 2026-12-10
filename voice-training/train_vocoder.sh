@@ -38,7 +38,8 @@ max_updates: $UPDATES
 val_check_interval: 2000
 num_ckpt_keep: 3
 EOF
-[ -f /tmp/index/train ] || python process.py --config configs/ft_lightscore.yaml --num_cpu "$(nproc)" --strx 1
+# Few workers: each loads PyTorch, and nproc in a container may count the whole host.
+[ -f /tmp/index/train ] || python process.py --config configs/ft_lightscore.yaml --num_cpu "${PREP_CPUS:-4}" --strx 1
 # Earlier checkpoints come back from $OUT, so training resumes where it stopped.
 mkdir -p checkpoints
 [ -d "$OUT/checkpoints" ] && cp -rn "$OUT"/checkpoints/* checkpoints/ 2>/dev/null || true
