@@ -167,6 +167,20 @@ def notes_for(t0: float, t1: float, midi: np.ndarray) -> list[tuple[str, float, 
     return out
 
 
+# Voiceless consonants (German MFA and ARPAbet), allowed to sound on after the last voiced frame.
+VOICELESS = {'p', 't', 'k', 'f', 's', 'ʃ', 'ç', 'x', 'ts', 'pf', 'tʃ', 'h', 'sh', 'ch', 'th', 'hh', 'pʰ', 'tʰ', 'kʰ'}
+
+
+def train_name(lang: str, ph: str) -> str:
+    """A phone's training symbol. English unstressed AH is a schwa of its own (en/ax): with the stress
+    digit dropped it merged with stressed AH, and the voice sang a full "ah" for every schwa."""
+    if not lang:
+        return ph
+    if lang == 'en' and ph.lower() == 'ah0':
+        return 'en/ax'
+    return f'{lang}/{ph.rstrip("012")}'
+
+
 def is_breath(lv: np.ndarray, midi: np.ndarray, floor: float, t0: float, t1: float) -> bool:
     """Noise well above the room but without pitch between t0 and t1: a breath."""
     a, b = int(t0 / FRAME), int(t1 / FRAME)
@@ -210,6 +224,14 @@ def prepare_song(audio_path, lyrics_path, hint, al: Aligner, g2p: G2P, voice: st
         a, b = int(last.start / FRAME), int(last.end / FRAME)
         above = np.flatnonzero(lv[a:b] > gate)
         w['end'] = min(last.end, (a + above[-1] + 1) * FRAME) if len(above) else last.start + 0.05
+        # A breath after the word is loud enough to pass the gate, so the level alone would add it to
+        # the word and there would never be a pause for it to be found in. The word's sound ends soon
+        # after its last voiced frame: 50 ms after it, or 150 ms for a voiceless final consonant (t, s).
+        a0 = int(w['start'] / FRAME)
+        voiced = np.flatnonzero(~np.isnan(midi[a0:int(w['end'] / FRAME)]))
+        if len(voiced):
+            tail = 0.15 if last.phone.rstrip('012').lower() in VOICELESS else 0.05
+            w['end'] = min(w['end'], (a0 + voiced[-1] + 1) * FRAME + tail)
         nxt = words[i + 1]['start'] if i + 1 < len(words) else len(x) / RATE
         w['gap'] = max(0.0, nxt - w['end'])
     # Audacity labels: the words, for checking by ear.
@@ -222,8 +244,13 @@ def prepare_song(audio_path, lyrics_path, hint, al: Aligner, g2p: G2P, voice: st
     for i, w in enumerate(words):
         cur.append(i)
         length = w['end'] - words[cur[0]]['start']
-        # A long pause (over a second) always ends a segment: silence teaches the model nothing.
-        if (length >= 5 and w['gap'] >= 0.3) or (length >= 2 and w['gap'] >= 1.0) or length >= 15 or i == len(words) - 1:
+        # A long pause (over a second) always ends a segment: silence teaches the model nothing. A pause
+        # with a breath in it ends one only past 10 s: the model must also learn breaths after singing
+        # (cut there, every breath became a segment's first sound, and the model sang "ah" for them).
+        breath_gap = i + 1 < len(words) and 0.3 <= w['gap'] < 1.0 and is_breath(
+            lv, midi, floor, max(w['end'], words[i + 1]['start'] - 0.6), words[i + 1]['start'])
+        pause_cut = w['gap'] >= 0.3 and (not breath_gap or length >= 10)
+        if (length >= 5 and pause_cut) or (length >= 2 and w['gap'] >= 1.0) or length >= 15 or i == len(words) - 1:
             segs.append(cur)
             cur = []
     rows, review = [], []
@@ -268,7 +295,7 @@ def prepare_song(audio_path, lyrics_path, hint, al: Aligner, g2p: G2P, voice: st
                 gap_end = words[j + 1]['start']
                 # A breath: noise in the last part of the pause, before the next phrase.
                 breath = is_breath(lv, midi, floor, max(cursor, gap_end - 0.6), gap_end)
-                if breath and gap_end - cursor > 0.35:
+                if breath and gap_end - cursor > 0.25:
                     split = gap_end - min(0.6, (gap_end - cursor) * 0.6)
                     seq.append(('', 'SP'))
                     durs.append(split - cursor)
@@ -296,7 +323,7 @@ def prepare_song(audio_path, lyrics_path, hint, al: Aligner, g2p: G2P, voice: st
         seg_no += 1
         os.makedirs(os.path.join(out, 'wavs'), exist_ok=True)
         sf.write(os.path.join(out, 'wavs', seg_name + '.wav'), x[int(t0 * RATE): int(t1 * RATE)], RATE, subtype='PCM_16')
-        ph_seq = [ph if not lang else f'{lang}/{ph.rstrip("012")}' for lang, ph in seq]
+        ph_seq = [train_name(lang, ph) for lang, ph in seq]
         rows.append({'name': seg_name, 'ph_seq': ' '.join(ph_seq), 'ph_dur': ' '.join(f'{d:.4f}' for d in durs),
                      'ph_num': ' '.join(map(str, sizes)), 'note_seq': ' '.join(n for n, _, _ in notes),
                      'note_dur': ' '.join(f'{d:.4f}' for _, d, _ in notes), 'note_slur': ' '.join(str(s) for _, _, s in notes)})
@@ -317,7 +344,7 @@ def prepare_song(audio_path, lyrics_path, hint, al: Aligner, g2p: G2P, voice: st
             review.append({'segment': seg_name, 'start': f'{t0:.2f}', 'end': f'{t1:.2f}', 'reason': '; '.join(reasons),
                            'text': ' '.join(words[j]['word'] for j in idx)})
         for (lang, ph), d in zip(seq, durs):
-            stats['phones'][f'{lang}/{ph.rstrip("012")}' if lang else ph] += 1
+            stats['phones'][train_name(lang, ph)] += 1
         for nm, d, _ in notes:
             if nm != 'rest':
                 stats['notes'][re.sub(r'[+-]\d+$', '', nm)] += d

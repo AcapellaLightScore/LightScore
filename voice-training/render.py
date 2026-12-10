@@ -57,7 +57,17 @@ def read_score(path: str):
     return lang, items
 
 
-def build(lang: str, items, g2p: G2P):
+def name_of(lang: str, p: str, ph_map: dict) -> str:
+    """A phone's name in the voice's phone set. English unstressed AH is a schwa: en/ax where the voice
+    has it (v2); bass-v1 merged it with stressed AH (a full "ah"), so there the German schwa stands in."""
+    if lang == 'en' and p.lower() == 'ah0':
+        for cand in ('en/ax', 'de/ə'):
+            if cand in ph_map:
+                return cand
+    return f'{lang}/{p.rstrip("012")}'
+
+
+def build(lang: str, items, g2p: G2P, ph_map: dict):
     """Phones, word division (DiffSinger's groups: one per vowel, consonants join the group before),
     word durations and notes, all in frames."""
     seq, word_div, word_dur, notes, heads = [], [], [], [], []
@@ -86,7 +96,7 @@ def build(lang: str, items, g2p: G2P):
             continue
         ws = words_of(word)
         phones = [p for w in ws for p in g2p.word(w, lang)[0]]
-        phones = [f'{lang}/{p.rstrip("012")}' for p in phones]
+        phones = [name_of(lang, p, ph_map) for p in phones]
         # Split into groups at each vowel; consonants before the first vowel go to the group before.
         groups, lead = [], []
         for p in phones:
@@ -133,9 +143,9 @@ def main():
 
     lang, items = read_score(a.score)
     g2p = G2P(fetch_german_dict(a.cache))
-    seq, word_div, word_dur, notes, heads = build(lang, items, g2p)
     var, aco = os.path.join(a.model, 'variance'), os.path.join(a.model, 'acoustic')
     ph_map = json.load(open(os.path.join(var, 'bass_variance.phonemes.json')))
+    seq, word_div, word_dur, notes, heads = build(lang, items, g2p, ph_map)
     lang_map = json.load(open(os.path.join(var, 'bass_variance.languages.json')))
     missing = [p for p in seq if p not in ph_map]
     if missing:
