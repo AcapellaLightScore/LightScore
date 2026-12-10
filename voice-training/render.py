@@ -115,8 +115,12 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
                 groups[-1].append(p)
             else:
                 lead.append(p)
-        if not groups:                      # a hum (mm): the consonant carries the note
-            groups, lead = [lead], []
+        if not groups:
+            # A hum (mm, dm, bn): the last nasal carries the note and starts on the beat; an attack
+            # before it (the d of dm) comes just before the beat, like any consonant before a vowel.
+            nasal = [i for i, p in enumerate(lead) if p.split('/', 1)[1] in ('m', 'n', 'ŋ')]
+            k = nasal[-1] if nasal else len(lead) - 1
+            groups, lead = [lead[k:]], lead[:k]
         # Consonants at the end of a group belong to the next group's start in DiffSinger's scheme
         # only within a word; at the word's end they stay. Leading consonants join the previous group.
         if lead:
