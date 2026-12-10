@@ -73,7 +73,11 @@ def build(lang: str, items, g2p: G2P):
             group(['SP'], frames(secs[0]), None)
             continue
         if word == 'breath':
-            group(['AP'], frames(secs[0]), None)
+            # In training a breath always followed a moment of silence (segments start with SP AP); a
+            # breath right after a sung phone comes out voiced ("Regen-ah"). So: a short rest, then the breath.
+            gap = min(0.15, secs[0] * 0.35)
+            group(['SP'], frames(gap), None)
+            group(['AP'], frames(secs[0] - gap), None)
             continue
         ws = words_of(word)
         phones = [p for w in ws for p in g2p.word(w, lang)[0]]

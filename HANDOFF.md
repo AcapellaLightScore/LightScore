@@ -65,6 +65,11 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   onnx/acoustic and onnx/variance (dsconfig.yaml must be edited before use, e.g. for OpenUtau).
 - Acoustic val mel_loss is noisy (random diffusion time); aux_mel_loss steady 0.029-0.031.
 
+- Listening notes (owner): sounds good; some wobble on long notes, a bit metallic (generic vocoder);
+  full expressiveness (expr 1) preferred. Breath after a sung phone came out as "ah": all 185 training
+  breaths sit at segment starts after SP (segments are cut in pauses), never mid-phrase. render.py now
+  puts a short SP before AP; for v2 the data should keep some breaths inside segments.
+
 ## Next steps
 1. Owner tests the voice light live; fix what they report.
 2. Listen: render test phrases (DE + EN) with the ONNX models + OpenVPI pc_nsf_hifigan vocoder.
