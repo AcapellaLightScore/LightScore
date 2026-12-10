@@ -1,0 +1,9 @@
+de 66
+# higher line (tenor range), own reserve line
+Über     G3,A3   1,1
+grünen   B3,A3   1,1
+Hügeln   G3,F#3  1,1
+zieht    E3      2
+ein      D3      1
+kühler   E3,F#3  1,1
+Wind     G3      4

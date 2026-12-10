@@ -43,3 +43,8 @@ Section marks in square brackets (`[Refrain]`) are ignored; repeats must be writ
 
 Python: torch, torchaudio, transformers, soundfile, numpy, scipy, cmudict, praat-parselmouth,
 huggingface_hub; system: espeak-ng, git.
+
+5. **Listen**: `python render.py scores/leise.txt leise.wav --model ONNX_DIR --vocoder VOCODER_DIR --diffsinger DIFFSINGER_DIR`
+   (a score: language and tempo, then one word per line with a note per syllable and its beats; the ONNX
+   export of both models; OpenVPI's pc_nsf_hifigan_44.1k_hop512_128bin_2025.02 vocoder, CC BY-NC-SA 4.0,
+   run with DiffSinger's model code). Test scores in `scores/` (own texts and scat only).

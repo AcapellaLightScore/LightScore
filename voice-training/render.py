@@ -1,0 +1,194 @@
+"""Sings a phrase with a trained voice: lyrics and notes in, a WAV file out. Uses the ONNX export
+(variance: linguistic encoder, durations, pitch; acoustic: mel spectrogram) and a NSF-HiFiGAN vocoder
+checkpoint (DiffSinger's community vocoder, run with DiffSinger's own model code).
+
+  python render.py SCORE.txt OUT.wav --model ONNX_DIR --vocoder VOCODER_DIR --diffsinger DIFFSINGER_DIR
+
+SCORE.txt, one word per line (tab- or space-separated), ' #' starts a comment:
+  lang  bpm               first line: the language (de or en) and the tempo
+  word  NOTE[,NOTE…]  BEATS[,BEATS…]
+One note per sung syllable (vowel) of the word, each with its length in beats; a word with more
+syllables than notes repeats its last note. 'rest BEATS' is a pause, 'breath BEATS' a breath.
+Notes as C3, F#2, Bb2 (cents allowed: E2+20).
+"""
+import argparse, json, os, re, sys
+import numpy as np
+import onnxruntime as ort
+import soundfile as sf
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from g2p import G2P, fetch_german_dict, words_of  # noqa: E402
+from phones import is_vowel  # noqa: E402
+
+RATE, HOP = 44100, 512
+FRAME = HOP / RATE
+NAMES = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
+
+
+def midi_of(note: str) -> float:
+    m = re.match(r'^([A-G])([#b]?)(-?\d)([+-]\d+)?$', note)
+    if not m:
+        raise SystemExit(f'not a note: {note}')
+    v = NAMES[m.group(1)] + {'#': 1, 'b': -1, '': 0}[m.group(2)] + 12 * (int(m.group(3)) + 1)
+    return v + (int(m.group(4)) / 100 if m.group(4) else 0)
+
+
+def frames(seconds: float) -> int:
+    return max(1, int(round(seconds / FRAME)))
+
+
+def read_score(path: str):
+    # '#' starts a comment at the line's start or after a space (F#3 is a note).
+    rows = [re.sub(r'(^|\s)#.*$', '', l).split() for l in open(path, encoding='utf-8')]
+    rows = [r for r in rows if r]
+    lang, bpm = rows[0][0], float(rows[0][1])
+    beat = 60.0 / bpm
+    items = []
+    for r in rows[1:]:
+        if r[0] in ('rest', 'breath'):
+            items.append((r[0], [], [float(r[1]) * beat]))
+        else:
+            notes = r[1].split(',')
+            beats = [float(b) * beat for b in r[2].split(',')]
+            if len(beats) == 1 and len(notes) > 1:
+                beats = beats * len(notes)
+            items.append((r[0], notes, beats))
+    return lang, items
+
+
+def build(lang: str, items, g2p: G2P):
+    """Phones, word division (DiffSinger's groups: one per vowel, consonants join the group before),
+    word durations and notes, all in frames."""
+    seq, word_div, word_dur, notes = [], [], [], []
+
+    def group(phones, n_frames, note):
+        seq.extend(phones)
+        word_div.append(len(phones))
+        word_dur.append(n_frames)
+        notes.append((note, n_frames))
+
+    group(['SP'], frames(0.4), None)
+    for word, ns, secs in items:
+        if word == 'rest':
+            group(['SP'], frames(secs[0]), None)
+            continue
+        if word == 'breath':
+            group(['AP'], frames(secs[0]), None)
+            continue
+        ws = words_of(word)
+        phones = [p for w in ws for p in g2p.word(w, lang)[0]]
+        phones = [f'{lang}/{p.rstrip("012")}' for p in phones]
+        # Split into groups at each vowel; consonants before the first vowel go to the group before.
+        groups, lead = [], []
+        for p in phones:
+            if is_vowel(lang, p.split('/', 1)[1]):
+                groups.append([p])
+            elif groups:
+                groups[-1].append(p)
+            else:
+                lead.append(p)
+        if not groups:                      # a hum (mm): the consonant carries the note
+            groups, lead = [lead], []
+        # Consonants at the end of a group belong to the next group's start in DiffSinger's scheme
+        # only within a word; at the word's end they stay. Leading consonants join the previous group.
+        if lead:
+            seq.extend(lead)
+            word_div[-1] += len(lead)
+        for k, g in enumerate(groups):
+            i = min(k, len(ns) - 1)
+            group(g, frames(secs[min(k, len(secs) - 1)]), ns[i])
+    group(['SP'], frames(0.4), None)
+    return seq, word_div, word_dur, notes
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('score')
+    ap.add_argument('out')
+    ap.add_argument('--model', required=True, help='folder with acoustic/ and variance/ (ONNX export)')
+    ap.add_argument('--vocoder', required=True)
+    ap.add_argument('--diffsinger', required=True, help='a DiffSinger checkout (for the vocoder code)')
+    ap.add_argument('--key-shift', type=float, default=0.0, help='semitones (sung pitch moves, timbre stays)')
+    ap.add_argument('--steps', type=int, default=20)
+    ap.add_argument('--depth', type=float, default=0.6)
+    ap.add_argument('--cache', default=os.path.expanduser('~/.cache/lightscore-voice'))
+    a = ap.parse_args()
+
+    lang, items = read_score(a.score)
+    g2p = G2P(fetch_german_dict(a.cache))
+    seq, word_div, word_dur, notes = build(lang, items, g2p)
+    var, aco = os.path.join(a.model, 'variance'), os.path.join(a.model, 'acoustic')
+    ph_map = json.load(open(os.path.join(var, 'bass_variance.phonemes.json')))
+    lang_map = json.load(open(os.path.join(var, 'bass_variance.languages.json')))
+    missing = [p for p in seq if p not in ph_map]
+    if missing:
+        raise SystemExit(f'phones the voice never sang: {sorted(set(missing))}')
+    tokens = np.array([[ph_map[p] for p in seq]], np.int64)
+    # As in training: every phone carries its language, rests the phrase's language.
+    languages = np.array([[lang_map[p.split('/', 1)[0]] if '/' in p else lang_map[lang] for p in seq]], np.int64)
+    wd = np.array([word_div], np.int64)
+    wdur = np.array([word_dur], np.int64)
+    sess = lambda f: ort.InferenceSession(f, providers=['CPUExecutionProvider'])  # noqa: E731
+    enc, mask = sess(os.path.join(var, 'bass_variance.linguistic.onnx')).run(None, {'tokens': tokens, 'languages': languages, 'word_div': wd, 'word_dur': wdur})
+    # Per phone: the MIDI note of its group (rests take the next sung note).
+    note_midi = [midi_of(n) + a.key_shift if n else None for n, _ in notes]
+    filled = list(note_midi)
+    for i in range(len(filled) - 2, -1, -1):
+        if filled[i] is None:
+            filled[i] = filled[i + 1]
+    for i in range(1, len(filled)):
+        if filled[i] is None:
+            filled[i] = filled[i - 1]
+    ph_midi = np.array([[int(round(filled[g])) for g, n in enumerate(word_div) for _ in range(n)]], np.int64)
+    ph_dur = sess(os.path.join(var, 'bass_variance.dur.onnx')).run(None, {'encoder_out': enc, 'x_masks': mask, 'ph_midi': ph_midi, 'word_div': wd, 'word_dur': wdur})[0]
+    ph_dur = regulate(ph_dur[0], word_div, word_dur)
+    n_frames = int(ph_dur.sum())
+    nm = np.array([[f for f in filled]], np.float32)
+    rest = np.array([[n is None for n in note_midi]], bool)
+    nd = np.array([word_dur], np.int64)
+    base = np.repeat(nm[0], nd[0])[None].astype(np.float32)
+    pitch = sess(os.path.join(var, 'bass_variance.pitch.onnx')).run(None, {
+        'encoder_out': enc, 'ph_dur': ph_dur[None].astype(np.int64), 'note_midi': nm, 'note_rest': rest, 'note_dur': nd,
+        'pitch': base, 'expr': np.ones((1, n_frames), np.float32), 'retake': np.ones((1, n_frames), bool),
+        'steps': np.array(a.steps, np.int64)})[0]
+    f0 = (440.0 * 2 ** ((pitch - 69) / 12)).astype(np.float32)
+    mel = sess(os.path.join(aco, 'bass_acoustic.onnx')).run(None, {
+        'tokens': tokens, 'languages': languages, 'durations': ph_dur[None].astype(np.int64), 'f0': f0,
+        'gender': np.zeros((1, n_frames), np.float32), 'velocity': np.ones((1, n_frames), np.float32),
+        'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64)})[0]
+    wav = vocode(mel, f0, a.vocoder, a.diffsinger)
+    sf.write(a.out, wav / max(1.0, float(np.abs(wav).max()) / 0.95), RATE)
+    print(f'{a.out}: {len(wav) / RATE:.1f} s, phones: {" ".join(seq)}')
+
+
+def regulate(pred: np.ndarray, word_div, word_dur) -> np.ndarray:
+    """Phone durations scaled so that each group lasts exactly its note (DiffSinger's rhythm regulator)."""
+    out, k = [], 0
+    for n, total in zip(word_div, word_dur):
+        p = np.maximum(pred[k:k + n].astype(np.float64), 1e-3)
+        cum = np.round(np.cumsum(p) / p.sum() * total).astype(int)
+        d = np.diff(np.concatenate([[0], cum]))
+        out.extend(np.maximum(d, 0))
+        k += n
+    return np.array(out, np.int64)
+
+
+def vocode(mel: np.ndarray, f0: np.ndarray, vocoder_dir: str, diffsinger_dir: str) -> np.ndarray:
+    import pathlib, types, torch
+    # DiffSinger's vocoder code imports lightning only for a log line; a stand-in keeps it light.
+    stub = types.ModuleType('lightning.pytorch.utilities.rank_zero')
+    stub.rank_zero_info = print
+    for name in ('lightning', 'lightning.pytorch', 'lightning.pytorch.utilities'):
+        sys.modules.setdefault(name, types.ModuleType(name))
+    sys.modules['lightning.pytorch.utilities.rank_zero'] = stub
+    sys.path.insert(0, diffsinger_dir)
+    from modules.nsf_hifigan.models import load_model  # noqa: E402
+    ckpt = next(pathlib.Path(vocoder_dir).rglob('model.ckpt'))
+    gen, _ = load_model(ckpt)
+    with torch.no_grad():
+        y = gen(torch.from_numpy(mel).transpose(1, 2), torch.from_numpy(f0))
+    return y.view(-1).numpy()
+
+
+if __name__ == '__main__':
+    main()

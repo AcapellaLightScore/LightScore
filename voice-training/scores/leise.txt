@@ -1,0 +1,11 @@
+de 72
+# own reserve line, simple bass melody (A minor)
+Leise    A2,A2  1,1
+fällt    C3     1
+der      B2     1
+Regen    A2,G2  1,1
+breath   0.5
+auf      E2     1
+das      F2     1
+stille   G2,G2  1,1
+Land     A2     3

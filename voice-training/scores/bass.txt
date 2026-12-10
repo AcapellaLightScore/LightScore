@@ -1,0 +1,17 @@
+de 104
+# walking bass with scat syllables, low register
+dum   A1  1
+dum   C2  1
+dum   E2  1
+bam   G2  1
+dum   A2  1
+ba    G2  0.5
+da    E2  0.5
+dum   D2  1
+dum   C2  1
+dum   B1  1
+bam   G1  1
+dum   A1  2
+rest  1
+mm    E2  2
+mm    A1  3
