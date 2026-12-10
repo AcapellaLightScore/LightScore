@@ -48,6 +48,7 @@ def main():
     ap.add_argument('--octave', type=int, default=0, help='move the voice by octaves')
     ap.add_argument('--no-breaths', action='store_true')
     ap.add_argument('--breath', type=float, default=0.5, help='beats taken for a breath')
+    ap.add_argument('--swing', type=float, default=0.5, help="where the off-beat eighth starts within the beat: 0.5 straight, 0.667 swing (2:1)")
     ap.add_argument('--tempo', type=float, help='quarter notes per minute, where the score has no tempo (or to change it)')
     a = ap.parse_args()
     fixes = dict(f.split('=', 1) for f in a.fix)
@@ -67,7 +68,13 @@ def main():
     first_lyric = next((l.findtext('text') for l in part.iter('lyric') if l.findtext('text')), 'a')
 
     # Events: ('note', name, beats, syllable, syllabic, tie_stop) or ('rest', beats).
-    events, divisions = [], 1
+    events, divisions, pos = [], 1, 0.0
+
+    def warp(x: float) -> float:
+        """Swing: within each quarter beat the first half is stretched to `swing`, the second squeezed."""
+        whole, frac = divmod(x, 1.0)
+        s = a.swing
+        return whole + (frac * s / 0.5 if frac <= 0.5 else s + (frac - 0.5) * (1 - s) / 0.5)
     for mi, m in enumerate(part.findall('measure')):
         d = m.find('attributes/divisions')
         if d is not None:
@@ -78,7 +85,9 @@ def main():
             if n.find('chord') is not None or n.find('grace') is not None:
                 continue
             # Lengths in quarter beats at the first tempo; a later tempo scales them.
-            beats = int(n.findtext('duration')) / divisions * first_tempo / tempo
+            written = int(n.findtext('duration')) / divisions
+            beats = (warp(pos + written) - warp(pos)) * first_tempo / tempo
+            pos += written
             if n.find('rest') is not None:
                 events.append(['rest', beats])
                 continue

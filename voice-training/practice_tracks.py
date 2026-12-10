@@ -40,6 +40,7 @@ def main():
     ap.add_argument('--diffsinger', required=True)
     ap.add_argument('--lang', default='en')
     ap.add_argument('--fix', action='append', default=[])
+    ap.add_argument('--swing', type=float, help='0.667 for swung eighths (2:1)')
     ap.add_argument('--tempo', type=float, help='quarter notes per minute (where the score has none, or to change it)')
     ap.add_argument('--parts', help='part ids to render (default: all)')
     ap.add_argument('--keep-wav', action='store_true')
@@ -55,7 +56,7 @@ def main():
     for pid, name in parts:
         stem = os.path.join(a.out, slug(name))
         fixes = sum((['--fix', f] for f in a.fix), [])
-        tempo = ['--tempo', str(a.tempo)] if a.tempo else []
+        tempo = (['--tempo', str(a.tempo)] if a.tempo else []) + (['--swing', str(a.swing)] if a.swing else [])
         subprocess.run([sys.executable, os.path.join(HERE, 'musicxml_score.py'), a.score, pid, stem + '.txt', '--lang', a.lang, *fixes, *tempo],
                        check=True, stdout=subprocess.DEVNULL)
         subprocess.run([sys.executable, os.path.join(HERE, 'render.py'), stem + '.txt', stem + '.wav', '--model', a.model,
