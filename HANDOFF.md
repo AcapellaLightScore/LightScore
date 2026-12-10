@@ -70,7 +70,14 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   breaths sit at segment starts after SP (segments are cut in pauses), never mid-phrase. render.py now
   puts a short SP before AP; for v2 the data should keep some breaths inside segments.
 
+## Vocoder fine-tune and Evening Rise (2026-12-10)
+- train_vocoder.sh on HF Jobs (a10g-large, 30k steps, 3.5 h, ~$5.30): bucket lightscore-stimme/vocoder-v1/vocoder.
+  Owner: better, but only a little, mostly in the low register. Owner wonders whether a real tenor voice
+  is needed long-term. Licence CC BY-NC-SA (fine: choirs get it free for feedback; credit OpenVPI).
+- musicxml_score.py + render.py (melismas): Evening Rise bass, tenor and duet rendered (scores/).
+- Total HF spend so far about $34 of $80 loaded.
+
 ## Next steps
 1. Owner tests the voice light live; fix what they report.
-2. Listen: render test phrases (DE + EN) with the ONNX models + OpenVPI pc_nsf_hifigan vocoder.
-3. Then: vocoder fine-tune on the owner's voice, renderer (breaths, legato), Evening Rise bass.
+2. Owner's verdict on Evening Rise; then: a real tenor recording session (speaker 2)? v2 data with
+   breaths inside segments; render all six voices of a piece for practice tracks.

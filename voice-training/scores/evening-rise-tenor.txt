@@ -1,0 +1,27 @@
+en 80
+Evening  E3,E3  1,1
+rise  F#3  1.5
+breath  0.5
+spirit  G3~F#3,G3~A3  0.5~0.5,0.5~0.5
+come  B3  1.5
+breath  0.5
+sun  C4~B3  0.5~0.5
+goes  G3  1
+down  A3  1
+when  G3  0.5
+the  A3  0.5
+day  B3  1
+is  B3  1
+done  A3  1.5
+breath  0.5
+Mother  G3,E3  1,1
+Earth  F#3  1.5
+awa  B3,B3  0.5,1
+kens  G3  1
+me  B3  1
+with  E3  0.5
+the  E3  0.5
+heartbeat  E3,G3  1,1
+of  C4~B3  0.5~0.5
+the  A3  1
+sea  B3  4
