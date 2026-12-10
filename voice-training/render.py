@@ -8,7 +8,8 @@ SCORE.txt, one word per line (tab- or space-separated), ' #' starts a comment:
   lang  bpm               first line: the language (de or en) and the tempo
   word  NOTE[,NOTE…]  BEATS[,BEATS…]
 One note per sung syllable (vowel) of the word, each with its length in beats; a word with more
-syllables than notes repeats its last note. 'rest BEATS' is a pause, 'breath BEATS' a breath.
+syllables than notes repeats its last note. Several notes on one syllable (a melisma) are joined
+with '~', their beats too: 'rise  D3~B2  1~2'. 'rest BEATS' is a pause, 'breath BEATS' a breath.
 Notes as C3, F#2, Bb2 (cents allowed: E2+20).
 """
 import argparse, json, os, re, sys
@@ -46,10 +47,10 @@ def read_score(path: str):
     items = []
     for r in rows[1:]:
         if r[0] in ('rest', 'breath'):
-            items.append((r[0], [], [float(r[1]) * beat]))
+            items.append((r[0], [], [[float(r[1]) * beat]]))
         else:
-            notes = r[1].split(',')
-            beats = [float(b) * beat for b in r[2].split(',')]
+            notes = [n.split('~') for n in r[1].split(',')]
+            beats = [[float(b) * beat for b in x.split('~')] for x in r[2].split(',')]
             if len(beats) == 1 and len(notes) > 1:
                 beats = beats * len(notes)
             items.append((r[0], notes, beats))
@@ -59,25 +60,29 @@ def read_score(path: str):
 def build(lang: str, items, g2p: G2P):
     """Phones, word division (DiffSinger's groups: one per vowel, consonants join the group before),
     word durations and notes, all in frames."""
-    seq, word_div, word_dur, notes = [], [], [], []
+    seq, word_div, word_dur, notes, heads = [], [], [], [], []
 
     def group(phones, n_frames, note):
+        # n_frames and note may be lists: the notes of a melisma, all on this one syllable.
+        fs = n_frames if isinstance(n_frames, list) else [n_frames]
+        ns = note if isinstance(note, list) else [note]
         seq.extend(phones)
         word_div.append(len(phones))
-        word_dur.append(n_frames)
-        notes.append((note, n_frames))
+        word_dur.append(sum(fs))
+        notes.extend(zip(ns, fs))
+        heads.append(ns[0])
 
     group(['SP'], frames(0.4), None)
     for word, ns, secs in items:
         if word == 'rest':
-            group(['SP'], frames(secs[0]), None)
+            group(['SP'], frames(secs[0][0]), None)
             continue
         if word == 'breath':
             # In training a breath always followed a moment of silence (segments start with SP AP); a
             # breath right after a sung phone comes out voiced ("Regen-ah"). So: a short rest, then the breath.
-            gap = min(0.15, secs[0] * 0.35)
+            gap = min(0.15, secs[0][0] * 0.35)
             group(['SP'], frames(gap), None)
-            group(['AP'], frames(secs[0] - gap), None)
+            group(['AP'], frames(secs[0][0] - gap), None)
             continue
         ws = words_of(word)
         phones = [p for w in ws for p in g2p.word(w, lang)[0]]
@@ -98,11 +103,17 @@ def build(lang: str, items, g2p: G2P):
         if lead:
             seq.extend(lead)
             word_div[-1] += len(lead)
+        # Fewer vowels than written syllables (the score splits a word the dictionary reads shorter):
+        # the extra syllables' notes become a melisma on the last vowel.
+        if len(ns) > len(groups):
+            k = len(groups) - 1
+            ns = ns[:k] + [[n for x in ns[k:] for n in x]]
+            secs = secs[:k] + [[b for x in secs[k:] for b in x]]
         for k, g in enumerate(groups):
             i = min(k, len(ns) - 1)
-            group(g, frames(secs[min(k, len(secs) - 1)]), ns[i])
+            group(g, [frames(x) for x in secs[min(k, len(secs) - 1)]], ns[i])
     group(['SP'], frames(0.4), None)
-    return seq, word_div, word_dur, notes
+    return seq, word_div, word_dur, notes, heads
 
 
 def main():
@@ -122,7 +133,7 @@ def main():
 
     lang, items = read_score(a.score)
     g2p = G2P(fetch_german_dict(a.cache))
-    seq, word_div, word_dur, notes = build(lang, items, g2p)
+    seq, word_div, word_dur, notes, heads = build(lang, items, g2p)
     var, aco = os.path.join(a.model, 'variance'), os.path.join(a.model, 'acoustic')
     ph_map = json.load(open(os.path.join(var, 'bass_variance.phonemes.json')))
     lang_map = json.load(open(os.path.join(var, 'bass_variance.languages.json')))
@@ -136,7 +147,7 @@ def main():
     wdur = np.array([word_dur], np.int64)
     sess = lambda f: ort.InferenceSession(f, providers=['CPUExecutionProvider'])  # noqa: E731
     enc, mask = sess(os.path.join(var, 'bass_variance.linguistic.onnx')).run(None, {'tokens': tokens, 'languages': languages, 'word_div': wd, 'word_dur': wdur})
-    # Per phone: the MIDI note of its group (rests take the next sung note).
+    # Notes (a melisma has several per syllable); rests take the next sung note's pitch.
     note_midi = [midi_of(n) + a.key_shift if n else None for n, _ in notes]
     filled = list(note_midi)
     for i in range(len(filled) - 2, -1, -1):
@@ -145,13 +156,21 @@ def main():
     for i in range(1, len(filled)):
         if filled[i] is None:
             filled[i] = filled[i - 1]
-    ph_midi = np.array([[int(round(filled[g])) for g, n in enumerate(word_div) for _ in range(n)]], np.int64)
+    # Per phone: the first note of its syllable (rests take the next sung note).
+    head_midi = [midi_of(n) + a.key_shift if n else None for n in heads]
+    for i in range(len(head_midi) - 2, -1, -1):
+        if head_midi[i] is None:
+            head_midi[i] = head_midi[i + 1]
+    for i in range(1, len(head_midi)):
+        if head_midi[i] is None:
+            head_midi[i] = head_midi[i - 1]
+    ph_midi = np.array([[int(round(head_midi[g])) for g, n in enumerate(word_div) for _ in range(n)]], np.int64)
     ph_dur = sess(os.path.join(var, 'bass_variance.dur.onnx')).run(None, {'encoder_out': enc, 'x_masks': mask, 'ph_midi': ph_midi, 'word_div': wd, 'word_dur': wdur})[0]
     ph_dur = regulate(ph_dur[0], word_div, word_dur)
     n_frames = int(ph_dur.sum())
     nm = np.array([[f for f in filled]], np.float32)
     rest = np.array([[n is None for n in note_midi]], bool)
-    nd = np.array([word_dur], np.int64)
+    nd = np.array([[f for _, f in notes]], np.int64)
     base = np.repeat(nm[0], nd[0])[None].astype(np.float32)
     pitch = sess(os.path.join(var, 'bass_variance.pitch.onnx')).run(None, {
         'encoder_out': enc, 'ph_dur': ph_dur[None].astype(np.int64), 'note_midi': nm, 'note_rest': rest, 'note_dur': nd,
