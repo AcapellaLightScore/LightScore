@@ -77,7 +77,18 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 - musicxml_score.py + render.py (melismas): Evening Rise bass, tenor and duet rendered (scores/).
 - Total HF spend so far about $34 of $80 loaded.
 
+## Real pieces (2026-12-10)
+- Der Affe (TTBB, de, tempo change 133->114) and Everybody Wants To Be A Cat (barbershop, en, 90 bpm,
+  swing 0.667) rendered with practice_tracks.py --tutti-only (scores in the data dir, not in the repo).
+- Fixed on the way: R glide only after a vowel, ä open, Zoo, hum attack before the beat, tempo map
+  from all parts, notes after rests kept, scat syllables kept apart, English contractions, swing.
+- Owner's notes still open: model slurs fast syllables (alle Tiere), weak R in 'erste', d-m without a
+  vowel is new to the model (it may insert one).
+
 ## Next steps
+0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,
+   Python deps, hf download of bucket lightscore-stimme bass-v1/onnx + vocoder-v1/vocoder, DiffSinger
+   clone, test phrase). Not now; when they ask.
 1. Owner tests the voice light live; fix what they report.
 2. Owner's verdict on Evening Rise; then: a real tenor recording session (speaker 2)? v2 data with
    breaths inside segments; render all six voices of a piece for practice tracks.
