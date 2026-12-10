@@ -70,9 +70,25 @@ def main():
     # Events: ('note', name, beats, syllable, syllabic, tie_stop) or ('rest', beats).
     events, divisions, pos = [], 1, 0.0
 
+    # Beats with a triplet in them are swung already: they keep their written time.
+    tuplet_beats, p0 = set(), 0.0
+    for m in part.findall('measure'):
+        d = m.find('attributes/divisions')
+        dv = int(d.text) if d is not None else (dv if 'dv' in dir() else 1)
+        for n in m.findall('note'):
+            if n.find('chord') is not None or n.find('grace') is not None:
+                continue
+            w = int(n.findtext('duration')) / dv
+            if n.find('time-modification') is not None:
+                for b in range(int(p0 + 1e-6), int(p0 + w - 1e-6) + 1):
+                    tuplet_beats.add(b)
+            p0 += w
+
     def warp(x: float) -> float:
         """Swing: within each quarter beat the first half is stretched to `swing`, the second squeezed."""
         whole, frac = divmod(x, 1.0)
+        if int(whole) in tuplet_beats:
+            return x
         s = a.swing
         return whole + (frac * s / 0.5 if frac <= 0.5 else s + (frac - 0.5) * (1 - s) / 0.5)
     for mi, m in enumerate(part.findall('measure')):

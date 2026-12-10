@@ -92,7 +92,8 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
         return max(1, int(round(clock[0] / FRAME)) - start)
 
     group(['SP'], frames(0.4), None)
-    for word, ns, secs in items:
+    sung = [k for k, it in enumerate(items) if it[0] not in ('rest', 'breath')]
+    for idx, (word, ns, secs) in enumerate(items):
         if word == 'rest':
             group(['SP'], frames(secs[0][0]), None)
             continue
@@ -105,6 +106,12 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
             continue
         ws = words_of(word)
         phones = [p for w in ws for p in g2p.word(w, lang)[0]]
+        # English "the" before a vowel is "thee" (the only, the act).
+        if lang == 'en' and ws == ['the']:
+            nxt = next((items[k][0] for k in sung if k > idx), None)
+            first = g2p.word(words_of(nxt)[0], lang)[0][:1] if nxt and words_of(nxt) else []
+            if first and is_vowel(lang, first[0].rstrip('012').lower()):
+                phones = ['dh', 'iy0']
         phones = [name_of(lang, p, ph_map) for p in phones]
         # Split into groups at each vowel; consonants before the first vowel go to the group before.
         groups, lead = [], []
@@ -233,6 +240,7 @@ def main():
     ph_midi = np.array([[int(round(head_midi[g])) for g, n in enumerate(word_div) for _ in range(n)]], np.int64)
     ph_dur = sess(os.path.join(var, 'bass_variance.dur.onnx')).run(None, {'encoder_out': enc, 'x_masks': mask, 'ph_midi': ph_midi, 'word_div': wd, 'word_dur': wdur})[0]
     ph_dur = regulate(ph_dur[0], word_div, word_dur)
+    ph_dur = short_closures(ph_dur, seq, word_div, lang)
     n_frames = int(ph_dur.sum())
     nm = np.array([[f for f in filled]], np.float32)
     rest = np.array([[n is None for n in note_midi]], bool)
@@ -253,6 +261,28 @@ def main():
         other = vocode(mel, f0, a.compare, a.diffsinger)
         sf.write(os.path.splitext(a.out)[0] + '-compare.wav', other / max(1.0, float(np.abs(other).max()) / 0.95), RATE)
     print(f'{a.out}: {len(wav) / RATE:.1f} s, phones: {" ".join(seq)}')
+
+
+STOPS = {'p', 't', 'k', 'b', 'd', 'g', 'ɡ'}
+
+
+def short_closures(ph_dur: np.ndarray, seq, word_div, lang: str, cap: float = 0.06) -> np.ndarray:
+    """A stop consonant at most `cap` seconds; the rest goes to the vowel of its group. The duration
+    model holds closures long, and in legato a word then breaks in two (wel | come)."""
+    out = ph_dur.copy()
+    lim = max(1, int(round(cap / FRAME)))
+    k = 0
+    for n in word_div:
+        idx = list(range(k, k + n))
+        vowel = next((i for i in idx if '/' in seq[i] and is_vowel(seq[i].split('/', 1)[0], seq[i].split('/', 1)[1])), None)
+        if vowel is not None:
+            for i in idx:
+                ph = seq[i].split('/', 1)[1] if '/' in seq[i] else seq[i]
+                if ph in STOPS and out[i] > lim:
+                    out[vowel] += out[i] - lim
+                    out[i] = lim
+        k += n
+    return out
 
 
 def regulate(pred: np.ndarray, word_div, word_dur) -> np.ndarray:
