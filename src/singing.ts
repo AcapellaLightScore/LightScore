@@ -26,12 +26,12 @@ export function singingServiceUrl(): string {
 }
 
 export interface TimelineNote { start: number; dur: number; midi: number; lyric?: string; join?: boolean }
-export interface Timeline { bpm: number; parts: { id: string; name: string; notes: TimelineNote[] }[] }
+export interface Timeline { bpm: number; language?: 'de' | 'en'; parts: { id: string; name: string; notes: TimelineNote[] }[] }
 
 const round = (x: number) => Math.round(x * 1e6) / 1e6;
 
 /** The played score's sung notes, per voice, in quarter-note beats, at `bpm`. */
-export function timelineOf(score: Score, bpm: number): Timeline {
+export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en'): Timeline {
   const parts = score.parts.map((p) => ({
     id: p.id,
     name: p.name,
@@ -44,7 +44,7 @@ export function timelineOf(score: Score, bpm: number): Timeline {
         ...(n.lyric ? { lyric: n.lyric, join: !!n.lyricJoin } : {}),
       })),
   }));
-  return { bpm, parts: parts.filter((p) => p.notes.length) };
+  return { bpm, ...(language ? { language } : {}), parts: parts.filter((p) => p.notes.length) };
 }
 
 /** Where a voice sings, in beats: its sung notes merged into spans (for silencing the rests). */
@@ -146,7 +146,7 @@ class SingingStore {
     return call<{ estimateSec: number; cached: boolean }>('/v1/jobs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ timeline, transpose, dryRun: true }),
+      body: JSON.stringify({ timeline, transpose, language: timeline.language, dryRun: true }),
     });
   }
 
@@ -188,7 +188,7 @@ class SingingStore {
       const { id } = await call<{ id: string }>('/v1/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ timeline, transpose }),
+        body: JSON.stringify({ timeline, transpose, language: timeline.language }),
       });
       for (;;) {
         const job = await call<JobStatus>(`/v1/jobs/${id}`);

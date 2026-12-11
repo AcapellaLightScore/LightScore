@@ -3078,6 +3078,10 @@ Not part of the big PR. Plan and render service API: `docs/PLAN.md` on branch `s
   60 ms fades; `sungSpans` in singing.ts). After a reload the singing was gone although the service
   keeps it on disk -> with Klang Gesang, the app asks the service (dryRun) and quietly loads a
   singing already made for this piece, tempo and key.
+- The service's language guess still sang an English piece (Daft Punk medley) in German. With Klang
+  Gesang the menu shows "Gesangssprache: Automatisch | Deutsch | Englisch", per piece on this device
+  (localStorage `ai-capella-singing-language`); the choice goes into the timeline (and its key) and
+  the request's `language`.
 - Tests: `tests/singing.test.ts`; the rehearsal engine fake gained `stemGains`. 663 tests pass,
   design token and utility guards pass.
 - Playback profile (x4, 20 s, medians of 3; Playwright launched with the installed Chromium):

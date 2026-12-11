@@ -38,6 +38,8 @@ describe('singing timeline', () => {
     expect(singingKey(timelineOf(score, 90), 0)).toBe(a);
     expect(singingKey(timelineOf(score, 91), 0)).not.toBe(a);
     expect(singingKey(timelineOf(score, 90), -2)).not.toBe(a);
+    expect(timelineOf(score, 90, 'en').language).toBe('en');
+    expect(singingKey(timelineOf(score, 90, 'en'), 0)).not.toBe(a);
   });
 });
 

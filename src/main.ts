@@ -938,13 +938,29 @@ function selectSound(sound: Sound) {
 // The singing (singing.ts) for what is open now: the played score at the chosen tempo, in the
 // chosen key. The key is kept until one of those changes (it hashes the whole timeline).
 let playedScore: Score | null = null;
-let singingMemo: { score: Score; bpm: number; transpose: number; timeline: Timeline; key: string } | null = null;
+let singingMemo: { score: Score; bpm: number; transpose: number; language?: 'de' | 'en'; timeline: Timeline; key: string } | null = null;
+// The lyrics' language per piece, chosen on this device (unset: the render service guesses).
+const SINGING_LANGUAGE_KEY = 'ai-capella-singing-language';
+function singingLanguages(): Record<string, 'de' | 'en'> {
+  try { return JSON.parse(localStorage.getItem(SINGING_LANGUAGE_KEY) || '{}'); } catch { return {}; }
+}
+function singingLanguage(): 'de' | 'en' | undefined {
+  return currentSong ? singingLanguages()[currentSong.id] : undefined;
+}
+function setSingingLanguage(language: 'de' | 'en' | undefined) {
+  if (!currentSong) return;
+  const all = singingLanguages();
+  if (language) all[currentSong.id] = language;
+  else delete all[currentSong.id];
+  localStorage.setItem(SINGING_LANGUAGE_KEY, JSON.stringify(all));
+  updateSingingStems();
+}
 function currentSinging(): { timeline: Timeline; key: string } | null {
   if (!playedScore) return null;
-  const m = singingMemo;
-  if (m && m.score === playedScore && m.bpm === bpm && m.transpose === transpose) return m;
-  const timeline = timelineOf(playedScore, bpm);
-  singingMemo = { score: playedScore, bpm, transpose, timeline, key: singingKey(timeline, transpose) };
+  const m = singingMemo, language = singingLanguage();
+  if (m && m.score === playedScore && m.bpm === bpm && m.transpose === transpose && m.language === language) return m;
+  const timeline = timelineOf(playedScore, bpm, language);
+  singingMemo = { score: playedScore, bpm, transpose, language, timeline, key: singingKey(timeline, transpose) };
   return singingMemo;
 }
 
@@ -1018,7 +1034,15 @@ function soundItems() {
     { label: singingLabel(), checked: playbackSound === 'sung', busy: rendering, onSelect: () => void chooseSung() },
   ];
   // One entry that opens in place: the sound chosen, and the others to choose from.
-  return [{ label: t('sound'), icon: 'quarter' as const, value: options.find((o) => o.checked)?.label ?? '', options, onSelect: () => {} }];
+  const items = [{ label: t('sound'), icon: 'quarter' as const, value: options.find((o) => o.checked)?.label ?? '', options, onSelect: () => {} }];
+  if (playbackSound !== 'sung' || !currentSong) return items;
+  const language = singingLanguage();
+  const languages = [
+    { label: t('singingLanguageAuto'), checked: !language, onSelect: () => setSingingLanguage(undefined) },
+    { label: t('singingLanguageDe'), checked: language === 'de', onSelect: () => setSingingLanguage('de') },
+    { label: t('singingLanguageEn'), checked: language === 'en', onSelect: () => setSingingLanguage('en') },
+  ];
+  return [...items, { label: t('singingLanguage'), icon: 'quarter' as const, value: languages.find((o) => o.checked)?.label ?? '', options: languages, onSelect: () => {} }];
 }
 
 /**
