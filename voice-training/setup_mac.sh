@@ -29,7 +29,7 @@ say "Python environment ($LOCAL/venv)"
 # shellcheck disable=SC1091
 source "$LOCAL/venv/bin/activate"
 pip install -q --upgrade pip
-pip install -q torch onnxruntime soundfile "numpy<2" scipy matplotlib cmudict "huggingface_hub[cli]"
+pip install -q torch onnxruntime soundfile "numpy<2" scipy matplotlib cmudict huggingface_hub
 
 say "DiffSinger (vocoder code, pinned)"
 if [ ! -d "$LOCAL/DiffSinger" ]; then
