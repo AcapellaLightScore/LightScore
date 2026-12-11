@@ -168,5 +168,22 @@ class TimelineWords(unittest.TestCase):
                                    {'lyric': 'ter'}, {'lyric': 'one'}]}]}
         self.assertEqual(timeline_words(tl), ['harder', 'faster', 'one'])
 
+
+class ScoreLines(unittest.TestCase):
+    def test_odd_lyrics_keep_the_line_format(self):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import musicxml_score
+        from timeline_score import timeline_lines
+        known = musicxml_score.known_words
+        musicxml_score.known_words = lambda: set()
+        try:
+            for lyric in ('rest', 'breath', 'dyn', '—', '…'):
+                part = {'notes': [{'start': 0, 'dur': 1, 'midi': 70, 'lyric': lyric}, {'start': 1, 'dur': 1, 'midi': 70, 'lyric': 'oh'}]}
+                first = timeline_lines(part, 120, 'en')[1].split()
+                self.assertEqual(len(first), 3, lyric)
+                self.assertNotIn(first[0], ('rest', 'breath', 'dyn'), lyric)
+        finally:
+            musicxml_score.known_words = known
+
 if __name__ == '__main__':
     unittest.main()

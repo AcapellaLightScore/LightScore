@@ -174,6 +174,7 @@ def score_lines(events, lang: str, tempo: float, fixes: dict | None = None, firs
                 nxt[2] = True
                 w[5] = False
     lines = [f'{lang} {tempo:g}']
+    last_text = ''
     for w in words:
         if w[0] == 'dyn':
             lines.append(f"dyn  {w[1]:g}" + ('  ramp' if w[2] else ''))
@@ -189,6 +190,12 @@ def score_lines(events, lang: str, tempo: float, fixes: dict | None = None, firs
         text = fixes.get(text, text)
         if lang == 'en':
             text = english_spelling(text)
+        # A line is "word notes beats": a lyric of punctuation only ("—", "…") would leave no word, and
+        # the line's own keywords as a lyric would be read as a rest, breath or dynamic.
+        text = text or last_text or re.sub(r'[^\w\'’-]', '', first_lyric) or 'a'
+        if text in ('rest', 'breath', 'dyn'):
+            text = text.capitalize()
+        last_text = text
         b = 0.0
         if breath:
             last = syls[-1][-1]
