@@ -765,8 +765,8 @@ export class AudioEngine {
   }
 
   /** A gate before a sung voice's channel: open around its notes, closed in its rests (the
-   *  renderer breathes or hums there), with a short break before a new syllable starting with a
-   *  vowel (stemGatePlan in singing.ts). */
+   *  renderer breathes or hums there), with a short break before each new syllable
+   *  (stemGatePlan in singing.ts). */
   private stemGate(partId: string, destination: AudioNode): AudioNode {
     const FADE = 0.03, DIP = 0.05;
     const from = this.playStartCtxTime;
@@ -784,8 +784,9 @@ export class AudioEngine {
         gate.gain.setValueAtTime(0, a);
         gate.gain.linearRampToValueAtTime(1, a + FADE);
       }
-      for (; d < dips.length && dips[d] + shift < b; d++) {
-        const at = dips[d] + shift;
+      for (; d < dips.length && dips[d].at + shift < b; d++) {
+        // Before a consonant the break comes earlier, so a sung "d" keeps its place before the beat.
+        const at = dips[d].at + shift - (dips[d].vowel ? 0 : 0.04);
         if (at - DIP <= Math.max(from, a + FADE)) continue;
         gate.gain.setValueAtTime(1, at - DIP);
         gate.gain.linearRampToValueAtTime(0, at - DIP / 2);

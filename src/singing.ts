@@ -49,8 +49,8 @@ export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en'): T
 
 /** When a sung voice is heard, in seconds from beat 0 (secPerBeat a beat): `open` the stretches
  *  around its notes (a little before a syllable starting with a consonant, a little after), and
- *  `dips` the onsets of new syllables starting with a vowel inside them, where the renderer slurs
- *  ("oh oh oh" sung as one) -- a short break is put there. Rests stay silent. */
+ *  `dips` the onsets of new syllables inside them, where the renderer slurs ("oh oh oh" sung as
+ *  one, fast "dm dm" hummed through) -- a short break is put there. Rests stay silent. */
 export function stemGatePlan(score: Score, partId: string, secPerBeat: number) {
   const PRE_CONSONANT = 0.15, PRE_VOWEL = 0.04, POST = 0.07, JOIN = 0.12;
   const notes = score.notes
@@ -58,7 +58,7 @@ export function stemGatePlan(score: Score, partId: string, secPerBeat: number) {
     .sort((a, b) => a.startBeat - b.startBeat);
   const vowel = (text?: string) => !!text && /^[aeiouyäöüàáâèéêìíîòóôùúû]/i.test(text.trim());
   const open: [number, number][] = [];
-  const dips: number[] = [];
+  const dips: { at: number; vowel: boolean }[] = [];
   let joined = false;
   for (const n of notes) {
     const start = n.startBeat * secPerBeat, end = (n.startBeat + n.durationBeats) * secPerBeat;
@@ -67,7 +67,7 @@ export function stemGatePlan(score: Score, partId: string, secPerBeat: number) {
     const on = start - (n.lyric && !vowel(n.lyric) ? PRE_CONSONANT : PRE_VOWEL);
     const last = open[open.length - 1];
     if (last && on - last[1] < JOIN) {
-      if (newSyllable && vowel(n.lyric) && start >= last[1] - POST - 1e-6) dips.push(start);
+      if (newSyllable && start >= last[1] - POST - 1e-6) dips.push({ at: start, vowel: vowel(n.lyric) });
       last[1] = Math.max(last[1], end + POST);
     } else open.push([on, end + POST]);
   }
