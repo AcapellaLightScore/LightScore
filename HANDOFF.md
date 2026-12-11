@@ -85,6 +85,10 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 - Owner's notes still open: model slurs fast syllables (alle Tiere), weak R in 'erste', d-m without a
   vowel is new to the model (it may insert one).
 
+- Cat owner notes (after fixes): 'time' sung as 'dime' (initial t unaspirated: model), 'welcome' still
+  breaks in two (60 ms stop cap did not help; look at group/note boundary between l and k), 'obsolete'
+  rushed and choppy (check syllable-to-note mapping and short-note durations). No new render wanted.
+
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,
    Python deps, hf download of bucket lightscore-stimme bass-v1/onnx + vocoder-v1/vocoder, DiffSinger
