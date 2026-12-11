@@ -47,19 +47,31 @@ export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en'): T
   return { bpm, ...(language ? { language } : {}), parts: parts.filter((p) => p.notes.length) };
 }
 
-/** Where a voice sings, in beats: its sung notes merged into spans (for silencing the rests). */
-export function sungSpans(score: Score, partId: string): [number, number][] {
+/** When a sung voice is heard, in seconds from beat 0 (secPerBeat a beat): `open` the stretches
+ *  around its notes (a little before a syllable starting with a consonant, a little after), and
+ *  `dips` the onsets of new syllables starting with a vowel inside them, where the renderer slurs
+ *  ("oh oh oh" sung as one) -- a short break is put there. Rests stay silent. */
+export function stemGatePlan(score: Score, partId: string, secPerBeat: number) {
+  const PRE_CONSONANT = 0.15, PRE_VOWEL = 0.04, POST = 0.07, JOIN = 0.12;
   const notes = score.notes
     .filter((n) => n.partId === partId && !n.unpitched && Number.isFinite(n.startBeat) && n.durationBeats > 0)
-    .map((n) => [n.startBeat, n.startBeat + n.durationBeats] as [number, number])
-    .sort((a, b) => a[0] - b[0]);
-  const spans: [number, number][] = [];
-  for (const [a, b] of notes) {
-    const last = spans[spans.length - 1];
-    if (last && a <= last[1] + 1e-6) last[1] = Math.max(last[1], b);
-    else spans.push([a, b]);
+    .sort((a, b) => a.startBeat - b.startBeat);
+  const vowel = (text?: string) => !!text && /^[aeiouyäöüàáâèéêìíîòóôùúû]/i.test(text.trim());
+  const open: [number, number][] = [];
+  const dips: number[] = [];
+  let joined = false;
+  for (const n of notes) {
+    const start = n.startBeat * secPerBeat, end = (n.startBeat + n.durationBeats) * secPerBeat;
+    const newSyllable = !!n.lyric && !joined;
+    if (n.lyric) joined = !!n.lyricJoin;
+    const on = start - (n.lyric && !vowel(n.lyric) ? PRE_CONSONANT : PRE_VOWEL);
+    const last = open[open.length - 1];
+    if (last && on - last[1] < JOIN) {
+      if (newSyllable && vowel(n.lyric) && start >= last[1] - POST - 1e-6) dips.push(start);
+      last[1] = Math.max(last[1], end + POST);
+    } else open.push([on, end + POST]);
   }
-  return spans;
+  return { open, dips };
 }
 
 /** A short, stable key for a timeline sung in a key (FNV-1a over its JSON). */

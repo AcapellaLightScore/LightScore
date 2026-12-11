@@ -3082,6 +3082,11 @@ Not part of the big PR. Plan and render service API: `docs/PLAN.md` on branch `s
   Gesang the menu shows "Gesangssprache: Automatisch | Deutsch | Englisch", per piece on this device
   (localStorage `ai-capella-singing-language`); the choice goes into the timeline (and its key) and
   the request's `language`.
+- Owner feedback: rests still sounded, and repeated vowel syllables ("oh oh oh") were slurred. The gate
+  (`stemGatePlan`) now opens 0.15 s early only for a syllable starting with a consonant (0.04 s
+  otherwise), closes 0.07 s after the note, and dips for 50 ms before each new syllable starting
+  with a vowel. Open: German "dm" sounds almost like "tm" (g2p.py vocables) -- needs listening
+  tests on the Mac.
 - Tests: `tests/singing.test.ts`; the rehearsal engine fake gained `stemGains`. 663 tests pass,
   design token and utility guards pass.
 - Playback profile (x4, 20 s, medians of 3; Playwright launched with the installed Chromium):

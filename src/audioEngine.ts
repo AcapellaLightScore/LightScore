@@ -1,4 +1,4 @@
-import { sungSpans, type Stems } from './singing';
+import { stemGatePlan, type Stems } from './singing';
 import { countInClickTimes, playbackSchedule } from './rehearsal/schedule';
 import { positionAt } from './rehearsal/controller';
 import { secondsAt, beatAt, type PieceTiming } from './rehearsal/timeline';
@@ -764,28 +764,32 @@ export class AudioEngine {
     }
   }
 
-  /** A gate before a sung voice's channel: open where the voice has notes (a little before, for
-   *  the consonants, and after), closed in its rests -- the renderer breathes or hums there. */
+  /** A gate before a sung voice's channel: open around its notes, closed in its rests (the
+   *  renderer breathes or hums there), with a short break before a new syllable starting with a
+   *  vowel (stemGatePlan in singing.ts). */
   private stemGate(partId: string, destination: AudioNode): AudioNode {
-    const PRE = 0.15, POST = 0.12, FADE = 0.06;
+    const FADE = 0.03, DIP = 0.05;
     const from = this.playStartCtxTime;
-    const at = (beat: number) => from + (beat - this.playStartBeat) * this.secPerBeat;
-    const open: [number, number][] = [];
-    for (const [a, b] of sungSpans(this.score, partId)) {
-      const on = at(a) - PRE, off = at(b) + POST;
-      const last = open[open.length - 1];
-      if (last && on - last[1] < 2 * FADE) last[1] = off;
-      else open.push([on, off]);
-    }
+    const shift = from - this.playStartBeat * this.secPerBeat;
+    const { open, dips } = stemGatePlan(this.score, partId, this.secPerBeat);
     const gate = this.ctx.createGain();
-    const initial = open.some(([a, b]) => a <= from && from < b) ? 1 : 0;
+    const initial = open.some(([a, b]) => a + shift <= from && from < b + shift) ? 1 : 0;
     gate.gain.value = initial;
     gate.gain.setValueAtTime(initial, from);
-    for (const [a, b] of open) {
+    let d = 0;
+    for (const [a0, b0] of open) {
+      const a = a0 + shift, b = b0 + shift;
       if (b <= from) continue;
       if (a > from) {
         gate.gain.setValueAtTime(0, a);
         gate.gain.linearRampToValueAtTime(1, a + FADE);
+      }
+      for (; d < dips.length && dips[d] + shift < b; d++) {
+        const at = dips[d] + shift;
+        if (at - DIP <= Math.max(from, a + FADE)) continue;
+        gate.gain.setValueAtTime(1, at - DIP);
+        gate.gain.linearRampToValueAtTime(0, at - DIP / 2);
+        gate.gain.linearRampToValueAtTime(1, at + 0.01);
       }
       gate.gain.setValueAtTime(1, b);
       gate.gain.linearRampToValueAtTime(0, b + FADE);

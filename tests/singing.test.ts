@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { singingKey, singingServiceUrl, sungSpans, timelineOf } from '../src/singing';
+import { singingKey, singingServiceUrl, stemGatePlan, timelineOf } from '../src/singing';
 import type { Score } from '../src/score';
 
 // A two-voice fragment: a word over two notes with a melisma, a clap, and a voice without notes.
@@ -51,12 +51,17 @@ describe('singing render service', () => {
   });
 });
 
-describe('sung spans', () => {
-  it('merges touching notes and leaves the rests out; claps are not sung', () => {
-    expect(sungSpans(score, 'P1')).toEqual([[0, 2]]);
-    expect(sungSpans(score, 'P2')).toEqual([[0, 2]]);
-    expect(sungSpans(score, 'P3')).toEqual([]);
-    const gap = { ...score, notes: [...score.notes, { partId: 'P1', midi: 60, startBeat: 3, durationBeats: 1, measureNumber: 1 }] } as unknown as Score;
-    expect(sungSpans(gap, 'P1')).toEqual([[0, 2], [3, 4]]);
+describe('stem gate', () => {
+  const note = (startBeat: number, durationBeats: number, lyric?: string, lyricJoin?: boolean) =>
+    ({ partId: 'X', midi: 60, startBeat, durationBeats, lyric, lyricJoin, measureNumber: 1 });
+  const plan = (notes: object[]) => stemGatePlan({ ...score, notes } as unknown as Score, 'X', 1);
+  it('closes in rests, opens earlier for a consonant', () => {
+    const { open } = plan([note(0, 1, 'oh'), note(3, 1, 'dm')]);
+    expect(open.map(([a, b]) => [+a.toFixed(2), +b.toFixed(2)])).toEqual([[-0.04, 1.07], [2.85, 4.07]]);
+  });
+  it('breaks before each new vowel syllable, not inside a word or a melisma', () => {
+    const { open, dips } = plan([note(0, 0.5, 'oh'), note(0.5, 0.5, 'oh'), note(1, 0.5, 'ev', true), note(1.5, 0.5, 'er'), note(2, 0.5)]);
+    expect(open).toHaveLength(1);
+    expect(dips).toEqual([0.5, 1]);
   });
 });
