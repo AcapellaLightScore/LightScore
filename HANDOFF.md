@@ -102,6 +102,13 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 - Breaths only from breath marks / caesuras in the MusicXML (no punctuation fallback: owner said it
   caused problems). Done in musicxml_score.py, as are dynamics (ppp..fff, hairpins) -> 'dyn' lines ->
   gain curve in render.py.
+- Dynamics kept flat (owner): pp -4.5 dB, p -3, mp -1.5, mf 0, f +1.5, ff +3 (1.5 dB per hairpin step);
+  every rendered voice is scaled to the same peak (it stayed quiet before: Der Affe starts pp).
+- Tempo words (rit., accel.) are ignored, as in the app. Tempo CHANGES (sound tempo / metronome marks)
+  must follow the user's base tempo in % (renderer: --tempo already scales the whole map). The app
+  plays one tempo for the whole piece today (audioEngine secPerBeat; musicxml.ts only shows tempo
+  marks): to be added in the app (playback, cursor, voice light, metronome, count-in, seek; profile
+  playback before/after). Time signature and key changes the app already handles.
 - Spec for the app integration goes into docs/PLAN.md in the fork (owner OK); next: the local render
   service.
 - Render from the app's own timeline (repeats, voltas, fermatas, tempo words like "rit.") so the

@@ -22,6 +22,7 @@ from g2p import G2P, fetch_german_dict, words_of  # noqa: E402
 from phones import is_vowel  # noqa: E402
 
 RATE, HOP = 44100, 512
+PEAK = 0.9          # every rendered voice is scaled so that its loudest sample sits here
 FRAME = HOP / RATE
 NAMES = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
 
@@ -265,10 +266,11 @@ def main():
         'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64)})[0]
     wav = vocode(mel, f0, a.vocoder, a.diffsinger)
     wav = wav * gain_curve(loudness, len(wav))
-    sf.write(a.out, wav / max(1.0, float(np.abs(wav).max()) / 0.95), RATE)
+    # The loudest moment of every voice at the same level: quiet passages stay quiet only relative to it.
+    sf.write(a.out, wav / max(1e-6, float(np.abs(wav).max())) * PEAK, RATE)
     if a.compare:
         other = vocode(mel, f0, a.compare, a.diffsinger) * gain_curve(loudness, len(wav))
-        sf.write(os.path.splitext(a.out)[0] + '-compare.wav', other / max(1.0, float(np.abs(other).max()) / 0.95), RATE)
+        sf.write(os.path.splitext(a.out)[0] + '-compare.wav', other / max(1e-6, float(np.abs(other).max())) * PEAK, RATE)
     print(f'{a.out}: {len(wav) / RATE:.1f} s, phones: {" ".join(seq)}')
 
 

@@ -37,9 +37,10 @@ def known_words() -> set:
     return set(g.de) | set(g.cmu)
 
 
-# Dynamics as loudness relative to mf (dB); a hairpin without a marking at its end moves one step.
-LEVELS = {'ppp': -16.0, 'pp': -12.0, 'p': -8.0, 'mp': -4.0, 'mf': 0.0, 'f': 3.0, 'ff': 6.0, 'fff': 9.0, 'fp': -8.0}
-STEP = 4.0
+# Dynamics as loudness relative to mf (dB), kept flat on purpose (owner: a few dB between pp and ff;
+# practice tracks must stay audible); a hairpin without a marking at its end moves one step.
+LEVELS = {'ppp': -6.0, 'pp': -4.5, 'p': -3.0, 'mp': -1.5, 'mf': 0.0, 'f': 1.5, 'ff': 3.0, 'fff': 4.5, 'fp': -3.0}
+STEP = 1.5
 
 
 def dynamics_of(part, by_tags=None):
