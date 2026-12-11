@@ -99,8 +99,11 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   new piece listing words the dictionary does not know.
 - Render the whole piece (no phrase-wise rendering). No expressiveness/vibrato control. No beta label.
 - Dynamics from the score (pp..ff, hairpins) as gain on the stems: yes.
-- Breaths only from what the MusicXML shows: breath marks (Evening Rise has 18, the converter ignores
-  them so far); proposal: punctuation as fallback when a score has none (awaiting owner's OK).
+- Breaths only from breath marks / caesuras in the MusicXML (no punctuation fallback: owner said it
+  caused problems). Done in musicxml_score.py, as are dynamics (ppp..fff, hairpins) -> 'dyn' lines ->
+  gain curve in render.py.
+- Spec for the app integration goes into docs/PLAN.md in the fork (owner OK); next: the local render
+  service.
 - Render from the app's own timeline (repeats, voltas, fermatas, tempo words like "rit.") so the
   singing stays with cursor and voice light. Mac first via a local render service with the same API
   the cloud will have later; stems, not a mix; cache by piece version, part, voice, key, tempo, swing.

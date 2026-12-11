@@ -4,8 +4,11 @@
 
 PART is the part's id (P6) or its name (B). Tempo changes are folded into the lengths (all beats are
 at the first tempo). Syllables become words (begin/middle/end), tied notes one
-note, notes without a syllable a melisma on the syllable before. At the end of a sentence part (comma,
-full stop) a breath is taken from the last note when no rest follows.
+note, notes without a syllable a melisma on the syllable before.
+Breaths only where the score marks one (breath mark, caesura): at the end of a following rest, or
+taken from the end of the marked note. Dynamics (ppp..fff) and hairpins become 'dyn' lines (dB, a
+ramp for a hairpin) that render.py turns into a loudness curve; a part without any takes those of
+the other parts.
 """
 import argparse, re
 import xml.etree.ElementTree as ET
@@ -32,6 +35,61 @@ def known_words() -> set:
     from g2p import G2P, fetch_german_dict
     g = G2P(fetch_german_dict(os.path.expanduser('~/.cache/lightscore-voice')))
     return set(g.de) | set(g.cmu)
+
+
+# Dynamics as loudness relative to mf (dB); a hairpin without a marking at its end moves one step.
+LEVELS = {'ppp': -16.0, 'pp': -12.0, 'p': -8.0, 'mp': -4.0, 'mf': 0.0, 'f': 3.0, 'ff': 6.0, 'fff': 9.0, 'fp': -8.0}
+STEP = 4.0
+
+
+def dynamics_of(part, by_tags=None):
+    """(written position in quarter beats, kind, value): dynamics ('dyn', dB) and hairpins
+    ('cresc'/'dim' start, 'stop'), in the order of the part, positioned like its notes."""
+    out, pos, div = [], 0.0, 1
+    for m in part.findall('measure'):
+        d = m.find('attributes/divisions')
+        if d is not None:
+            div = int(d.text)
+        for el in m:
+            if el.tag == 'note':
+                if el.find('chord') is None and el.find('grace') is None:
+                    pos += int(el.findtext('duration')) / div
+            elif el.tag == 'direction':
+                off = el.findtext('offset')
+                at = pos + (int(off) / div if off else 0.0)
+                for dt in el.findall('direction-type'):
+                    for dyn in dt.findall('dynamics'):
+                        for c in dyn:
+                            if c.tag in LEVELS:
+                                out.append((at, 'dyn', LEVELS[c.tag]))
+                    for w in dt.findall('wedge'):
+                        kind = {'crescendo': 'cresc', 'diminuendo': 'dim', 'stop': 'stop'}.get(w.get('type'))
+                        if kind:
+                            out.append((at, kind, None))
+    return out
+
+
+def loudness_points(marks):
+    """Marks to points (position, dB, ramp): a dynamic sets the level; a hairpin ramps from the level at
+    its start to the dynamic at (or within a beat after) its end, else one step up or down."""
+    marks = sorted(marks, key=lambda m: m[0])
+    points, level, open_pin = [], 0.0, None
+    for i, (at, kind, val) in enumerate(marks):
+        if kind == 'dyn':
+            if not (open_pin is None and points and abs(points[-1][0] - at) < 1e-6 and points[-1][1] == val):
+                points.append((at, val, False))
+            level = val
+        elif kind in ('cresc', 'dim'):
+            open_pin = (at, kind)
+            points.append((at, level, False))
+        elif kind == 'stop' and open_pin:
+            target = next((v for p, k, v in marks[i + 1:] if k == 'dyn' and p <= at + 1.0), None)
+            if target is None:
+                target = level + (STEP if open_pin[1] == 'cresc' else -STEP)
+                target = min(LEVELS['fff'], max(LEVELS['ppp'], target))
+            points.append((at, target, True))
+            level, open_pin = target, None
+    return points
 
 
 def note_name(step: str, alter: int, octave: int) -> str:
@@ -66,6 +124,11 @@ def main():
                 if snd.get('tempo') and not (a.tempo and i == 0):
                     tempo_at.setdefault(i, float(snd.get('tempo')) * (a.tempo / first_tempo_score if a.tempo and first_tempo_score else 1))
     first_lyric = next((l.findtext('text') for l in part.iter('lyric') if l.findtext('text')), 'a')
+    marks = dynamics_of(part)
+    if not marks:
+        # Many scores mark dynamics in one part only: the others follow it.
+        marks = sorted({m for p in root.iter('part') for m in dynamics_of(p)}, key=lambda m: m[0])
+    pending = loudness_points(marks)
 
     # Events: ('note', name, beats, syllable, syllabic, tie_stop) or ('rest', beats).
     events, divisions, pos = [], 1, 0.0
@@ -100,6 +163,10 @@ def main():
         for n in m.findall('note'):
             if n.find('chord') is not None or n.find('grace') is not None:
                 continue
+            # Loudness marks reached by now go in before this note.
+            while pending and pending[0][0] <= pos + 1e-6:
+                at, db, ramp = pending.pop(0)
+                events.append(['dyn', db, ramp])
             # Lengths in quarter beats at the first tempo; a later tempo scales them.
             written = int(n.findtext('duration')) / divisions
             beats = (warp(pos + written) - warp(pos)) * first_tempo / tempo
@@ -113,26 +180,41 @@ def main():
             text = ly.findtext('text') if ly is not None else None
             syllabic = ly.findtext('syllabic') if ly is not None else None
             tie_stop = any(t.get('type') == 'stop' for t in n.findall('tie'))
+            breath = not a.no_breaths and (n.find('notations/articulations/breath-mark') is not None
+                                           or n.find('notations/articulations/caesura') is not None)
             if tie_stop and events and events[-1][0] == 'note' and text is None:
                 events[-1][2] += beats          # tied: one longer note
+                events[-1][5] = events[-1][5] or breath
                 continue
-            events.append(['note', name, beats, text, syllabic])
+            events.append(['note', name, beats, text, syllabic, breath])
+    for at, db, ramp in pending:
+        events.append(['dyn', db, ramp])
 
-    # Words: a list of syllables, each a list of (note, beats); the word's text; punctuation after it.
+    # Words: ['word', syllables (each a list of (note, beats)), text, punctuation, syllable texts, breath
+    # after it]; ['rest', beats, breath at its end]; ['dyn', dB, ramp].
     words, cur, last_syllable = [], None, None
+
+    def last_sung():
+        return next((w for w in reversed(words) if w[0] != 'dyn'), None)
+
     for e in events:
+        if e[0] == 'dyn':
+            words.append(e)
+            continue
         if e[0] == 'rest':
             if words and words[-1][0] == 'rest':
                 words[-1][1] += e[1]
             else:
-                words.append(['rest', e[1]])
+                words.append(['rest', e[1], False])
             cur = None
             continue
-        _, name, beats, text, syllabic = e
+        _, name, beats, text, syllabic, breath = e
         if text is None:
             # A melisma: the note belongs to the syllable before.
-            if words and words[-1][0] == 'word':
-                words[-1][1][-1].append((name, beats))
+            lw = last_sung()
+            if lw is not None and lw[0] == 'word':
+                lw[1][-1].append((name, beats))
+                lw[5] = lw[5] or breath
                 continue
             # No syllable after a rest: choir scores mean the last one again (never drop the note,
             # or this voice falls out of time with the others).
@@ -142,15 +224,17 @@ def main():
         punct = text[len(text.rstrip('.,;:!?')):]
         # A syllable cut at an apostrophe (Ev' | ry-bo-dy) is often marked single: it still begins the word.
         joined = False
-        if syllabic in ('begin', 'middle', 'end') and cur is None and words and words[-1][0] == 'word' and words[-1][2].endswith(("'", '’')):
-            cur, joined = words[-1], True
+        lw = last_sung()
+        if syllabic in ('begin', 'middle', 'end') and cur is None and lw is not None and lw[0] == 'word' and lw[2].endswith(("'", '’')):
+            cur, joined = lw, True
         if (syllabic in ('middle', 'end') or joined) and cur is not None:
             cur[1].append([(name, beats)])
             cur[2] += clean
             cur[3] = punct
             cur[4].append(clean)
+            cur[5] = cur[5] or breath
         else:
-            cur = ['word', [[(name, beats)]], clean, punct, [clean]]
+            cur = ['word', [[(name, beats)]], clean, punct, [clean], breath]
             words.append(cur)
         if syllabic in ('single', 'end', None):
             cur = None
@@ -163,33 +247,45 @@ def main():
         if w[0] == 'word' and len(w[1]) > 1 and w[2].lower() not in known and len(w[4]) == len(w[1]) \
                 and all(SCAT.match(t.lower()) for t in w[4]):
             for k, (syl, t) in enumerate(zip(w[1], w[4])):
-                split.append(['word', [syl], t, w[3] if k == len(w[1]) - 1 else '', [t]])
+                last = k == len(w[1]) - 1
+                split.append(['word', [syl], t, w[3] if last else '', [t], w[5] if last else False])
         else:
             split.append(w)
     words = split
 
-    # Breaths at sentence marks, taken from the end of the word's last note when no rest follows.
-    lines = [f'{a.lang} {first_tempo:g}']
+    # A marked breath: at the end of the rest that follows, else taken from the end of the marked note.
     for i, w in enumerate(words):
-        if w[0] == 'rest':
-            lines.append(f'rest  {w[1]:g}')
+        if w[0] == 'word' and w[5]:
+            nxt = next((x for x in words[i + 1:] if x[0] != 'dyn'), None)
+            if nxt is not None and nxt[0] == 'rest':
+                nxt[2] = True
+                w[5] = False
+    lines = [f'{a.lang} {first_tempo:g}']
+    for w in words:
+        if w[0] == 'dyn':
+            lines.append(f"dyn  {w[1]:g}" + ('  ramp' if w[2] else ''))
             continue
-        _, syls, text, punct, _ = w
+        if w[0] == 'rest':
+            b = min(a.breath, w[1] * 0.5) if w[2] else 0.0
+            if w[1] - b > 1e-6:
+                lines.append(f'rest  {w[1] - b:g}')
+            if b:
+                lines.append(f'breath  {b:g}')
+            continue
+        _, syls, text, punct, _, breath = w
         text = fixes.get(text, text)
         if a.lang == 'en':
             text = english_spelling(text)
-        breath = 0.0
-        nxt = words[i + 1] if i + 1 < len(words) else None
-        if not a.no_breaths and punct and nxt is not None and nxt[0] == 'word':
-            last = syls[-1][-1]
-            if last[1] > a.breath * 2:
-                breath = a.breath
-                syls[-1][-1] = (last[0], last[1] - breath)
-        notes = ','.join('~'.join(n for n, _ in s) for s in syls)
-        beats = ','.join('~'.join(f'{b:g}' for _, b in s) for s in syls)
-        lines.append(f'{text}  {notes}  {beats}')
+        b = 0.0
         if breath:
-            lines.append(f'breath  {breath:g}')
+            last = syls[-1][-1]
+            b = min(a.breath, last[1] * 0.4)
+            syls[-1][-1] = (last[0], last[1] - b)
+        notes = ','.join('~'.join(n for n, _ in s) for s in syls)
+        beats = ','.join('~'.join(f'{x:g}' for _, x in s) for s in syls)
+        lines.append(f'{text}  {notes}  {beats}')
+        if b:
+            lines.append(f'breath  {b:g}')
     open(a.out, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
     print('\n'.join(lines))
 

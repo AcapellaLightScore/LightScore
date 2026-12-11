@@ -46,6 +46,10 @@ def read_score(path: str):
     beat = 60.0 / bpm
     items = []
     for r in rows[1:]:
+        if r[0] == 'dyn':
+            # Loudness from here on, in dB against mf; 'ramp': reached by a line from the point before.
+            items.append(('dyn', float(r[1]), len(r) > 2 and r[2] == 'ramp'))
+            continue
         if r[0] in ('rest', 'breath'):
             items.append((r[0], [], [[float(r[1]) * beat]]))
         else:
@@ -92,8 +96,12 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
         return max(1, int(round(clock[0] / FRAME)) - start)
 
     group(['SP'], frames(0.4), None)
-    sung = [k for k, it in enumerate(items) if it[0] not in ('rest', 'breath')]
+    sung = [k for k, it in enumerate(items) if it[0] not in ('rest', 'breath', 'dyn')]
+    loudness = []
     for idx, (word, ns, secs) in enumerate(items):
+        if word == 'dyn':
+            loudness.append((clock[0], ns, secs))
+            continue
         if word == 'rest':
             group(['SP'], frames(secs[0][0]), None)
             continue
@@ -186,7 +194,7 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
             for q in members[1:]:
                 group(groups[q], [frames(cut / n_gl)], [nts[-1]])
     group(['SP'], frames(0.4), None)
-    return seq, word_div, word_dur, notes, heads
+    return seq, word_div, word_dur, notes, heads, loudness
 
 
 def main():
@@ -208,7 +216,7 @@ def main():
     g2p = G2P(fetch_german_dict(a.cache))
     var, aco = os.path.join(a.model, 'variance'), os.path.join(a.model, 'acoustic')
     ph_map = json.load(open(os.path.join(var, 'bass_variance.phonemes.json')))
-    seq, word_div, word_dur, notes, heads = build(lang, items, g2p, ph_map)
+    seq, word_div, word_dur, notes, heads, loudness = build(lang, items, g2p, ph_map)
     lang_map = json.load(open(os.path.join(var, 'bass_variance.languages.json')))
     missing = [p for p in seq if p not in ph_map]
     if missing:
@@ -256,9 +264,10 @@ def main():
         'gender': np.zeros((1, n_frames), np.float32), 'velocity': np.ones((1, n_frames), np.float32),
         'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64)})[0]
     wav = vocode(mel, f0, a.vocoder, a.diffsinger)
+    wav = wav * gain_curve(loudness, len(wav))
     sf.write(a.out, wav / max(1.0, float(np.abs(wav).max()) / 0.95), RATE)
     if a.compare:
-        other = vocode(mel, f0, a.compare, a.diffsinger)
+        other = vocode(mel, f0, a.compare, a.diffsinger) * gain_curve(loudness, len(wav))
         sf.write(os.path.splitext(a.out)[0] + '-compare.wav', other / max(1.0, float(np.abs(other).max()) / 0.95), RATE)
     print(f'{a.out}: {len(wav) / RATE:.1f} s, phones: {" ".join(seq)}')
 
@@ -283,6 +292,25 @@ def short_closures(ph_dur: np.ndarray, seq, word_div, lang: str, cap: float = 0.
                     out[i] = lim
         k += n
     return out
+
+
+def gain_curve(points, n: int, smooth: float = 0.03) -> np.ndarray:
+    """Loudness points (seconds, dB, ramp) as a gain per sample: a step changes within 60 ms (no click),
+    a ramp runs from the point before. Before the first point: mf (0 dB)."""
+    if not points:
+        return np.ones(n)
+    xs, ys, level = [0.0], [0.0], 0.0
+    for t, db, ramp in sorted(points, key=lambda p: p[0]):
+        if ramp:
+            xs.append(max(xs[-1], t))
+            ys.append(db)
+        else:
+            t0 = max(xs[-1], t - smooth)
+            xs += [t0, t0 + 2 * smooth]
+            ys += [level, db]
+        level = db
+    curve = np.interp(np.arange(n) / RATE, xs, ys)
+    return 10 ** (curve / 20)
 
 
 def regulate(pred: np.ndarray, word_div, word_dur) -> np.ndarray:
