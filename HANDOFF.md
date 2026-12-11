@@ -109,8 +109,11 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   plays one tempo for the whole piece today (audioEngine secPerBeat; musicxml.ts only shows tempo
   marks): to be added in the app (playback, cursor, voice light, metronome, count-in, seek; profile
   playback before/after). Time signature and key changes the app already handles.
-- Spec for the app integration goes into docs/PLAN.md in the fork (owner OK); next: the local render
-  service.
+- Spec for the app integration: docs/PLAN.md, "Singing voice in the app" (on stimme-training).
+- Local render service done: voice-training/render_service.py (+ serve.sh), API /v1 as in the spec,
+  cache per request key in .local/cache, test_render_service.py (5 tests, renders Evening Rise bass,
+  ~30 s). Next per the plan: app side ("Gesang" option, dialog, progress, fallback, stems in sync);
+  open question which branch the app changes go on (unsere-version or own branch).
 - Render from the app's own timeline (repeats, voltas, fermatas, tempo words like "rit.") so the
   singing stays with cursor and voice light. Mac first via a local render service with the same API
   the cloud will have later; stems, not a mix; cache by piece version, part, voice, key, tempo, swing.

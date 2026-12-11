@@ -56,3 +56,11 @@ environment, DiffSinger's vocoder code and the models from the private Hugging F
 `voice-training/.local`; asks for a Hugging Face login; renders a test phrase).
 Then per piece: `./sing.sh STUECK.musicxml --lang de` (options: `--tempo 90`, `--swing 0.667`,
 `--tutti-only`, `--fix alt=neu`). Out: `voice-training/ausgabe/STUECK/`.
+
+## Render service for the app
+
+`./serve.sh` starts `render_service.py` on http://127.0.0.1:8765 (after `./setup_mac.sh`). The app
+posts a MusicXML with its settings (tempo, transpose, swing, parts) and fetches one WAV per part;
+finished parts are cached in `.local/cache`. API and timing contract: `docs/PLAN.md`, "Singing voice
+in the app". Test: `.local/venv/bin/python -m unittest test_render_service -v` (renders the bass of
+Evening Rise, about half a minute).

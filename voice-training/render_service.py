@@ -1,0 +1,368 @@
+"""Local render service: the app asks it to sing a piece with the trained voice and fetches one audio
+file per part. Same API the cloud service will offer later (docs/PLAN.md, "Singing voice in the app").
+
+  python render_service.py [--port 8765] [--host 127.0.0.1] [--origin http://localhost:5173 ...]
+
+Started by ./serve.sh after ./setup_mac.sh. Binds to 127.0.0.1 only; answers CORS requests from
+localhost origins (and any --origin). One piece renders at a time; finished parts are kept in a
+cache (.local/cache), so asking again for the same piece and settings is answered at once.
+
+  GET    /v1/health                       {ok, version, model}
+  GET    /v1/voices                       [{id, name, lowMidi, highMidi, languages, licence}]
+  POST   /v1/jobs                         {score, parts?, voice?, language?, tempo?, transpose?, swing?}
+                                          -> 202 {id, key, estimateSec}
+  GET    /v1/jobs/{id}                    {state, progress, parts: {id: {name, state, url?}}, offsetSec, error?}
+  GET    /v1/jobs/{id}/parts/{partId}     audio/wav (44.1 kHz mono)
+  DELETE /v1/jobs/{id}                    cancel
+"""
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time, uuid
+import xml.etree.ElementTree as ET
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LOCAL = os.path.join(HERE, '.local')
+# Bump when the rendered audio for the same request changes (renderer or converter behaviour).
+VERSION = '2026.12.11'
+OFFSET_SEC = 0.4          # render.py starts every voice with this much silence before beat 0
+MAX_BODY = 20 * 1024 * 1024
+VOICES = [{
+    'id': 'frederick', 'name': 'Frederick', 'lowMidi': 31, 'highMidi': 80, 'languages': ['de', 'en'],
+    'licence': 'Voice: Frederick (private). Vocoder: OpenVPI PC-NSF-HiFiGAN, CC BY-NC-SA 4.0.',
+}]
+
+
+def model_id(paths) -> str:
+    """A short id of the model files (names and sizes): part of the cache key."""
+    h = hashlib.sha256()
+    for root in paths:
+        for dirpath, _, files in sorted(os.walk(root)):
+            for f in sorted(files):
+                p = os.path.join(dirpath, f)
+                h.update(f'{os.path.relpath(p, root)}:{os.path.getsize(p)}'.encode())
+    return h.hexdigest()[:12]
+
+
+def parts_of(score: str):
+    """(id, name, has notes) of every part, and all lyric words (for the language)."""
+    root = ET.fromstring(score)
+    names = {sp.get('id'): sp.findtext('part-name') or sp.get('id') for sp in root.iter('score-part')}
+    parts = []
+    for p in root.iter('part'):
+        has_notes = any(n.find('pitch') is not None for n in p.iter('note'))
+        parts.append((p.get('id'), names.get(p.get('id'), p.get('id')), has_notes))
+    words = [w for l in root.iter('lyric') for w in re.findall(r"[a-zäöüß']+", (l.findtext('text') or '').lower())]
+    return parts, words
+
+
+def seconds_of(score_txt: str) -> float:
+    """Length of a converted voice (render.py score): its beats at its tempo, plus the silences."""
+    with open(score_txt, encoding='utf-8') as f:
+        lines = [l.split() for l in f if l.split()]
+    bpm = float(lines[0][1])
+    beats = 0.0
+    for r in lines[1:]:
+        if r[0] == 'dyn':
+            continue
+        if r[0] in ('rest', 'breath'):
+            beats += float(r[1])
+        else:
+            beats += sum(float(b) for x in r[2].split(',') for b in x.split('~'))
+    return beats * 60 / bpm + 2 * OFFSET_SEC
+
+
+class Job:
+    def __init__(self, key, req, parts, language):
+        self.id = uuid.uuid4().hex[:12]
+        self.key = key
+        self.req = req
+        self.language = language
+        self.parts = {pid: {'name': name, 'state': 'queued'} for pid, name in parts}
+        self.state = 'queued'
+        self.error = None
+        self.cancelled = False
+        self.proc = None
+        self.current = None          # (part id, start time, estimated seconds)
+        self.done_parts = 0
+
+    def progress(self) -> float:
+        total = len(self.parts) or 1
+        p = self.done_parts
+        if self.current and self.state == 'running':
+            _, start, est = self.current
+            p += min(0.95, (time.time() - start) / max(1.0, est))
+        return round(min(1.0, p / total), 3)
+
+
+class Service:
+    def __init__(self, a):
+        self.a = a
+        self.cache = a.cache
+        os.makedirs(self.cache, exist_ok=True)
+        self.model = model_id([a.model, a.vocoder])
+        self.jobs: dict[str, Job] = {}
+        self.queue: list[Job] = []
+        self.lock = threading.Lock()
+        self.wake = threading.Event()
+        speed_file = os.path.join(self.cache, 'speed.json')
+        # Render seconds per second of singing, learnt from finished parts (2.0 on a 4-core container).
+        self.speed = 2.0
+        if os.path.exists(speed_file):
+            with open(speed_file) as f:
+                self.speed = json.load(f).get('speed', 2.0)
+        sys.path.insert(0, HERE)
+        from g2p import G2P, fetch_german_dict
+        self.g2p = G2P(fetch_german_dict(os.path.expanduser('~/.cache/lightscore-voice')))
+        threading.Thread(target=self.worker, daemon=True).start()
+
+    # --- requests ---------------------------------------------------------------------------------
+    def submit(self, req: dict) -> Job:
+        score = req.get('score')
+        if not isinstance(score, str) or '<score-partwise' not in score:
+            raise ValueError('score: MusicXML (score-partwise) text expected')
+        if req.get('voice', 'frederick') not in [v['id'] for v in VOICES]:
+            raise ValueError('voice: unknown')
+        transpose = float(req.get('transpose', 0))
+        if abs(transpose) > 12:
+            raise ValueError('transpose: at most 12 semitones')
+        swing = float(req.get('swing', 0.5))
+        if not 0.5 <= swing <= 0.75:
+            raise ValueError('swing: 0.5 (straight) to 0.75')
+        tempo = req.get('tempo')
+        if tempo is not None and not 20 <= float(tempo) <= 400:
+            raise ValueError('tempo: 20 to 400 quarter notes per minute')
+        try:
+            all_parts, words = parts_of(score)
+        except ET.ParseError as e:
+            raise ValueError(f'score: not valid XML ({e})')
+        wanted = req.get('parts')
+        parts = [(pid, name) for pid, name, notes in all_parts if notes and (not wanted or pid in wanted)]
+        if not parts:
+            raise ValueError('parts: none with notes')
+        language = req.get('language') or self.g2p.language(words, 'de')
+        if language not in ('de', 'en'):
+            raise ValueError('language: de or en')
+        settings = {'voice': req.get('voice', 'frederick'), 'language': language, 'tempo': tempo,
+                    'transpose': transpose, 'swing': swing}
+        key = hashlib.sha256(json.dumps([score, settings, VERSION, self.model], sort_keys=True).encode()).hexdigest()[:20]
+        job = Job(key, settings | {'score': score}, parts, language)
+        for pid in job.parts:
+            if os.path.exists(self.part_path(key, pid)):
+                job.parts[pid]['state'] = 'done'
+                job.done_parts += 1
+        with self.lock:
+            self.jobs[job.id] = job
+            if job.done_parts == len(job.parts):
+                job.state = 'done'
+            else:
+                self.queue.append(job)
+                self.wake.set()
+        return job
+
+    def estimate(self, job: Job) -> float:
+        bpm = job.req['tempo'] or 90
+        root = ET.fromstring(job.req['score'])
+        first = root.find('part')
+        div, beats = 1, 0.0
+        for m in first.findall('measure'):
+            d = m.find('attributes/divisions')
+            div = int(d.text) if d is not None else div
+            beats += sum(int(n.findtext('duration') or 0) / div for n in m.findall('note') if n.find('chord') is None)
+        todo = sum(1 for p in job.parts.values() if p['state'] != 'done')
+        return round(todo * (beats * 60 / bpm) * self.speed, 1)
+
+    def status(self, job: Job) -> dict:
+        out = {'id': job.id, 'key': job.key, 'state': job.state, 'progress': 1.0 if job.state == 'done' else job.progress(),
+               'language': job.language, 'offsetSec': OFFSET_SEC, 'parts': {}}
+        for pid, p in job.parts.items():
+            out['parts'][pid] = {'name': p['name'], 'state': p['state']}
+            if p['state'] == 'done':
+                out['parts'][pid]['url'] = f'/v1/jobs/{job.id}/parts/{pid}'
+        if job.error:
+            out['error'] = job.error
+        return out
+
+    def cancel(self, job: Job):
+        job.cancelled = True
+        with self.lock:
+            if job in self.queue:
+                self.queue.remove(job)
+        if job.proc and job.proc.poll() is None:
+            job.proc.terminate()
+        if job.state in ('queued', 'running'):
+            job.state = 'cancelled'
+
+    def part_path(self, key: str, pid: str) -> str:
+        return os.path.join(self.cache, key, re.sub(r'[^A-Za-z0-9_-]', '_', pid) + '.wav')
+
+    # --- rendering --------------------------------------------------------------------------------
+    def worker(self):
+        while True:
+            self.wake.wait()
+            with self.lock:
+                job = self.queue.pop(0) if self.queue else None
+                if not self.queue:
+                    self.wake.clear()
+            if job is None or job.cancelled:
+                continue
+            job.state = 'running'
+            try:
+                self.render(job)
+                if not job.cancelled:
+                    job.state = 'done'
+            except Exception as e:                          # reported to the app, not fatal here
+                if job.cancelled:
+                    job.state = 'cancelled'
+                else:
+                    job.state, job.error = 'failed', str(e)[-500:]
+            job.current = None
+
+    def run(self, job: Job, cmd):
+        job.proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        _, err = job.proc.communicate()
+        if job.cancelled:
+            raise RuntimeError('cancelled')
+        if job.proc.returncode != 0:
+            raise RuntimeError(err.strip().splitlines()[-1] if err.strip() else f'exit {job.proc.returncode}')
+
+    def render(self, job: Job):
+        r = job.req
+        os.makedirs(os.path.join(self.cache, job.key), exist_ok=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            xml = os.path.join(tmp, 'score.musicxml')
+            with open(xml, 'w', encoding='utf-8') as f:
+                f.write(r['score'])
+            for pid, part in job.parts.items():
+                if part['state'] == 'done':
+                    continue
+                if job.cancelled:
+                    return
+                part['state'] = 'running'
+                txt = os.path.join(tmp, f'{pid}.txt')
+                conv = [sys.executable, os.path.join(HERE, 'musicxml_score.py'), xml, pid, txt, '--lang', job.language,
+                        '--swing', str(r['swing'])] + (['--tempo', str(r['tempo'])] if r['tempo'] else [])
+                self.run(job, conv)
+                est = seconds_of(txt) * self.speed
+                start = time.time()
+                job.current = (pid, start, est)
+                wav = os.path.join(tmp, f'{pid}.wav')
+                self.run(job, [sys.executable, os.path.join(HERE, 'render.py'), txt, wav, '--model', self.a.model,
+                               '--vocoder', self.a.vocoder, '--diffsinger', self.a.diffsinger, '--key-shift', str(r['transpose'])])
+                shutil.move(wav, self.part_path(job.key, pid))
+                took = time.time() - start
+                self.speed = 0.7 * self.speed + 0.3 * took / max(1.0, seconds_of(txt))
+                with open(os.path.join(self.cache, 'speed.json'), 'w') as f:
+                    json.dump({'speed': round(self.speed, 3)}, f)
+                part['state'] = 'done'
+                job.done_parts += 1
+
+
+def handler(service: Service, origins: list[str]):
+    local = re.compile(r'^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$')
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):            # quiet: one line per request
+            sys.stderr.write('%s %s\n' % (self.command, self.path))
+
+        def cors(self):
+            origin = self.headers.get('Origin')
+            if origin and (local.match(origin) or origin in origins):
+                self.send_header('Access-Control-Allow-Origin', origin)
+                self.send_header('Vary', 'Origin')
+                self.send_header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
+                self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+                self.send_header('Access-Control-Allow-Private-Network', 'true')
+
+        def send_json(self, code, body):
+            data = json.dumps(body).encode()
+            self.send_response(code)
+            self.cors()
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def job_or_404(self, jid):
+            job = service.jobs.get(jid)
+            if job is None:
+                self.send_json(404, {'error': 'no such job'})
+            return job
+
+        def do_OPTIONS(self):
+            self.send_response(204)
+            self.cors()
+            self.end_headers()
+
+        def do_GET(self):
+            path = urlparse(self.path).path
+            if path == '/v1/health':
+                return self.send_json(200, {'ok': True, 'version': VERSION, 'model': service.model})
+            if path == '/v1/voices':
+                return self.send_json(200, VOICES)
+            m = re.fullmatch(r'/v1/jobs/([0-9a-f]+)', path)
+            if m:
+                job = self.job_or_404(m.group(1))
+                return job and self.send_json(200, service.status(job))
+            m = re.fullmatch(r'/v1/jobs/([0-9a-f]+)/parts/([^/]+)', path)
+            if m:
+                job = self.job_or_404(m.group(1))
+                if not job:
+                    return
+                part = job.parts.get(m.group(2))
+                if not part or part['state'] != 'done':
+                    return self.send_json(404, {'error': 'part not ready'})
+                with open(service.part_path(job.key, m.group(2)), 'rb') as f:
+                    data = f.read()
+                self.send_response(200)
+                self.cors()
+                self.send_header('Content-Type', 'audio/wav')
+                self.send_header('Content-Length', str(len(data)))
+                self.send_header('Cache-Control', 'private, max-age=31536000, immutable')
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            self.send_json(404, {'error': 'not found'})
+
+        def do_POST(self):
+            if urlparse(self.path).path != '/v1/jobs':
+                return self.send_json(404, {'error': 'not found'})
+            n = int(self.headers.get('Content-Length') or 0)
+            if n > MAX_BODY:
+                return self.send_json(413, {'error': 'score too large'})
+            try:
+                req = json.loads(self.rfile.read(n) or b'{}')
+                job = service.submit(req)
+            except (ValueError, json.JSONDecodeError) as e:
+                return self.send_json(400, {'error': str(e)})
+            self.send_json(202, {'id': job.id, 'key': job.key, 'estimateSec': service.estimate(job)})
+
+        def do_DELETE(self):
+            m = re.fullmatch(r'/v1/jobs/([0-9a-f]+)', urlparse(self.path).path)
+            job = m and self.job_or_404(m.group(1))
+            if job:
+                service.cancel(job)
+                self.send_json(200, service.status(job))
+            elif not m:
+                self.send_json(404, {'error': 'not found'})
+
+    return H
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--host', default='127.0.0.1')
+    ap.add_argument('--port', type=int, default=8765)
+    ap.add_argument('--origin', action='append', default=[], help='an app origin allowed besides localhost')
+    ap.add_argument('--model', default=os.path.join(LOCAL, 'models', 'onnx'))
+    ap.add_argument('--vocoder', default=os.path.join(LOCAL, 'models', 'vocoder'))
+    ap.add_argument('--diffsinger', default=os.path.join(LOCAL, 'DiffSinger'))
+    ap.add_argument('--cache', default=os.path.join(LOCAL, 'cache'), help='where finished parts are kept')
+    a = ap.parse_args()
+    service = Service(a)
+    server = ThreadingHTTPServer((a.host, a.port), handler(service, a.origin))
+    print(f'LightScore render service on http://{a.host}:{a.port} (model {service.model}, version {VERSION})', flush=True)
+    server.serve_forever()
+
+
+if __name__ == '__main__':
+    main()
