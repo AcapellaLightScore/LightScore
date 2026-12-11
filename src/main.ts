@@ -33,6 +33,7 @@ import { StaffView } from './staffView';
 import { OverviewStrip } from './overview';
 import { colorForPart } from './palette';
 import { measureAtBeat, playedBeat, type Score } from './score';
+import { singing, singingKey, timelineOf, type Timeline } from './singing';
 import { clearLibrary, scoreBody, deleteImportedSong, readScoreFile, saveSongOrder, songOrder, saveImportedSong, saveScanMarks, saveSongConfig, saveSongSections, subscribeToSongs, updateSongMetadata, saveVoiceNumbers, type ScanMark, type SongFormat, type StoredSong, type VoiceClef } from './library';
 const serverLibraryEnabled = true;
 import { animateRibbons, coverDataFromScore, drawCover, drawMark, prepareCanvas, type CoverData } from './artwork';
@@ -723,7 +724,10 @@ function moveItems(_song:SongEntry):MenuItem[] {return [];}
 
 // Playback sound, chosen per device (not synced -- each singer may prefer another).
 const SOUND_KEY = 'ai-capella-sound';
-let playbackSound: Sound = localStorage.getItem(SOUND_KEY) === 'voice' ? 'voice' : 'piano';
+let playbackSound: Sound = (() => {
+  const saved = localStorage.getItem(SOUND_KEY);
+  return saved === 'voice' || saved === 'sung' ? saved : 'piano';
+})();
 // Light against sound, fine-adjusted per device (loudspeakers and Bluetooth differ): + = light later.
 const LIGHT_OFFSET_KEY = 'ai-capella-light-offset';
 let lightOffsetMs = (() => {
@@ -924,15 +928,91 @@ function lightOffsetLabel(ms: number): string {
   return ms === 0 ? t('lightOffsetNone') : t(ms > 0 ? 'lightOffsetLater' : 'lightOffsetEarlier', { ms: Math.abs(ms) });
 }
 
+function selectSound(sound: Sound) {
+  playbackSound = sound;
+  localStorage.setItem(SOUND_KEY, sound);
+  audioEngine?.setSound(sound);
+  updateSingingStems();
+}
+
+// The singing (singing.ts) for what is open now: the played score at the chosen tempo, in the
+// chosen key. The key is kept until one of those changes (it hashes the whole timeline).
+let playedScore: Score | null = null;
+let singingMemo: { score: Score; bpm: number; transpose: number; timeline: Timeline; key: string } | null = null;
+function currentSinging(): { timeline: Timeline; key: string } | null {
+  if (!playedScore) return null;
+  const m = singingMemo;
+  if (m && m.score === playedScore && m.bpm === bpm && m.transpose === transpose) return m;
+  const timeline = timelineOf(playedScore, bpm);
+  singingMemo = { score: playedScore, bpm, transpose, timeline, key: singingKey(timeline, transpose) };
+  return singingMemo;
+}
+
+/** Hands the engine the sung voices that fit the tempo and key now (none: the "oo" stands in). */
+function updateSingingStems() {
+  if (!audioEngine) return;
+  const now = playbackSound === 'sung' ? currentSinging() : null;
+  audioEngine.setStems(now ? singing.entry(now.key)?.stems ?? null : null);
+}
+
+singing.onChange((key, entry) => {
+  if (key !== currentSinging()?.key) return;
+  updateSingingStems();
+  if (entry.status === 'ready') toast(t('singingReady'));
+  else if (entry.status === 'failed') toast(t('singingFailed', { msg: entry.error ?? '' }), 'error');
+});
+
+/** "Gesang": played if it is there for this tempo and key; else, after asking, generated. */
+async function chooseSung() {
+  const now = currentSinging();
+  if (!now || !audioEngine) return;
+  const entry = singing.entry(now.key);
+  if (entry && entry.status !== 'failed') {
+    selectSound('sung');
+    return;
+  }
+  if (!(await singing.available())) {
+    toast(t('singingUnavailable'), 'error');
+    return;
+  }
+  try {
+    const { estimateSec, cached } = await singing.estimate(now.timeline, transpose);
+    if (!cached) {
+      const ok = await libraryPrompt({
+        title: t('singingTitle'),
+        body: t('singingBody', { min: Math.max(1, Math.round(estimateSec / 60)) }),
+        confirmLabel: t('singingGenerate'),
+      });
+      if (!ok) return;
+      toast(t('singingStarted'));
+    }
+  } catch (err) {
+    toast(t('singingFailed', { msg: errorText(err) }), 'error');
+    return;
+  }
+  singing.start(now.timeline, transpose, audioEngine.context);
+  selectSound('sung');
+}
+
+/** The "Gesang" entry's wording: generating (with progress), to be generated again, or plain. */
+function singingLabel(): string {
+  const now = playbackSound === 'sung' ? currentSinging() : null;
+  const entry = now ? singing.entry(now.key) : undefined;
+  if (entry?.status === 'rendering') return t('singingProgress', { pct: Math.round(entry.progress * 100) });
+  if (playbackSound === 'sung' && entry?.status !== 'ready') return t('singingOutdated');
+  return t('soundSung');
+}
+
 function soundItems() {
-  const choose = (sound: Sound) => () => {
-    playbackSound = sound;
-    localStorage.setItem(SOUND_KEY, sound);
-    audioEngine?.setSound(sound);
-  };
+  const choose = (sound: Sound) => () => selectSound(sound);
+  const rendering = (() => {
+    const now = currentSinging();
+    return !!now && singing.entry(now.key)?.status === 'rendering';
+  })();
   const options = [
     { label: t('soundPiano'), checked: playbackSound === 'piano', onSelect: choose('piano') },
     { label: t('soundVoice'), checked: playbackSound === 'voice', onSelect: choose('voice') },
+    { label: singingLabel(), checked: playbackSound === 'sung', busy: rendering, onSelect: () => void chooseSung() },
   ];
   // One entry that opens in place: the sound chosen, and the others to choose from.
   return [{ label: t('sound'), icon: 'quarter' as const, value: options.find((o) => o.checked)?.label ?? '', options, onSelect: () => {} }];
@@ -1578,12 +1658,14 @@ async function loadSongLocally(song: SongEntry, replaceAt?:number) {
   // keeps the notation as written.
   const swung = swingChosen(song) && canSwing(score);
   const played = swung ? swingScore(score) : score;
+  playedScore = played;
   audioEngine?.dispose();
   audioEngine = new AudioEngine(played, playbackSound);
   audioEngine.setLightOffsetMs(lightOffsetMs);
   audioEngine.outputLatencyOffsetMs=outputLatencyMs;
   audioEngine.sharedClockReady=()=>!syncEnabled() || !!playerSession?.clock.usable;
   audioEngine.setDuckedVolume(duckVolume);
+  updateSingingStems();
   const partColor = (partId: string) => voiceColor(score.parts.find(p => p.id === partId)!, score);
   currentPartColor = partColor;
   // Shown first so the canvases have a real layout size when the views measure themselves.
@@ -1739,6 +1821,7 @@ async function applyPlaybackStateNow(state: PlaybackState) {
 
   bpm = state.bpm;
   transpose = state.transpose;
+  updateSingingStems();
   pianoRoll?.setTranspose(transpose);
   staffView?.setTranspose(transpose);
   loopEnabled = state.loopEnabled;

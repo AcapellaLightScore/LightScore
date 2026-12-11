@@ -1,3 +1,4 @@
+import type { Stems } from './singing';
 import { countInClickTimes, playbackSchedule } from './rehearsal/schedule';
 import { positionAt } from './rehearsal/controller';
 import { secondsAt, beatAt, type PieceTiming } from './rehearsal/timeline';
@@ -63,8 +64,9 @@ interface Voice {
   until: number;
 }
 
-/** The playback sound, chosen per device: the sampled grand piano, or a sustained sung "oo". */
-export type Sound = 'piano' | 'voice';
+/** The playback sound, chosen per device: the sampled grand piano, a sustained sung "oo", or the
+ *  voices sung with their lyrics (singing.ts) -- where those aren't ready, the "oo" stands in. */
+export type Sound = 'piano' | 'voice' | 'sung';
 
 // (The note functions below are exported for the sound check in the development notes; the app
 // itself only uses them through AudioEngine.)
@@ -603,6 +605,9 @@ export class AudioEngine {
   private beatMarkers: ReturnType<typeof getBeatMarkers>;
   private dynamicLevel: (partId: string, beat: number) => number;
   private scheduledUpToBeat = 0; // notes/clicks with a beat before this have already been scheduled for the current play() session
+  // Sung voices (Sound 'sung'): one recording per part, laid by play() (see layStems).
+  private stems: Stems | null = null;
+  private stemGains = new Map<string, GainNode>();
 
   constructor(score: Score, sound: Sound = 'piano') {
     activeEngine = this;
@@ -706,10 +711,57 @@ export class AudioEngine {
       dyn.connect(destination);
       destination = dyn;
     }
-    if (this.sound === 'voice') return playVoiceNote(this.ctx, destination, start, duration, midi);
+    if (this.sound === 'voice' || this.sound === 'sung') return playVoiceNote(this.ctx, destination, start, duration, midi);
     const sample = nearestSample(midi);
     if (sample) return playSampledNote(this.ctx, destination, start, duration, midi, sample);
     return playPianoNote(this.ctx, destination, start, duration, midi);
+  }
+
+  /**
+   * The sung voices to play when the sound is 'sung' (null: none yet). Rescheduled when playing, so
+   * a voice that has just finished rendering joins in where the music is.
+   */
+  setStems(stems: Stems | null) {
+    if (stems === this.stems) return;
+    this.stems = stems;
+    if (this.sound === 'sung' && !this.canonical && this.playing && !this.waiting && !this.isCountingIn())
+      this.play(this.scheduledBeat(), 60 / this.secPerBeat, this.lastTranspose);
+  }
+
+  /** Whether this part plays its sung recording: only at exactly the tempo and key it was sung at,
+   *  and not in a rehearsal across devices (that schedules by its own tempo map). */
+  private stemFor(partId: string): AudioBuffer | null {
+    const s = this.stems;
+    if (this.sound !== 'sung' || !s || this.canonical) return null;
+    if (Math.abs(s.bpm - 60 / this.secPerBeat) > 1e-6 || s.transpose !== this.lastTranspose) return null;
+    return s.buffers.get(partId) ?? null;
+  }
+
+  /** Starts each part's sung recording at the place play() starts from, into the part's channel. */
+  private layStems() {
+    this.stemGains.clear();
+    if (this.sound !== 'sung' || !this.stems) return;
+    for (const partId of this.stems.buffers.keys()) {
+      const buffer = this.stemFor(partId);
+      const destination = this.partGains.get(partId);
+      if (!buffer || !destination) continue;
+      const offset = this.stems.offsetSec + this.playStartBeat * this.secPerBeat;
+      if (offset >= buffer.duration) continue;
+      try {
+        const gain = this.ctx.createGain();
+        gain.gain.value = this.dynamicLevel(partId, Math.max(0, this.playStartBeat));
+        gain.connect(destination);
+        const source = this.ctx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(gain);
+        const at = this.playStartCtxTime + Math.max(0, -offset);
+        source.start(at, Math.max(0, offset));
+        this.stemGains.set(partId, gain);
+        this.scheduledVoices.push({ sources: [source], gain, until: at + buffer.duration - Math.max(0, offset) });
+      } catch (err) {
+        console.error('Skipping a sung voice that could not be started:', partId, err);
+      }
+    }
   }
 
   setMetronomeEnabled(enabled: boolean) {
@@ -899,6 +951,7 @@ export class AudioEngine {
         }
       }
     }
+    this.layStems();
     // The initial schedule must scan from the very start of the piece, not just from fromBeat:
     // a long-held note that started earlier but is still sounding at fromBeat (seeking/starting
     // into its middle) needs to be picked up too, not just notes that start at-or-after it. Every
@@ -1104,6 +1157,16 @@ export class AudioEngine {
       const dur = Math.max(MIN_NOTE_DURATION_SEC, note.durationBeats * this.secPerBeat);
       const gainNode = this.partGains.get(note.partId);
       if (!gainNode) continue;
+      const stemGain = this.stemGains.get(note.partId);
+      if (stemGain) {
+        // A sung voice plays its recording; its notes only carry the printed dynamics to it.
+        try {
+          stemGain.gain.setTargetAtTime(this.dynamicLevel(note.partId, note.startBeat), start, 0.05);
+        } catch (err) {
+          console.error('Skipping a dynamic that could not be scheduled:', note, err);
+        }
+        continue;
+      }
       try {
         const level = this.dynamicLevel(note.partId, note.startBeat);
         this.scheduledVoices.push(note.unpitched ? playTap(this.ctx, gainNode, start, note.midi, level) : this.playNote(gainNode, start, dur, note.midi + this.lastTranspose, level));

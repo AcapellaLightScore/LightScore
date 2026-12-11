@@ -250,7 +250,7 @@ function fakeSharedEngine(){
  const engine=Object.create(AudioEngine.prototype) as AudioEngine;
  const voice={sources:[],gain:{gain:{cancelAndHoldAtTime:vi.fn(),linearRampToValueAtTime:vi.fn()}}};
  const note=vi.fn((..._args:any[])=>voice);
- Object.assign(engine,{ctx:{currentTime:10,state:'running',baseLatency:0,outputLatency:0},score:{notes:[{partId:'a',startBeat:4,durationBeats:2,midi:60}],totalBeats:16},partGains:new Map([['a',{}]]),scheduledVoices:[],beatMarkers:[],idleTimer:null,lightOffsetSec:0,outputLatencyOffsetMs:0,playNote:note,dynamicLevel:()=>1});
+ Object.assign(engine,{ctx:{currentTime:10,state:'running',baseLatency:0,outputLatency:0},score:{notes:[{partId:'a',startBeat:4,durationBeats:2,midi:60}],totalBeats:16},partGains:new Map([['a',{}]]),stemGains:new Map(),scheduledVoices:[],beatMarkers:[],idleTimer:null,lightOffsetSec:0,outputLatencyOffsetMs:0,playNote:note,dynamicLevel:()=>1});
  return {engine,note,voice};
 }
 it('engine schedules tempo-map notes at mapped future start and retains old voices until effective pause',()=>{

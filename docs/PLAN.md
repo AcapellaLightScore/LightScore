@@ -3051,3 +3051,26 @@ the left edge.
 Left undone: the lamp's `backlight()` strip is repainted every frame and is now the largest
 per-frame cost in the paper themes; the gel roll's lit notes use a shadow blur per frame; the
 profile has no real phone GPU. A phone remains the final judge (`?fps=1`).
+
+## Singing ("Gesang"), fork branch `gesang` (2026-12-12)
+
+Not part of the big PR. Plan and render service API: `docs/PLAN.md` on branch `stimme-training`
+("Singing voice in the app"); the service itself is `voice-training/render_service.py` there.
+
+- Klang: Klavier | Stimme | **Gesang**. Choosing it asks "Gesang erzeugen?" with the service's time
+  estimate, then sends the played score (`timelineOf`: repeats out, swing applied, at the chosen
+  tempo, in the chosen key) to the local render service (`src/singing.ts`, default
+  `http://127.0.0.1:8765`, per device in localStorage `ai-capella-singing-url`). Voices arrive one
+  by one as AudioBuffers.
+- `audioEngine.ts`: Sound `'sung'`. Each finished voice's recording is started by `play()` at the
+  played position into that part's channel (solo, mute, ducking and pan as before); the printed
+  dynamics reach it through the part's notes (`dynamicLevels`). A recording plays only at exactly
+  the tempo and key it was sung at and not in a rehearsal across devices; otherwise, and for voices
+  not ready, the sung "oo" stands in. No change for piano and voice.
+- Progress shows as "Gesang 40 %" with the busy state in the menu, toasts on start, ready and
+  failure; the colour fill of the word is left for a design-system extension.
+- Tests: `tests/singing.test.ts`; the rehearsal engine fake gained `stemGains`. 663 tests pass,
+  design token and utility guards pass.
+- Playback profile (x4, 20 s, medians of 3; Playwright launched with the installed Chromium):
+  roll-dense 26.0 -> 26.1 fps, longest top-up 3.2 -> 4.4 ms; roll-dense-voice 26.6 -> 25.0 fps,
+  longest top-up 22.7 -> 21.0 ms; audio stalls 0 -> 0. Within the shared host's noise.
