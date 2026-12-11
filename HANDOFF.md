@@ -89,6 +89,22 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   breaks in two (60 ms stop cap did not help; look at group/note boundary between l and k), 'obsolete'
   rushed and choppy (check syllable-to-note mapping and short-note durations). No new render wanted.
 
+## App integration: owner's decisions (2026-12-11)
+- Klang: Klavier | Stimme | Gesang (proposal): the synth "Stimme" stays as instant fallback while singing
+  is rendered; prompt "Gesang erzeugen?" with time estimate; progress fill on the word, per voice.
+- Key ±3 (limit by each voice's trained range), tempo: small changes stretched, slow practice re-rendered.
+- Voices: later several speakers chosen per part; voices provided centrally by the owner (consenting
+  friends + contract). Attribution "Vocoder: OpenVPI, CC BY-NC-SA 4.0" required somewhere in the app.
+- Pronunciation fixes: never by choirs; central lexicon maintained by us; idea: internal pre-check per
+  new piece listing words the dictionary does not know.
+- Render the whole piece (no phrase-wise rendering). No expressiveness/vibrato control. No beta label.
+- Dynamics from the score (pp..ff, hairpins) as gain on the stems: yes.
+- Breaths only from what the MusicXML shows: breath marks (Evening Rise has 18, the converter ignores
+  them so far); proposal: punctuation as fallback when a score has none (awaiting owner's OK).
+- Render from the app's own timeline (repeats, voltas, fermatas, tempo words like "rit.") so the
+  singing stays with cursor and voice light. Mac first via a local render service with the same API
+  the cloud will have later; stems, not a mix; cache by piece version, part, voice, key, tempo, swing.
+
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,
    Python deps, hf download of bucket lightscore-stimme bass-v1/onnx + vocoder-v1/vocoder, DiffSinger
