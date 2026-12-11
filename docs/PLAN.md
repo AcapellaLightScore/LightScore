@@ -3087,6 +3087,8 @@ Not part of the big PR. Plan and render service API: `docs/PLAN.md` on branch `s
   otherwise), closes 0.07 s after the note, and dips for 50 ms before each new syllable starting
   with a vowel. Then: fast "dm dm" was hummed through (the d lost) -> the dip now comes before every
   new syllable, 40 ms earlier before a consonant.
+  That made "dm" sound like "deh ehm" (owner): reverted, the dips stay before vowels only. Fast "dm
+  dm" hummed through stays open (renderer side).
 - Tests: `tests/singing.test.ts`; the rehearsal engine fake gained `stemGains`. 663 tests pass,
   design token and utility guards pass.
 - Playback profile (x4, 20 s, medians of 3; Playwright launched with the installed Chromium):

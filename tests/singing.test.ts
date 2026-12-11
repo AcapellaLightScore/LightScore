@@ -59,9 +59,9 @@ describe('stem gate', () => {
     const { open } = plan([note(0, 1, 'oh'), note(3, 1, 'dm')]);
     expect(open.map(([a, b]) => [+a.toFixed(2), +b.toFixed(2)])).toEqual([[-0.04, 1.07], [2.85, 4.07]]);
   });
-  it('breaks before each new syllable, not inside a word or a melisma', () => {
+  it('breaks before each new vowel syllable, not before a consonant, inside a word or a melisma', () => {
     const { open, dips } = plan([note(0, 0.5, 'oh'), note(0.5, 0.5, 'oh'), note(1, 0.5, 'ev', true), note(1.5, 0.5, 'er'), note(2, 0.5), note(2.5, 0.25, 'dm')]);
     expect(open).toHaveLength(1);
-    expect(dips).toEqual([{ at: 0.5, vowel: true }, { at: 1, vowel: true }, { at: 2.5, vowel: false }]);
+    expect(dips).toEqual([{ at: 0.5, vowel: true }, { at: 1, vowel: true }]);
   });
 });

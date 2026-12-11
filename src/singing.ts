@@ -50,7 +50,7 @@ export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en'): T
 /** When a sung voice is heard, in seconds from beat 0 (secPerBeat a beat): `open` the stretches
  *  around its notes (a little before a syllable starting with a consonant, a little after), and
  *  `dips` the onsets of new syllables inside them, where the renderer slurs ("oh oh oh" sung as
- *  one, fast "dm dm" hummed through) -- a short break is put there. Rests stay silent. */
+ *  one) -- a short break is put there, before syllables starting with a vowel only. Rests stay silent. */
 export function stemGatePlan(score: Score, partId: string, secPerBeat: number) {
   const PRE_CONSONANT = 0.15, PRE_VOWEL = 0.04, POST = 0.07, JOIN = 0.12;
   const notes = score.notes
@@ -67,7 +67,8 @@ export function stemGatePlan(score: Score, partId: string, secPerBeat: number) {
     const on = start - (n.lyric && !vowel(n.lyric) ? PRE_CONSONANT : PRE_VOWEL);
     const last = open[open.length - 1];
     if (last && on - last[1] < JOIN) {
-      if (newSyllable && start >= last[1] - POST - 1e-6) dips.push({ at: start, vowel: vowel(n.lyric) });
+      // Only before vowels: before a consonant the break made fast "dm dm" sound like "deh ehm".
+      if (newSyllable && vowel(n.lyric) && start >= last[1] - POST - 1e-6) dips.push({ at: start, vowel: true });
       last[1] = Math.max(last[1], end + POST);
     } else open.push([on, end + POST]);
   }
