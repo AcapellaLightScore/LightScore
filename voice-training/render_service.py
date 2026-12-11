@@ -9,8 +9,11 @@ cache (.local/cache), so asking again for the same piece and settings is answere
 
   GET    /v1/health                       {ok, version, model}
   GET    /v1/voices                       [{id, name, lowMidi, highMidi, languages, licence}]
-  POST   /v1/jobs                         {score, parts?, voice?, language?, tempo?, transpose?, swing?}
-                                          -> 202 {id, key, estimateSec}
+  POST   /v1/jobs                         {timeline | score, parts?, voice?, language?, tempo?, transpose?, swing?,
+                                           dryRun?} -> 202 {id, key, estimateSec}   (dryRun: 200 {key, estimateSec, cached})
+    timeline: the app's own notes (timeline_score.py): {bpm, parts: [{id, name, notes: [{start, dur,
+    midi, lyric?, join?}]}]} -- preferred, it lines up exactly with the app's playback. score:
+    MusicXML text, converted here (tempo and swing apply to it only).
   GET    /v1/jobs/{id}                    {state, progress, parts: {id: {name, state, url?}}, offsetSec, error?}
   GET    /v1/jobs/{id}/parts/{partId}     audio/wav (44.1 kHz mono)
   DELETE /v1/jobs/{id}                    cancel
@@ -23,7 +26,7 @@ from urllib.parse import urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCAL = os.path.join(HERE, '.local')
 # Bump when the rendered audio for the same request changes (renderer or converter behaviour).
-VERSION = '2026.12.11'
+VERSION = '2026.12.12'
 OFFSET_SEC = 0.4          # render.py starts every voice with this much silence before beat 0
 MAX_BODY = 20 * 1024 * 1024
 VOICES = [{
@@ -117,9 +120,16 @@ class Service:
 
     # --- requests ---------------------------------------------------------------------------------
     def submit(self, req: dict) -> Job:
+        timeline = req.get('timeline')
         score = req.get('score')
-        if not isinstance(score, str) or '<score-partwise' not in score:
-            raise ValueError('score: MusicXML (score-partwise) text expected')
+        if timeline is not None:
+            from timeline_score import check
+            if not isinstance(timeline, dict):
+                raise ValueError('timeline: an object')
+            check(timeline)
+            score = None
+        elif not isinstance(score, str) or '<score-partwise' not in score:
+            raise ValueError('timeline (the app\'s notes) or score (MusicXML score-partwise text) expected')
         if req.get('voice', 'frederick') not in [v['id'] for v in VOICES]:
             raise ValueError('voice: unknown')
         transpose = float(req.get('transpose', 0))
@@ -131,10 +141,14 @@ class Service:
         tempo = req.get('tempo')
         if tempo is not None and not 20 <= float(tempo) <= 400:
             raise ValueError('tempo: 20 to 400 quarter notes per minute')
-        try:
-            all_parts, words = parts_of(score)
-        except ET.ParseError as e:
-            raise ValueError(f'score: not valid XML ({e})')
+        if timeline is not None:
+            all_parts = [(p['id'], p.get('name') or p['id'], bool(p['notes'])) for p in timeline['parts']]
+            words = [w for p in timeline['parts'] for n in p['notes'] for w in re.findall(r"[a-zäöüß']+", (n.get('lyric') or '').lower())]
+        else:
+            try:
+                all_parts, words = parts_of(score)
+            except ET.ParseError as e:
+                raise ValueError(f'score: not valid XML ({e})')
         wanted = req.get('parts')
         parts = [(pid, name) for pid, name, notes in all_parts if notes and (not wanted or pid in wanted)]
         if not parts:
@@ -144,12 +158,15 @@ class Service:
             raise ValueError('language: de or en')
         settings = {'voice': req.get('voice', 'frederick'), 'language': language, 'tempo': tempo,
                     'transpose': transpose, 'swing': swing}
-        key = hashlib.sha256(json.dumps([score, settings, VERSION, self.model], sort_keys=True).encode()).hexdigest()[:20]
-        job = Job(key, settings | {'score': score}, parts, language)
+        source = timeline if timeline is not None else score
+        key = hashlib.sha256(json.dumps([source, settings, VERSION, self.model], sort_keys=True).encode()).hexdigest()[:20]
+        job = Job(key, settings | {'score': score, 'timeline': timeline}, parts, language)
         for pid in job.parts:
             if os.path.exists(self.part_path(key, pid)):
                 job.parts[pid]['state'] = 'done'
                 job.done_parts += 1
+        if req.get('dryRun'):
+            return job
         with self.lock:
             self.jobs[job.id] = job
             if job.done_parts == len(job.parts):
@@ -160,6 +177,11 @@ class Service:
         return job
 
     def estimate(self, job: Job) -> float:
+        todo = [pid for pid, p in job.parts.items() if p['state'] != 'done']
+        tl = job.req.get('timeline')
+        if tl is not None:
+            ends = {p['id']: max((n['start'] + n['dur'] for n in p['notes']), default=0) for p in tl['parts']}
+            return round(sum(ends.get(pid, 0) * 60 / tl['bpm'] for pid in todo) * self.speed, 1)
         bpm = job.req['tempo'] or 90
         root = ET.fromstring(job.req['score'])
         first = root.find('part')
@@ -230,8 +252,9 @@ class Service:
         os.makedirs(os.path.join(self.cache, job.key), exist_ok=True)
         with tempfile.TemporaryDirectory() as tmp:
             xml = os.path.join(tmp, 'score.musicxml')
-            with open(xml, 'w', encoding='utf-8') as f:
-                f.write(r['score'])
+            if r.get('score'):
+                with open(xml, 'w', encoding='utf-8') as f:
+                    f.write(r['score'])
             for pid, part in job.parts.items():
                 if part['state'] == 'done':
                     continue
@@ -239,9 +262,16 @@ class Service:
                     return
                 part['state'] = 'running'
                 txt = os.path.join(tmp, f'{pid}.txt')
-                conv = [sys.executable, os.path.join(HERE, 'musicxml_score.py'), xml, pid, txt, '--lang', job.language,
-                        '--swing', str(r['swing'])] + (['--tempo', str(r['tempo'])] if r['tempo'] else [])
-                self.run(job, conv)
+                if r.get('timeline') is not None:
+                    from timeline_score import timeline_lines
+                    tl = r['timeline']
+                    lines = timeline_lines(next(p for p in tl['parts'] if p['id'] == pid), tl['bpm'], job.language)
+                    with open(txt, 'w', encoding='utf-8') as f:
+                        f.write('\n'.join(lines) + '\n')
+                else:
+                    conv = [sys.executable, os.path.join(HERE, 'musicxml_score.py'), xml, pid, txt, '--lang', job.language,
+                            '--swing', str(r['swing'])] + (['--tempo', str(r['tempo'])] if r['tempo'] else [])
+                    self.run(job, conv)
                 est = seconds_of(txt) * self.speed
                 start = time.time()
                 job.current = (pid, start, est)
@@ -334,6 +364,9 @@ def handler(service: Service, origins: list[str]):
                 job = service.submit(req)
             except (ValueError, json.JSONDecodeError) as e:
                 return self.send_json(400, {'error': str(e)})
+            if req.get('dryRun'):
+                return self.send_json(200, {'key': job.key, 'estimateSec': service.estimate(job),
+                                            'cached': job.done_parts == len(job.parts)})
             self.send_json(202, {'id': job.id, 'key': job.key, 'estimateSec': service.estimate(job)})
 
         def do_DELETE(self):

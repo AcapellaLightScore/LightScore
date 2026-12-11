@@ -3094,8 +3094,11 @@ Local: `voice-training/render_service.py`, bound to 127.0.0.1, CORS for the app'
 
 - `GET /v1/health` → `{ok, version, model}`
 - `GET /v1/voices` → `[{id, name, lowMidi, highMidi, languages, licence}]`
-- `POST /v1/jobs` `{score: MusicXML text, parts?: [partId], voice?, language?: de|en, tempo?: base
-  quarter bpm, transpose?: semitones, swing?: 0.5–0.75}` → `202 {id, key, estimateSec}`
+- `POST /v1/jobs` `{timeline | score, parts?: [partId], voice?, language?: de|en, transpose?:
+  semitones, dryRun?}` → `202 {id, key, estimateSec}` (dryRun: `200 {key, estimateSec, cached}`).
+  `timeline` is the app's own played score (repeats out, swing applied): `{bpm, parts: [{id, name,
+  notes: [{start, dur, midi, lyric?, join?}]}]}`, beats in quarter notes. `score` (MusicXML, with
+  `tempo?` and `swing?`) is for scripts; the app sends its timeline.
 - `GET /v1/jobs/{id}` → `{state: queued|running|done|failed|cancelled, progress 0–1, parts: {partId:
   {name, state, url?}}, offsetSec, error?}`
 - `GET /v1/jobs/{id}/parts/{partId}` → `audio/wav`, 44.1 kHz mono, one file per part (stems, not a

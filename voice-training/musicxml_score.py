@@ -97,6 +97,111 @@ def note_name(step: str, alter: int, octave: int) -> str:
     return step + {1: '#', -1: 'b', 0: ''}.get(alter, '') + str(octave)
 
 
+def score_lines(events, lang: str, tempo: float, fixes: dict | None = None, first_lyric: str = 'a',
+                breath_beats: float = 0.5) -> list[str]:
+    """Events of one voice (['note', name, beats, syllable, syllabic, breath after], ['rest', beats],
+    ['dyn', dB, ramp]) as the lines of a render.py score: syllables joined to words, melismas, a note
+    without a syllable after a rest repeating the last one, scat kept apart, marked breaths."""
+    fixes = fixes or {}
+    # Words: ['word', syllables (each a list of (note, beats)), text, punctuation, syllable texts, breath
+    # after it]; ['rest', beats, breath at its end]; ['dyn', dB, ramp].
+    words, cur, last_syllable = [], None, None
+
+    def last_sung():
+        return next((w for w in reversed(words) if w[0] != 'dyn'), None)
+
+    for e in events:
+        if e[0] == 'dyn':
+            words.append(e)
+            continue
+        if e[0] == 'rest':
+            if words and words[-1][0] == 'rest':
+                words[-1][1] += e[1]
+            else:
+                words.append(['rest', e[1], False])
+            cur = None
+            continue
+        _, name, beats, text, syllabic, breath = e
+        if text is None:
+            # A melisma: the note belongs to the syllable before.
+            lw = last_sung()
+            if lw is not None and lw[0] == 'word':
+                lw[1][-1].append((name, beats))
+                lw[5] = lw[5] or breath
+                continue
+            # No syllable after a rest: choir scores mean the last one again (never drop the note,
+            # or this voice falls out of time with the others).
+            text, syllabic = (last_syllable or re.sub(r'[^\w\'’-]', '', first_lyric) or 'a'), 'single'
+        clean = re.sub(r'[^\w\'’-]', '', text)
+        last_syllable = clean or last_syllable
+        punct = text[len(text.rstrip('.,;:!?')):]
+        # A syllable cut at an apostrophe (Ev' | ry-bo-dy) is often marked single: it still begins the word.
+        joined = False
+        lw = last_sung()
+        if syllabic in ('begin', 'middle', 'end') and cur is None and lw is not None and lw[0] == 'word' and lw[2].endswith(("'", '’')):
+            cur, joined = lw, True
+        if (syllabic in ('middle', 'end') or joined) and cur is not None:
+            cur[1].append([(name, beats)])
+            cur[2] += clean
+            cur[3] = punct
+            cur[4].append(clean)
+            cur[5] = cur[5] or breath
+        else:
+            cur = ['word', [[(name, beats)]], clean, punct, [clean], breath]
+            words.append(cur)
+        if syllabic in ('single', 'end', None):
+            cur = None
+
+    # Scat written with hyphens (Uhh-uh-uh) is syllables, not a word: kept apart when the joined word
+    # is in no dictionary and every syllable looks like scat.
+    known = known_words()
+    split = []
+    for w in words:
+        if w[0] == 'word' and len(w[1]) > 1 and w[2].lower() not in known and len(w[4]) == len(w[1]) \
+                and all(SCAT.match(t.lower()) for t in w[4]):
+            for k, (syl, t) in enumerate(zip(w[1], w[4])):
+                last = k == len(w[1]) - 1
+                split.append(['word', [syl], t, w[3] if last else '', [t], w[5] if last else False])
+        else:
+            split.append(w)
+    words = split
+
+    # A marked breath: at the end of the rest that follows, else taken from the end of the marked note.
+    for i, w in enumerate(words):
+        if w[0] == 'word' and w[5]:
+            nxt = next((x for x in words[i + 1:] if x[0] != 'dyn'), None)
+            if nxt is not None and nxt[0] == 'rest':
+                nxt[2] = True
+                w[5] = False
+    lines = [f'{lang} {tempo:g}']
+    for w in words:
+        if w[0] == 'dyn':
+            lines.append(f"dyn  {w[1]:g}" + ('  ramp' if w[2] else ''))
+            continue
+        if w[0] == 'rest':
+            b = min(breath_beats, w[1] * 0.5) if w[2] else 0.0
+            if w[1] - b > 1e-6:
+                lines.append(f'rest  {w[1] - b:g}')
+            if b:
+                lines.append(f'breath  {b:g}')
+            continue
+        _, syls, text, punct, _, breath = w
+        text = fixes.get(text, text)
+        if lang == 'en':
+            text = english_spelling(text)
+        b = 0.0
+        if breath:
+            last = syls[-1][-1]
+            b = min(breath_beats, last[1] * 0.4)
+            syls[-1][-1] = (last[0], last[1] - b)
+        notes = ','.join('~'.join(n for n, _ in s) for s in syls)
+        beats = ','.join('~'.join(f'{x:g}' for _, x in s) for s in syls)
+        lines.append(f'{text}  {notes}  {beats}')
+        if b:
+            lines.append(f'breath  {b:g}')
+    return lines
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('score')
@@ -191,102 +296,7 @@ def main():
     for at, db, ramp in pending:
         events.append(['dyn', db, ramp])
 
-    # Words: ['word', syllables (each a list of (note, beats)), text, punctuation, syllable texts, breath
-    # after it]; ['rest', beats, breath at its end]; ['dyn', dB, ramp].
-    words, cur, last_syllable = [], None, None
-
-    def last_sung():
-        return next((w for w in reversed(words) if w[0] != 'dyn'), None)
-
-    for e in events:
-        if e[0] == 'dyn':
-            words.append(e)
-            continue
-        if e[0] == 'rest':
-            if words and words[-1][0] == 'rest':
-                words[-1][1] += e[1]
-            else:
-                words.append(['rest', e[1], False])
-            cur = None
-            continue
-        _, name, beats, text, syllabic, breath = e
-        if text is None:
-            # A melisma: the note belongs to the syllable before.
-            lw = last_sung()
-            if lw is not None and lw[0] == 'word':
-                lw[1][-1].append((name, beats))
-                lw[5] = lw[5] or breath
-                continue
-            # No syllable after a rest: choir scores mean the last one again (never drop the note,
-            # or this voice falls out of time with the others).
-            text, syllabic = (last_syllable or re.sub(r'[^\w\'’-]', '', first_lyric) or 'a'), 'single'
-        clean = re.sub(r'[^\w\'’-]', '', text)
-        last_syllable = clean or last_syllable
-        punct = text[len(text.rstrip('.,;:!?')):]
-        # A syllable cut at an apostrophe (Ev' | ry-bo-dy) is often marked single: it still begins the word.
-        joined = False
-        lw = last_sung()
-        if syllabic in ('begin', 'middle', 'end') and cur is None and lw is not None and lw[0] == 'word' and lw[2].endswith(("'", '’')):
-            cur, joined = lw, True
-        if (syllabic in ('middle', 'end') or joined) and cur is not None:
-            cur[1].append([(name, beats)])
-            cur[2] += clean
-            cur[3] = punct
-            cur[4].append(clean)
-            cur[5] = cur[5] or breath
-        else:
-            cur = ['word', [[(name, beats)]], clean, punct, [clean], breath]
-            words.append(cur)
-        if syllabic in ('single', 'end', None):
-            cur = None
-
-    # Scat written with hyphens (Uhh-uh-uh) is syllables, not a word: kept apart when the joined word
-    # is in no dictionary and every syllable looks like scat.
-    known = known_words()
-    split = []
-    for w in words:
-        if w[0] == 'word' and len(w[1]) > 1 and w[2].lower() not in known and len(w[4]) == len(w[1]) \
-                and all(SCAT.match(t.lower()) for t in w[4]):
-            for k, (syl, t) in enumerate(zip(w[1], w[4])):
-                last = k == len(w[1]) - 1
-                split.append(['word', [syl], t, w[3] if last else '', [t], w[5] if last else False])
-        else:
-            split.append(w)
-    words = split
-
-    # A marked breath: at the end of the rest that follows, else taken from the end of the marked note.
-    for i, w in enumerate(words):
-        if w[0] == 'word' and w[5]:
-            nxt = next((x for x in words[i + 1:] if x[0] != 'dyn'), None)
-            if nxt is not None and nxt[0] == 'rest':
-                nxt[2] = True
-                w[5] = False
-    lines = [f'{a.lang} {first_tempo:g}']
-    for w in words:
-        if w[0] == 'dyn':
-            lines.append(f"dyn  {w[1]:g}" + ('  ramp' if w[2] else ''))
-            continue
-        if w[0] == 'rest':
-            b = min(a.breath, w[1] * 0.5) if w[2] else 0.0
-            if w[1] - b > 1e-6:
-                lines.append(f'rest  {w[1] - b:g}')
-            if b:
-                lines.append(f'breath  {b:g}')
-            continue
-        _, syls, text, punct, _, breath = w
-        text = fixes.get(text, text)
-        if a.lang == 'en':
-            text = english_spelling(text)
-        b = 0.0
-        if breath:
-            last = syls[-1][-1]
-            b = min(a.breath, last[1] * 0.4)
-            syls[-1][-1] = (last[0], last[1] - b)
-        notes = ','.join('~'.join(n for n, _ in s) for s in syls)
-        beats = ','.join('~'.join(f'{x:g}' for _, x in s) for s in syls)
-        lines.append(f'{text}  {notes}  {beats}')
-        if b:
-            lines.append(f'breath  {b:g}')
+    lines = score_lines(events, a.lang, first_tempo, fixes, first_lyric, a.breath)
     open(a.out, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
     print('\n'.join(lines))
 

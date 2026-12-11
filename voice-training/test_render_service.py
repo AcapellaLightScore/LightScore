@@ -10,6 +10,30 @@ with open(os.path.join(HERE, '..', 'public', 'evening-rise.musicxml'), encoding=
     SCORE = _f.read()
 
 
+def bass_timeline(bpm=80):
+    """Evening Rise's bass as the app would send it: notes with beats, pitch and syllables."""
+    import xml.etree.ElementTree as ET
+    part = next(p for p in ET.fromstring(SCORE).iter('part') if p.get('id') == 'P6')
+    notes, pos, div = [], 0.0, 1
+    for m in part.findall('measure'):
+        d = m.find('attributes/divisions')
+        div = int(d.text) if d is not None else div
+        for n in m.findall('note'):
+            dur = int(n.findtext('duration')) / div
+            pt = n.find('pitch')
+            if pt is not None:
+                midi = 12 * (int(pt.findtext('octave')) + 1) + [0, 2, 4, 5, 7, 9, 11]['CDEFGAB'.index(pt.findtext('step'))] \
+                    + int(float(pt.findtext('alter') or 0))
+                ly = n.find('lyric')
+                e = {'start': pos, 'dur': dur, 'midi': midi}
+                if ly is not None:
+                    e['lyric'] = ly.findtext('text').replace('ot', 'of')
+                    e['join'] = ly.findtext('syllabic') in ('begin', 'middle')
+                notes.append(e)
+            pos += dur
+    return {'bpm': bpm, 'parts': [{'id': 'P6', 'name': 'B', 'notes': notes}]}
+
+
 def free_port() -> int:
     s = socket.socket()
     s.bind(('127.0.0.1', 0))
@@ -89,6 +113,28 @@ class RenderServiceTest(unittest.TestCase):
         _, _, st2 = self.call('GET', f"/v1/jobs/{again['id']}")
         self.assertEqual(st2['state'], 'done')
 
+    def test_timeline(self):
+        tl = bass_timeline(96)
+        code, _, dry = self.call('POST', '/v1/jobs', {'timeline': tl, 'dryRun': True})
+        self.assertEqual(code, 200)
+        self.assertFalse(dry['cached'])
+        self.assertGreater(dry['estimateSec'], 0)
+        code, _, job = self.call('POST', '/v1/jobs', {'timeline': tl})
+        self.assertEqual(code, 202)
+        self.assertEqual(job['key'], dry['key'])
+        st = self.wait(job['id'])
+        self.assertEqual(st['state'], 'done', st)
+        self.assertEqual(st['language'], 'en')
+        code, _, audio = self.call('GET', st['parts']['P6']['url'])
+        path = os.path.join(self.cache, 'tl.wav')
+        with open(path, 'wb') as f:
+            f.write(audio)
+        with wave.open(path) as w:
+            seconds = w.getnframes() / w.getframerate()
+        # 32 beats at 96 bpm = 20 s, and the silence before and after.
+        self.assertAlmostEqual(seconds, 20.0 + 0.8, delta=0.3)
+        self.assertTrue(self.call('POST', '/v1/jobs', {'timeline': tl, 'dryRun': True})[2]['cached'])
+
     def test_cancel(self):
         code, _, job = self.call('POST', '/v1/jobs', {'score': SCORE, 'tempo': 61, 'transpose': -1})
         self.assertEqual(code, 202)
@@ -101,6 +147,8 @@ class RenderServiceTest(unittest.TestCase):
         self.assertEqual(self.call('POST', '/v1/jobs', {'score': SCORE, 'transpose': 20})[0], 400)
         self.assertEqual(self.call('POST', '/v1/jobs', {'score': SCORE, 'parts': ['P99']})[0], 400)
         self.assertEqual(self.call('GET', '/v1/jobs/abc123')[0], 404)
+        self.assertEqual(self.call('POST', '/v1/jobs', {'timeline': {'bpm': 90, 'parts': [{'id': 'P1', 'notes': [{'start': -1, 'dur': 1, 'midi': 60}]}]}})[0], 400)
+        self.assertEqual(self.call('POST', '/v1/jobs', {'timeline': {'bpm': 5, 'parts': []}})[0], 400)
 
     def test_cors(self):
         req = urllib.request.Request(self.base + '/v1/jobs', method='OPTIONS', headers={'Origin': 'http://localhost:5173'})
