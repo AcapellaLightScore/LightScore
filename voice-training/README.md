@@ -48,3 +48,11 @@ huggingface_hub; system: espeak-ng, git.
    (a score: language and tempo, then one word per line with a note per syllable and its beats; the ONNX
    export of both models; OpenVPI's pc_nsf_hifigan_44.1k_hop512_128bin_2025.02 vocoder, CC BY-NC-SA 4.0,
    run with DiffSinger's model code). Test scores in `scores/` (own texts and scat only).
+
+## Rendering on your own computer (Mac)
+
+Once: `cd voice-training && ./setup_mac.sh` (Homebrew: espeak-ng, ffmpeg, Python 3.12; a Python
+environment, DiffSinger's vocoder code and the models from the private Hugging Face bucket go into
+`voice-training/.local`; asks for a Hugging Face login; renders a test phrase).
+Then per piece: `./sing.sh STUECK.musicxml --lang de` (options: `--tempo 90`, `--swing 0.667`,
+`--tutti-only`, `--fix alt=neu`). Out: `voice-training/ausgabe/STUECK/`.
