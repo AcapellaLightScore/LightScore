@@ -159,5 +159,14 @@ class RenderServiceTest(unittest.TestCase):
             self.assertIsNone(r.headers.get('Access-Control-Allow-Origin'))
 
 
+
+class TimelineWords(unittest.TestCase):
+    def test_syllables_join_into_words(self):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from render_service import timeline_words
+        tl = {'parts': [{'notes': [{'lyric': 'Har', 'join': True}, {'lyric': 'der'}, {}, {'lyric': 'Fas', 'join': True},
+                                   {'lyric': 'ter'}, {'lyric': 'one'}]}]}
+        self.assertEqual(timeline_words(tl), ['harder', 'faster', 'one'])
+
 if __name__ == '__main__':
     unittest.main()

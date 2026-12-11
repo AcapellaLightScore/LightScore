@@ -58,6 +58,24 @@ def parts_of(score: str):
     return parts, words
 
 
+def timeline_words(timeline: dict) -> list[str]:
+    """The lyric words of a timeline (for the language): its syllables joined into words, as the
+    app sends one syllable per note ("Har" join, "der" -> "harder")."""
+    words = []
+    for p in timeline['parts']:
+        word = ''
+        for n in p['notes']:
+            text = (n.get('lyric') or '').strip()
+            if not text:
+                continue
+            word += text.strip('-')
+            if not n.get('join'):
+                words += re.findall(r"[a-zäöüß']+", word.lower())
+                word = ''
+        words += re.findall(r"[a-zäöüß']+", word.lower())
+    return words
+
+
 def seconds_of(score_txt: str) -> float:
     """Length of a converted voice (render.py score): its beats at its tempo, plus the silences."""
     with open(score_txt, encoding='utf-8') as f:
@@ -143,7 +161,7 @@ class Service:
             raise ValueError('tempo: 20 to 400 quarter notes per minute')
         if timeline is not None:
             all_parts = [(p['id'], p.get('name') or p['id'], bool(p['notes'])) for p in timeline['parts']]
-            words = [w for p in timeline['parts'] for n in p['notes'] for w in re.findall(r"[a-zäöüß']+", (n.get('lyric') or '').lower())]
+            words = timeline_words(timeline)
         else:
             try:
                 all_parts, words = parts_of(score)
