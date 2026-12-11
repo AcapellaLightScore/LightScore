@@ -3069,6 +3069,10 @@ Not part of the big PR. Plan and render service API: `docs/PLAN.md` on branch `s
   not ready, the sung "oo" stands in. No change for piano and voice.
 - Progress shows as "Gesang 40 %" with the busy state in the menu, toasts on start, ready and
   failure; the colour fill of the word is left for a design-system extension.
+- The app's Content-Security-Policy (`server/http.server.ts`, also applied by the dev server) allows
+  `connect-src` to `http://127.0.0.1:8765` and `http://localhost:8765`; without it the browser blocked
+  the service and the app said "Gesang ist auf diesem Gerät nicht verfügbar" (first test on the Mac).
+  A different service URL (localStorage) needs its origin added there too.
 - Tests: `tests/singing.test.ts`; the rehearsal engine fake gained `stemGains`. 663 tests pass,
   design token and utility guards pass.
 - Playback profile (x4, 20 s, medians of 3; Playwright launched with the installed Chromium):
