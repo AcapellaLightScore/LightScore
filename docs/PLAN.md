@@ -3051,3 +3051,85 @@ the left edge.
 Left undone: the lamp's `backlight()` strip is repainted every frame and is now the largest
 per-frame cost in the paper themes; the gel roll's lit notes use a shadow blur per frame; the
 profile has no real phone GPU. A phone remains the final judge (`?fps=1`).
+
+## Singing voice in the app (proposal, fork only, 2026-12-11)
+
+Fork `AcapellaLightScore/LightScore`, branch `stimme-training` (not part of the big PR). The trained
+voice "Frederick" (DiffSinger, `voice-training/`) sings every part of a piece with its lyrics. This
+section is the owner-approved plan for bringing that into the app; decisions in `HANDOFF.md`.
+
+### Product decisions (owner)
+
+- **Klang: Klavier | Stimme | Gesang.** "Gesang" is new; the synth "Stimme" (formant "du", instant,
+  any key and tempo) stays and is the fallback while singing is generated or does not match.
+- **Whole piece at once**, every part; parts become playable one by one as they finish.
+- **Key ±3 semitones** (limit per part: the voice's trained range), **tempo** small changes stretched
+  live, slow practice tempos rendered anew. Tempo words (rit., accel.) are ignored, as in the app.
+- **Tempo changes in the score follow the base tempo in %** (renderer: done; app: to do, below).
+- **Breaths only at breath marks / caesuras** in the MusicXML. **Dynamics** pp..ff and hairpins, kept
+  flat (pp -4.5 dB … ff +3 dB around mf). No expressiveness or vibrato control. No beta label.
+- **Pronunciation is fixed centrally by us**, never by choirs: a dictionary of corrections in the
+  renderer, and an internal pre-check per new piece listing words no dictionary knows.
+- **Voices are provided centrally** by the owner (consenting singers, contract). Later several voices,
+  chosen per part, default by range. Attribution "Vocoder: OpenVPI, CC BY-NC-SA 4.0" in About.
+- **Mac first** (local render service), **cloud later** with the same API.
+
+### UI (strings DE / EN)
+
+- Menu item: "Gesang" / "Singing".
+- First choice without singing: dialog "Gesang erzeugen?" / "Generate singing?", body "Die Stimmen
+  werden mit Text eingesungen. Das dauert etwa {min} Minuten." / "Each voice is sung with its
+  lyrics. This takes about {min} minutes.", buttons "Erzeugen" / "Generate", "Später" / "Later".
+- While generating: the word "Gesang" fills with colour by progress (design tokens only; role
+  progressbar with aria-valuenow; title "Gesang wird erzeugt: {pct} %" / "Generating singing: {pct}%").
+  The option is greyed until the first part is ready; unrendered parts play with "Stimme".
+- Key or tempo no longer matching: the option greys with "neu erzeugen" / "generate again"; playback
+  uses "Stimme" meanwhile. Renders are kept per key/tempo, so switching back is instant.
+- No service reachable: "Gesang ist auf diesem Gerät nicht verfügbar." / "Singing isn't available on
+  this device."
+
+### Render service API (local now, cloud later)
+
+Local: `voice-training/render_service.py`, bound to 127.0.0.1, CORS for the app's origins.
+
+- `GET /v1/health` → `{ok, version, model}`
+- `GET /v1/voices` → `[{id, name, lowMidi, highMidi, languages, licence}]`
+- `POST /v1/jobs` `{score: MusicXML text, parts?: [partId], voice?, language?: de|en, tempo?: base
+  quarter bpm, transpose?: semitones, swing?: 0.5–0.75}` → `202 {id, key, estimateSec}`
+- `GET /v1/jobs/{id}` → `{state: queued|running|done|failed|cancelled, progress 0–1, parts: {partId:
+  {name, state, url?}}, offsetSec, error?}`
+- `GET /v1/jobs/{id}/parts/{partId}` → `audio/wav`, 44.1 kHz mono, one file per part (stems, not a
+  mix: the app's mixer, solo/mute and voice light keep working)
+- `DELETE /v1/jobs/{id}` → cancel
+
+Cache key: hash of score text, parameters, renderer version and model version; a repeated request is
+answered from the cache at once. In the cloud the cache is per ensemble and rendered once for all
+members.
+
+### Timing contract
+
+Every stem starts with `offsetSec` (0.4 s) of silence; beat 0 of the score is at `offsetSec`. The
+renderer follows the score's tempo map scaled by `tempo / first score tempo`, swing as given, no
+repeat expansion yet. Long term the app sends its own timeline (notes with beats, repeats and voltas
+unfolded) instead of MusicXML, so singing, cursor and voice light cannot drift apart.
+
+### Tempo changes in the app (to do)
+
+Today the app plays one tempo for the whole piece (`audioEngine.ts` `secPerBeat`); `musicxml.ts`
+reads tempo marks (`marks` of kind `tempo`, `tempoBpm`) for display only. Needed: a beat→time map
+from the tempo marks, scaled by the chosen base tempo, used by playback, cursor, voice light,
+metronome, count-in and seek. Touches audio scheduling: profile before/after
+(`scripts/perf-playback.mjs`, `docs/agents/playback-performance.md`).
+
+### Order of work
+
+1. Local render service with this API, tested end to end (fork, `voice-training/`).
+2. App: "Gesang" option, dialog, progress, fallback to "Stimme", stems played in sync.
+3. App: tempo changes in % of the base tempo (above).
+4. Key/tempo re-render with per-setting cache; live stretch for small tempo changes.
+5. Voices per part (once a second voice exists). 6. Cloud service.
+
+### Open
+
+- Branch for the app changes (2–4): `unsere-version` or a branch of their own; Daniel's review.
+- Repeats and voltas: the renderer must unfold them exactly like the app's timeline.
