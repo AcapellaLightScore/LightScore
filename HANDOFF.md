@@ -112,8 +112,14 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 - Spec for the app integration: docs/PLAN.md, "Singing voice in the app" (on stimme-training).
 - Local render service done: voice-training/render_service.py (+ serve.sh), API /v1 as in the spec,
   cache per request key in .local/cache, test_render_service.py (5 tests, renders Evening Rise bass,
-  ~30 s). Next per the plan: app side ("Gesang" option, dialog, progress, fallback, stems in sync);
-  open question which branch the app changes go on (unsere-version or own branch).
+  ~30 s). Service also takes the app's own timeline (timeline_score.py) and dryRun estimates.
+- App side on fork branch `gesang` (from unsere-version, owner's choice; not in the big PR): Klang
+  Gesang, prompt with estimate, progress in the menu, stems per part through the mixer, "oo"
+  fallback at other tempo/key; 663 tests + design guards pass; playback profile unchanged; end to
+  end in the real player (fixture) against the service: 6 Evening Rise voices in 195 s, 6 stems
+  start at beat 0 on Play. Owner tests locally via a third worktree ~/LightScore-gesang (task card).
+  Not done: colour fill of the word (design-system extension), singing in rehearsals across devices,
+  tempo changes in the app's local playback, breath marks in the app's parser.
 - Render from the app's own timeline (repeats, voltas, fermatas, tempo words like "rit.") so the
   singing stays with cursor and voice light. Mac first via a local render service with the same API
   the cloud will have later; stems, not a mix; cache by piece version, part, voice, key, tempo, swing.
