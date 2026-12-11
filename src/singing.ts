@@ -47,6 +47,21 @@ export function timelineOf(score: Score, bpm: number): Timeline {
   return { bpm, parts: parts.filter((p) => p.notes.length) };
 }
 
+/** Where a voice sings, in beats: its sung notes merged into spans (for silencing the rests). */
+export function sungSpans(score: Score, partId: string): [number, number][] {
+  const notes = score.notes
+    .filter((n) => n.partId === partId && !n.unpitched && Number.isFinite(n.startBeat) && n.durationBeats > 0)
+    .map((n) => [n.startBeat, n.startBeat + n.durationBeats] as [number, number])
+    .sort((a, b) => a[0] - b[0]);
+  const spans: [number, number][] = [];
+  for (const [a, b] of notes) {
+    const last = spans[spans.length - 1];
+    if (last && a <= last[1] + 1e-6) last[1] = Math.max(last[1], b);
+    else spans.push([a, b]);
+  }
+  return spans;
+}
+
 /** A short, stable key for a timeline sung in a key (FNV-1a over its JSON). */
 export function singingKey(timeline: Timeline, transpose: number): string {
   const text = JSON.stringify([timeline, transpose]);
@@ -76,6 +91,8 @@ export interface SingingEntry {
   /** Replaced (never changed in place) as voices arrive, so a new object means news. */
   stems: Stems | null;
   error?: string;
+  /** Loaded from the service's store without asking (after a reload): no toasts. */
+  quiet?: boolean;
 }
 
 interface JobStatus {
@@ -103,6 +120,8 @@ async function call<T>(path: string, init?: RequestInit & { timeoutMs?: number }
 class SingingStore {
   private entries = new Map<string, SingingEntry>();
   private listeners = new Set<(key: string, entry: SingingEntry) => void>();
+  private quiet = new Set<string>();
+  private looked = new Set<string>();
 
   onChange(listener: (key: string, entry: SingingEntry) => void) {
     this.listeners.add(listener);
@@ -136,12 +155,29 @@ class SingingStore {
     const key = singingKey(timeline, transpose);
     const known = this.entries.get(key);
     if (known && known.status !== 'failed') return key;
+    if (known) this.quiet.delete(key);
     this.set(key, { status: 'rendering', progress: 0, stems: null });
     void this.follow(key, timeline, transpose, ctx);
     return key;
   }
 
+  /** Loads, without asking, a singing the service has already made (it keeps them on disk). */
+  async restore(timeline: Timeline, transpose: number, ctx: BaseAudioContext) {
+    const key = singingKey(timeline, transpose);
+    if (this.entries.has(key) || this.looked.has(key)) return;
+    this.looked.add(key);
+    try {
+      if (!(await this.available())) return;
+      if (!(await this.estimate(timeline, transpose)).cached || this.entries.has(key)) return;
+      this.quiet.add(key);
+      this.start(timeline, transpose, ctx);
+    } catch {
+      // Nothing there: "Gesang" offers to generate it as before.
+    }
+  }
+
   private set(key: string, entry: SingingEntry) {
+    if (this.quiet.has(key)) entry = { ...entry, quiet: true };
     this.entries.set(key, entry);
     for (const l of this.listeners) l(key, entry);
   }

@@ -3073,6 +3073,11 @@ Not part of the big PR. Plan and render service API: `docs/PLAN.md` on branch `s
   `connect-src` to `http://127.0.0.1:8765` and `http://localhost:8765`; without it the browser blocked
   the service and the app said "Gesang ist auf diesem Gerät nicht verfügbar" (first test on the Mac).
   A different service URL (localStorage) needs its origin added there too.
+- Owner feedback (first listen): breaths and stray notes in a voice's rests -> each sung voice now
+  runs through a gate open only around its notes (0.15 s before for consonants, 0.12 s after,
+  60 ms fades; `sungSpans` in singing.ts). After a reload the singing was gone although the service
+  keeps it on disk -> with Klang Gesang, the app asks the service (dryRun) and quietly loads a
+  singing already made for this piece, tempo and key.
 - Tests: `tests/singing.test.ts`; the rehearsal engine fake gained `stemGains`. 663 tests pass,
   design token and utility guards pass.
 - Playback profile (x4, 20 s, medians of 3; Playwright launched with the installed Chromium):

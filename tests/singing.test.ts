@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { singingKey, singingServiceUrl, timelineOf } from '../src/singing';
+import { singingKey, singingServiceUrl, sungSpans, timelineOf } from '../src/singing';
 import type { Score } from '../src/score';
 
 // A two-voice fragment: a word over two notes with a melisma, a clap, and a voice without notes.
@@ -46,5 +46,15 @@ describe('singing render service', () => {
     const source = readFileSync('server/http.server.ts', 'utf8');
     const connect = /connect-src ([^;\n]+);/.exec(source)?.[1].split(' ') ?? [];
     expect(connect).toContain(new URL(singingServiceUrl()).origin);
+  });
+});
+
+describe('sung spans', () => {
+  it('merges touching notes and leaves the rests out; claps are not sung', () => {
+    expect(sungSpans(score, 'P1')).toEqual([[0, 2]]);
+    expect(sungSpans(score, 'P2')).toEqual([[0, 2]]);
+    expect(sungSpans(score, 'P3')).toEqual([]);
+    const gap = { ...score, notes: [...score.notes, { partId: 'P1', midi: 60, startBeat: 3, durationBeats: 1, measureNumber: 1 }] } as unknown as Score;
+    expect(sungSpans(gap, 'P1')).toEqual([[0, 2], [3, 4]]);
   });
 });

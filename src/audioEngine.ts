@@ -1,4 +1,4 @@
-import type { Stems } from './singing';
+import { sungSpans, type Stems } from './singing';
 import { countInClickTimes, playbackSchedule } from './rehearsal/schedule';
 import { positionAt } from './rehearsal/controller';
 import { secondsAt, beatAt, type PieceTiming } from './rehearsal/timeline';
@@ -753,7 +753,7 @@ export class AudioEngine {
         gain.connect(destination);
         const source = this.ctx.createBufferSource();
         source.buffer = buffer;
-        source.connect(gain);
+        source.connect(this.stemGate(partId, gain));
         const at = this.playStartCtxTime + Math.max(0, -offset);
         source.start(at, Math.max(0, offset));
         this.stemGains.set(partId, gain);
@@ -762,6 +762,36 @@ export class AudioEngine {
         console.error('Skipping a sung voice that could not be started:', partId, err);
       }
     }
+  }
+
+  /** A gate before a sung voice's channel: open where the voice has notes (a little before, for
+   *  the consonants, and after), closed in its rests -- the renderer breathes or hums there. */
+  private stemGate(partId: string, destination: AudioNode): AudioNode {
+    const PRE = 0.15, POST = 0.12, FADE = 0.06;
+    const from = this.playStartCtxTime;
+    const at = (beat: number) => from + (beat - this.playStartBeat) * this.secPerBeat;
+    const open: [number, number][] = [];
+    for (const [a, b] of sungSpans(this.score, partId)) {
+      const on = at(a) - PRE, off = at(b) + POST;
+      const last = open[open.length - 1];
+      if (last && on - last[1] < 2 * FADE) last[1] = off;
+      else open.push([on, off]);
+    }
+    const gate = this.ctx.createGain();
+    const initial = open.some(([a, b]) => a <= from && from < b) ? 1 : 0;
+    gate.gain.value = initial;
+    gate.gain.setValueAtTime(initial, from);
+    for (const [a, b] of open) {
+      if (b <= from) continue;
+      if (a > from) {
+        gate.gain.setValueAtTime(0, a);
+        gate.gain.linearRampToValueAtTime(1, a + FADE);
+      }
+      gate.gain.setValueAtTime(1, b);
+      gate.gain.linearRampToValueAtTime(0, b + FADE);
+    }
+    gate.connect(destination);
+    return gate;
   }
 
   setMetronomeEnabled(enabled: boolean) {

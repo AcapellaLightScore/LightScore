@@ -953,11 +953,14 @@ function updateSingingStems() {
   if (!audioEngine) return;
   const now = playbackSound === 'sung' ? currentSinging() : null;
   audioEngine.setStems(now ? singing.entry(now.key)?.stems ?? null : null);
+  // Made before (another visit, or this tempo and key earlier): loaded from the service at once.
+  if (now && !singing.entry(now.key)) void singing.restore(now.timeline, transpose, audioEngine.context);
 }
 
 singing.onChange((key, entry) => {
   if (key !== currentSinging()?.key) return;
   updateSingingStems();
+  if (entry.quiet) return;
   if (entry.status === 'ready') toast(t('singingReady'));
   else if (entry.status === 'failed') toast(t('singingFailed', { msg: entry.error ?? '' }), 'error');
 });
