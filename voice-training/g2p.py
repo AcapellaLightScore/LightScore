@@ -72,11 +72,12 @@ class G2P:
         if word in GERMAN_FIXES:
             return list(GERMAN_FIXES[word]), 'fixed'
         # Scat without a vowel (dm, bn, db): a hummed attack, never a word (the dictionary reads "dm"
-        # as D-Mark, espeak spells "bm" out letter by letter).
+        # as D-Mark, espeak spells "bm" out letter by letter). Sung as "dum": without a vowel the voice
+        # hummed fast "dm dm" through, the d lost; a short u came closest (owner's listening test).
         bare = re.fullmatch(r'([bdtgkh])([mn]|[bdtgk])', word)
         if bare:
             c1, c2 = (VOCABLE_CONS.get(c, c) for c in bare.groups())
-            return ([c1, c2] if c2 in ('m', 'n') else [c1, 'ə', c2]), 'vocable'
+            return ([c1, 'ʊ', c2] if c2 in ('m', 'n') else [c1, 'ə', c2]), 'vocable'
         vocable = VOCABLE.match(word)
         # Not a dictionary word, or one the dictionary reads as a letter name or abbreviation with a
         # short open vowel ("di", "ba"): a sung syllable.
