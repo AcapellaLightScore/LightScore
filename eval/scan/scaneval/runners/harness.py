@@ -753,7 +753,7 @@ class HarnessRunner(Runner):
                 "effort": self.effort, "aux_effort": self.aux_effort, "repair": self.repair,
                 "crop_edge": self.crop_edge, "tight": self.tight, "pdf_mode": self.pdf_mode,
                 **({"warp": arbiter.sw.VERSION} if self.warp else {}),
-                **({"homr": f"homr-1.0.0+{arbiter.ARBITER_VERSION}"} if self.homr else {}), "format": "scoretext-v1-written", "output": "musicxml-v2", "sung": "sung-v1"}
+                **({"homr": f"homr-1.0.0+{arbiter.ARBITER_VERSION}"} if self.homr else {}), "format": "scoretext-v1-written", "output": "musicxml-v2", "sung": "sung-v2"}
 
     def _check_stop(self) -> None:
         if self._cancel is not None and self._cancel.is_set():

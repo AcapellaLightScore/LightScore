@@ -21,7 +21,9 @@ notes without a syllable in a line (the notes up to the next rest or syllable), 
    around the run (`MIN_SHARED`). Best match first, then lines of the same printed part, then the
    nearest staff. A run that follows the line's own syllable without a rest takes the text only
    from a line that sings that same syllable there; a line whose last printed syllable is a
-   vocable (doo) keeps it unless the match is close (`CLOSE`). Run notes that get no syllable are
+   vocable (doo) keeps it unless the match is close (`CLOSE`). A run held on the line's own syllable
+   takes no words the line sings itself right after (the other voice's text must go on there with
+   the line's next syllable). Run notes that get no syllable are
    held on the syllable before. A copied word ending without a word start before it becomes a word.
 2. **Melisma.** A run that follows the line's own syllable without a rest is held on it.
 3. **A repeated measure** (ostinato printed with its text once): a measure without any text that
@@ -51,7 +53,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 
-SUNG_VERSION = "sung-v1"
+SUNG_VERSION = "sung-v2"  # v2: a held syllable is not filled with words the line sings itself right after
 VOCABLES = ("doo", "du", "dum", "dm", "da", "ba", "bap", "dap", "la", "oo", "ooh", "ah", "aah", "oh", "mm", "mmm", "hm", "n", "nn", "ng", "wa", "wah", "pa", "ta", "ti", "di", "dn")
 GUESSED_COLOR = "#808080"
 MIN_SHARED = 0.5  # share of onsets two lines must have in common for one to take the other's text
@@ -337,6 +339,18 @@ def _parallel(st: _State, line: tuple, L: list[Ev], idx: list[int], prev: int | 
             same = [e for e in M if e.sung and e.syl and e.t == p.t]
             if not same or _plain(same[0].syl) != _plain(p.syl):
                 continue
+            # ... and only if this line's own text after the run goes on where the other line's
+            # does after the copied syllables ("love" held while the other voice sings "of my",
+            # then this voice sings "of my" itself: a melisma, not "love my of my")
+            j = idx[-1] + 1
+            while j < len(L) and not L[j].rest and not L[j].sung:
+                j += 1  # tied notes
+            mine_next = L[j] if j < len(L) and L[j].sung and L[j].syl and L[j].t == t1 else None
+            if mine_next is not None:  # the line goes on with its own text without a rest
+                last = max(t for t in syl if t in attacks) if set(syl) & attacks else t0
+                theirs_next = next((e for e in M if e.sung and e.syl and e.t > last), None)
+                if theirs_next is None or _plain(theirs_next.syl) != _plain(mine_next.syl):
+                    continue
         key = (round(jac, 3), st.family[other[0]] == st.family[line[0]], -abs(other[0] - line[0]), other[1] == line[1])
         if best_key is None or key > best_key:
             best, best_key, best_line = {t: syl[t] for t in both}, key, other

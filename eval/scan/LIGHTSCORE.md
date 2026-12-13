@@ -90,7 +90,7 @@ Stehen auf einer Zeile zwei oder drei Noten gleichzeitig, bekommt in `prediction
 `prediction.sung.musicxml` ([scaneval/sung.py](scaneval/sung.py), seit 13.12., siehe `experiments/2026-12-13_sung-output/REPORT.md`). Die Bewertung vergleicht weiter die gelesene Fassung mit der Vorlage; diese Datei ist nur für die App.
 
 - Jede gesungene Note bekommt eine Silbe: die gedruckte, sonst die einer Stimme, die im selben Rhythmus dasselbe singt (Text einmal für mehrere Stimmen gedruckt, zweite Stimme ohne Text), sonst aus dem Zusammenhang: ein Takt, der den Rhythmus eines früheren Takts derselben Stimme mit Text wiederholt, oder die Lautsilbe (doo, la, ba), die die Stimme oder eine Nachbarstimme gerade singt.
-- Aus dem Zusammenhang erschlossene Silben sind grau (`color="#808080"` am `<lyric>`), damit eine Prüfansicht sie zeigen kann.
+- Aus dem Zusammenhang erschlossene Silben sind grau (`color="#808080"` am `<lyric>`). Die App zeigt sie grau zur Prüfung an (Entscheidung vom 13.12.).
 - Eine Silbe über mehrere Noten bekommt einen Bogen über die Noten und, wenn sie ihr Wort beendet, eine Haltelinie (`<extend>`). Getrennte Wörter haben Bindestriche (begin, middle, end).
 - Noten, für die keine Regel eine Silbe findet, zählt das Ergebnis (`sung_unresolved`, im Protokoll mit Stimme und Takt unter `sung`).
 - Noch nicht: Wiederholungen und Strophen ausgeschrieben. Die Lesung erfasst sie bisher nicht (nur die erste Strophe, keine Wiederholungszeichen).

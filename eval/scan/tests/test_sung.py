@@ -143,3 +143,15 @@ def test_ground_truth_melismas_come_back(tmp_path):
     m = check_melismas(gt.read_text())
     assert m["ext_match"] / m["ext_gt"] >= 0.95
     assert m["slur_match"] / m["slur_gt"] >= 0.65
+
+
+def test_held_syllable_is_not_filled_with_the_other_voices_words(tmp_path):
+    # the second voice holds "love" while the first sings on; then it sings the words itself
+    text = """PARTS: T=Tenor 1; U=Tenor 2
+m1 time=4/4 | T: C4/4"Love" D4/4"of" E4/4"my" F4/4"life" | U: C4/2"love" D4/2
+m2 | T: G4/1 | U: E4/4"of" F4/4"my" G4/2"life"
+"""
+    xml, rep = _sing(text, tmp_path)
+    second = _lines(xml)[1]
+    assert second[0][1:3] == ("love", "start") and second[1][1:3] == (None, "stop")
+    assert rep.filled_parallel == 0

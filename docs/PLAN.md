@@ -3168,16 +3168,44 @@ same rules (repeats expanded with music21, verse n on pass n, text filled in fro
 voices), compare like the printed one, and count sung notes without a syllable (needs no ground
 truth at all).
 
-**Done 2026-12-13: `prediction.sung.musicxml`** (`eval/scan/scaneval/sung.py`, report
+**Done 2026-12-13: `prediction.sung.musicxml`** (`sung-v2`) (`eval/scan/scaneval/sung.py`, report
 `eval/scan/experiments/2026-12-13_sung-output/REPORT.md`; free, no model call). The harness writes
 it next to the printed files, `recognize()` returns it as `sung_musicxml`. On the 14 photo results
 of the complete run of 13 Dec: sung notes without a syllable 15.6 % → 0.02 % (the 6 notes left
-have nothing in the print either); lyric accuracy (both sides sung) 96.9 % → 98.3 %; notes
-unchanged. Checked against the ground truths: 94 % of the printed extender lines and 87 % of the
+have nothing in the print either); lyric accuracy (both sides sung) 96.9 % → 98.4 %; notes
+unchanged. Checked against the ground truths: 95 % of the printed extender lines and 92 % of the
 melisma slurs come back after removing them; where text is printed once for several voices, 86 %
 of a removed line's syllables come back right, 6 % wrong. Syllables guessed from the context
-(a repeated measure, a vocable such as "doo") are grey (`color="#808080"`) for review.
+(a repeated measure, a vocable such as "doo") are grey (`color="#808080"`); the owner decided
+(2026-12-13) that the app shows them grey for review.
 Repeats and verses are still open (they need the reading).
+
+**Plan: repeats, endings, jumps and verses as sung** (owner agreed 2026-12-13). What the 14
+development pieces hold: Love of my Life has repeats, first and second endings and a second
+verse; Everybody Wants to be a Cat one repeat; none has D.C., D.S., Fine or Coda. The second
+lyric line in Butterfly, Radio and Scarborough Fair is not a verse: it is the text of the lower
+voice on a staff with two voices. Steps, each measured:
+
+- **A. Format `scoretext-v2` (free).** Repeat signs in the measure line (`|:`, `:|`, `:|x3`),
+  endings (`[1`, `[1,2`, closed by `]`), jump words and marks (`D.C.`, `D.S.`, `Fine`,
+  `To Coda`, `segno`, `coda`), verses inside one lyric (`"Love|Love"`, empty for a verse without
+  a syllable there). Parser, MusicXML writer and `from_score` (ground truth to text). Measured: the
+  ground truths go to text and back with every repeat, ending and verse kept (count per piece).
+- **B. Evaluation (free).** Verse accuracy for verses 2 and up beside the first-verse number;
+  structure accuracy (repeat signs, endings, jumps per measure); the order of measures after
+  unfolding compared with the ground truth's.
+- **C. Unfold in the sung output (free).** Before the syllable rules: repeats, endings and jumps
+  unfolded on the MusicXML, verse n on pass n (verse 1 where a pass has none). The second lyric
+  line of a staff with two voices goes to the lower voice's line. Measured on the ground truths
+  (unfolded measure count and order, lower-voice text) and with small made-up scores in tests.
+- **D. Reading (code free, measuring paid, started by the owner).** The reading prompt learns the
+  format of A. Measured on the photos of the pieces with repeats or a second text line (Love of my
+  Life, Everybody Wants to be a Cat, Butterfly, Radio, Scarborough Fair; about 1.20 $ at the
+  costs of 13 Dec) and three pieces without, to see that the notes do not get worse (about 0.35 $).
+- **Data gap:** too few pieces with repeats and none with jumps or stacked verses for a fair
+  number. The held-back Sandman has repeats and endings, but stays for the independent test. Ask
+  the owner for two or three pieces with repeats, endings, D.C./D.S. and stacked verses (with
+  ground truth).
 
 ### Steps
 
@@ -3247,8 +3275,8 @@ For the owner:
 - What exactly is the target: 99 % note accuracy over all photos together, or for every piece?
   Is there a target for lyrics?
 - Budget for step 3.
-- Should the app show syllables guessed from the context (grey in `prediction.sung.musicxml`) for
-  review, and may a display leave out the melisma slurs the print does not have?
+- May a display leave out the melisma slurs the print does not have? (Guessed syllables: shown grey
+  for review, decided 2026-12-13.)
 - Production access: OpenAI directly (requests are not stored) or OpenRouter (all numbers since
   12 Dec were measured there; storage cannot be ruled out, billing about 25 % above the list
   prices in the code)?
