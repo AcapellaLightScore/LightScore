@@ -218,6 +218,7 @@ uv run scaneval run --method "harness:openai:gpt-6.1-terra:none+aux=low+tight+cr
 | `warp` | Begradigung der Notenzeilen (nur Fotos) |
 | `homr` | zweite Lesung, Schiedsrichter und Markierung |
 | `gate` | Abbruch bei abgelehntem Foto |
+| `structure` | (Versuch, seit 13.12., noch nicht gemessen) Die Lesung gibt auch Wiederholungszeichen, Klammern, Sprungzeichen und alle Strophen an (ScoreText v2). Ohne die Option bleibt der Prompt wie bisher. |
 
 Weitere Schalter stehen in `OPTIONS` in [scaneval/runners/harness.py](scaneval/runners/harness.py).
 
@@ -316,7 +317,7 @@ In der Reihenfolge ihrer Wirkung auf den Fotos dieser Sammlung:
 - **Zwei Gesamtläufe** liegen vor, harness-v16 und harness-v20. Die danach korrigierte Tonart-Regel (v21) ist nur getestet und an Chilly nachgerechnet, nicht neu gelaufen.
 - **Die Foto-Schranke** ist an allen 62 aktuellen Fotos (alle angenommen) und an den alten Fotos mit zwei Seiten (4 von 5 abgelehnt) geprüft.
 - **Der Umbau für den Einbau (v20)** ändert die Lesung nicht: Für 60 der 62 Fotos entstehen pixelgleiche Seiten wie zuvor, bei allen dasselbe Schranken-Urteil. Die zwei übrigen lagen noch in einer älteren, kleineren Auflösung im Zwischenspeicher. Die Fehlerwege (Abbruch, Frist, Ausfall eines Systems, Ausfall der zweiten Lesung) sind mit nachgestellten Modellantworten getestet, nicht im echten Betrieb.
-- **357 automatische Tests** decken die Bausteine ab. Ein Testlauf hing einmal ohne erkennbare Ursache, danach nicht wieder.
+- **360 automatische Tests** decken die Bausteine ab. Ein Testlauf hing einmal ohne erkennbare Ursache, danach nicht wieder.
 
 ## Für den Einbau noch zu tun
 

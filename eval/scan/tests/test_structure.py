@@ -81,7 +81,7 @@ def test_v1_text_is_unchanged_and_v1_writer_leaves_structure_out(tmp_path):
 def test_unknown_head_word_is_reported_and_skipped(tmp_path):
     text = "PARTS: S=Soprano\nm1 time=4/4 repeat-begin | S: C5/1\n"
     _, rep, s = _roundtrip(tmp_path, text)
-    assert rep.bad_tokens == ["m1: head word repeat-begin"]
+    assert rep.unknown_head == ["m1: head word repeat-begin"] and rep.bad_tokens == []
     assert structure.bars(s) == [Bar()]
 
 

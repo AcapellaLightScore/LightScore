@@ -3215,8 +3215,17 @@ voice on a staff with two voices. Steps, each measured:
   every sung measure has the length, time and key of the measure it copies; one lyric line left;
   sung notes 21 483 → 21 874, still 6 without a syllable. On a prediction it changes nothing until
   D. The measurement of the syllable rules (`sung_check`, `sung_runs`) keeps the printed order.
-- **D. Reading (code free, measuring paid, started by the owner).** The reading prompt learns the
-  format of A. Measured on the photos of the pieces with repeats or a second text line (Love of my
+- **D. Reading (code free, measuring paid, started by the owner). Prepared 2026-12-13, not run.**
+  Harness option `+structure`: the transcription prompt gets `scoretext.SPEC_STRUCTURE` and one
+  rule (head words where printed; stacked lines on the same notes are verses, two lines of two
+  voices on one staff are not); config `format: scoretext-v2-written`; unknown head words go to
+  the repair round only with the option. Without it the prompt is byte for byte the old one.
+  Tested with faked model answers through the whole pipeline (two systems, a bracket across the
+  system break, two verses, with and without the divisi split). Run: 7 photo pieces (Love of my
+  Life, Everybody Wants to be a Cat, Scarborough Fair, Radio as a guard for the lower voice's
+  text line, Nachtigall, Hymn of Axciom, Walking in the Air as controls for the notes) and Misty
+  as PDF, about 1.45-1.60 $ (last costs 1.30 $ for the photos plus Misty). Compare with
+  `tools/structure_runs.py`. Original plan text: Measured on the photos of the pieces with repeats or a second text line (Love of my
   Life, Everybody Wants to be a Cat, Butterfly, Radio, Scarborough Fair; about 1.20 $ at the
   costs of 13 Dec) and three pieces without, to see that the notes do not get worse (about 0.35 $).
 - **Data gap:** too few pieces with repeats and none with jumps or stacked verses for a fair

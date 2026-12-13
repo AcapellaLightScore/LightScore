@@ -59,6 +59,12 @@ SPEC_WRITTEN = scoretext.SPEC.replace(_ABS_ACC, """\
             automatically (in key=-4 a note on the E line is written E4, a printed natural En4).
 """).replace("Eb4/8\"Die\"", "E4/8\"Die\"")
 
+# option +structure: the reading also gives repeat signs, endings, jump marks and every verse
+# (ScoreText v2, scoretext.SPEC_STRUCTURE)
+SPEC_WRITTEN_STRUCTURE = SPEC_WRITTEN.replace(
+    'right after duration/tie, first verse only;',
+    'right after duration/tie, verse 1 (more verses: see "Verses" below);') + scoretext.SPEC_STRUCTURE
+
 SYSTEM = f"""You are an expert music engraver transcribing choral (a cappella) sheet music into a
 machine-readable notation with complete accuracy. Every pitch, rhythm, tie and lyric syllable
 matters: singers will rehearse from your transcription.
@@ -79,6 +85,16 @@ Rules:
 - Ignore piano reductions, chord symbols, rehearsal marks and fingerings.
 - Check that every measure's durations add up to the time signature in every part.
 - Output only the ScoreText inside one ```scoretext code block (no PARTS line)."""
+
+SYSTEM_STRUCTURE = SYSTEM.replace(SPEC_WRITTEN, SPEC_WRITTEN_STRUCTURE).replace(
+    "- Ignore piano reductions,",
+    "- Repeat signs, ending brackets and jump marks (D.C., D.S., Fine, To Coda, segno, coda): write them\n"
+    "  as words in the head of the measure where they are printed, as described above. Text stacked in\n"
+    "  several lines under a staff, sung on the same notes: every line is a verse, one quoted syllable\n"
+    "  per verse. Two lines that belong to two different voices on that staff are not verses: each\n"
+    "  voice gets its own line as its verse 1.\n"
+    "- Ignore piano reductions,")
+assert SYSTEM_STRUCTURE != SYSTEM and "ending=" in SYSTEM_STRUCTURE
 
 OVERVIEW_SYSTEM = """You look at all pages of a choral score and describe it as JSON. Return only JSON:
 {"parts": [{"id": "S", "name": "Soprano", "clef": "treble"}, ...],
@@ -258,6 +274,7 @@ OPTIONS = {
     "norepair": "skip the repair round",
     "warp": "photos: straighten every staff along its own lines (staffwarp) instead of a plain crop",
     "homr": "second pitch channel: homr reads every system; disagreements go to a zoomed arbiter call",
+    "structure": "the reading also gives repeat signs, endings, jump marks and every verse (ScoreText v2)",
 }
 
 
@@ -716,7 +733,7 @@ class HarnessRunner(Runner):
     def __init__(self, provider: str = "openai", model: str = "gpt-6.1-terra", effort: str = "high",
                  repair: bool = True, dry_run: bool = False, workers: int = 8, crop_edge: int | None = None,
                  aux_effort: str = "medium", tight: bool = False, pdf_mode: str = "harness", opts: str = "",
-                 warp: bool = False, homr: bool = False, gate: bool = False):
+                 warp: bool = False, homr: bool = False, gate: bool = False, structure: bool = False):
         self.provider, self.model, self.effort = provider, model, effort
         self.repair, self.dry_run, self.workers = repair, dry_run, workers
         # Claude reads at most 2576 px; OpenAI "original" detail accepts larger images.
@@ -726,6 +743,8 @@ class HarnessRunner(Runner):
         self.warp = warp
         self.gate = gate
         self.homr = homr
+        self.structure = structure
+        self.system = SYSTEM_STRUCTURE if structure else SYSTEM
         if homr and homr_mod.binary() is None:
             raise ValueError("option +homr: homr not found (install it in .homr.nosync or set $SCANEVAL_HOMR)")
         self.name = f"harness:{provider}:{model}:{effort}" + (f"+{opts}" if opts else "")
@@ -746,14 +765,15 @@ class HarnessRunner(Runner):
         return cls(provider=provider, model=model, effort=rest[0] if rest else "high",
                    aux_effort=o.get("aux", "medium"), crop_edge=int(o["crop"]) if "crop" in o else None,
                    tight="tight" in o, pdf_mode=o.get("pdf", "harness"), repair="norepair" not in o,
-                   warp="warp" in o, homr="homr" in o, gate="gate" in o, opts="+".join(opts), **kw)
+                   warp="warp" in o, homr="homr" in o, gate="gate" in o, structure="structure" in o,
+                   opts="+".join(opts), **kw)
 
     def config(self) -> dict:
         return {"method": HARNESS_VERSION, "prep": PREP_VERSION, "provider": self.provider, "model": self.model,
                 "effort": self.effort, "aux_effort": self.aux_effort, "repair": self.repair,
                 "crop_edge": self.crop_edge, "tight": self.tight, "pdf_mode": self.pdf_mode,
                 **({"warp": arbiter.sw.VERSION} if self.warp else {}),
-                **({"homr": f"homr-1.0.0+{arbiter.ARBITER_VERSION}"} if self.homr else {}), "format": "scoretext-v1-written", "output": "musicxml-v2", "sung": "sung-v3"}
+                **({"homr": f"homr-1.0.0+{arbiter.ARBITER_VERSION}"} if self.homr else {}), "format": "scoretext-v2-written" if self.structure else "scoretext-v1-written", "output": "musicxml-v2", "sung": "sung-v3"}
 
     def _check_stop(self) -> None:
         if self._cancel is not None and self._cancel.is_set():
@@ -941,7 +961,7 @@ class HarnessRunner(Runner):
         return UNIT_USER.format(what=what, parts=parts_txt, expect=expect, context=context)
 
     def _transcribe(self, u: Unit, user: str) -> None:
-        res = self._call(SYSTEM, [u.image], user)
+        res = self._call(self.system, [u.image], user)
         u.calls.append(res)
         u.text = "\n".join(_measure_lines(res.text))
 
@@ -985,7 +1005,7 @@ class HarnessRunner(Runner):
             n = int(re.match(r"m(\d+)", d).group(1))
             if n in by_num:
                 probs[by_num[n]].append(f"measure duration wrong: {d} quarter notes")
-        for b in rep.bad_tokens:
+        for b in rep.bad_tokens + (rep.unknown_head if self.structure else []):
             m = re.match(r"m(\d+)", b)
             if m and int(m.group(1)) in by_num:
                 probs[by_num[int(m.group(1))]].append(f"unreadable token {b}")
@@ -1212,7 +1232,7 @@ class HarnessRunner(Runner):
                 user = self._unit_user(u, len(sheets), parts_txt, key_ctx + ctx) + "\n\n" + REPAIR_USER.format(
                     problems="\n".join(f"- {p}" for p in probs[u.label][:40]), previous=u.text or "(empty)")
                 try:
-                    res = self._call(SYSTEM, [u.image], user, stage="repair")
+                    res = self._call(self.system, [u.image], user, stage="repair")
                 except (Stopped, llm.FatalLLMError):
                     raise
                 except Exception as e:

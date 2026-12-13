@@ -211,6 +211,9 @@ class ParseReport:
     bad_tokens: list[str] = field(default_factory=list)
     bad_lines: list[str] = field(default_factory=list)
     duration_mismatches: list[str] = field(default_factory=list)
+    # words in a measure head that are neither key=/time= nor structure (kept apart from bad_tokens:
+    # a reading without structure never had them checked)
+    unknown_head: list[str] = field(default_factory=list)
 
 
 def _extract_body(text: str) -> str:
@@ -373,7 +376,7 @@ def _head_bar(attrs: str, rep: ParseReport, num: int) -> _st.Bar:
         elif lw in _st.MARKS:
             marks.append(lw)
         else:
-            rep.bad_tokens.append(f"m{num}: head word {w}")
+            rep.unknown_head.append(f"m{num}: head word {w}")
     return _st.Bar(start, end, ending, tuple(mk for mk in _st.MARKS if mk in marks))
 
 
