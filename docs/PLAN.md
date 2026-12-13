@@ -3186,11 +3186,18 @@ verse; Everybody Wants to be a Cat one repeat; none has D.C., D.S., Fine or Coda
 lyric line in Butterfly, Radio and Scarborough Fair is not a verse: it is the text of the lower
 voice on a staff with two voices. Steps, each measured:
 
-- **A. Format `scoretext-v2` (free).** Repeat signs in the measure line (`|:`, `:|`, `:|x3`),
-  endings (`[1`, `[1,2`, closed by `]`), jump words and marks (`D.C.`, `D.S.`, `Fine`,
-  `To Coda`, `segno`, `coda`), verses inside one lyric (`"Love|Love"`, empty for a verse without
-  a syllable there). Parser, MusicXML writer and `from_score` (ground truth to text). Measured: the
-  ground truths go to text and back with every repeat, ending and verse kept (count per piece).
+- **A. Format `scoretext-v2` (free). Done 2026-12-13** (`scaneval/structure.py`, report
+  `eval/scan/experiments/2026-12-13_structure-format/REPORT.md`). Words in the measure head:
+  `repeat-start`, `ending=1` (every measure under the bracket), `repeat-end` / `repeat-end=3`,
+  `segno`, `coda`, `to-coda`, `fine`, `dc`, `dc-al-fine`, `ds-al-coda` ...; verses as one quoted
+  syllable after the other (`C4/4"Sing""Hum"`, `""` for a verse without one). The parser always
+  reads them, `from_score(..., structure=True)` writes them; plain v1 text reads and is written
+  as before, and the model's prompt is unchanged (the addendum `SPEC_STRUCTURE` waits for step D).
+  Measured on all 17 ground truths: 1343 of 1343 measure heads (4 repeat starts, 4 repeat ends,
+  15 measures under brackets), 17 893 of 17 893 syllable texts and 297 of 297 syllables of later
+  verses come back the same; notes and first-verse lyrics 100 %. Jump marks: in no ground truth,
+  covered by made-up tests only. Misty (owner's transcription, PDF, repeat with two endings and a
+  second verse) joined the development pieces for this.
 - **B. Evaluation (free).** Verse accuracy for verses 2 and up beside the first-verse number;
   structure accuracy (repeat signs, endings, jumps per measure); the order of measures after
   unfolding compared with the ground truth's.

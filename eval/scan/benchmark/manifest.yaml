@@ -218,6 +218,26 @@ pieces:
   warnings: []
   split: dev
   gt_status: verified
+- id: misty
+  title: Misty
+  complexity: mittel
+  source_dir: mittel/Misty
+  inputs:
+    pdf: mittel/Misty/Misty_PDF.pdf
+    scan: null
+    photos: null
+    pdf_pages: 6
+  ground_truth:
+    original: mittel/Misty/Misty_true.musicxml
+    normalized: benchmark/gt/misty.musicxml
+  warnings:
+  - no photos
+  split: dev
+  gt_status: verified
+  notes: 'Owner''s own transcription file (MuseScore), PDF printed from it; no photos yet. Repeat m10-m18 with endings (m17-18,
+    m19) and a second verse m10-m16: the only dev piece besides Love of my Life with repeats, endings and verses. GT copy:
+    text outside the repeat that MuseScore had put in lyric line 2 (Tenor 67, Baritone 42 notes) moved to line 1; nothing
+    else changed.'
 - id: butterfly
   title: Butterfly
   complexity: schwer

@@ -13,6 +13,12 @@ Written by code only, never asked of the model: an optional second header line
 with the clef of each part (treble, treble8 = treble sounding an octave lower, bass). The
 pitches stay sounding pitches either way; the clef goes into the MusicXML. Parts without an
 entry get the clef that suits their notes.
+
+STRUCTURE (scoretext-v2, see SPEC_STRUCTURE): repeat signs, ending brackets and jump marks as
+words in the measure head (`m10 repeat-start`, `m18 ending=1 repeat-end`, `m30 ds-al-coda`), and
+every verse of a note as one quoted syllable after the other (`C4/4"Sing""Hum"`). The parser
+always reads them; `from_score(..., structure=True)` writes them. A text without them is plain
+ScoreText v1 and reads as before. The model is not asked for them yet (SPEC stays v1).
 """
 
 from __future__ import annotations
@@ -24,6 +30,7 @@ from fractions import Fraction
 import music21 as m21
 
 from . import divisi
+from . import structure as _st
 
 SPEC = r"""
 ScoreText format (one line per measure, all parts on that line):
@@ -66,6 +73,28 @@ Events (space separated, in time order):
   dynamic   !<mark> before the note it applies to: !p !mf !ff !sfz !fp
 """
 
+# Addendum for the model once it reads the structure (step D of the plan in docs/PLAN.md). Not part
+# of any prompt yet.
+SPEC_STRUCTURE = r'''
+Repeats, endings, jumps (words in the measure head, after key=/time=):
+  repeat-start              the measure begins with a start-repeat sign  ||:
+  repeat-end                the measure ends with an end-repeat sign  :||
+  repeat-end=<n>            ... played n times in all ("x3" over the sign: repeat-end=3)
+  ending=<n>[,<n>...]       the measure lies under the bracket of ending n (1., 2., 1.-3. ->
+                            ending=1,2,3); give it in EVERY measure under the bracket
+  segno  coda               the segno sign / the coda sign stands at the start of the measure
+  to-coda  fine             "To Coda" / "Fine" at the end of the measure
+  dc  dc-al-fine  dc-al-coda  ds  ds-al-fine  ds-al-coda
+                            D.C. / D.C. al Fine / D.C. al Coda / D.S. ... at the end of the measure
+  m17 ending=1 | ...
+  m18 ending=1 repeat-end | ...
+  m19 ending=2 | ...
+Verses: a note with text in more than one verse (lines of text stacked under the staff) gets one
+  quoted syllable per verse, top line first, with no space between: C4/4"Sing""Hum". A verse
+  without a syllable on that note: "" (C4/4"""Hum" = nothing in verse 1, "Hum" in verse 2).
+  Leave out empty verses at the end. "-" at the end of a syllable as in verse 1.
+'''
+
 # ---------------------------------------------------------------- parsing
 
 _DUR = re.compile(r"^(?:q=(\d+)/(\d+)|(1|2|4|8|16|32|64)(\.*)(t?))$")
@@ -77,7 +106,7 @@ _TOKEN = re.compile(
     | (?P<body>g?(?:\[[^\]]+\]|[A-Ga-g](?:\#\#|bb|\#|b|n)?-?\d|r))
       /(?P<dur>q=\d+/\d+|\d+\.*t?)
       (?P<tie>~)?
-      (?:"(?P<lyric>[^"]*)")?
+      (?P<lyric>(?:"[^"]*")*)
     """,
     re.X,
 )
@@ -242,9 +271,10 @@ def parse(text: str, pitch_mode: str = "absolute") -> tuple[m21.stream.Score, Pa
     pending_ties: dict[tuple[str, int], set[int]] = {}  # (part, voice) -> midi of open ties
     acc_state = {pid: WrittenAccidentals() for pid in part_ids} if pitch_mode == "written" else {}
     wties: dict[tuple[str, int], dict] = {}  # (part, voice) -> {(step, octave): alter} of open ties
-    lyr_open: dict[tuple[str, int], bool] = {}  # (part, voice) -> the last syllable's word goes on
+    lyr_open: dict[tuple, bool] = {}  # (part, voice, verse) -> the last syllable's word goes on
     # per measure line: (bar length, {part: (filled, only a bar rest, measure)}) to find pickup bars
     filled_lines: list[tuple[Fraction, dict]] = []
+    bar_list: list[_st.Bar] = []  # repeat signs, brackets, marks per measure line
     for ln in measure_lines:
         head, *segs = ln.split("|")
         hm = re.match(r"^m(\d+)(.*)$", head.strip())
@@ -252,6 +282,7 @@ def parse(text: str, pitch_mode: str = "absolute") -> tuple[m21.stream.Score, Pa
             rep.bad_lines.append(ln[:80])
             continue
         num, attrs = int(hm.group(1)), hm.group(2)
+        bar_list.append(_head_bar(attrs, rep, num))
         km = re.search(r"key=(-?\d+)", attrs)
         tm = re.search(r"time=(\d+)/(\d+)", attrs)
         new_time = None
@@ -306,6 +337,11 @@ def parse(text: str, pitch_mode: str = "absolute") -> tuple[m21.stream.Score, Pa
                 meas.append(m21.note.Rest(quarterLength=bar_len))
                 parts[pid].append(meas)
                 filled_line[pid] = (bar_len, True, meas)
+    if any(b != _st.Bar() for b in bar_list):
+        order = list(parts)
+        _st.apply([parts[pid] for pid in order],
+                        [[line[pid][2] for pid in order if pid in line] for _, line in filled_lines],
+                        bar_list, [bl for bl, _ in filled_lines])
     if filled_lines:
         _pickup(filled_lines[0], "left")
     if len(filled_lines) > 1:
@@ -319,6 +355,26 @@ def parse(text: str, pitch_mode: str = "absolute") -> tuple[m21.stream.Score, Pa
         else:  # no clef given: the one that suits the notes
             first.insert(0, m21.clef.bestClef(part, allowTreble8vb=True, recurse=True))
     return score, rep
+
+
+def _head_bar(attrs: str, rep: ParseReport, num: int) -> _st.Bar:
+    """Repeat signs, ending numbers and jump marks among the words of a measure head."""
+    start, end, ending, marks = False, 0, (), []
+    for w in attrs.split():
+        lw = w.lower()
+        if lw.startswith(("key=", "time=")):
+            continue
+        if lw == "repeat-start":
+            start = True
+        elif re.fullmatch(r"repeat-end(=\d+)?", lw):
+            end = int(lw.split("=")[1]) if "=" in lw else 2
+        elif re.fullmatch(r"ending=\d+(,\d+)*", lw):
+            ending = tuple(sorted({int(x) for x in lw.split("=")[1].split(",")}))
+        elif lw in _st.MARKS:
+            marks.append(lw)
+        else:
+            rep.bad_tokens.append(f"m{num}: head word {w}")
+    return _st.Bar(start, end, ending, tuple(mk for mk in _st.MARKS if mk in marks))
 
 
 def _pickup(line: tuple[Fraction, dict], side: str) -> None:
@@ -407,17 +463,19 @@ def _fill(container, txt: str, bar_len: Fraction, key, pending_ties, rep: ParseR
                 open_ties.update(new_open)
                 wties[key] = ({(n.pitch.step, n.pitch.octave): int(n.pitch.alter) for n in notes}
                               if m.group("tie") else {})
-            lyr = m.group("lyric")
-            if lyr:
+            lyrics = []
+            for vi, lyr in enumerate(re.findall(r'"([^"]*)"', m.group("lyric") or "")):
                 text = lyr.strip()
                 cont = text.endswith("-")
                 text = text.rstrip("-").strip()
                 if text:
-                    ly = m21.note.Lyric(text=text, number=1)
-                    prev = lyr_open.get(key, False)  # the word of the syllable before goes on
+                    ly = m21.note.Lyric(text=text, number=vi + 1)
+                    prev = lyr_open.get((*key, vi), False)  # the word of the syllable before goes on
                     ly.syllabic = ("middle" if cont else "end") if prev else ("begin" if cont else "single")
-                    lyr_open[key] = cont
-                    el.lyrics = [ly]
+                    lyr_open[(*key, vi)] = cont
+                    lyrics.append(ly)
+            if lyrics:
+                el.lyrics = lyrics
             if dyn:
                 container.insert(float(off), m21.dynamics.Dynamic(dyn))
                 dyn = None
@@ -461,7 +519,8 @@ def _fmt_pitch(p: m21.pitch.Pitch) -> str:
 
 
 def _fmt_voice(elements, bar_len: Fraction, acc: WrittenAccidentals | None = None,
-               wties: dict | None = None, key=None) -> str:
+               wties: dict | None = None, key=None, vmap: dict | None = None) -> str:
+    """vmap: lyric number -> verse (all verses written); None: the first verse only."""
     out = []
     wties = {} if wties is None else wties
     fp = _fmt_pitch if acc is None else (lambda p: acc.write(p, wties.get(key, {})))
@@ -503,17 +562,30 @@ def _fmt_voice(elements, bar_len: Fraction, acc: WrittenAccidentals | None = Non
         if not grace and acc is not None:
             ps = el.pitches if isinstance(el, m21.chord.Chord) else [el.pitch]
             wties[key] = {(p.step, p.octave): int(p.alter) for p in ps} if tied else {}
-        if el.lyrics:
+        if el.lyrics and vmap is None:
             ly = min(el.lyrics, key=lambda x: x.number or 1)
             if ly.text:
                 cont = ly.syllabic in ("begin", "middle")
                 tok += f'"{ly.text.replace(chr(34), "")}{"-" if cont else ""}"'
+        elif el.lyrics:
+            row = [""] * max(vmap.values(), default=0)
+            for ly in el.lyrics:
+                if ly.text and (ly.number or 1) in vmap:
+                    cont = ly.syllabic in ("begin", "middle")
+                    row[vmap[ly.number or 1] - 1] = ly.text.replace(chr(34), "") + ("-" if cont else "")
+            while row and not row[-1]:
+                row.pop()
+            tok += "".join(f'"{t}"' for t in row)
         out.append(tok)
     return " ".join(out) if out else "R"
 
 
-def from_score(score: m21.stream.Score, pitch_mode: str = "absolute") -> str:
+def from_score(score: m21.stream.Score, pitch_mode: str = "absolute", structure: bool = False) -> str:
+    """ScoreText of a score. structure=True adds repeat signs, endings, jump marks and all verses
+    (scoretext-v2); False writes v1 (first verse only, no structure)."""
     parts = list(score.parts)
+    bar_list = _st.bars(score) if structure else []
+    vmap = _st.verse_numbers(score) if structure else None
     written = pitch_mode == "written"
     accs = [WrittenAccidentals() for _ in parts]
     wties: dict = {}
@@ -533,6 +605,8 @@ def from_score(score: m21.stream.Score, pitch_mode: str = "absolute") -> str:
             if ref.timeSignature is not None:
                 ts = ref.timeSignature
                 head += f" time={ts.ratioString}"
+        if i < len(bar_list) and bar_list[i].head():
+            head += " " + bar_list[i].head()
         bar_len = Fraction(ts.barDuration.quarterLength).limit_denominator(64) if ts else Fraction(4)
         segs = []
         new_key = ref.keySignature.sharps if ref is not None and ref.keySignature is not None else None
@@ -546,10 +620,10 @@ def from_score(score: m21.stream.Score, pitch_mode: str = "absolute") -> str:
             meas = ml[i]
             voices = divisi.upper_first(list(meas.voices))
             if voices:
-                vt = [_fmt_voice(_with_gaps(v), bar_len, acc, wties, (pid, vi)) for vi, v in enumerate(voices)]
+                vt = [_fmt_voice(_with_gaps(v), bar_len, acc, wties, (pid, vi), vmap) for vi, v in enumerate(voices)]
                 segs.append(f"{pid}: " + " & ".join(vt))
             else:
-                segs.append(f"{pid}: " + _fmt_voice(_with_gaps(meas), bar_len, acc, wties, (pid, 0)))
+                segs.append(f"{pid}: " + _fmt_voice(_with_gaps(meas), bar_len, acc, wties, (pid, 0), vmap))
         lines.append(head + " | " + " | ".join(segs))
     return "\n".join(lines) + "\n"
 

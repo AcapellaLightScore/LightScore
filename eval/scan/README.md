@@ -22,12 +22,13 @@ touch this folder. The plan for building it into the app is in `docs/PLAN.md`, s
 | [LIGHTSCORE.md](LIGHTSCORE.md) | **Start here.** State of the system, numbers, the one call for integration, limits (German) |
 | [LOGBUCH.md](LOGBUCH.md) | Development log with every experiment and dead end, chronological (German) |
 | [BRIEFING.md](BRIEFING.md) | Review briefing of 9 Dec 2026, superseded, kept for the reasoning (German) |
-| `scaneval/` | The package: metric (`evaluate.py`, `events.py`, `marking.py`), intermediate format (`scoretext.py`), pipeline (`runners/harness.py`, `staffwarp.py`, `perspective.py`, `homr.py`, `arbiter.py`, `divisi.py`, `gate.py`), integration call (`api.py`), model access (`llm.py`), CLI (`cli.py`) |
+| `scaneval/` | The package: metric (`evaluate.py`, `events.py`, `marking.py`), intermediate format (`scoretext.py`, `structure.py`), pipeline (`runners/harness.py`, `staffwarp.py`, `perspective.py`, `homr.py`, `arbiter.py`, `divisi.py`, `gate.py`), integration call (`api.py`), model access (`llm.py`), CLI (`cli.py`) |
 | `tests/` | 276 tests, no network, no paid calls |
 | `benchmark/manifest.yaml` | The pieces: ids, difficulty, input files, dev/test split (file names only) |
 | `benchmark/gt_report.md` | Size of each ground truth (parts, measures, notes) |
 | `results/results.jsonl` | Snapshot of all measured runs up to 13 Dec 2026 (279 rows: method, piece, metrics, cost, time) |
 | `tools/two_metrics.py`, `tools/app-metric.ts` | Score every recorded prediction with `scaneval` and with the app's `compareMusicXML` side by side (free) |
+| `tools/structure_check.py` | Round trip of repeat signs, endings, jump marks and verses through ScoreText v2 on every ground truth (free) |
 | `tools/rerender.py` | Write stored readings (`work/*/scoretext.txt`) again with the current output code and score old against new (free) |
 | `tools/sung_check.py` | Check the sung output (`scaneval/sung.py`) against the development ground truths: slurs and extender lines put back, text of one line restored from the others (free) |
 | `tools/sung_runs.py` | The sung output on stored runs: notes without a syllable, lyric accuracy printed vs sung (free) |
