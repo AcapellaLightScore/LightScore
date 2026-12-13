@@ -88,7 +88,7 @@ def check_melismas(text: str) -> dict:
     ids = _note_ids(root)
     printed = {ids[id(e.el)] for e in events(root) if e.syl}  # notes with printed text
     _strip_melismas(root)
-    out, _ = sing(ET.tostring(root, encoding="unicode"))
+    out, _ = sing(ET.tostring(root, encoding="unicode"), unfold=False)
     ext_p, slur_p = _melisma_marks(ET.fromstring(out))
     # only melismas of printed text count (text filled in from other lines has none in the print)
     ext_p = {x for x in ext_p if x in printed}
@@ -118,7 +118,7 @@ def check_text(text: str) -> Counter:
             for ly in e.el.findall("lyric"):
                 e.el.remove(ly)
         ids = {id(e.el): k for k, e in enumerate(st.lines[line])}
-        out, _ = sing(ET.tostring(root, encoding="unicode"))
+        out, _ = sing(ET.tostring(root, encoding="unicode"), unfold=False)
         # read back: the same line's notes, in the same order
         r2 = ET.fromstring(out)
         st2 = _State(r2)
@@ -169,7 +169,7 @@ def main():
         text = gt.read_text(encoding="utf-8")
         m = check_melismas(text)
         t = check_text(text)
-        _, rep = sing(text)
+        _, rep = sing(text, unfold=False)
         row = {"piece": p["id"], **m, **{f"{k}_{v}": n for (k, v), n in t.items()},
                "sung_notes": rep.sung_notes, "with_syllable": rep.with_syllable_before,
                "filled_parallel": rep.filled_parallel, "filled_vocable": rep.filled_vocable, "filled_repeat": rep.filled_repeat,

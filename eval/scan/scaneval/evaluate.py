@@ -95,6 +95,9 @@ class Result:
     gt_ev: ScoreEv | None = None
     pred_ev: ScoreEv | None = None
     pred_layout: list[tuple[int, int]] | None = None
+    # set by evaluate_files: verses beyond the first, repeat signs / endings / jump marks, order of
+    # performance (structure_metrics)
+    structure: dict | None = None
 
     def summary(self) -> dict:
         c = self.counts
@@ -111,6 +114,8 @@ class Result:
             "note_errors": c.note_errors,
             "octave_errors": c.octave,
             "counts": asdict(c),
+            **({k: self.structure[k] for k in ("verse_accuracy", "structure_accuracy", "order_accuracy")}
+               | {"structure_counts": self.structure["counts"]} if self.structure else {}),
         }
 
 
@@ -470,7 +475,104 @@ def evaluate_files(gt_path: str | Path, pred_path: str | Path, split: bool = Tru
     gev, pev = events.extract(gs2), events.extract(ps2)
     res = compare(gev, pev, explicit)
     res.gt_ev, res.pred_ev, res.pred_layout = gev, pev, lay_p
+    try:
+        mmap = {g: p for g, p in res.alignment.get(0, (None, []))[1] if g is not None and p is not None}
+        res.structure = structure_metrics(gs, ps, pairs, mmap)
+    except Exception as e:  # never let the extra numbers break the comparison
+        res.structure = {"verse_accuracy": None, "structure_accuracy": None, "order_accuracy": None,
+                         "counts": {"error": repr(e)}}
     return res
+
+
+def structure_metrics(gs, ps, pairs: list[tuple[int, int | None]], mmap: dict[str, str]) -> dict:
+    """What the plain note comparison does not see: verses 2 and up, repeat signs, ending brackets and
+    jump marks, and the order of performance they give. Measures are matched as the note comparison
+    aligned them (first part); parts as match_parts paired them.
+
+    - verse_accuracy: syllables of verse 2 and up under a note that has a first-verse syllable too
+      (text, normalized as lyrics are), 1 - (wrong + missing + extra) / syllables in the ground
+      truth; None if it has none.
+    - structure_accuracy: the same over the items "repeat start at m", "repeat end (n passes) at m",
+      "measure m under ending k", "mark at m"; None if the ground truth has none.
+    - order_accuracy: the measure sequence when sung (scaneval.structure.play_order), ground truth
+      against prediction mapped onto ground-truth measure numbers, 1 - (unmatched on either side) /
+      length; None where both sides are sung straight through.
+    """
+    import difflib
+
+    import music21 as m21
+
+    from . import structure as st
+
+    inv = {p: g for g, p in mmap.items()}
+
+    def nums(score):
+        return [str(m.number) for m in score.parts[0].getElementsByClass(m21.stream.Measure)] if score.parts else []
+
+    gnums, pnums = nums(gs), nums(ps)
+    pmapped = [inv.get(n, f"?{n}") for n in pnums]
+
+    def items(bars, numbers):
+        out = set()
+        for b, n in zip(bars, numbers):
+            if b.repeat_start:
+                out.add((n, "repeat-start"))
+            if b.repeat_end:
+                out.add((n, f"repeat-end={b.repeat_end}"))
+            out |= {(n, f"ending={e}") for e in b.ending}
+            out |= {(n, mk) for mk in b.marks}
+        return out
+
+    gb, pb = st.bars(gs), st.bars(ps)
+    gi_, pi_ = items(gb, gnums), items(pb, pmapped)
+    s_err = len(gi_ - pi_) + len(pi_ - gi_)
+
+    gorder = [gnums[i] for i in st.play_order(gb)]
+    porder = [pmapped[i] for i in st.play_order(pb)]
+    straight = gorder == gnums and porder == pmapped
+    sm = difflib.SequenceMatcher(None, gorder, porder, autojunk=False)
+    matched = sum(b.size for b in sm.get_matching_blocks())
+    o_err = (len(gorder) - matched) + (len(porder) - matched)
+
+    def later(score, part_of, num_of):
+        vmap = st.verse_numbers(score)
+        out: dict = {}
+        for pi, p in enumerate(score.parts):
+            gi = part_of(pi)
+            for m in p.getElementsByClass(m21.stream.Measure):
+                n = num_of(str(m.number))
+                for note in m.recurse().notes:
+                    if note.duration.isGrace:
+                        continue
+                    off = Fraction(note.getOffsetInHierarchy(m)).limit_denominator(960)
+                    # the lowest line on a note is its first-verse text (as events reads it, also the
+                    # text of a lower voice printed as a second line); the lines below it are verses
+                    lys = sorted((ly for ly in note.lyrics if ly.text), key=lambda ly: ly.number or 1)
+                    for ly in lys[1:]:
+                        v = vmap.get(ly.number or 1)
+                        if v and v >= 2:
+                            out.setdefault((gi, n, off, v), set()).add(events.norm_lyric(ly.text))
+        return out
+
+    part_inv = {p: g for g, p in pairs if p is not None}
+    gl = later(gs, lambda i: i, lambda n: n)
+    pl = later(ps, lambda i: part_inv.get(i, f"?{i}"), lambda n: inv.get(n, f"?{n}"))
+    wrong = missing = extra = 0
+    for k in gl.keys() | pl.keys():
+        g, p = gl.get(k, set()), pl.get(k, set())
+        dg, dp = len(g - p), len(p - g)
+        w = min(dg, dp)
+        wrong, missing, extra = wrong + w, missing + dg - w, extra + dp - w
+    n_later = sum(len(v) for v in gl.values())
+    return {
+        "verse_accuracy": _acc(wrong + missing + extra, n_later) if n_later else None,
+        "structure_accuracy": _acc(s_err, len(gi_)) if gi_ else None,
+        "order_accuracy": None if straight else _acc(o_err, len(gorder)),
+        "counts": {"gt_later_syllables": n_later, "later_wrong": wrong, "later_missing": missing,
+                   "later_extra": extra, "gt_structure_items": len(gi_), "structure_missing": len(gi_ - pi_),
+                   "structure_extra": len(pi_ - gi_), "gt_sung_measures": len(gorder),
+                   "pred_sung_measures": len(porder)},
+    }
 
 
 def wilson_interval(errors: int, n: int, z: float = 1.96) -> tuple[float, float]:

@@ -187,3 +187,127 @@ def _expression(mark: str):
         "ds-al-fine": lambda: m21.repeat.DalSegnoAlFine(),
         "ds-al-coda": lambda: m21.repeat.DalSegnoAlCoda(),
     }[mark]()
+
+
+# ---------------------------------------------------------------- the same from the MusicXML text
+
+def bars_xml(root) -> list[Bar]:
+    """bars() read straight from a MusicXML tree (xml.etree), without music21: what sung.py works on."""
+    parts = root.findall("part")
+    if not parts:
+        return []
+    n = max(len(p.findall("measure")) for p in parts)
+    start = [False] * n
+    end = [0] * n
+    ending: list[set] = [set() for _ in range(n)]
+    marks: list[set] = [set() for _ in range(n)]
+    for p in parts:
+        open_end: tuple[int, set] | None = None  # (first measure, numbers) of a bracket not yet closed
+        for i, m in enumerate(p.findall("measure")):
+            starts_here = None
+            for bl in m.findall("barline"):
+                r = bl.find("repeat")
+                if r is not None:
+                    if r.get("direction") == "forward":
+                        start[i] = True
+                    elif r.get("direction") == "backward":
+                        end[i] = max(end[i], int(r.get("times") or 2))
+                e = bl.find("ending")
+                if e is not None:
+                    nums = {int(x) for x in re.findall(r"\d+", e.get("number") or "")}
+                    if e.get("type") == "start":
+                        starts_here = nums
+                        open_end = (i, nums)
+                    elif e.get("type") in ("stop", "discontinue") and open_end is not None:
+                        for x in range(open_end[0], i + 1):
+                            ending[x] |= open_end[1]
+                        open_end = None
+            if open_end is not None and starts_here is None:
+                pass  # inside an open bracket: filled in when it closes
+            for d in m.iter("direction"):
+                if d.find(".//segno") is not None:
+                    marks[i].add("segno")
+                if d.find(".//coda") is not None:
+                    marks[i].add("coda")
+                text = " ".join((w.text or "") for w in d.iter("words")).strip()
+                for pat, mark in _WORDS:
+                    if text and re.search(pat, text, re.I):
+                        marks[i].add(mark)
+                        break
+        if open_end is not None:  # bracket never closed: to the end of the part
+            for x in range(open_end[0], len(p.findall("measure"))):
+                ending[x] |= open_end[1]
+    return [Bar(start[i], end[i], tuple(sorted(ending[i])), tuple(mk for mk in MARKS if mk in marks[i])) for i in range(n)]
+
+
+def play_order(bars_: list[Bar]) -> list[int]:
+    """Measure indices in the order they are sung.
+
+    - A repeat goes back to the last start-repeat sign, or to the measure after the last completed
+      repeat, or to the beginning; `repeat_end` = passes in all. A start sign with no end sign
+      repeats nothing.
+    - A measure under an ending bracket is sung in the passes its numbers name.
+    - D.C. goes to the beginning, D.S. to the segno, once. After such a jump repeats are not taken
+      again and only the last bracket of a set of endings is sung; "al Fine" stops after the
+      measure marked fine, "al Coda" goes from the measure marked to-coda to the one marked coda.
+    """
+    n = len(bars_)
+    if n == 0:
+        return []
+    # the last bracket of each set of adjacent brackets (sung after a jump)
+    last_bracket = [False] * n
+    i = 0
+    while i < n:
+        if not bars_[i].ending:
+            i += 1
+            continue
+        j = i
+        while j + 1 < n and bars_[j + 1].ending:
+            j += 1
+        lastset = bars_[j].ending
+        k = j
+        while k >= i and bars_[k].ending == lastset:
+            last_bracket[k] = True
+            k -= 1
+        i = j + 1
+    segno = next((x for x, b in enumerate(bars_) if "segno" in b.marks), None)
+    coda = next((x for x, b in enumerate(bars_) if "coda" in b.marks), None)
+
+    order: list[int] = []
+    i, start, cur = 0, 0, 1
+    done: dict[int, int] = {}
+    jumped, stop_at_fine, to_coda = False, False, False
+    came_back = False
+    while i < n and len(order) < 20 * n:
+        b = bars_[i]
+        if b.repeat_start and not came_back and not jumped:
+            start, cur = i, 1
+        came_back = False
+        if b.ending:
+            sing_it = last_bracket[i] if jumped else cur in b.ending
+            if not sing_it:
+                i += 1
+                continue
+        order.append(i)
+        if jumped and stop_at_fine and "fine" in b.marks:
+            break
+        if jumped and to_coda and "to-coda" in b.marks and coda is not None and coda > i:
+            i = coda
+            continue
+        if b.repeat_end and not jumped:
+            passes = done.get(i, 1)
+            if passes < b.repeat_end:
+                done[i] = passes + 1
+                cur = passes + 1
+                i, came_back = start, True
+                continue
+            start, cur = i + 1, 1
+        jump = next((mk for mk in b.marks if mk.startswith(("dc", "ds"))), None)
+        if jump and not jumped:
+            jumped = True
+            stop_at_fine = jump.endswith("al-fine")
+            to_coda = jump.endswith("al-coda")
+            i = 0 if jump.startswith("dc") or segno is None else segno
+            continue
+        i += 1
+    return order

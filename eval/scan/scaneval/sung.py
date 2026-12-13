@@ -42,7 +42,9 @@ held beyond its note (tied notes, or a run held on it) gets a slur over the note
 note), as MuseScore writes it. The first verse only; nothing printed is changed or removed except
 the syllable type of a word continued by copied text.
 
-Repeats and verses are not written out here: the reading does not capture them yet.
+Before the rules, repeats, endings, jumps and verses are written out as sung (scaneval.unfold;
+`sing(..., unfold=False)` keeps the printed order). The reading does not capture them yet, so on
+a prediction this changes nothing today.
 """
 from __future__ import annotations
 
@@ -53,7 +55,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 
-SUNG_VERSION = "sung-v2"  # v2: a held syllable is not filled with words the line sings itself right after
+SUNG_VERSION = "sung-v3"  # v2: a held syllable keeps out words the line sings itself next; v3: unfolds repeats and verses
 VOCABLES = ("doo", "du", "dum", "dm", "da", "ba", "bap", "dap", "la", "oo", "ooh", "ah", "aah", "oh", "mm", "mmm", "hm", "n", "nn", "ng", "wa", "wah", "pa", "ta", "ti", "di", "dn")
 GUESSED_COLOR = "#808080"
 MIN_SHARED = 0.5  # share of onsets two lines must have in common for one to take the other's text
@@ -165,6 +167,7 @@ class Report:
     extenders_added: int = 0
     unresolved: int = 0            # sung notes left without a syllable
     unresolved_at: list = field(default_factory=list)  # (part name, measure number) per note
+    unfolded: dict = field(default_factory=dict)  # scaneval.unfold: measures printed / sung, order
 
     def to_json(self) -> dict:
         d = dict(self.__dict__)
@@ -536,10 +539,16 @@ def _mark_melismas(st: _State, rep: Report) -> None:
                 rep.extenders_added += 1
 
 
-def sing(xml_text: str) -> tuple[str, Report]:
+def sing(xml_text: str, unfold: bool = True) -> tuple[str, Report]:
+    """unfold: first write repeats, endings, jumps and verses out as sung (scaneval.unfold);
+    False keeps the printed order (to compare with a printed file note by note)."""
     root = ET.fromstring(xml_text)
-    st = _State(root)
     rep = Report()
+    if unfold:
+        from . import unfold as _unfold
+
+        rep.unfolded = _unfold.unfold(root).to_json()
+    st = _State(root)
     sung = [e for e in st.ev if e.sung]
     rep.sung_notes = len(sung)
     rep.with_syllable_before = sum(1 for e in sung if e.syl)
@@ -557,7 +566,7 @@ def sing(xml_text: str) -> tuple[str, Report]:
     return head + ET.tostring(root, encoding="unicode"), rep
 
 
-def sing_file(src, dst) -> Report:
-    text, rep = sing(Path(src).read_text(encoding="utf-8"))
+def sing_file(src, dst, unfold: bool = True) -> Report:
+    text, rep = sing(Path(src).read_text(encoding="utf-8"), unfold)
     Path(dst).write_text(text, encoding="utf-8")
     return rep

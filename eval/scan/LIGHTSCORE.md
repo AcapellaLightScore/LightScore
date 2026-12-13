@@ -93,7 +93,7 @@ Stehen auf einer Zeile zwei oder drei Noten gleichzeitig, bekommt in `prediction
 - Aus dem Zusammenhang erschlossene Silben sind grau (`color="#808080"` am `<lyric>`). Die App zeigt sie grau zur Prüfung an (Entscheidung vom 13.12.).
 - Eine Silbe über mehrere Noten bekommt einen Bogen über die Noten und, wenn sie ihr Wort beendet, eine Haltelinie (`<extend>`). Getrennte Wörter haben Bindestriche (begin, middle, end).
 - Noten, für die keine Regel eine Silbe findet, zählt das Ergebnis (`sung_unresolved`, im Protokoll mit Stimme und Takt unter `sung`).
-- Noch nicht: Wiederholungen und Strophen ausgeschrieben. Die Lesung erfasst sie bisher nicht (nur die erste Strophe, keine Wiederholungszeichen). Das Zwischenformat kann sie seit dem 13.12. tragen (ScoreText v2: `repeat-start`, `ending=1`, `repeat-end`, `segno`, `ds-al-coda` … im Taktkopf, Strophen als `"Sing""Hum"`, siehe [scaneval/structure.py](scaneval/structure.py) und `experiments/2026-12-13_structure-format/REPORT.md`); das Modell wird danach noch nicht gefragt.
+- Wiederholungen, Klammern, Sprungzeichen und Strophen werden vorher ausgeschrieben ([scaneval/unfold.py](scaneval/unfold.py)): Takte in gesungener Reihenfolge, neu nummeriert, im n-ten Durchgang Strophe n (sonst die niedrigste Strophe der Stimme in diesem Takt). Im Ergebnis unter `sung.unfolded` (gedruckte und gesungene Taktzahl, Reihenfolge). Die Lesung erfasst Wiederholungen und Strophen aber noch nicht, bei einer Lesung ändert das heute also nichts. Das Zwischenformat kann sie seit dem 13.12. tragen (ScoreText v2: `repeat-start`, `ending=1`, `repeat-end`, `segno`, `ds-al-coda` … im Taktkopf, Strophen als `"Sing""Hum"`, siehe [scaneval/structure.py](scaneval/structure.py) und `experiments/2026-12-13_structure-format/REPORT.md`); das Modell wird danach noch nicht gefragt.
 
 ### Unsichere Stellen
 
@@ -267,6 +267,7 @@ Das ist ein Kurztest vom 13.12. (`2026-12-13_pdf-smoke`). Die übrigen elf Stüc
 
 ### Wie die Zahlen zu lesen sind
 
+- **Strophen, Zeichen, Reihenfolge** (seit 13.12., in jedem Vergleich): `verse_accuracy` (Silben ab Strophe 2), `structure_accuracy` (Wiederholungszeichen, Klammern, Sprungzeichen), `order_accuracy` (Taktfolge wie gesungen). Leer, wo die Vorlage nichts davon hat. Heute 0 % bei Stücken mit Wiederholungen oder Strophen, weil die Lesung sie nicht erfasst.
 - **Notengenauigkeit** = 1 − Fehler / Noten der Vorlage. Als Fehler zählen falsche Tonhöhe, falscher Notenwert, fehlende und überzählige Noten ([scaneval/evaluate.py](scaneval/evaluate.py)).
 - **Geteilte Stimmen zählen mehrfach.** Verglichen wird in der Fassung mit eigenen Zeilen. Eine Stimme mit Zusatzzeile zählt doppelt, ihre Fehler ebenso.
 - **Jede Zahl ist ein einzelner Lauf.** Zwei Läufe mit demselben Stand (harness-v15) wichen auf 25 Seiten um 0,12 Punkte voneinander ab. Gemessen waren 28 einzelne Seiten. Drei blieben außen vor, weil sich einzelne Seiten ohne den Rest des Stücks dort nicht sauber auswerten ließen; mit ihnen läge der Unterschied bei 1,6 Punkten. Einzelne Stücke können also deutlich schwanken, wenn das Modell in einem System ausrutscht.
@@ -315,7 +316,7 @@ In der Reihenfolge ihrer Wirkung auf den Fotos dieser Sammlung:
 - **Zwei Gesamtläufe** liegen vor, harness-v16 und harness-v20. Die danach korrigierte Tonart-Regel (v21) ist nur getestet und an Chilly nachgerechnet, nicht neu gelaufen.
 - **Die Foto-Schranke** ist an allen 62 aktuellen Fotos (alle angenommen) und an den alten Fotos mit zwei Seiten (4 von 5 abgelehnt) geprüft.
 - **Der Umbau für den Einbau (v20)** ändert die Lesung nicht: Für 60 der 62 Fotos entstehen pixelgleiche Seiten wie zuvor, bei allen dasselbe Schranken-Urteil. Die zwei übrigen lagen noch in einer älteren, kleineren Auflösung im Zwischenspeicher. Die Fehlerwege (Abbruch, Frist, Ausfall eines Systems, Ausfall der zweiten Lesung) sind mit nachgestellten Modellantworten getestet, nicht im echten Betrieb.
-- **325 automatische Tests** decken die Bausteine ab. Ein Testlauf hing einmal ohne erkennbare Ursache, danach nicht wieder.
+- **357 automatische Tests** decken die Bausteine ab. Ein Testlauf hing einmal ohne erkennbare Ursache, danach nicht wieder.
 
 ## Für den Einbau noch zu tun
 

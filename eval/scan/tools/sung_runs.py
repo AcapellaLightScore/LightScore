@@ -39,7 +39,7 @@ def _split_then_sing(src: Path, dst_split: Path, dst_sung: Path) -> dict:
         base = dst_split
     else:
         base = src
-    return sung.sing_file(base, dst_sung).to_json()
+    return sung.sing_file(base, dst_sung, unfold=False).to_json()
 
 
 def _scores(gt: Path, pred: Path) -> dict:
@@ -62,8 +62,8 @@ def job(j: dict) -> dict:
         # lyric accuracy: printed against printed, sung against sung (both before the split; the
         # comparison splits them the same way)
         pred_s, gt_s = out / f"{tag}.plain-sung.musicxml", out / f"{j['piece']}.gt.plain-sung.musicxml"
-        sung.sing_file(pred, pred_s)
-        sung.sing_file(gt, gt_s)
+        sung.sing_file(pred, pred_s, unfold=False)
+        sung.sing_file(gt, gt_s, unfold=False)
         return {**{k: j[k] for k in ("run", "piece", "input")}, "pred": rep_p, "gt": rep_g,
                 "printed": _scores(gt, pred), "sung": _scores(gt_s, pred_s)}
     except Exception as e:  # one unreadable result is a row with an error, not a crash

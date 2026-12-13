@@ -3198,13 +3198,23 @@ voice on a staff with two voices. Steps, each measured:
   verses come back the same; notes and first-verse lyrics 100 %. Jump marks: in no ground truth,
   covered by made-up tests only. Misty (owner's transcription, PDF, repeat with two endings and a
   second verse) joined the development pieces for this.
-- **B. Evaluation (free).** Verse accuracy for verses 2 and up beside the first-verse number;
-  structure accuracy (repeat signs, endings, jumps per measure); the order of measures after
-  unfolding compared with the ground truth's.
-- **C. Unfold in the sung output (free).** Before the syllable rules: repeats, endings and jumps
-  unfolded on the MusicXML, verse n on pass n (verse 1 where a pass has none). The second lyric
-  line of a staff with two voices goes to the lower voice's line. Measured on the ground truths
-  (unfolded measure count and order, lower-voice text) and with small made-up scores in tests.
+- **B. Evaluation (free). Done 2026-12-13** (`evaluate.structure_metrics`, in every comparison and
+  run log): `verse_accuracy` (verses 2 and up under a note with a first-verse syllable),
+  `structure_accuracy` (repeat start/end, each measure under an ending, each jump mark),
+  `order_accuracy` (sung measure order). Ground truth against itself 100 %. Baseline, the stored
+  runs of 13 Dec (the reading has no structure yet): Love of my Life photo and PDF notes 100 %,
+  verses 0 % (68 syllables), structure 0 % (8 items), order 84.5 % (60 of 71 sung measures);
+  Everybody Wants to be a Cat structure 0 % (its one start sign); Scarborough Fair verses 0 % (2).
+- **C. Unfold in the sung output (free). Done 2026-12-13** (`scaneval/unfold.py`, run by
+  `sung.sing` before the syllable rules; output `sung-v3`). Order as sung, renumbered; repeat
+  barlines, brackets and jump marks dropped; after a jump the measure gets the key, time, clefs and
+  divisions that hold there. In the n-th pass each voice sings verse n where it has text of verse
+  n in that measure, else its lowest verse there (so the text of a lower voice printed as a second
+  line goes to that voice). Ground truths: Love of my Life 60 → 71 measures, Misty 44 → 51, all
+  others unchanged (Everybody Wants to be a Cat: its lone start sign repeats nothing); in all 17
+  every sung measure has the length, time and key of the measure it copies; one lyric line left;
+  sung notes 21 483 → 21 874, still 6 without a syllable. On a prediction it changes nothing until
+  D. The measurement of the syllable rules (`sung_check`, `sung_runs`) keeps the printed order.
 - **D. Reading (code free, measuring paid, started by the owner).** The reading prompt learns the
   format of A. Measured on the photos of the pieces with repeats or a second text line (Love of my
   Life, Everybody Wants to be a Cat, Butterfly, Radio, Scarborough Fair; about 1.20 $ at the
