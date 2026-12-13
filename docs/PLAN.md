@@ -3144,6 +3144,14 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
 1. **Both metrics on the same predictions (free).** Run `compareMusicXML` over predictions that
    already exist in the private run folder and put note F1 next to note accuracy.
    Measured: both numbers per piece and where they disagree. Result: one agreed headline.
+   **Done 2026-12-13** (`eval/scan/experiments/2026-12-13_two-metrics/REPORT.md`): over 202
+   existing predictions the two headlines correlate at 0.991 and differ by 0.29 points on average
+   above 95 %. They part at the last percent: the app's comparison merges tied notes (a missing tie
+   costs two notes), counts missing notes half, and is thrown by padded pickup bars. Proposal:
+   `scaneval` note accuracy stays the headline, tie accuracy always next to it, the app's comparison
+   runs on every measured prediction as a check of the written file. It found four gaps in the
+   MusicXML `scaneval` writes, to fix before step 6: no clefs, pickup bars padded with a hidden
+   rest, syllables only `begin`/`single`, key without mode.
 2. **Baseline of the app as it is (paid, small).** The current pipeline (`transcription-v1`, Sol,
    page by page) on three development pieces, photos and PDF, scored with `scaneval eval`.
    Measured: note accuracy, cost, time per piece. Result: the size of the gap, in one table.

@@ -27,7 +27,8 @@ touch this folder. The plan for building it into the app is in `docs/PLAN.md`, s
 | `benchmark/manifest.yaml` | The pieces: ids, difficulty, input files, dev/test split (file names only) |
 | `benchmark/gt_report.md` | Size of each ground truth (parts, measures, notes) |
 | `results/results.jsonl` | Snapshot of all measured runs up to 13 Dec 2026 (279 rows: method, piece, metrics, cost, time) |
-| `experiments/` | Written reports of single investigations. Their one-off scripts and images stay in the private data folder |
+| `tools/two_metrics.py`, `tools/app-metric.ts` | Score every recorded prediction with `scaneval` and with the app's `compareMusicXML` side by side (free) |
+| `experiments/` | Written reports of single investigations. Their one-off scripts and images stay in the private data folder; `2026-12-13_two-metrics/` is complete (report, table, chart without notes) |
 
 Links in the German documents to `experiments/**/*.py`, to images and to `runs/` point into the
 private data folder and are dead in the repository.
