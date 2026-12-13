@@ -3137,6 +3137,37 @@ single call with all pages (9 Dec, Terra and Sol alike): PDFs 98.8–100 %, phot
 - **Not decided here:** whether `compareMusicXML` and the `scaneval` metric both stay. Step 1
   answers that with data.
 
+### What the app needs from the output (owner, 2026-12-13)
+
+The evaluation compares the score **as printed** with the ground truth. The app needs it **as
+sung**, for display, playback and the singing voice. A second output is derived from the first by
+code; the evaluation keeps measuring the printed one.
+
+- **Every voice is one line.** Two voices on one staff (divided altos, T1/T2) become lines of their
+  own (done: the divisi split).
+- **Every sung note has its syllable**: the one printed on it, else the one of a parallel voice in
+  the same system, else one inferred from context. Not done: today a line gets only the text
+  printed on its own notes.
+- **Words split over notes carry hyphens** (`begin`/`middle`/`end`, done in `musicxml-v2`), also
+  where a ground truth writes them as separate words (Space Oddity "Con trol", Chilly "ba dap").
+- **A syllable held over several notes** gets a slur over the notes and an extender line. Not done.
+- **Repeats and verses written out as sung**: verse 2 under the repeated bars becomes the second
+  pass, endings and D.C./D.S. are followed. Not done, and not readable yet: ScoreText has no repeat
+  signs and takes the first verse only.
+
+Where the app's lyrics F1 stands at 89 % (14 photo results of 13 Dec, about 2100 lyric entries
+counted wrong by the app's comparison): 34 % are the ground truth's empty extender entries we do
+not write, 30 % the syllable type (mostly ground truths that are inconsistent themselves), 14 %
+syllables on notes where the ground truth has none (Mondlicht, Scarborough Fair: text printed once
+for several voices), 11 % punctuation and apostrophes, 5 % second verses, 6 % syllables missing,
+wrong or on another note. `scaneval` lyric accuracy counts the last two groups and the invented
+syllables (first verse only, text without punctuation, not the syllable type).
+
+How to measure the sung output: derive an "as sung" ground truth from each printed one with the
+same rules (repeats expanded with music21, verse n on pass n, text filled in from parallel
+voices), compare like the printed one, and count sung notes without a syllable (needs no ground
+truth at all).
+
 ### Steps
 
 Each step ends with a number from the evaluation. "Paid" steps are started by the owner only.
@@ -3160,8 +3191,15 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
 2. **Baseline of the app as it is (paid, small).** The current pipeline (`transcription-v1`, Sol,
    page by page) on three development pieces, photos and PDF, scored with `scaneval eval`.
    Measured: note accuracy, cost, time per piece. Result: the size of the gap, in one table.
-3. **Independent number for the new pipeline (paid).** The two held-back pieces, all PDFs and one
-   complete run at harness-v20. Measured: note accuracy on material the pipeline never saw.
+   The app's path is one call per page to `gpt-6.1-sol` (reasoning effort low, image detail high,
+   strict JSON with the MusicXML as a string, a short context from the page before) plus
+   validation and assembly; photos are only rotated, resized and flattened. Off Linux the worker
+   refuses to start (no sandbox), so the baseline calls `OpenAITranscriptionProvider` and the
+   assembler directly with the same raster, prompt and settings.
+3. **Independent number for the new pipeline (paid).** The two held-back pieces (Wie kann es sein,
+   easy; Sandman, medium; never run through a model so far), all PDFs and one complete run at the
+   current harness. A hard held-back piece is missing (der-affe left the data set); the owner may add
+   one with deliberately poor photos. Measured: note accuracy on material the pipeline never saw.
    Result: the thresholds for step 8.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
