@@ -49,7 +49,7 @@ from .. import homr as homr_mod
 from .base import RunOutput, Runner
 from .llm_solo import SYSTEM as SOLO_SYSTEM
 
-HARNESS_VERSION = "harness-v20"  # v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
+HARNESS_VERSION = "harness-v21"  # v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
 PREP_VERSION = "prep-v2"
 
 _ABS_ACC = scoretext.SPEC[scoretext.SPEC.index("            accidentals:"):scoretext.SPEC.index("  rest ")]
@@ -509,7 +509,13 @@ _KEY = re.compile(r"key=(-?\d+)")
 def _stabilize_keys(units: list, start_key: int | None, confirm: int = 2) -> list[str]:
     """Key signatures are reprinted on every system and rarely change. A unit whose key differs
     from the key in effect is taken as a misread (and set back) unless the next `confirm` units
-    read the same new key."""
+    read the same new key.
+
+    A key that was only read at a change inside the previous system has not been reprinted yet. If
+    the next two systems both start with another key, they are two readings of the reprinted
+    signature against one of the change: the change is corrected to their key. (Chilly: a change
+    from three sharps to none, printed as three naturals, was read as three flats; the two correct
+    systems after it were then "set back" to three flats, 175 wrong notes.)"""
     if start_key is None:
         return []
     firsts = []
@@ -517,20 +523,33 @@ def _stabilize_keys(units: list, start_key: int | None, confirm: int = 2) -> lis
         ml = _measure_lines(u.text)
         m = _KEY.search(ml[0].split("|")[0]) if ml else None
         firsts.append(int(m.group(1)) if m else None)
-    notes, cur = [], start_key
+    notes, cur, changed_in = [], start_key, None  # changed_in: (unit, line index) of an unconfirmed change
     for i, (u, k) in enumerate(zip(units, firsts)):
         if k is not None and k != cur:
             nxt = [x for x in firsts[i + 1:i + 1 + confirm]]  # near the end fewer units can confirm
-            if not (nxt and all(x == k for x in nxt)):
+            if nxt and all(x == k for x in nxt):
+                pass
+            elif changed_in is not None and nxt and nxt[0] == k:
+                pu, li = changed_in
+                ml = _measure_lines(pu.text)
+                h, rest = ml[li].split("|", 1)
+                ml[li] = _KEY.sub(f"key={k}", h, count=1) + "|" + rest
+                pu.text = "\n".join(ml)
+                notes.append(f"{pu.label}: key change to {cur} read, the next two systems start with key={k}: corrected to key={k}")
+            else:
                 ml = _measure_lines(u.text)
                 h, rest = ml[0].split("|", 1)
                 ml[0] = _KEY.sub(f"key={cur}", h, count=1) + "|" + rest
                 u.text = "\n".join(ml)
                 notes.append(f"{u.label}: key={k} read, kept key={cur}")
         # the key in effect after this unit: its last key=, which may be a change inside the system
-        for ln in _measure_lines(u.text):
+        changed_in = None
+        for li, ln in enumerate(_measure_lines(u.text)):
             m = _KEY.search(ln.split("|")[0])
-            cur = int(m.group(1)) if m else cur
+            if m:
+                if li > 0 and int(m.group(1)) != cur:
+                    changed_in = (u, li)
+                cur = int(m.group(1))
     return notes
 
 
@@ -734,7 +753,7 @@ class HarnessRunner(Runner):
                 "effort": self.effort, "aux_effort": self.aux_effort, "repair": self.repair,
                 "crop_edge": self.crop_edge, "tight": self.tight, "pdf_mode": self.pdf_mode,
                 **({"warp": arbiter.sw.VERSION} if self.warp else {}),
-                **({"homr": f"homr-1.0.0+{arbiter.ARBITER_VERSION}"} if self.homr else {}), "format": "scoretext-v1-written"}
+                **({"homr": f"homr-1.0.0+{arbiter.ARBITER_VERSION}"} if self.homr else {}), "format": "scoretext-v1-written", "output": "musicxml-v2"}
 
     def _check_stop(self) -> None:
         if self._cancel is not None and self._cancel.is_set():
@@ -1265,7 +1284,11 @@ class HarnessRunner(Runner):
             finally:
                 homr_pool.shutdown(wait=False)
 
-        final = self._merge(head, units, first_time)
+        # the clefs of the overview go into the MusicXML (code only: no prompt sees this line)
+        clefs = [(p["id"], str(p.get("clef", "")).strip().lower()) for p in parts]
+        clef_line = "\nCLEFS: " + "; ".join(f"{i}={c}" for i, c in clefs if c in scoretext.CLEFS) \
+            if any(c in scoretext.CLEFS for _, c in clefs) else ""
+        final = self._merge(head + clef_line, units, first_time)
         spots = _uncertain_spots(units, disputes, status)
         uncertain = _uncertain(spots, part_ids)
         (workdir / "scoretext.txt").write_text(final)

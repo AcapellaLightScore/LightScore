@@ -2,15 +2,15 @@
 
 > **Im Repository:** Dieses Dokument stammt aus dem Entwicklungsordner der Evaluation. Im Repository liegen nur Code und Doku unter `eval/scan/`. Noten, Vorlagen (`benchmark/gt/`), Zwischenspeicher und Laufausgaben (`runs/`) liegen im privaten Datenordner `$SCANEVAL_DATA`, das Messprotokoll als Momentaufnahme unter `results/results.jsonl`. Siehe [README.md](README.md).
 
-Stand 13.12.2026, harness-v20. Dieses Dokument beschreibt, was das System kann und wie man es einbaut. Die Entstehungsgeschichte mit allen Versuchen steht im Logbuch [LOGBUCH.md](LOGBUCH.md).
+Stand 13.12.2026, harness-v21. Dieses Dokument beschreibt, was das System kann und wie man es einbaut. Die Entstehungsgeschichte mit allen Versuchen steht im Logbuch [LOGBUCH.md](LOGBUCH.md).
 
 ## In Kürze
 
 - **Aufgabe:** Aus Handyfotos oder einem PDF eines A-cappella-Chorsatzes wird MusicXML, mit Noten, Notenwerten, Bögen und Liedtext je Stimme.
-- **Genauigkeit bei Fotos:** etwa 99,2 bis 99,6 % der Noten richtig, gemessen an 14 Stücken mit 26 400 Noten. Die niedrigere Zahl ist ein Gesamtlauf, die höhere setzt neuere Einzelläufe ein (siehe „Was man erwarten kann“).
+- **Genauigkeit bei Fotos:** rund 99 % der Noten richtig. Zwei Gesamtläufe über 14 Stücke mit 26 300 Noten ergaben 99,2 % und 98,7 %. Einzelne Stücke schwanken von Lauf zu Lauf deutlich (siehe „Was man erwarten kann“).
 - **Genauigkeit bei PDFs:** 99,8 bis 100 % an drei Stücken. Mehr ist mit dem heutigen Stand nicht gemessen.
 - **Kosten:** etwa 1,0 bis 1,8 Cent pro System, bei 15 Systemen also rund 20 Cent pro Stück.
-- **Unsichere Stellen werden benannt.** Etwa 6 % der Noten sind markiert, außerhalb der Markierung stimmen rund 99,7 %.
+- **Unsichere Stellen werden benannt.** Etwa 5 bis 6 % der Noten sind markiert. Außerhalb der Markierung stimmten 99,7 % und 99,4 %.
 - **Wichtigste Regel für Nutzer:** eine Seite pro Foto.
 - **Ein Aufruf für den Einbau:** `scaneval.api.recognize(...)` nimmt Fotos oder ein PDF und liefert ein Ergebnisobjekt, auch im Fehlerfall. Was noch fehlt, steht unter „Für den Einbau noch zu tun“.
 
@@ -68,6 +68,8 @@ Alles liegt im Arbeitsordner des Laufs (`runs/<Lauf>/work/<Stück>__<photo|pdf>_
 | `pages/` | Die vorverarbeiteten Seiten dieses Auftrags. |
 | `pNsM.jpg` | Das Bild jedes Systems, so wie das Modell es bekommen hat (Seite N, System M). `pN.jpg`, wenn auf einer Seite kein System gefunden und sie als Ganzes gelesen wurde. |
 | `homr/` | Zweite Lesung, Streitfälle (`disputes.json`), Prüfungen geteilter Stellen (`divided_checks.json`). |
+
+Seit der Ausgabeversion musicxml-v2 (13.12., siehe `experiments/2026-12-13_output-v2/REPORT.md`) hat jede Stimme ihren Schlüssel (aus dem Überblick), ein Auftakt behält seine Länge statt einer versteckten Füllpause, und Silben sind als begin, middle, end oder single getrennt.
 
 Die Taktnummern sind in allen drei Notendateien dieselben: die gedruckten Nummern, vom System weitergezählt. Alle Texte, die der Code erzeugt (Fehlermeldungen, Gründe, Meldungen der Foto-Schranke), sind englisch.
 
@@ -210,16 +212,34 @@ Weitere Schalter stehen in `OPTIONS` in [scaneval/runners/harness.py](scaneval/r
 
 ### Fotos
 
-| Messung | Noten | Genauigkeit | markiert | Kosten pro System |
-|---|---|---|---|---|
-| Gesamtlauf 13.12. (`2026-12-13_v16`), 14 Stücke | 26 388 | 99,22 % | 6,5 % | 1,42 ct |
-| derselbe Lauf, drei Stücke durch neuere Läufe ersetzt | 26 254 | 99,62 % (101 Fehler) | – | – |
+| Messung | Noten | Genauigkeit | markiert | Fehler außerhalb der Markierung | Kosten pro System |
+|---|---|---|---|---|---|
+| Gesamtlauf 1 (`2026-12-13_v16`) | 26 388 | 99,22 % (205 Fehler) | 6,5 % | 83 | 1,42 ct |
+| Gesamtlauf 2 (`2026-12-13_v20`) | 26 254 | 98,74 % (332 Fehler) | 5,1 % | 144 | 1,38 ct |
+| Gesamtlauf 2 mit der danach korrigierten Tonart-Regel, nachgerechnet | 26 254 | 99,22 % (205 Fehler) | – | – | – |
 
-- Die zweite Zeile setzt für Butterfly die neuen Fotos ein, für Hymn den Lauf mit harness-v18 und für Love of my Life die nachgespielte Tonart-Korrektur. Sie ist kein eigener Lauf.
-- In dieser Zusammensetzung liegen 11 der 14 Stücke bei 99,5 % oder mehr, zwei knapp darunter (Chilly 99,48 %, Mondlicht 99,50 %). Das schwächste ist Hymn of Acxiom mit 98,6 %.
-- Außerhalb der markierten Stellen stimmten im Gesamtlauf 99,66 % der Noten.
+Fehler je Stück in beiden Läufen:
+
+| Stück | Lauf 1 | Lauf 2 | Anmerkung |
+|---|---|---|---|
+| Butterfly | 57 | 0 | neue Fotos, eine Seite pro Foto |
+| Love of my Life | 20 | 0 | Tonart-Prüfung gegen homr |
+| Hymn of Acxiom | 55 | 19 | Taktzahl-Prüfung gegen homr |
+| Nachtigall, Everybody, We Will Rock You | 0 | 0 | |
+| Walking in the Air, I Sing You Sing | 2, 2 | 0, 1 | |
+| Mondlicht, Space Oddity | 9, 6 | 8, 6 | |
+| Crucifixus | 2 | 8 | |
+| Radio | 12 | 41 | verstreut, bis auf einen Fehler alle markiert |
+| Scarborough Fair | 17 | 58 | ein System, Bass versetzt, alle markiert |
+| Chilly | 23 | 191 | Tonartwechsel falsch gelesen, siehe unten; mit korrigierter Regel 64 |
+
+- **Was besser wurde, ist echt:** Die drei Verbesserungen oben gehen auf neue Fotos und auf Prüfungen zurück, die seit Lauf 1 dazukamen.
+- **Was schlechter wurde, sind Ausrutscher einzelner Systeme.** Das Modell liest dasselbe Bild nicht jedes Mal gleich. In Radio und Scarborough Fair lagen die zusätzlichen Fehler fast alle an markierten Stellen.
+- **Chilly** war ein Fehler der Nachbearbeitung: Das Modell las einen Wechsel von drei Kreuzen zu keinem Vorzeichen als drei Be, und die Tonart-Glättung übertrug das auf die zwei richtig gelesenen Systeme danach. Diese Regel ist korrigiert (harness-v21). Nachgerechnet aus den gespeicherten Lesungen bleiben 64 statt 191 Fehler, davon 24 im Bass des letzten Systems.
+- **Ehrliche Erwartung:** im Mittel rund 99 %, die meisten Stücke 99,5 bis 100 %, einzelne Stücke in einem Lauf auch 96 bis 98,7 %. In Lauf 2 lagen 9 von 14 Stücken bei 99,5 % oder mehr.
+- Außerhalb der markierten Stellen stimmten 99,66 % (Lauf 1) und 99,42 % (Lauf 2). Ohne Chilly waren es in Lauf 2 nur 14 Fehler.
 - Der Liedtext stimmt zu etwa 97 %, je Stück zwischen 92 und 100 %.
-- Laufzeit: im Mittel 25 Sekunden pro System, je Stück zwischen 14 und 46. Ein Stück mit 14 Systemen brauchte zwischen 4 und 9 Minuten, das längste (24 Systeme) 15 Minuten. Die Systeme eines Stücks laufen dabei schon parallel.
+- Laufzeit: im Mittel 25 bis 27 Sekunden pro System, je Stück zwischen 14 und 46. Ein Stück mit 14 Systemen brauchte zwischen 4 und 9 Minuten, das längste (24 Systeme) 15 Minuten. Die Systeme eines Stücks laufen dabei schon parallel.
 - Kostenverteilung: Lesung 60 %, Systemsuche 18 %, Reparatur 8 %, Schiedsrichter 8 %, Überblick 5 %. Der Aufruf der Vorverarbeitung fehlt darin, weil die Seiten im Zwischenspeicher lagen. Er ist sehr klein.
 
 ### PDFs
@@ -279,7 +299,7 @@ In der Reihenfolge ihrer Wirkung auf den Fotos dieser Sammlung:
 - **Entwickelt an 14 Stücken**, und an denselben gemessen. Viele Schwellen wurden an ihnen eingestellt.
 - **Zwei Stücke sind als Testsatz zurückgehalten** (wie-kann-es-sein, sandman) und nie durch das System gelaufen. Ein Lauf darüber wäre die erste unabhängige Zahl.
 - **PDFs** sind mit dem heutigen Stand nur an drei Stücken geprüft.
-- **Der Gesamtlauf ist harness-v16.** Die Stände v17 bis v20 sind nur an einzelnen Stücken gelaufen, ein Gesamtlauf mit dem heutigen Stand steht aus.
+- **Zwei Gesamtläufe** liegen vor, harness-v16 und harness-v20. Die danach korrigierte Tonart-Regel (v21) ist nur getestet und an Chilly nachgerechnet, nicht neu gelaufen.
 - **Die Foto-Schranke** ist an allen 62 aktuellen Fotos (alle angenommen) und an den alten Fotos mit zwei Seiten (4 von 5 abgelehnt) geprüft.
 - **Der Umbau für den Einbau (v20)** ändert die Lesung nicht: Für 60 der 62 Fotos entstehen pixelgleiche Seiten wie zuvor, bei allen dasselbe Schranken-Urteil. Die zwei übrigen lagen noch in einer älteren, kleineren Auflösung im Zwischenspeicher. Die Fehlerwege (Abbruch, Frist, Ausfall eines Systems, Ausfall der zweiten Lesung) sind mit nachgestellten Modellantworten getestet, nicht im echten Betrieb.
 - **276 automatische Tests** decken die Bausteine ab. Ein Testlauf hing einmal ohne erkennbare Ursache, danach nicht wieder.
@@ -292,7 +312,8 @@ Offen:
 
 1. **homr-Lizenz prüfen** und entscheiden, ob homr mitgeliefert oder als Dienst betrieben wird.
 2. **Preise klären** und die Preistabelle im Code berichtigen.
-3. **Testsatz, alle PDFs und ein Gesamtlauf** mit dem heutigen Stand.
+3. **Testsatz und alle PDFs** laufen lassen.
+8. **Ausrutscher ganzer Systeme abfangen**, etwa durch eine zweite Lesung eines Systems, wenn dort viele Takte markiert sind. Das ist die größte verbleibende Fehlerquelle.
 4. **Zweite Stufe der Nachfrage:** nach der Lesung gezielt um ein neues Foto bitten, wenn ein System unsicher bleibt, und fehlende Seiten über Lücken in den Taktnummern melden.
 5. **homr beim Abbruch sofort beenden.** Bisher startet es nur keine weiteren Systeme; ein laufendes System (bis 300 Sekunden) rechnet zu Ende.
 6. **Lücke freihalten,** wenn ein System ohne bekannte Taktnummern ausfällt. Bisher wird weitergezählt und nur die Stelle gemeldet.

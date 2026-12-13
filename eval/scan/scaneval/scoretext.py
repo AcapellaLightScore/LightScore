@@ -7,6 +7,12 @@ one measure, so a mistake stays local.
     m2 | S: C5/4"Nach-" Ab4/16."ti-" ...
 
 GRAMMAR (also given to the model, see SPEC below)
+
+Written by code only, never asked of the model: an optional second header line
+    CLEFS: S=treble; A=treble; T=treble8; B=bass
+with the clef of each part (treble, treble8 = treble sounding an octave lower, bass). The
+pitches stay sounding pitches either way; the clef goes into the MusicXML. Parts without an
+entry get the clef that suits their notes.
 """
 
 from __future__ import annotations
@@ -106,6 +112,15 @@ def parse_pitch(tok: str) -> m21.pitch.Pitch:
 
 
 _KEY_SHARPS, _KEY_FLATS = "FCGDAEB", "BEADGCF"
+CLEFS = {"treble": m21.clef.TrebleClef, "treble8": m21.clef.Treble8vbClef, "bass": m21.clef.BassClef}
+
+
+def clef_name(c) -> str | None:
+    """"treble", "treble8" or "bass" for a music21 clef, None for any other."""
+    if c is None:
+        return None
+    key = (c.sign, c.line, c.octaveChange or 0)
+    return {("G", 2, 0): "treble", ("G", 2, -1): "treble8", ("F", 4, 0): "bass"}.get(key)
 _ALTER = {"#": 1, "##": 2, "b": -1, "bb": -2, "n": 0}
 
 
@@ -199,6 +214,15 @@ def parse(text: str, pitch_mode: str = "absolute") -> tuple[m21.stream.Score, Pa
                         names[pid] = name.strip()
             break
 
+    clef_of: dict[str, str] = {}
+    for ln in lines:
+        if ln.upper().startswith("CLEFS:"):
+            for item in ln.split(":", 1)[1].split(";"):
+                if "=" in item:
+                    pid, c = item.split("=", 1)
+                    clef_of[pid.strip()] = c.strip().lower()
+            break
+
     measure_lines = [ln for ln in lines if re.match(r"^m\d+", ln)]
     if not part_ids:  # infer from the first measure line
         for ln in measure_lines[:1]:
@@ -218,6 +242,9 @@ def parse(text: str, pitch_mode: str = "absolute") -> tuple[m21.stream.Score, Pa
     pending_ties: dict[tuple[str, int], set[int]] = {}  # (part, voice) -> midi of open ties
     acc_state = {pid: WrittenAccidentals() for pid in part_ids} if pitch_mode == "written" else {}
     wties: dict[tuple[str, int], dict] = {}  # (part, voice) -> {(step, octave): alter} of open ties
+    lyr_open: dict[tuple[str, int], bool] = {}  # (part, voice) -> the last syllable's word goes on
+    # per measure line: (bar length, {part: (filled, only a bar rest, measure)}) to find pickup bars
+    filled_lines: list[tuple[Fraction, dict]] = []
     for ln in measure_lines:
         head, *segs = ln.split("|")
         hm = re.match(r"^m(\d+)(.*)$", head.strip())
@@ -234,6 +261,8 @@ def parse(text: str, pitch_mode: str = "absolute") -> tuple[m21.stream.Score, Pa
         bar_len = Fraction(cur_time.barDuration.quarterLength).limit_denominator(64)
         rep.measures += 1
         seen = set()
+        filled_line: dict = {}
+        filled_lines.append((bar_len, filled_line))
         for seg in segs:
             if ":" not in seg:
                 continue
@@ -251,10 +280,12 @@ def parse(text: str, pitch_mode: str = "absolute") -> tuple[m21.stream.Score, Pa
             if new_time is not None:
                 meas.insert(0, m21.meter.TimeSignature(new_time.ratioString))
             voices_txt = [v for v in ev.split("&")]
+            most = Fraction(0)
             for vi, vtxt in enumerate(voices_txt):
                 container = m21.stream.Voice(id=str(vi + 1)) if len(voices_txt) > 1 else meas
                 filled = _fill(container, vtxt, bar_len, (pid, vi), pending_ties, rep, num,
-                               acc_state.get(pid), wties)
+                               acc_state.get(pid), wties, lyr_open)
+                most = max(most, filled)
                 if filled != bar_len and filled != 0:
                     rep.duration_mismatches.append(f"m{num} {pid}{'/' + str(vi + 1) if vi else ''}: {filled} vs {bar_len}")
                 if container is not meas:
@@ -262,6 +293,7 @@ def parse(text: str, pitch_mode: str = "absolute") -> tuple[m21.stream.Score, Pa
                         n.stemDirection = "up" if vi == 0 else "down"
                     meas.insert(0, container)
             parts[pid].append(meas)
+            filled_line[pid] = (most, all(v.strip() == "R" for v in voices_txt), meas)
         for pid in parts:
             if pid not in seen:  # missing part in this line: bar rest
                 if pitch_mode == "written":
@@ -273,13 +305,51 @@ def parse(text: str, pitch_mode: str = "absolute") -> tuple[m21.stream.Score, Pa
                     meas.insert(0, m21.key.KeySignature(int(km.group(1))))
                 meas.append(m21.note.Rest(quarterLength=bar_len))
                 parts[pid].append(meas)
+                filled_line[pid] = (bar_len, True, meas)
+    if filled_lines:
+        _pickup(filled_lines[0], "left")
+    if len(filled_lines) > 1:
+        _pickup(filled_lines[-1], "right")
+    for pid, part in parts.items():
+        first = part.getElementsByClass(m21.stream.Measure).first()
+        if first is None:
+            continue
+        if clef_of.get(pid) in CLEFS:
+            first.insert(0, CLEFS[clef_of[pid]]())
+        else:  # no clef given: the one that suits the notes
+            first.insert(0, m21.clef.bestClef(part, allowTreble8vb=True, recurse=True))
     return score, rep
 
 
+def _pickup(line: tuple[Fraction, dict], side: str) -> None:
+    """A first (or last) measure that every part with notes fills to the same length short of the
+    bar is a pickup bar (or its complement at the end): it keeps that length, instead of being
+    padded with a hidden rest when written. Parts with only a bar rest there shrink to the same
+    length. Anything else (parts disagree) stays as it is, padded. The parse report still lists
+    the short measures."""
+    bar_len, info = line
+    lens = {f for f, only_rest, _ in info.values() if not only_rest}
+    if len(lens) != 1:
+        return
+    d = lens.pop()
+    if not 0 < d < bar_len:
+        return
+    for f, only_rest, meas in info.values():
+        if only_rest:
+            for r in meas.recurse().getElementsByClass(m21.note.Rest):
+                r.quarterLength = d
+        if side == "left":
+            meas.paddingLeft = float(bar_len - d)
+        else:
+            meas.paddingRight = float(bar_len - d)
+
+
 def _fill(container, txt: str, bar_len: Fraction, key, pending_ties, rep: ParseReport, num: int,
-          acc: WrittenAccidentals | None = None, wties: dict | None = None) -> Fraction:
+          acc: WrittenAccidentals | None = None, wties: dict | None = None,
+          lyr_open: dict | None = None) -> Fraction:
     off = Fraction(0)
     wties = {} if wties is None else wties
+    lyr_open = {} if lyr_open is None else lyr_open
     mkp = parse_pitch if acc is None else (lambda t: acc.resolve(t, wties.get(key, {})))
     dyn: str | None = None
     open_ties = pending_ties.setdefault(key, set())
@@ -344,7 +414,9 @@ def _fill(container, txt: str, bar_len: Fraction, key, pending_ties, rep: ParseR
                 text = text.rstrip("-").strip()
                 if text:
                     ly = m21.note.Lyric(text=text, number=1)
-                    ly.syllabic = "begin" if cont else "single"
+                    prev = lyr_open.get(key, False)  # the word of the syllable before goes on
+                    ly.syllabic = ("middle" if cont else "end") if prev else ("begin" if cont else "single")
+                    lyr_open[key] = cont
                     el.lyrics = [ly]
             if dyn:
                 container.insert(float(off), m21.dynamics.Dynamic(dyn))
@@ -447,6 +519,9 @@ def from_score(score: m21.stream.Score, pitch_mode: str = "absolute") -> str:
     wties: dict = {}
     ids = [f"P{i + 1}" for i in range(len(parts))]
     lines = ["PARTS: " + "; ".join(f"{pid}={(p.partName or pid).replace(';', ',')}" for pid, p in zip(ids, parts))]
+    clefs = [(pid, clef_name(p.recurse().getElementsByClass(m21.clef.Clef).first())) for pid, p in zip(ids, parts)]
+    if any(c for _, c in clefs):
+        lines.append("CLEFS: " + "; ".join(f"{pid}={c}" for pid, c in clefs if c))
     mlists = [list(p.getElementsByClass(m21.stream.Measure)) for p in parts]
     ts = None
     for i in range(max(len(ml) for ml in mlists)):

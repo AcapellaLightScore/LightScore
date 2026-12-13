@@ -45,6 +45,25 @@ def _ours(job: dict) -> dict:
     return out
 
 
+def app_scores(jobs: list[dict], tmp: Path) -> dict[str, dict]:
+    """The app's comparison for every job ({"id", "gt", "pred"}), by id. In batches of their own
+    processes: one Node process over about 75 scores runs out of memory."""
+    batches = [jobs[i:i + 12] for i in range(0, len(jobs), 12)]
+
+    def batch(n: int) -> list[dict]:
+        pairs = tmp / f"pairs-{n}.json"
+        pairs.write_text(json.dumps([{k: j[k] for k in ("id", "gt", "pred")} for j in batches[n]]))
+        run = subprocess.run(["node", "--import", "tsx", str(HERE / "app-metric.ts"), str(pairs)], cwd=REPO,
+                             capture_output=True, text=True)
+        pairs.unlink()
+        if run.returncode != 0:
+            raise SystemExit(f"app-metric.ts failed: {run.stderr[-400:]}")
+        return [json.loads(line) for line in run.stdout.splitlines()]
+
+    with ThreadPoolExecutor(3) as ex:
+        return {r["id"]: r for rows in ex.map(batch, range(len(batches))) for r in rows}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True, help="folder for two_metrics.jsonl and .csv (outside the repository)")
@@ -68,23 +87,9 @@ def main() -> None:
                      "gt": str(manifest.ROOT / pieces[r["piece"]]["ground_truth"]["normalized"]), "pred": str(pred)})
     print(f"{len(jobs)} predictions", file=sys.stderr)
 
-    # app-metric.ts in batches of their own processes: one process over 200 scores runs out of memory
-    batches = [jobs[i:i + 12] for i in range(0, len(jobs), 12)]
-
-    def app_batch(n: int) -> list[dict]:
-        pairs = out / f"pairs-{n}.json"
-        pairs.write_text(json.dumps([{k: j[k] for k in ("id", "gt", "pred")} for j in batches[n]]))
-        run = subprocess.run(["node", "--import", "tsx", str(HERE / "app-metric.ts"), str(pairs)], cwd=REPO,
-                             capture_output=True, text=True)
-        pairs.unlink()
-        if run.returncode != 0:
-            raise SystemExit(f"app-metric.ts failed: {run.stderr[-400:]}")
-        return [json.loads(line) for line in run.stdout.splitlines()]
-
-    with ThreadPoolExecutor(3) as tex, ProcessPoolExecutor(a.workers) as ex:
-        app_future = tex.map(app_batch, range(len(batches)))
+    with ProcessPoolExecutor(a.workers) as ex:
         ours = {o["id"]: o for o in ex.map(_ours, jobs, chunksize=2)}
-        app = {r["id"]: r for batch in app_future for r in batch}
+    app = app_scores(jobs, out)
 
     merged = []
     for j in jobs:

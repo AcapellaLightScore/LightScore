@@ -70,3 +70,65 @@ def test_written_mode_rules():
     assert _midis("PARTS: S=S\nm1 key=0 time=2/4 | S: C4/4 C#4/4~\nm2 | S: C4/4 C4/4") == [[60, 61], [61, 60]]
     # absolute mode ignores the key signature
     assert _midis("PARTS: S=S\nm1 key=-4 time=1/4 | S: E4/4", "absolute") == [[64]]
+
+
+# ---------------------------------------------------------------- MusicXML output (musicxml-v2)
+
+def _written(text, tmp_path):
+    out = tmp_path / "out.musicxml"
+    rep = scoretext.to_musicxml(text, out, pitch_mode="written")
+    return out.read_text(), rep
+
+
+_PICKUP = """PARTS: S=Soprano; T=Tenor; B=Bass
+CLEFS: S=treble; T=treble8
+m1 key=-4 time=4/4 | S: Ab4/8"Is" G4/8"this" Ab4/8"the" Eb5/8~"real" | T: R | B: C3/2
+m2 | S: Eb5/1 | T: C4/1"ah" | B: C3/1
+m3 | S: C5/4"fan-" D5/4"ta-" Eb5/4"sy" r/4 | T: C4/1 | B: C3/1
+m4 | S: Eb5/2 | T: C4/2 | B: C3/2
+"""
+
+
+def test_clefs_from_the_clefs_line_and_from_the_notes(tmp_path):
+    import re
+    xml, _ = _written(_PICKUP, tmp_path)
+    clefs = [re.sub(r"\s+", "", c) for c in re.findall(r"<clef>.*?</clef>", xml, re.S)]
+    assert clefs == ["<clef><sign>G</sign><line>2</line></clef>",
+                     "<clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>",
+                     "<clef><sign>F</sign><line>4</line></clef>"]  # bass: not in CLEFS, chosen from its notes
+
+
+def test_pickup_and_last_bar_keep_their_length(tmp_path):
+    xml, rep = _written(_PICKUP, tmp_path)
+    assert 'print-object="no"' not in xml  # no hidden rests padding the pickup or the last bar
+    sc, _ = scoretext.parse(_PICKUP, "written")
+    first = [p.getElementsByClass("Measure").first() for p in sc.parts]
+    assert [m.paddingLeft for m in first] == [2.0, 2.0, 2.0]
+    assert [m.duration.quarterLength for m in first] == [2.0, 2.0, 2.0]  # the tenor's bar rest shrinks
+    assert [p.getElementsByClass("Measure").last().paddingRight for p in sc.parts] == [2.0, 2.0, 2.0]
+    assert any(d.startswith("m1 S") for d in rep.duration_mismatches)  # still reported to the checks
+
+
+def test_short_first_bar_in_one_part_only_is_not_a_pickup(tmp_path):
+    text = _PICKUP.replace("| B: C3/2\nm2", "| B: C3/1\nm2", 1)
+    sc, _ = scoretext.parse(text, "written")
+    assert all(p.getElementsByClass("Measure").first().paddingLeft == 0 for p in sc.parts)
+
+
+def test_syllables_begin_middle_end_single_across_measures(tmp_path):
+    import re
+    text = """PARTS: S=Soprano
+m1 time=4/4 | S: C5/4"Nach-" D5/4"ti-" E5/2
+m2 | S: F5/2"gall" G5/2"singt"
+"""
+    xml, _ = _written(text, tmp_path)
+    assert re.findall(r"<syllabic>(\w+)</syllabic>\s*<text>([^<]*)", xml) == [
+        ("begin", "Nach"), ("middle", "ti"), ("end", "gall"), ("single", "singt")]
+
+
+def test_gt_roundtrip_writes_the_clefs(tmp_path):
+    gt = manifest.ROOT / "benchmark" / "gt" / "love-of-my-life.musicxml"
+    if not gt.exists():
+        pytest.skip("ground truth not available (set SCANEVAL_DATA)")
+    txt = scoretext.from_score(events.parse(gt), pitch_mode="written")
+    assert txt.splitlines()[1] == "CLEFS: P1=treble8; P2=treble8; P3=bass; P4=bass"

@@ -242,3 +242,16 @@ def test_measure_counts_of_the_second_reading_correct_wrong_located_numbers():
     notes, want = _counts_from_second_reading([a, b, c], hr)
     assert want == {"p1s1": 6, "p1s2": 7} and (a.first, a.last, b.first, b.last, c.first) == (53, 58, 59, 65, 66)
     assert b.text.startswith("m59 ") and len(notes) == 2
+
+
+def test_a_misread_key_change_inside_a_system_is_corrected_by_the_two_systems_after_it():
+    from scaneval.runners.harness import _stabilize_keys
+    us = [_u(1, 0, "m1 key=3 | S: F4/1\nm2 key=-3 | S: F4/1"),  # the change to no accidentals, read as three flats
+          _u(1, 1, "m3 key=0 | S: F4/1"), _u(1, 2, "m4 key=0 | S: F4/1\nm5 key=-5 | S: F4/1"), _u(2, 0, "m6 key=-5 | S: F4/1")]
+    notes = _stabilize_keys(us, 3)
+    assert "m2 key=0 " in us[0].text and us[1].text.startswith("m3 key=0") and us[2].text.startswith("m4 key=0")
+    assert len(notes) == 1 and "corrected to key=0" in notes[0]
+    # one deviating system after a change is still a misread of that system
+    us = [_u(1, 0, "m1 key=3 | S: F4/1\nm2 key=-3 | S: F4/1"), _u(1, 1, "m3 key=0 | S: F4/1"), _u(1, 2, "m4 key=-3 | S: F4/1")]
+    _stabilize_keys(us, 3)
+    assert "m2 key=-3 " in us[0].text and us[1].text.startswith("m3 key=-3")

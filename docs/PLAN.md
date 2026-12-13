@@ -3152,6 +3152,11 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    runs on every measured prediction as a check of the written file. It found four gaps in the
    MusicXML `scaneval` writes, to fix before step 6: no clefs, pickup bars padded with a hidden
    rest, syllables only `begin`/`single`, key without mode.
+   **Fixed 2026-12-13** as output version `musicxml-v2`
+   (`eval/scan/experiments/2026-12-13_output-v2/REPORT.md`): clefs, pickup bars and syllables;
+   key mode left as it is (only 2 of 19 ground truths state it). On 31 stored results written
+   again: `scaneval` numbers identical, app clef F1 0 → 100 %, lyrics F1 77 → 89 %, part-measures
+   needing edits 4972 → 2819 of 11 612.
 2. **Baseline of the app as it is (paid, small).** The current pipeline (`transcription-v1`, Sol,
    page by page) on three development pieces, photos and PDF, scored with `scaneval eval`.
    Measured: note accuracy, cost, time per piece. Result: the size of the gap, in one table.
@@ -3213,3 +3218,6 @@ For Daniel:
   `transcription-v1` has to stay next to the new path?
 - Should the Python tests run in CI (about one minute, no network), and where do quality
   thresholds live?
+- The app's comparison counts `<mode>` in the key and the exact `<syllabic>` value. Compare keys
+  by fifths and lyrics by text and word boundaries instead? (Two of our ground truths state a mode,
+  one encodes syllables oddly.)

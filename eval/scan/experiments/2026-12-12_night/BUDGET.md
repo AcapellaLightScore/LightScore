@@ -32,4 +32,5 @@
 | Butterfly mit neuen Fotos (OpenRouter) | 0.25 |
 | PDF-Kurztest, 3 Stücke (OpenRouter) | 0.35 |
 | Probelauf Einbau-Schnittstelle, Nachtigall (OpenRouter) | 0.11 |
-| **Summe neu** | **21.71** |
+| Gesamtlauf v20, 14 Stücke (OpenRouter) | 2.71 |
+| **Summe neu** | **24.42** |

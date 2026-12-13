@@ -949,3 +949,12 @@ Frage: Lassen sich schlechte Aufnahmen ohne Modellaufruf erkennen, um den Nutzer
 - Freie Gegenprobe an den 62 aktuellen Fotos: 60 Seiten pixelgleich zur bisherigen Vorverarbeitung, alle Schranken-Urteile gleich. Zwei Seiten (Mondlicht IMG_5917, Nachtigall IMG_5929) liegen im Zwischenspeicher noch mit 3000 px Kantenlänge aus einem älteren Stand.
 - Probe: zwei alte Butterfly-Fotos mit je zwei Seiten werden in 8 s ohne Modellaufruf abgelehnt. Nachtigall von Fotos über `recognize` (OpenRouter): 99,77 % (1/438, Alt T. 17, als unsicher gemeldet), 0,114 $, 92 s.
 - Tests: 276.
+
+## 13.12.2026: zweiter Gesamtlauf (harness-v20) und Tonart-Regel (v21)
+
+- Lauf `2026-12-13_v20`, 14 Stücke von Fotos, OpenRouter: **98,74 %** (332/26 254), markiert 5,1 %, außerhalb 144 Fehler, 2,71 $ = 1,38 ct/System, Median 364 s.
+- Besser als v16: Butterfly 57 → 0 (neue Fotos), Love of my Life 20 → 0 (Tonart-Prüfung), Hymn 55 → 19 (Taktzahl-Prüfung).
+- Schlechter: Chilly 23 → 191, Scarborough Fair 17 → 58 (p8s3, Bass, alle markiert), Radio 12 → 41 (verstreut, 1 außerhalb), Crucifixus 2 → 8.
+- Chilly: p5s2 las den Wechsel 3 Kreuze → 0 als −3. `_stabilize_keys` hielt das für die geltende Tonart und setzte die richtig gelesenen p5s3 und p5s4 (key=0) auf −3 zurück: 175 Tonhöhenfehler, 130 außerhalb der Markierung. Neue Regel: Ein Wechsel mitten im System, dem die beiden folgenden Systemanfänge übereinstimmend widersprechen, wird auf deren Tonart korrigiert. Nachgerechnet aus den gespeicherten Lesungen: 64 Fehler (24 davon Bass in p6s4), Gesamtlauf damit 205 Fehler = 99,22 %.
+- Folgerung: Die zusammengesetzten 99,6 % haben sich nicht bestätigt. Zwei Gesamtläufe liegen bei 99,2 % und 98,7 % (99,2 % mit v21 nachgerechnet); die Streuung je Stück kommt von Ausrutschern einzelner Systeme.
+- Tests: 277.
