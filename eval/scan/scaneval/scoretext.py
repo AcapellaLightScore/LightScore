@@ -1,0 +1,495 @@
+"""ScoreText: a compact, line-based notation that LLMs write and we convert to
+MusicXML deterministically. Far fewer tokens than MusicXML, and every line is
+one measure, so a mistake stays local.
+
+    PARTS: S=Soprano; A=Alto; T=Tenor; B=Bass
+    m1 key=-4 time=3/8 | S: r/8 Eb4/8"Die" | A: r/8 C4/8"Die" | T: R | B: R
+    m2 | S: C5/4"Nach-" Ab4/16."ti-" ...
+
+GRAMMAR (also given to the model, see SPEC below)
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from fractions import Fraction
+
+import music21 as m21
+
+from . import divisi
+
+SPEC = r"""
+ScoreText format (one line per measure, all parts on that line):
+
+Header (first line):
+  PARTS: <id>=<name>; <id>=<name>; ...      one entry per sung voice, top to bottom
+                                            (split shared staves: soprano and alto on one
+                                            staff become two parts S and A)
+Measure line:
+  m<number>[ key=<fifths>][ time=<n>/<d>] | <id>: <events> | <id>: <events> | ...
+  - key=<fifths>: number of sharps (positive) or flats (negative); give it in the first
+    measure and wherever it changes. time= likewise.
+  - every part appears in every measure line.
+  - a second voice inside the same part (divisi, written on one staff with separate
+    rhythms): separate with " & " -> "T: C4/2 D4/2 & A3/1". Write the voice whose note
+    stems point UP first, the voice with stems DOWN second, even where the stems-down
+    voice is momentarily the higher one (the voices cross).
+
+Events (space separated, in time order):
+  note      <pitch><octave>/<duration>     C4/4  F#3/8  Bb4/2.  (scientific pitch, C4 = middle C)
+            write SOUNDING pitch. Male voice parts (tenor, lead, baritone, bass, or any part
+            of a men's choir / TTBB / barbershop score) written in a treble clef sound one
+            octave BELOW the written note, whether or not the clef shows a small 8
+            (treble second line = G3, not G4). Female voices and bass clef: as written.
+            accidentals: # b ## bb n (n = natural, optional). Every pitch is ABSOLUTE: apply
+            the key signature and any earlier accidental in the same measure and staff (in
+            key=-4, a note on the E line is Eb4, not E4). Accidentals last only until the
+            barline (or across it only through a tie); the next measure falls back to the key.
+  rest      r/<duration>                   r/4  r/8.
+  bar rest  R                              whole-measure rest (any time signature)
+  chord     [<pitch> <pitch> ...]/<duration>   [C4 E4]/4   (same part, same rhythm)
+  duration  1 2 4 8 16 32 64 = whole..64th; append "." per dot (4. = dotted quarter);
+            append "t" for triplet (8t = eighth-note triplet, three per quarter);
+            "q=<n>/<d>" for anything else, in quarter notes (q=5/4)
+  tie       "~" right after the duration: the note is tied to the next note of the same pitch
+            C4/2~ C4/8
+  lyric     "<syllable>" right after duration/tie, first verse only; end with "-" when the
+            word continues: C4/4"Nach-" D4/8"ti-" E4/8"gall"   (melisma: just no lyric)
+  grace     g<pitch>/<duration>            gD5/8  (takes no time)
+  dynamic   !<mark> before the note it applies to: !p !mf !ff !sfz !fp
+"""
+
+# ---------------------------------------------------------------- parsing
+
+_DUR = re.compile(r"^(?:q=(\d+)/(\d+)|(1|2|4|8|16|32|64)(\.*)(t?))$")
+_PITCH = re.compile(r"^([A-Ga-g])(##|bb|#|b|n)?(-?\d)$")
+_TOKEN = re.compile(
+    r"""
+    (?P<dyn>![a-z]+)
+    | (?P<barrest>R)(?=\s|$)
+    | (?P<body>g?(?:\[[^\]]+\]|[A-Ga-g](?:\#\#|bb|\#|b|n)?-?\d|r))
+      /(?P<dur>q=\d+/\d+|\d+\.*t?)
+      (?P<tie>~)?
+      (?:"(?P<lyric>[^"]*)")?
+    """,
+    re.X,
+)
+
+
+def parse_duration(tok: str) -> Fraction:
+    m = _DUR.match(tok)
+    if not m:
+        raise ValueError(f"bad duration {tok!r}")
+    if m.group(1):
+        return Fraction(int(m.group(1)), int(m.group(2)))
+    base = Fraction(4, int(m.group(3)))
+    d, total = base, base
+    for _ in m.group(4):
+        d /= 2
+        total += d
+    if m.group(5):
+        total *= Fraction(2, 3)
+    return total
+
+
+def parse_pitch(tok: str) -> m21.pitch.Pitch:
+    m = _PITCH.match(tok)
+    if not m:
+        raise ValueError(f"bad pitch {tok!r}")
+    step, acc, octv = m.group(1).upper(), m.group(2) or "", int(m.group(3))
+    name = step + {"#": "#", "##": "##", "b": "-", "bb": "--", "n": "", "": ""}[acc]
+    p = m21.pitch.Pitch(f"{name}{octv}")
+    if acc == "n":
+        p.accidental = m21.pitch.Accidental("natural")
+    return p
+
+
+_KEY_SHARPS, _KEY_FLATS = "FCGDAEB", "BEADGCF"
+_ALTER = {"#": 1, "##": 2, "b": -1, "bb": -2, "n": 0}
+
+
+def key_alter(fifths: int, step: str) -> int:
+    if fifths > 0 and step in _KEY_SHARPS[:fifths]:
+        return 1
+    if fifths < 0 and step in _KEY_FLATS[:-fifths]:
+        return -1
+    return 0
+
+
+class WrittenAccidentals:
+    """Engraving rules for one staff: key signature, accidentals last until the barline,
+    a tie carries its pitch across the barline. Shared by parser and serializer so that
+    'written' ScoreText (only printed accidentals) round-trips exactly."""
+
+    def __init__(self, fifths: int = 0):
+        self.fifths = fifths
+        self.measure: dict[tuple[str, int], int] = {}
+
+    def new_measure(self, fifths: int | None = None):
+        if fifths is not None:
+            self.fifths = fifths
+        self.measure = {}
+
+    def implied(self, step: str, octave: int, carry: dict) -> int:
+        if (step, octave) in carry:
+            return carry[(step, octave)]
+        if (step, octave) in self.measure:
+            return self.measure[(step, octave)]
+        return key_alter(self.fifths, step)
+
+    def resolve(self, tok: str, carry: dict) -> m21.pitch.Pitch:
+        m = _PITCH.match(tok)
+        if not m:
+            raise ValueError(f"bad pitch {tok!r}")
+        step, acc, octv = m.group(1).upper(), m.group(2), int(m.group(3))
+        if acc:
+            alter = _ALTER[acc]
+            self.measure[(step, octv)] = alter
+        else:
+            alter = self.implied(step, octv, carry)
+        p = m21.pitch.Pitch(step=step, octave=octv)
+        if alter:
+            p.accidental = m21.pitch.Accidental(alter)
+        return p
+
+    def write(self, p: m21.pitch.Pitch, carry: dict) -> str:
+        alter = int(p.accidental.alter) if p.accidental is not None else 0
+        if alter == self.implied(p.step, p.octave, carry):
+            return f"{p.step}{p.octave}"
+        self.measure[(p.step, p.octave)] = alter
+        return f"{p.step}{ {1: '#', 2: '##', -1: 'b', -2: 'bb', 0: 'n'}[alter]}{p.octave}"
+
+
+@dataclass
+class ParseReport:
+    measures: int = 0
+    bad_tokens: list[str] = field(default_factory=list)
+    bad_lines: list[str] = field(default_factory=list)
+    duration_mismatches: list[str] = field(default_factory=list)
+
+
+def _extract_body(text: str) -> str:
+    """Accept raw ScoreText or text wrapping it in a ``` block."""
+    blocks = re.findall(r"```(?:[a-zA-Z]*)\n(.*?)```", text, re.S)
+    if blocks:
+        return max(blocks, key=len)
+    return text
+
+
+def parse(text: str, pitch_mode: str = "absolute") -> tuple[m21.stream.Score, ParseReport]:
+    """Tolerant parser: bad tokens/lines are skipped and reported, never fatal.
+
+    pitch_mode "absolute": every pitch is the sounding pitch incl. key signature.
+    pitch_mode "written": only printed accidentals are given; key signature, measure
+    accidentals and ties are applied here (see WrittenAccidentals)."""
+    rep = ParseReport()
+    body = _extract_body(text)
+    lines = [ln.strip() for ln in body.splitlines() if ln.strip()]
+    part_ids: list[str] = []
+    names: dict[str, str] = {}
+    for ln in lines:
+        if ln.upper().startswith("PARTS:"):
+            for item in ln.split(":", 1)[1].split(";"):
+                if "=" in item:
+                    pid, name = item.split("=", 1)
+                    pid = pid.strip()
+                    if pid and pid not in names:
+                        part_ids.append(pid)
+                        names[pid] = name.strip()
+            break
+
+    measure_lines = [ln for ln in lines if re.match(r"^m\d+", ln)]
+    if not part_ids:  # infer from the first measure line
+        for ln in measure_lines[:1]:
+            for seg in ln.split("|")[1:]:
+                if ":" in seg:
+                    pid = seg.split(":", 1)[0].strip()
+                    part_ids.append(pid)
+                    names[pid] = pid
+
+    score = m21.stream.Score()
+    parts = {pid: m21.stream.Part(id=pid) for pid in part_ids}
+    for pid, p in parts.items():
+        p.partName = names.get(pid, pid)
+        score.insert(0, p)
+
+    cur_time = m21.meter.TimeSignature("4/4")
+    pending_ties: dict[tuple[str, int], set[int]] = {}  # (part, voice) -> midi of open ties
+    acc_state = {pid: WrittenAccidentals() for pid in part_ids} if pitch_mode == "written" else {}
+    wties: dict[tuple[str, int], dict] = {}  # (part, voice) -> {(step, octave): alter} of open ties
+    for ln in measure_lines:
+        head, *segs = ln.split("|")
+        hm = re.match(r"^m(\d+)(.*)$", head.strip())
+        if not hm:
+            rep.bad_lines.append(ln[:80])
+            continue
+        num, attrs = int(hm.group(1)), hm.group(2)
+        km = re.search(r"key=(-?\d+)", attrs)
+        tm = re.search(r"time=(\d+)/(\d+)", attrs)
+        new_time = None
+        if tm:
+            new_time = m21.meter.TimeSignature(f"{tm.group(1)}/{tm.group(2)}")
+            cur_time = new_time
+        bar_len = Fraction(cur_time.barDuration.quarterLength).limit_denominator(64)
+        rep.measures += 1
+        seen = set()
+        for seg in segs:
+            if ":" not in seg:
+                continue
+            pid, ev = seg.split(":", 1)
+            pid = pid.strip()
+            if pid not in parts:
+                rep.bad_tokens.append(f"m{num}: unknown part {pid}")
+                continue
+            seen.add(pid)
+            if pitch_mode == "written":
+                acc_state[pid].new_measure(int(km.group(1)) if km else None)
+            meas = m21.stream.Measure(number=num)
+            if km:
+                meas.insert(0, m21.key.KeySignature(int(km.group(1))))
+            if new_time is not None:
+                meas.insert(0, m21.meter.TimeSignature(new_time.ratioString))
+            voices_txt = [v for v in ev.split("&")]
+            for vi, vtxt in enumerate(voices_txt):
+                container = m21.stream.Voice(id=str(vi + 1)) if len(voices_txt) > 1 else meas
+                filled = _fill(container, vtxt, bar_len, (pid, vi), pending_ties, rep, num,
+                               acc_state.get(pid), wties)
+                if filled != bar_len and filled != 0:
+                    rep.duration_mismatches.append(f"m{num} {pid}{'/' + str(vi + 1) if vi else ''}: {filled} vs {bar_len}")
+                if container is not meas:
+                    for n in container.notes:  # the order of the voices carries the stems: first = stems up
+                        n.stemDirection = "up" if vi == 0 else "down"
+                    meas.insert(0, container)
+            parts[pid].append(meas)
+        for pid in parts:
+            if pid not in seen:  # missing part in this line: bar rest
+                if pitch_mode == "written":
+                    acc_state[pid].new_measure(int(km.group(1)) if km else None)
+                meas = m21.stream.Measure(number=num)
+                if new_time is not None:
+                    meas.insert(0, m21.meter.TimeSignature(new_time.ratioString))
+                if km:
+                    meas.insert(0, m21.key.KeySignature(int(km.group(1))))
+                meas.append(m21.note.Rest(quarterLength=bar_len))
+                parts[pid].append(meas)
+    return score, rep
+
+
+def _fill(container, txt: str, bar_len: Fraction, key, pending_ties, rep: ParseReport, num: int,
+          acc: WrittenAccidentals | None = None, wties: dict | None = None) -> Fraction:
+    off = Fraction(0)
+    wties = {} if wties is None else wties
+    mkp = parse_pitch if acc is None else (lambda t: acc.resolve(t, wties.get(key, {})))
+    dyn: str | None = None
+    open_ties = pending_ties.setdefault(key, set())
+    pos = 0
+    txt = txt.strip()
+    while pos < len(txt):
+        if txt[pos].isspace():
+            pos += 1
+            continue
+        m = _TOKEN.match(txt, pos)
+        if not m:
+            end = txt.find(" ", pos)
+            end = len(txt) if end < 0 else end
+            rep.bad_tokens.append(f"m{num}: {txt[pos:end]}")
+            pos = end
+            continue
+        pos = m.end()
+        if m.group("dyn"):
+            dyn = m.group("dyn")[1:]
+            continue
+        if m.group("barrest"):
+            container.insert(float(off), m21.note.Rest(quarterLength=bar_len))
+            off += bar_len
+            continue
+        body = m.group("body")
+        grace = body.startswith("g")
+        if grace:
+            body = body[1:]
+        try:
+            dur = parse_duration(m.group("dur"))
+            if body == "r":
+                el = m21.note.Rest(quarterLength=dur)
+            elif body.startswith("["):
+                pitches = [mkp(t) for t in body[1:-1].split()]
+                el = m21.chord.Chord(pitches, quarterLength=dur)
+            else:
+                el = m21.note.Note(mkp(body), quarterLength=dur)
+        except ValueError as e:
+            rep.bad_tokens.append(f"m{num}: {m.group(0)} ({e})")
+            continue
+        if grace and not isinstance(el, m21.note.Rest):
+            el = el.getGrace()
+        if not isinstance(el, m21.note.Rest):
+            notes = el.notes if isinstance(el, m21.chord.Chord) else [el]
+            new_open = set()
+            for n in notes:
+                was_open = n.pitch.midi in open_ties
+                if m.group("tie"):
+                    n.tie = m21.tie.Tie("continue" if was_open else "start")
+                    new_open.add(n.pitch.midi)
+                elif was_open:
+                    n.tie = m21.tie.Tie("stop")
+            if not grace:
+                open_ties.clear()
+                open_ties.update(new_open)
+                wties[key] = ({(n.pitch.step, n.pitch.octave): int(n.pitch.alter) for n in notes}
+                              if m.group("tie") else {})
+            lyr = m.group("lyric")
+            if lyr:
+                text = lyr.strip()
+                cont = text.endswith("-")
+                text = text.rstrip("-").strip()
+                if text:
+                    ly = m21.note.Lyric(text=text, number=1)
+                    ly.syllabic = "begin" if cont else "single"
+                    el.lyrics = [ly]
+            if dyn:
+                container.insert(float(off), m21.dynamics.Dynamic(dyn))
+                dyn = None
+        container.insert(float(off), el)
+        if not grace:
+            off += dur
+    return off
+
+
+def to_musicxml(text: str, path, pitch_mode: str = "absolute") -> ParseReport:
+    score, rep = parse(text, pitch_mode)
+    score.write("musicxml", fp=str(path))
+    return rep
+
+
+# ---------------------------------------------------------------- serializing (GT -> ScoreText)
+
+_REV = {Fraction(4): "1", Fraction(2): "2", Fraction(1): "4", Fraction(1, 2): "8", Fraction(1, 4): "16",
+        Fraction(1, 8): "32", Fraction(1, 16): "64"}
+
+
+def fmt_duration(ql: Fraction) -> str:
+    for base, name in _REV.items():
+        for dots in range(0, 3):
+            total, d = base, base
+            for _ in range(dots):
+                d /= 2
+                total += d
+            if total == ql:
+                return name + "." * dots
+            if total * Fraction(2, 3) == ql:
+                return name + "." * dots + "t"
+    return f"q={ql.numerator}/{ql.denominator}"
+
+
+def _fmt_pitch(p: m21.pitch.Pitch) -> str:
+    acc = ""
+    if p.accidental is not None:
+        acc = {"sharp": "#", "double-sharp": "##", "flat": "b", "double-flat": "bb"}.get(p.accidental.name, "")
+    return f"{p.step}{acc}{p.octave}"
+
+
+def _fmt_voice(elements, bar_len: Fraction, acc: WrittenAccidentals | None = None,
+               wties: dict | None = None, key=None) -> str:
+    out = []
+    wties = {} if wties is None else wties
+    fp = _fmt_pitch if acc is None else (lambda p: acc.write(p, wties.get(key, {})))
+    for el in elements:
+        if isinstance(el, m21.harmony.Harmony):
+            continue
+        if isinstance(el, m21.dynamics.Dynamic):
+            out.append(f"!{el.value}")
+            continue
+        if not isinstance(el, m21.note.GeneralNote):
+            continue
+        grace = el.duration.isGrace
+        if grace:  # grace notes have zero length; keep their written value
+            typ = el.duration.type if el.duration.type not in (None, "zero") else "eighth"
+            ql = Fraction(m21.duration.convertTypeToQuarterLength(typ)).limit_denominator(960)
+        else:
+            ql = Fraction(el.quarterLength).limit_denominator(960)
+        d = fmt_duration(ql)
+        if isinstance(el, m21.note.Rest):
+            if acc is not None and not grace:
+                wties[key] = {}
+            if el.style.hideObjectOnPrint:
+                tok = f"r/{d}"
+            elif ql == bar_len and len([e for e in elements if isinstance(e, m21.note.GeneralNote)]) == 1:
+                out.append("R")
+                continue
+            else:
+                tok = f"r/{d}"
+            out.append(tok)
+            continue
+        if isinstance(el, m21.chord.Chord):
+            body = "[" + " ".join(fp(p) for p in el.pitches) + "]"
+            tied = any(n.tie is not None and n.tie.type in ("start", "continue") for n in el.notes) or (
+                el.tie is not None and el.tie.type in ("start", "continue"))
+        else:
+            body = fp(el.pitch)
+            tied = el.tie is not None and el.tie.type in ("start", "continue")
+        tok = ("g" if grace else "") + f"{body}/{d}" + ("~" if tied else "")
+        if not grace and acc is not None:
+            ps = el.pitches if isinstance(el, m21.chord.Chord) else [el.pitch]
+            wties[key] = {(p.step, p.octave): int(p.alter) for p in ps} if tied else {}
+        if el.lyrics:
+            ly = min(el.lyrics, key=lambda x: x.number or 1)
+            if ly.text:
+                cont = ly.syllabic in ("begin", "middle")
+                tok += f'"{ly.text.replace(chr(34), "")}{"-" if cont else ""}"'
+        out.append(tok)
+    return " ".join(out) if out else "R"
+
+
+def from_score(score: m21.stream.Score, pitch_mode: str = "absolute") -> str:
+    parts = list(score.parts)
+    written = pitch_mode == "written"
+    accs = [WrittenAccidentals() for _ in parts]
+    wties: dict = {}
+    ids = [f"P{i + 1}" for i in range(len(parts))]
+    lines = ["PARTS: " + "; ".join(f"{pid}={(p.partName or pid).replace(';', ',')}" for pid, p in zip(ids, parts))]
+    mlists = [list(p.getElementsByClass(m21.stream.Measure)) for p in parts]
+    ts = None
+    for i in range(max(len(ml) for ml in mlists)):
+        ref = mlists[0][i] if i < len(mlists[0]) else None
+        head = f"m{ref.number if ref is not None else i + 1}"
+        if ref is not None:
+            if ref.keySignature is not None:
+                head += f" key={ref.keySignature.sharps}"
+            if ref.timeSignature is not None:
+                ts = ref.timeSignature
+                head += f" time={ts.ratioString}"
+        bar_len = Fraction(ts.barDuration.quarterLength).limit_denominator(64) if ts else Fraction(4)
+        segs = []
+        new_key = ref.keySignature.sharps if ref is not None and ref.keySignature is not None else None
+        for pi, (pid, ml) in enumerate(zip(ids, mlists)):
+            acc = accs[pi] if written else None
+            if acc is not None:
+                acc.new_measure(new_key)
+            if i >= len(ml):
+                segs.append(f"{pid}: R")
+                continue
+            meas = ml[i]
+            voices = divisi.upper_first(list(meas.voices))
+            if voices:
+                vt = [_fmt_voice(_with_gaps(v), bar_len, acc, wties, (pid, vi)) for vi, v in enumerate(voices)]
+                segs.append(f"{pid}: " + " & ".join(vt))
+            else:
+                segs.append(f"{pid}: " + _fmt_voice(_with_gaps(meas), bar_len, acc, wties, (pid, 0)))
+        lines.append(head + " | " + " | ".join(segs))
+    return "\n".join(lines) + "\n"
+
+
+def _with_gaps(container) -> list:
+    """Elements in time order, with explicit rests for gaps (hidden rests / incomplete voices)."""
+    els = [e for e in container.getElementsByClass([m21.note.GeneralNote, m21.dynamics.Dynamic])
+           if not isinstance(e, m21.harmony.Harmony)]
+    els.sort(key=lambda e: (e.offset, 0 if isinstance(e, m21.dynamics.Dynamic) else 1))
+    out, t = [], Fraction(0)
+    for e in els:
+        off = Fraction(e.offset).limit_denominator(960)
+        if isinstance(e, m21.note.GeneralNote) and not e.duration.isGrace:
+            if off > t:
+                out.append(m21.note.Rest(quarterLength=off - t))
+            t = max(t, off + Fraction(e.quarterLength).limit_denominator(960))
+        out.append(e)
+    return out

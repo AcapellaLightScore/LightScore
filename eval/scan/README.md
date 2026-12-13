@@ -1,0 +1,117 @@
+# Scan evaluation (photos / PDF → MusicXML)
+
+A second evaluation for the scan function, next to the synthetic fixtures in `eval/fixtures/`.
+It measures recognition quality on **real a cappella scores** (phone photos and PDFs with verified
+MusicXML ground truth) and contains the pipeline that was developed against that measurement.
+
+| | `eval/fixtures/` + `npm run eval:transcription` | `eval/scan/` (this folder) |
+|---|---|---|
+| Material | synthetic CC0 exercises, engraved and degraded by script | 16 real choir pieces, 62 real phone photos, PDFs |
+| Question | does the app's pipeline run end to end, offline? | how many notes are right, at what cost, and which ones are unsure? |
+| Language | TypeScript, the app's own worker code | Python package `scaneval` (not wired into the app yet) |
+| In the repository | everything | code and documentation only, **no scores** |
+
+Nothing here is imported by the app, and `npm test`, `npm run eval:transcription` and CI do not
+touch this folder. The plan for building it into the app is in `docs/PLAN.md`, section
+"Scan: new evaluation and integration".
+
+## What is where
+
+| Path | Content |
+|---|---|
+| [LIGHTSCORE.md](LIGHTSCORE.md) | **Start here.** State of the system, numbers, the one call for integration, limits (German) |
+| [LOGBUCH.md](LOGBUCH.md) | Development log with every experiment and dead end, chronological (German) |
+| [BRIEFING.md](BRIEFING.md) | Review briefing of 9 Dec 2026, superseded, kept for the reasoning (German) |
+| `scaneval/` | The package: metric (`evaluate.py`, `events.py`, `marking.py`), intermediate format (`scoretext.py`), pipeline (`runners/harness.py`, `staffwarp.py`, `perspective.py`, `homr.py`, `arbiter.py`, `divisi.py`, `gate.py`), integration call (`api.py`), model access (`llm.py`), CLI (`cli.py`) |
+| `tests/` | 276 tests, no network, no paid calls |
+| `benchmark/manifest.yaml` | The pieces: ids, difficulty, input files, dev/test split (file names only) |
+| `benchmark/gt_report.md` | Size of each ground truth (parts, measures, notes) |
+| `results/results.jsonl` | Snapshot of all measured runs up to 13 Dec 2026 (279 rows: method, piece, metrics, cost, time) |
+| `experiments/` | Written reports of single investigations. Their one-off scripts and images stay in the private data folder |
+
+Links in the German documents to `experiments/**/*.py`, to images and to `runs/` point into the
+private data folder and are dead in the repository.
+
+## Setup
+
+```bash
+cd eval/scan
+uv sync --extra dev --extra llm      # Python >= 3.12; creates .venv here (gitignored)
+uv run --extra dev --extra llm pytest -q
+```
+
+Without the private data, 128 tests run and 148 skip (they read ground truth). With it, all 276 run.
+
+## Private data: `SCANEVAL_DATA`
+
+Real score photos, PDFs and their MusicXML ground truth are copyrighted arrangements and are
+**not** in this repository; neither are page caches and run outputs (about 9 GB). They live in a
+private folder. Point the package to it:
+
+```bash
+export SCANEVAL_DATA="/path/to/private/scan-data"
+```
+
+Expected layout (this is the layout of the original development folder):
+
+```
+$SCANEVAL_DATA/
+  leicht/ mittel/ schwer/      one folder per piece: PDF, photos, original ground truth
+  benchmark/manifest.yaml      optional; without it the manifest of the repository is used
+  benchmark/gt/                normalized ground truth, <piece-id>.musicxml
+  benchmark/gt_split/          ground truth with divided voices as lines of their own
+  benchmark/cache/             prepared pages (regenerable)
+  runs/                        outputs of measured runs, runs/results.jsonl
+  .homr.nosync/                optional: the homr environment (see below)
+```
+
+Without `SCANEVAL_DATA` the package looks for these folders next to the code, finds none, and
+everything that needs a score fails or is skipped. Where the data is kept for people other than
+the owner (for example a private dataset) is an open question in `docs/PLAN.md`.
+
+## Rules
+
+- **Routine tests never call a paid model.** Model responses are faked inside the tests; homr is
+  not started. Keep it that way for every new test.
+- **Runs that cost money are started only by the owner, explicitly.** That is every
+  `scaneval run` with an `llm:` or `harness:` method and every `scaneval recognize`
+  (about 10–35 US cents per piece). `scaneval eval`, `report`, `inspect` and `selftest` are free.
+- **No keys in files.** `OPENAI_API_KEY` or `OPENROUTER_API_KEY` come from the shell environment
+  of the one command that needs them.
+- **No scores in the repository**: no photos, PDFs, ground truth, system crops or predictions.
+  `.gitignore` here blocks the usual places; check `git status` before committing.
+- **The test split is not for development.** `wie-kann-es-sein` and `sandman` have never been run
+  through the pipeline.
+
+## Commands
+
+```bash
+uv run scaneval eval nachtigall pred.musicxml       # score one prediction against the ground truth
+uv run scaneval report                              # table of all recorded runs (needs $SCANEVAL_DATA/runs)
+uv run scaneval selftest --seeds 40                 # stress test of the metric with planted errors
+uv run scaneval inspect                             # ground-truth report
+
+# paid, owner only:
+uv run scaneval run --method "harness:openai:gpt-6.1-terra:none+aux=low+tight+crop=2576+warp+homr" \
+    --pieces nachtigall --inputs photo --run-id my-run
+uv run scaneval recognize --photos page1.jpg page2.jpg --out jobs/4711
+```
+
+## The headline number
+
+**Note accuracy = 1 − (pitch + duration + missing + extra) / notes of the ground truth**,
+counted per staff and measure after aligning the measures, independent of how voices and chords
+are notated. Lyrics, ties, rests, measures and signatures are reported as accuracies of their own.
+"Marked" is the share of notes the pipeline itself reports as unsure; accuracy outside the marked
+places is reported separately. Details: [LIGHTSCORE.md](LIGHTSCORE.md), "Wie die Zahlen zu lesen
+sind", and the docstring of `scaneval/evaluate.py`.
+
+## External programs and licences
+
+- **homr 1.0.0** (second reader) runs as a separate program in its own Python environment.
+  Looked up in this order: `$SCANEVAL_HOMR`, `.homr.nosync/bin/homr` here,
+  `$SCANEVAL_DATA/.homr.nosync/bin/homr`, `homr` on the path. AGPL-3.0 with an additional
+  permission for closed-source apps; to be checked before shipping.
+- **PyMuPDF** (renders PDF pages) is AGPL-3.0 or commercial. For the app, the worker's existing
+  Poppler renderer can take its place.
+- **Audiveris** is only a baseline method (`scaneval/runners/audiveris.py`) and is not needed.

@@ -1,0 +1,366 @@
+version: 1
+pieces:
+- id: everybody-wants-to-be-a-cat
+  title: Everybody Wants to be a Cat
+  complexity: leicht
+  source_dir: leicht/Everybody Wants to be a Cat
+  inputs:
+    pdf: leicht/Everybody Wants to be a Cat/Everybody Wants To Be A Cat_PDF.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - leicht/Everybody Wants to be a Cat/Fotos/IMG_5932.JPG
+      - leicht/Everybody Wants to be a Cat/Fotos/IMG_5933.JPG
+      - leicht/Everybody Wants to be a Cat/Fotos/IMG_5934.JPG
+      - leicht/Everybody Wants to be a Cat/Fotos/IMG_5935.JPG
+    pdf_pages: 4
+    photo_pages: 4
+  ground_truth:
+    original: leicht/Everybody Wants to be a Cat/Everybody Wants To Be A Cat_true.musicxml
+    normalized: benchmark/gt/everybody-wants-to-be-a-cat.musicxml
+  warnings: []
+  split: dev
+  gt_status: verified
+- id: mondlicht
+  title: Mondlicht
+  complexity: leicht
+  source_dir: leicht/Mondlicht
+  inputs:
+    pdf: leicht/Mondlicht/Mondlicht-SATB_PDF.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - leicht/Mondlicht/Mondlicht/IMG_5917.JPG
+      - leicht/Mondlicht/Mondlicht/IMG_5918.JPG
+      - leicht/Mondlicht/Mondlicht/IMG_5919.JPG
+      - leicht/Mondlicht/Mondlicht/IMG_5920.JPG
+      - leicht/Mondlicht/Mondlicht/IMG_5921.JPG
+      - leicht/Mondlicht/Mondlicht/IMG_5922.JPG
+    pdf_pages: 6
+    photo_pages: 6
+  ground_truth:
+    original: leicht/Mondlicht/Mondlicht-SATB_true.musicxml
+    normalized: benchmark/gt/mondlicht.musicxml
+  warnings: []
+  split: dev
+  gt_status: verified
+  notes: 'Bass m4 and m30: voice 1 content 3.5 quarters in 12/8 (Soundslice export quirk?).'
+- id: nachtigall
+  title: Nachtigall
+  complexity: leicht
+  source_dir: leicht/Nachtigall
+  inputs:
+    pdf: leicht/Nachtigall/Nachtigall.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - leicht/Nachtigall/Fotos/IMG_5929.JPG
+      - leicht/Nachtigall/Fotos/IMG_5930.JPG
+      - leicht/Nachtigall/Fotos/IMG_5931.JPG
+    pdf_pages: 3
+    photo_pages: 3
+  ground_truth:
+    original: leicht/Nachtigall/Nachtigall.mxl
+    normalized: benchmark/gt/nachtigall.musicxml
+  warnings: []
+  split: dev
+  gt_status: verified
+- id: we-will-rock-you
+  title: We will rock you
+  complexity: leicht
+  source_dir: leicht/We will rock you
+  inputs:
+    pdf: leicht/We will rock you/We-Will-Rock-You-SATB_True.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - leicht/We will rock you/Fotos/IMG_6030.JPG
+      - leicht/We will rock you/Fotos/IMG_6031.JPG
+    pdf_pages: 2
+    photo_pages: 2
+  ground_truth:
+    original: leicht/We will rock you/We-Will-Rock-You-SATB_true.musicxml
+    normalized: benchmark/gt/we-will-rock-you.musicxml
+  warnings: []
+  split: dev
+  gt_status: verified
+- id: wie-kann-es-sein
+  title: Wie kann es sein
+  complexity: leicht
+  source_dir: leicht/Wie kann es sein
+  inputs:
+    pdf: leicht/Wie kann es sein/Wie kann es sein_PDF.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - leicht/Wie kann es sein/Fotos/IMG_6034.JPG
+      - leicht/Wie kann es sein/Fotos/IMG_6035.JPG
+    pdf_pages: 2
+    photo_pages: 2
+  ground_truth:
+    original: leicht/Wie kann es sein/Wie kann es sein_true.musicxml
+    normalized: benchmark/gt/wie-kann-es-sein.musicxml
+  warnings: []
+  split: test
+  gt_status: verified
+- id: hymn-of-axciom
+  title: Hymn of Axciom
+  complexity: mittel
+  source_dir: mittel/Hymn of Axciom
+  inputs:
+    pdf: mittel/Hymn of Axciom/The Hymn of Acxiom_PDF.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - mittel/Hymn of Axciom/Fotos/IMG_6032.JPG
+      - mittel/Hymn of Axciom/Fotos/IMG_6033.JPG
+    pdf_pages: 2
+    photo_pages: 2
+  ground_truth:
+    original: mittel/Hymn of Axciom/The Hymn of Acxiom_true.musicxml
+    normalized: benchmark/gt/hymn-of-axciom.musicxml
+  warnings: []
+  split: dev
+  gt_status: verified
+- id: love-of-my-life
+  title: Love of my Life
+  complexity: mittel
+  source_dir: mittel/Love of my Life
+  inputs:
+    pdf: mittel/Love of my Life/Love of my Life.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - mittel/Love of my Life/Fotos/IMG_5936.JPG
+      - mittel/Love of my Life/Fotos/IMG_5937.JPG
+      - mittel/Love of my Life/Fotos/IMG_5938.JPG
+    pdf_pages: 3
+    photo_pages: 3
+  ground_truth:
+    original: mittel/Love of my Life/Love-of-my-Life-TTBB_true.musicxml
+    normalized: benchmark/gt/love-of-my-life.musicxml
+  warnings: []
+  split: dev
+  gt_status: verified
+- id: sandman
+  title: Sandman
+  complexity: mittel
+  source_dir: mittel/Sandman
+  inputs:
+    pdf: mittel/Sandman/Mr. Sandman_PDF.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - mittel/Sandman/Fotos/IMG_5907.JPG
+      - mittel/Sandman/Fotos/IMG_5908.JPG
+      - mittel/Sandman/Fotos/IMG_5909.JPG
+      - mittel/Sandman/Fotos/IMG_5910.JPG
+      - mittel/Sandman/Fotos/IMG_5911.JPG
+      - mittel/Sandman/Fotos/IMG_5912.JPG
+    pdf_pages: 6
+    photo_pages: 6
+  ground_truth:
+    original: mittel/Sandman/Mr. Sandman_true.musicxml
+    normalized: benchmark/gt/sandman.musicxml
+  warnings: []
+  split: test
+  gt_status: verified
+- id: space-oddity
+  title: Space Oddity
+  complexity: mittel
+  source_dir: mittel/Space Oddity
+  inputs:
+    pdf: mittel/Space Oddity/Space Oddity_PDF.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - mittel/Space Oddity/Fotos/IMG_5939.JPG
+      - mittel/Space Oddity/Fotos/IMG_5940.JPG
+      - mittel/Space Oddity/Fotos/IMG_5941.JPG
+      - mittel/Space Oddity/Fotos/IMG_5942.JPG
+    pdf_pages: 4
+    photo_pages: 4
+  ground_truth:
+    original: mittel/Space Oddity/Space-Oddity-TTBB_true.musicxml
+    normalized: benchmark/gt/space-oddity.musicxml
+  warnings: []
+  split: dev
+  gt_status: verified
+- id: walking-in-the-air
+  title: Walking in the Air
+  complexity: mittel
+  source_dir: mittel/Walking in the Air
+  inputs:
+    pdf: mittel/Walking in the Air/Walking in the Air_PDF.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - mittel/Walking in the Air/Fotos/IMG_5999.JPG
+      - mittel/Walking in the Air/Fotos/IMG_6001.JPG
+      - mittel/Walking in the Air/Fotos/IMG_6002.JPG
+      - mittel/Walking in the Air/Fotos/IMG_6003.JPG
+      - mittel/Walking in the Air/Fotos/IMG_6004.JPG
+    pdf_pages: 5
+    photo_pages: 5
+  ground_truth:
+    original: mittel/Walking in the Air/Walking in the Air_true.musicxml
+    normalized: benchmark/gt/walking-in-the-air.musicxml
+  warnings: []
+  split: dev
+  gt_status: verified
+- id: butterfly
+  title: Butterfly
+  complexity: schwer
+  source_dir: schwer/Butterfly
+  inputs:
+    pdf: schwer/Butterfly/Butterfly_PDF.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - schwer/Butterfly/Fotos/IMG_6092.JPG
+      - schwer/Butterfly/Fotos/IMG_6093.JPG
+      - schwer/Butterfly/Fotos/IMG_6094.JPG
+      - schwer/Butterfly/Fotos/IMG_6095.JPG
+      - schwer/Butterfly/Fotos/IMG_6096.JPG
+    pdf_pages: 5
+    photo_pages: 5
+  ground_truth:
+    original: schwer/Butterfly/Butterfly_true.musicxml
+    normalized: benchmark/gt/butterfly.musicxml
+  warnings: []
+  split: dev
+  gt_status: verified
+- id: chilly
+  title: Chilly
+  complexity: schwer
+  source_dir: schwer/Chilly
+  inputs:
+    pdf: schwer/Chilly/Chili Con Carne_PDF.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - schwer/Chilly/Fotos/IMG_6024.JPG
+      - schwer/Chilly/Fotos/IMG_6025.JPG
+      - schwer/Chilly/Fotos/IMG_6026.JPG
+      - schwer/Chilly/Fotos/IMG_6027.JPG
+      - schwer/Chilly/Fotos/IMG_6028.JPG
+      - schwer/Chilly/Fotos/IMG_6029.JPG
+    pdf_pages: 6
+    photo_pages: 6
+  ground_truth:
+    original: schwer/Chilly/Chili Con Carne_true.musicxml
+    normalized: benchmark/gt/chilly.musicxml
+  warnings: []
+  split: dev
+  gt_status: verified
+- id: crucifixus
+  title: Crucifixus
+  complexity: schwer
+  source_dir: schwer/Crucifixus
+  inputs:
+    pdf: schwer/Crucifixus/Crucifixus.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - schwer/Crucifixus/Fotos/IMG_6020.JPG
+      - schwer/Crucifixus/Fotos/IMG_6021.JPG
+      - schwer/Crucifixus/Fotos/IMG_6022.JPG
+      - schwer/Crucifixus/Fotos/IMG_6023.JPG
+    pdf_pages: 4
+    photo_pages: 4
+  ground_truth:
+    original: schwer/Crucifixus/Crucifixus_true.musicxml
+    normalized: benchmark/gt/crucifixus.musicxml
+  warnings: []
+  split: dev
+  gt_status: verified
+- id: i-sing-you-sing
+  title: I Sing you sing
+  complexity: schwer
+  source_dir: schwer/I Sing you sing
+  inputs:
+    pdf: schwer/I Sing you sing/I Sing You Sing_PDF.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - schwer/I Sing you sing/Fotos/IMG_6074.JPG
+      - schwer/I Sing you sing/Fotos/IMG_6075.JPG
+      - schwer/I Sing you sing/Fotos/IMG_6076.JPG
+      - schwer/I Sing you sing/Fotos/IMG_6077.JPG
+    pdf_pages: 4
+    photo_pages: 4
+  ground_truth:
+    original: schwer/I Sing you sing/I Sing You Sing_true.musicxml
+    normalized: benchmark/gt/i-sing-you-sing.musicxml
+  warnings: []
+  split: dev
+  gt_status: verified
+- id: radio
+  title: Radio
+  complexity: schwer
+  source_dir: schwer/Radio
+  inputs:
+    pdf: schwer/Radio/Radio_PDF.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - schwer/Radio/Fotos/IMG_6048.JPG
+      - schwer/Radio/Fotos/IMG_6049.JPG
+      - schwer/Radio/Fotos/IMG_6050.JPG
+      - schwer/Radio/Fotos/IMG_6051.JPG
+    pdf_pages: 4
+    photo_pages: 4
+  ground_truth:
+    original: schwer/Radio/Radio_true.musicxml
+    normalized: benchmark/gt/radio.musicxml
+  warnings: []
+  split: dev
+  gt_status: verified
+  notes: Encoding says 'with added beatbox/drum part' but no drum part is present.
+- id: scarborough-fair
+  title: Scarborough Fair
+  complexity: schwer
+  source_dir: schwer/Scarborough Fair
+  inputs:
+    pdf: schwer/Scarborough Fair/Scarborough Fair_PDF.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - schwer/Scarborough Fair/Fotos/IMG_6062.JPG
+      - schwer/Scarborough Fair/Fotos/IMG_6063.JPG
+      - schwer/Scarborough Fair/Fotos/IMG_6064.JPG
+      - schwer/Scarborough Fair/Fotos/IMG_6065.JPG
+      - schwer/Scarborough Fair/Fotos/IMG_6066.JPG
+      - schwer/Scarborough Fair/Fotos/IMG_6067.JPG
+      - schwer/Scarborough Fair/Fotos/IMG_6068.JPG
+      - schwer/Scarborough Fair/Fotos/IMG_6069.JPG
+      - schwer/Scarborough Fair/Fotos/IMG_6070.JPG
+      - schwer/Scarborough Fair/Fotos/IMG_6071.JPG
+    pdf_pages: 10
+    photo_pages: 10
+  ground_truth:
+    original: schwer/Scarborough Fair/Scaborough Fair_true.musicxml
+    normalized: benchmark/gt/scarborough-fair.musicxml
+  warnings: []
+  split: dev
+  gt_status: verified
+conventions:
+  photos: Photo/scan sets may use a different page layout than the clean PDF (rendered from the same XML); they always cover
+    the whole piece.
+  input_kinds: pdf and photo are the main cases; scan only where present (bohemian-rhapsody).

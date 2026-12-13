@@ -1,0 +1,147 @@
+"""Turn a MusicXML score into a representation-agnostic list of events.
+
+Events are grouped per staff (music21 Part) and per written measure (repeats are
+not expanded). Voice assignment and chord-vs-voices notation are deliberately
+ignored: a two-voice staff (T1/T2) and the same notes written as chords produce
+identical events. That is what matters for rehearsal playback.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from fractions import Fraction
+from pathlib import Path
+
+import music21 as m21
+
+m21.environment.UserSettings  # noqa: B018  (ensure env loads quietly)
+
+
+@dataclass(frozen=True)
+class NoteEv:
+    offset: Fraction  # quarter lengths from measure start
+    midi: int | None  # None for rests
+    spelling: str  # e.g. "F#4" ("" for rests)
+    duration: Fraction  # quarter lengths (0 for grace notes)
+    tie: str  # "", "start", "stop", "continue"
+    lyric: str  # normalized first-verse syllable, "" if none
+    grace: bool = False
+
+    @property
+    def is_rest(self) -> bool:
+        return self.midi is None
+
+    def key(self) -> tuple:
+        """Identity used for exact matching (onset, pitch, duration)."""
+        return (self.offset, self.midi, self.duration)
+
+
+@dataclass
+class MeasureEv:
+    number: str
+    time_sig: str | None  # set only where a time signature appears
+    key_sig: int | None  # sharps (+) / flats (-), set only where it appears
+    notes: list[NoteEv] = field(default_factory=list)
+    dynamics: list[tuple[Fraction, str]] = field(default_factory=list)
+
+    def pitched(self) -> list[NoteEv]:
+        return [n for n in self.notes if not n.is_rest]
+
+
+@dataclass
+class PartEv:
+    name: str
+    measures: list[MeasureEv]
+
+
+@dataclass
+class ScoreEv:
+    title: str
+    software: str
+    parts: list[PartEv]
+
+    @property
+    def n_notes(self) -> int:
+        return sum(len(m.pitched()) for p in self.parts for m in p.measures)
+
+
+_LYRIC_STRIP = re.compile(r"[\s\-_.,;:!?\"'„“”‚‘’()\[\]–—…«»]+")
+
+
+def norm_lyric(text: str | None) -> str:
+    if not text:
+        return ""
+    return _LYRIC_STRIP.sub("", text).casefold()
+
+
+def _q(x) -> Fraction:
+    return Fraction(x).limit_denominator(960)
+
+
+def _tie(n) -> str:
+    return n.tie.type if n.tie is not None else ""
+
+
+def _lyric(n) -> str:
+    if not n.lyrics:
+        return ""
+    first = min(n.lyrics, key=lambda ly: ly.number or 1)
+    return norm_lyric(first.text)
+
+
+def parse(path: str | Path) -> m21.stream.Score:
+    s = m21.converter.parse(str(path), forceSource=True)
+    if isinstance(s, m21.stream.Opus):
+        s = s.scores[0]
+    return s
+
+
+def extract(score: m21.stream.Score | str | Path) -> ScoreEv:
+    if not isinstance(score, m21.stream.Score):
+        score = parse(score)
+    md = score.metadata
+    title = (md.title or md.movementName or "") if md else ""
+    software = ""
+    try:
+        software = "; ".join(str(s) for s in (md.software or [])) if md else ""
+    except Exception:
+        pass
+
+    parts: list[PartEv] = []
+    for part in score.parts:
+        name = part.partName or part.id or ""
+        measures: list[MeasureEv] = []
+        for meas in part.getElementsByClass(m21.stream.Measure):
+            ts = meas.timeSignature
+            ks = meas.keySignature
+            mev = MeasureEv(
+                number=str(meas.measureNumberWithSuffix() if hasattr(meas, "measureNumberWithSuffix") else meas.number),
+                time_sig=ts.ratioString if ts is not None else None,
+                key_sig=ks.sharps if ks is not None else None,
+            )
+            for el in meas.recurse().notesAndRests:
+                if isinstance(el, m21.harmony.Harmony):  # chord symbols are not sung notes
+                    continue
+                off = _q(el.getOffsetInHierarchy(meas))
+                grace = el.duration.isGrace
+                dur = Fraction(0) if grace else _q(el.quarterLength)
+                if isinstance(el, m21.note.Rest):
+                    if el.style.hideObjectOnPrint:  # invisible padding rests
+                        continue
+                    mev.notes.append(NoteEv(off, None, "", dur, "", "", grace))
+                elif isinstance(el, m21.chord.Chord):
+                    lyr = _lyric(el)
+                    for p in el.notes:
+                        tie = _tie(p) or _tie(el)
+                        mev.notes.append(NoteEv(off, p.pitch.midi, p.pitch.nameWithOctave, dur, tie, lyr, grace))
+                elif isinstance(el, m21.note.Note):
+                    mev.notes.append(
+                        NoteEv(off, el.pitch.midi, el.pitch.nameWithOctave, dur, _tie(el), _lyric(el), grace)
+                    )
+            for d in meas.recurse().getElementsByClass(m21.dynamics.Dynamic):
+                mev.dynamics.append((_q(d.getOffsetInHierarchy(meas)), d.value))
+            mev.notes.sort(key=lambda n: (n.offset, n.midi if n.midi is not None else -1))
+            measures.append(mev)
+        parts.append(PartEv(name, measures))
+    return ScoreEv(title, software, parts)

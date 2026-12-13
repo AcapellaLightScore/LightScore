@@ -1,0 +1,244 @@
+"""Harness checks and merging, offline (no model calls)."""
+
+from scaneval.runners.harness import HarnessRunner, Unit
+
+IMG = ("image/jpeg", b"")
+HEAD = "PARTS: S=Soprano; A=Alto"
+
+
+def _u(page, idx, text, first=None, last=None):
+    return Unit(page, idx, IMG, first=first, last=last, text=text)
+
+
+def test_problems_are_attributed_to_the_unit_that_wrote_the_measure():
+    h = HarnessRunner()
+    a = _u(1, 0, "m1 key=0 time=2/4 | S: C4/2 | A: C4/2\nm2 | S: C4/4 | A: C4/2", first=1, last=3)
+    b = _u(1, 1, "m4 | S: D4/2", first=4, last=4)
+    probs = h._problems(HEAD, [a, b], ["S", "A"])
+    assert any("m3" in p and "missing" in p for p in probs["p1s1"])  # m3 never written
+    assert any("duration" in p and "m2" in p for p in probs["p1s1"])  # S has 1 of 2 quarters
+    assert any("parts missing: A" in p for p in probs["p1s2"])
+    assert not any("duration" in p for p in probs["p1s2"])
+
+
+def test_running_time_signature_is_used_across_units():
+    h = HarnessRunner()
+    a = _u(1, 0, "m1 key=0 time=3/8 | S: C4/4. | A: C4/4.", first=1, last=1)
+    b = _u(2, 0, "m2 | S: C4/4. | A: C4/4.", first=2)  # 3/8 carries over: no problem
+    assert h._problems(HEAD, [a, b], ["S", "A"]) == {"p1s1": [], "p2s1": []}
+
+
+def test_merge_dedupes_and_adds_initial_time():
+    a = _u(1, 0, "m1 key=0 | S: C4/4 | A: C4/4\nm2 | S: D4/4 | A: D4/4")
+    b = _u(1, 1, "m2 | S: E4/4 | A: E4/4\nm3 | S: F4/4 | A: F4/4")
+    out = HarnessRunner._merge(HEAD, [a, b], "1/4")
+    lines = out.splitlines()
+    assert lines[1].startswith("m1 key=0 time=1/4 |")
+    assert [ln.split()[0] for ln in lines[1:]] == ["m1", "m2", "m3"] and "D4" in lines[2]
+    assert HarnessRunner._time_before(out, 3) == "1/4"
+
+
+def test_gap_between_units_is_flagged_on_the_earlier_u():
+    h = HarnessRunner()
+    a = _u(1, -1, "m1 key=0 time=1/4 | S: C4/4 | A: C4/4\nm2 | S: C4/4 | A: C4/4")
+    b = _u(2, -1, "m6 | S: C4/4 | A: C4/4")
+    probs = h._problems(HEAD, [a, b], ["S", "A"])
+    assert any("m3-m5" in p for p in probs["p1"]) and probs["p2"] == []
+
+
+def test_locate_accepts_two_pages_and_old_form():
+    from scaneval.runners.harness import _parse_locate
+    two = _parse_locate({"pages": [
+        {"left": 0.48, "right": 1.0, "systems": [{"top": 0.5, "bottom": 0.7, "first_measure": 30, "staves": 6},
+                                                  {"top": 0.1, "bottom": 0.3, "first_measure": 20, "staves": 6}]},
+        {"left": 0.0, "right": 0.52, "systems": [{"top": 0.1, "bottom": 0.3, "first_measure": 1}]},
+        {"left": 0.9, "right": 0.95, "systems": []}]})  # too narrow: dropped
+    assert [(r["left"], r["right"]) for r in two] == [(0.0, 0.5), (0.5, 1.0)]
+    assert [s["first"] for s in two[1]["systems"]] == [20, 30]  # sorted top to bottom
+    old = _parse_locate({"systems": [{"top": 0.2, "bottom": 0.4, "first_measure": 5, "staves": 4}]})
+    assert old == [{"left": 0.0, "right": 1.0, "systems": [{"top": 0.2, "bottom": 0.4, "first": 5, "staves": 4}]}]
+    assert _parse_locate({}) == [{"left": 0.0, "right": 1.0, "systems": []}]
+
+
+def test_two_page_photo_becomes_two_sheets(tmp_path, monkeypatch):
+    from PIL import Image
+    from scaneval.runners import harness as H
+    r = H.HarnessRunner.from_method("harness:openai:gpt-6.1-terra:medium+aux=low")
+    photo = Image.new("L", (2000, 1000), 255)
+    monkeypatch.setattr(r, "prepare_pages", lambda piece, kind: ([photo], [[]], []))
+    monkeypatch.setattr(r, "_overview", lambda pages: ({"parts": [{"id": "S"}], "time": "4/4"}, None))
+    monkeypatch.setattr(r, "_locate", lambda page: ([
+        {"left": 0.0, "right": 0.5, "systems": [{"top": 0.1, "bottom": 0.3, "first": 1, "staves": 1}]},
+        {"left": 0.5, "right": 1.0, "systems": [{"top": 0.1, "bottom": 0.3, "first": 2, "staves": 1}]}], None))
+    seen = []
+
+    def fake_transcribe(u, user):
+        seen.append((u.label, user))
+        u.text = f"m{u.first} | S: C4/1"
+    monkeypatch.setattr(r, "_transcribe", fake_transcribe)
+    monkeypatch.setattr(r, "_out", lambda path, calls, t0, error=None, extra=None: (path, error, extra))
+    path, error, extra = r.run({"id": "x"}, "photo", tmp_path)
+    assert error is None and extra["sheets"] == 2 and extra["units"] == 2
+    assert sorted(l for l, _ in seen) == ["p1s1", "p2s1"]
+    assert all("/2" in u for _, u in seen)  # "page k/2"
+    assert (tmp_path / "scoretext.txt").read_text().count("\nm") == 2
+
+
+def test_units_without_located_measure_numbers_continue_the_numbering():
+    from scaneval.runners.harness import _renumber
+    a = _u(1, 0, "m1 key=2 | S: R\nm2 | S: R", first=1)
+    b = _u(2, 0, "m1 key=2 | S: R\nm2 | S: R\nm3 | S: R")  # model counted from 1
+    c = _u(2, 1, "m1 key=2 | S: R")
+    notes = _renumber([a, b, c])
+    assert b.text.splitlines()[0].startswith("m3 key=2") and b.text.splitlines()[-1].startswith("m5 ")
+    assert c.text.startswith("m6 ") and b.start == 3 and len(notes) == 2
+
+
+def test_isolated_key_misreads_are_set_back_but_real_changes_kept():
+    from scaneval.runners.harness import _stabilize_keys
+    keys = [2, 0, 2, 1, 1, 2, 3, 3, 3]
+    us = [_u(1, i, f"m{i + 1} key={k} | S: F4/1") for i, k in enumerate(keys)]
+    _stabilize_keys(us, 2)
+    got = [int(u.text.split("key=")[1].split()[0]) for u in us]
+    assert got == [2, 2, 2, 2, 2, 2, 3, 3, 3]
+
+
+def test_key_change_inside_a_system_carries_into_the_next_system():
+    from scaneval.runners.harness import _stabilize_keys
+    a = _u(1, 0, "m61 key=0 | S: F4/1\nm64 key=-4 | S: F4/1")  # change in the middle of a system
+    b = _u(1, 1, "m65 key=-4 | S: F4/1\nm68 key=3 | S: F4/1")
+    c = _u(1, 2, "m69 key=3 | S: F4/1")
+    notes = _stabilize_keys([a, b, c], 0)
+    assert notes == [] and b.text.startswith("m65 key=-4") and c.text.startswith("m69 key=3")
+
+
+def test_halved_note_values_across_a_unit_are_doubled_but_single_short_bar_kept():
+    from scaneval.runners.harness import _fix_rhythm_scale
+    halved = _u(1, 0, 'm5 | S: r/8 A4/4."sing" | B: R\nm6 | S: B4/4 B4/8 B4/8 | B: A2/8 A2/8 A2/4\nm7 | S: E5/2~ | B: R')
+    normal = _u(1, 1, "m8 time=2/4 | S: F4/4 F4/4 | B: R\nm9 time=4/4 | S: C4/1 | B: R\nm10 | S: [C4 E4]/2 r/2 | B: R")
+    notes = _fix_rhythm_scale([halved, normal], "4/4")
+    assert halved.text.splitlines()[0] == 'm5 | S: r/4 A4/2."sing" | B: R'
+    assert "B4/2 B4/4 B4/4" in halved.text and "E5/1~" in halved.text
+    assert "F4/4 F4/4" in normal.text and len(notes) == 1
+
+
+def test_missed_return_to_the_main_time_signature_is_inserted_not_rescaled():
+    from scaneval.runners.harness import _fix_rhythm_scale
+    a = _u(1, 0, "m1 time=4/4 | S: C4/1\nm2 time=2/4 | S: C4/2")
+    b = _u(1, 1, "m3 | S: C4/1\nm4 | S: D4/2 E4/2")  # the 4/4 after the 2/4 bar was not written
+    notes = _fix_rhythm_scale([a, b], "4/4")
+    assert b.text.startswith("m3 time=4/4 |") and "C4/1" in b.text and len(notes) == 1
+
+
+def test_uncertain_spots_without_second_reading_mark_whole_systems_and_undecided_disputes():
+    from types import SimpleNamespace
+    from scaneval.runners.harness import _uncertain, _uncertain_spots
+    a = _u(1, 0, "m1 | S: F4/1\nm2 | S: F4/1")
+    b = _u(1, 1, "m3 | S: F4/1")
+    a.normal = {"ok": False, "traced": 3, "bend": 4.2, "tilt": 0.5, "cover": 0.7}
+    b.normal = {"ok": True}
+    d = [SimpleNamespace(verdict="neither", measure=3, part="S", part_index=0),
+         SimpleNamespace(verdict="homr", measure=3, part="A", part_index=1)]
+    spots = _uncertain_spots([a, b], d)
+    assert [(s["first"], s["last"], s["part"]) for s in spots] == [(1, 2, None), (3, 3, 0)]
+    assert _uncertain(spots, ["S", "A"])[0].startswith("m1-m2 all parts: uncertain")
+
+
+def test_uncertain_spots_with_second_reading_mark_every_unconfirmed_cell():
+    from scaneval.runners.harness import _uncertain, _uncertain_spots
+    a = _u(1, 0, "m1 | S: F4/1 | A: D4/1\nm2 | S: F4/1 | A: D4/1")
+    b = _u(1, 1, "m3 | S: F4/1 | A: D4/1")
+    a.normal, b.normal = {"ok": False, "traced": 1}, {"ok": True, "traced": 2}
+    status = {("p1s1", 0, 0): "confirmed", ("p1s1", 0, 1): "homr",  # homr verdict on a bad image: not vouched for
+              ("p1s1", 1, 0): "unread", ("p1s1", 1, 1): "confirmed",
+              ("p1s2", 0, 0): "homr", ("p1s2", 0, 1): "rhythm"}  # homr verdict on a normal image: trusted
+    spots = _uncertain_spots([a, b], [], status)
+    assert sorted((s["first"], s["part"]) for s in spots) == [(1, 1), (2, 0), (3, 1)]
+    assert any(t.startswith("m3 A: uncertain (second reading has another rhythm") for t in _uncertain(spots, ["S", "A"]))
+
+
+def test_key_change_in_the_second_to_last_system_is_kept():
+    from scaneval.runners.harness import _stabilize_keys
+    us = [_u(1, i, f"m{i + 1} key={k} | S: F4/1") for i, k in enumerate([0, 0, 0, 3, 3])]
+    assert _stabilize_keys(us, 0) == [] and us[3].text.startswith("m4 key=3")
+
+
+def test_units_claiming_the_same_measure_number_lose_nothing():
+    from scaneval.runners.harness import _resolve_overlaps
+    a = _u(1, 0, "m1 | S: C4/1\nm2 | S: D4/1\nm3 | S: E4/1")
+    b = _u(1, 1, "m3 | S: G4/2 A4/2\nm4 | S: B4/1")  # a different m3: keep it, count on
+    c = _u(1, 2, "m5 | S: C5/1\nm6 | S: D5/1")
+    d = _u(1, 3, "m6 | S: D5/1\nm7 | S: E5/1")  # its first measure is c's last one read again
+    notes = _resolve_overlaps([a, b, c, d])
+    assert b.text.splitlines()[0].startswith("m4 | S: G4/2") and c.text.startswith("m6 ")
+    assert d.text == "m8 | S: E5/1" and len(notes) == 2
+
+
+def test_sheets_are_put_in_the_order_of_their_first_measure():
+    from scaneval.runners.harness import _order_sheets
+    a, b, c = ("A", [{"first": 1}, {"first": 9}]), ("B", [{"first": 45}, {"first": 50}]), ("C", [{"first": 24}, {"first": 30}])
+    out, note = _order_sheets([a, b, c])
+    assert [x[0] for x in out] == ["A", "C", "B"] and note
+    assert _order_sheets([a, ("B", [{"first": None}]), c]) == ([a, ("B", [{"first": None}]), c], [])  # unknown: leave
+    assert _order_sheets([a, c, b])[1] == []
+
+
+def test_page_order_is_checked_against_measure_counts():
+    from scaneval.runners.harness import _renumber, _reorder_units
+    def unit(page, k, first, n):
+        u = _u(page, k, "\n".join(f"m{first + i} | S: C4/1" for i in range(n)))
+        u.first = first
+        return u
+    # true order of the photos: 1, 2, 4, 3; photo 2's numbers were misread as 34 and 39 (really 14, 19)
+    us = [unit(1, 0, 1, 8), unit(1, 1, 9, 5), unit(4, 0, 22, 4), unit(4, 1, 26, 4),
+          unit(3, 0, 30, 8), unit(3, 1, 38, 4), unit(2, 0, 34, 5), unit(2, 1, 39, 3)]
+    out, notes = _reorder_units(us)
+    assert [u.page for u in out] == [1, 1, 2, 2, 4, 4, 3, 3] and out[2].first is None
+    _renumber(out)
+    assert [int(u.text.split()[0][1:]) for u in out] == [1, 9, 14, 19, 22, 26, 30, 38]
+
+
+def test_page_order_stays_when_one_system_has_a_measure_too_many():
+    from scaneval.runners.harness import _reorder_units
+    def unit(page, k, first, n):
+        u = _u(page, k, "\n".join(f"m{first + i} | S: C4/1" for i in range(n)))
+        u.first = first
+        return u
+    # Love of my Life: the first system was read with 7 measures instead of 6; the order is right
+    us = [unit(1, 0, 1, 7), unit(1, 1, 7, 5), unit(1, 2, 12, 5), unit(2, 0, 17, 7), unit(2, 1, 24, 6),
+          unit(2, 2, 30, 6), unit(2, 3, 36, 6), unit(3, 0, 42, 4), unit(3, 1, 46, 5), unit(3, 2, 51, 4), unit(3, 3, 55, 5)]
+    out, notes = _reorder_units(us)
+    assert [u.page for u in out] == [1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]
+
+
+def test_clef_of_each_part_goes_into_every_system_prompt():
+    from scaneval.runners.harness import _clef_hint
+    assert "octave BELOW" in _clef_hint({"id": "T", "clef": "treble8"}) and "bass clef" in _clef_hint({"id": "B", "clef": "Bass"})
+    assert _clef_hint({"id": "S"}) == "" and _clef_hint({"id": "S", "clef": "alto"}) == ""
+
+
+def test_opening_key_is_corrected_from_the_second_reading(tmp_path):
+    from scaneval.runners.harness import _key_from_second_reading
+    us = [_u(1, 0, "m1 key=-5 time=4/4 | S: G4/1"), _u(1, 1, "m2 key=-5 | S: G4/1"), _u(2, 0, "m3 key=2 | S: G4/1")]
+    for u, keys in zip(us, ([-4] * 6, [-4] * 5 + [-2], [2] * 8)):
+        (tmp_path / f"{u.label}.homr.log").write_text(" ".join(f"keySignature_{k}" for k in keys))
+    notes, key = _key_from_second_reading(us, tmp_path, -5)
+    assert key == -4 and notes and us[0].text.startswith("m1 key=-4 time=4/4") and us[1].text.startswith("m2 key=-4")
+    assert us[2].text.startswith("m3 key=2")                     # a later key of the piece is left alone
+    assert _key_from_second_reading(us, tmp_path, -4) == ([], -4)  # agreement: nothing happens
+
+
+def test_measure_counts_of_the_second_reading_correct_wrong_located_numbers():
+    from types import SimpleNamespace
+    from scaneval.runners.harness import _counts_from_second_reading
+    def unit(k, first, last, n):
+        u = _u(1, k, "\n".join(f"m{first + i} | S: C4/1" for i in range(n)))
+        u.first, u.last = first, last
+        return u
+    staff = lambda n: SimpleNamespace(measures=[[]] * n)
+    # the second system really starts at m59; located as 60, so the first one was told to end at m59
+    a, b, c = unit(0, 53, 59, 7), unit(1, 60, 65, 6), unit(2, 66, None, 8)
+    hr = {"p1s1": [staff(6)] * 4, "p1s2": [staff(7)] * 4, "p1s3": [staff(8), staff(8), staff(7), staff(8)]}  # last: no agreement
+    notes, want = _counts_from_second_reading([a, b, c], hr)
+    assert want == {"p1s1": 6, "p1s2": 7} and (a.first, a.last, b.first, b.last, c.first) == (53, 58, 59, 65, 66)
+    assert b.text.startswith("m59 ") and len(notes) == 2
