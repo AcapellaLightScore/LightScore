@@ -91,3 +91,18 @@ def test_structure_survives_the_divisi_split(tmp_path, monkeypatch):
     assert out.extra["sung"]["unfolded"]["sung"] == 7
     texts = [[n.findtext("lyric/text") for n in m.findall("note")] for m in sung.find("part").findall("measure")]
     assert texts[4] == ["Hum", "and"]
+
+
+def test_brackets_survive_when_every_part_is_divided(tmp_path, monkeypatch):
+    # Misty, 13 Dec: every part had a divided spot, so every part went through divisi._line_of,
+    # which dropped all spanners, the ending brackets with them; the sung file then sang ending 1 twice
+    r = H.HarnessRunner.from_method(METHOD + "+structure")
+    _pipeline(monkeypatch, r, [])
+    monkeypatch.setitem(SYSTEMS, 4, SYSTEMS[4].replace(
+        'm6 | S: C5/1"done" | A: A4/1"done"', 'm6 | S: C5/2"done" D5/2 & A4/1"done" | A: A4/2"done" B4/2 & F4/1"done"'))
+    out = r.run({"id": "x"}, "photo", tmp_path)
+    split = ET.parse(tmp_path / "prediction.split.musicxml").getroot()
+    assert len(split.findall("part")) == 4
+    for p in split.findall("part"):
+        assert [e.get("number") for e in p.iter("ending") if e.get("type") == "start"] == ["1", "2"]
+    assert out.extra["sung"]["unfolded"]["order"] == ["1", "2", "3", "4", "2", "5", "6"]

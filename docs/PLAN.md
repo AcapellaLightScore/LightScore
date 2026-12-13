@@ -3215,7 +3215,15 @@ voice on a staff with two voices. Steps, each measured:
   every sung measure has the length, time and key of the measure it copies; one lyric line left;
   sung notes 21 483 → 21 874, still 6 without a syllable. On a prediction it changes nothing until
   D. The measurement of the syllable rules (`sung_check`, `sung_runs`) keeps the printed order.
-- **D. Reading (code free, measuring paid, started by the owner). Prepared 2026-12-13, not run.**
+- **D. Reading. Run 2026-12-13 (`2026-12-13_structure`, 1.59 $, owner started it; report
+  `eval/scan/experiments/2026-12-13_structure-run/REPORT.md`).** Love of my Life (photo): verses
+  0 → 100 %, structure 0 → 87.5 % (bracket of ending 2 missed), sung order 84.5 → 100 %; Misty
+  (PDF): verses, structure and order 100 %, notes 99.87 %; Everybody Wants to be a Cat: its start
+  sign read. Notes on the 8 pieces 84 → 76 errors; nothing invented in pieces without structure;
+  cost +10 %. The sung files match the unfolded ground truths (71 and 51 measures). Fixed on the
+  way: the divisi split dropped ending brackets when every part was divided. Open: whether
+  `+structure` joins the recommended setting; more pieces with jumps and stacked verses.
+  Preparation:
   Harness option `+structure`: the transcription prompt gets `scoretext.SPEC_STRUCTURE` and one
   rule (head words where printed; stacked lines on the same notes are verses, two lines of two
   voices on one staff are not); config `format: scoretext-v2-written`; unknown head words go to

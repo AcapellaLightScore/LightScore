@@ -161,6 +161,8 @@ def _reduce(meas, line: int) -> None:
 def _line_of(part, line: int, name: str, pid: str):
     q = copy.deepcopy(part)
     for sp in list(q.recurse().getElementsByClass(m21.spanner.Spanner)):  # slurs etc. would point at removed notes
+        if isinstance(sp, m21.spanner.RepeatBracket):  # ending brackets span measures, which stay
+            continue
         q.remove(sp, recurse=True)
     for meas in q.getElementsByClass(m21.stream.Measure):
         _reduce(meas, line)
