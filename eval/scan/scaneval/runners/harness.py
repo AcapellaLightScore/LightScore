@@ -753,7 +753,7 @@ class HarnessRunner(Runner):
                 "effort": self.effort, "aux_effort": self.aux_effort, "repair": self.repair,
                 "crop_edge": self.crop_edge, "tight": self.tight, "pdf_mode": self.pdf_mode,
                 **({"warp": arbiter.sw.VERSION} if self.warp else {}),
-                **({"homr": f"homr-1.0.0+{arbiter.ARBITER_VERSION}"} if self.homr else {}), "format": "scoretext-v1-written", "output": "musicxml-v2"}
+                **({"homr": f"homr-1.0.0+{arbiter.ARBITER_VERSION}"} if self.homr else {}), "format": "scoretext-v1-written", "output": "musicxml-v2", "sung": "sung-v1"}
 
     def _check_stop(self) -> None:
         if self._cancel is not None and self._cancel.is_set():
@@ -1323,6 +1323,13 @@ class HarnessRunner(Runner):
                 split_extra = [int(need.get(i, 0)) for i in range(len(names))]
         except Exception as e:
             fix_notes.append(f"split of divided voices failed: {e!r}"[:200])
+        sung_report = None
+        try:  # the same as sung: a syllable on every sung note, slurs and extender lines over melismas
+            from .. import sung
+            src = workdir / "prediction.split.musicxml" if split_names else out
+            sung_report = sung.sing_file(src, workdir / "prediction.sung.musicxml").to_json()
+        except Exception as e:
+            fix_notes.append(f"sung version failed: {e!r}"[:200])
         extra = {"gate": gate_log, "gate_rejected": [i + 1 for i, g in enumerate(gate_log) if not g["ok"]],
                  "lines_added": lines_added, "part_names": part_names, "split_part_names": split_names,
                  "split_extra_lines": split_extra, "second_reading": second, "second_reading_units": second_units,
@@ -1331,7 +1338,8 @@ class HarnessRunner(Runner):
                  "units_warped": n_warped, "units_flagged": n_flagged, "units_repaired": sum(u.repaired for u in units),
                  "problems_left": sum(len(u.problems) for u in units), "prep_notes": prep_notes,
                  "fixes": fix_notes, "units_not_normal": sum(1 for u in units if u.normal and not u.normal["ok"]),
-                 "uncertain": uncertain, "uncertain_spots": spots, **({"arbiter": arbiter.summary(disputes)} if self.homr else {})}
+                 "uncertain": uncertain, "uncertain_spots": spots, "sung": sung_report,
+                 **({"arbiter": arbiter.summary(disputes)} if self.homr else {})}
         return self._out(out, calls, t0, extra=extra)
 
     def _run_single(self, piece, kind, workdir, t0) -> RunOutput:

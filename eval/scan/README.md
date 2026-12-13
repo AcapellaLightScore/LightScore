@@ -29,6 +29,8 @@ touch this folder. The plan for building it into the app is in `docs/PLAN.md`, s
 | `results/results.jsonl` | Snapshot of all measured runs up to 13 Dec 2026 (279 rows: method, piece, metrics, cost, time) |
 | `tools/two_metrics.py`, `tools/app-metric.ts` | Score every recorded prediction with `scaneval` and with the app's `compareMusicXML` side by side (free) |
 | `tools/rerender.py` | Write stored readings (`work/*/scoretext.txt`) again with the current output code and score old against new (free) |
+| `tools/sung_check.py` | Check the sung output (`scaneval/sung.py`) against the development ground truths: slurs and extender lines put back, text of one line restored from the others (free) |
+| `tools/sung_runs.py` | The sung output on stored runs: notes without a syllable, lyric accuracy printed vs sung (free) |
 | `experiments/` | Written reports of single investigations. Their one-off scripts and images stay in the private data folder; `2026-12-13_two-metrics/` is complete (report, table, chart without notes) |
 
 Links in the German documents to `experiments/**/*.py`, to images and to `runs/` point into the

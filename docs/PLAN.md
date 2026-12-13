@@ -3146,11 +3146,11 @@ code; the evaluation keeps measuring the printed one.
 - **Every voice is one line.** Two voices on one staff (divided altos, T1/T2) become lines of their
   own (done: the divisi split).
 - **Every sung note has its syllable**: the one printed on it, else the one of a parallel voice in
-  the same system, else one inferred from context. Not done: today a line gets only the text
-  printed on its own notes.
+  the same system, else one inferred from context. Done 2026-12-13 (`sung-v1`, below).
 - **Words split over notes carry hyphens** (`begin`/`middle`/`end`, done in `musicxml-v2`), also
   where a ground truth writes them as separate words (Space Oddity "Con trol", Chilly "ba dap").
-- **A syllable held over several notes** gets a slur over the notes and an extender line. Not done.
+- **A syllable held over several notes** gets a slur over the notes and an extender line. Done
+  2026-12-13 (`sung-v1`).
 - **Repeats and verses written out as sung**: verse 2 under the repeated bars becomes the second
   pass, endings and D.C./D.S. are followed. Not done, and not readable yet: ScoreText has no repeat
   signs and takes the first verse only.
@@ -3167,6 +3167,17 @@ How to measure the sung output: derive an "as sung" ground truth from each print
 same rules (repeats expanded with music21, verse n on pass n, text filled in from parallel
 voices), compare like the printed one, and count sung notes without a syllable (needs no ground
 truth at all).
+
+**Done 2026-12-13: `prediction.sung.musicxml`** (`eval/scan/scaneval/sung.py`, report
+`eval/scan/experiments/2026-12-13_sung-output/REPORT.md`; free, no model call). The harness writes
+it next to the printed files, `recognize()` returns it as `sung_musicxml`. On the 14 photo results
+of the complete run of 13 Dec: sung notes without a syllable 15.6 % → 0.02 % (the 6 notes left
+have nothing in the print either); lyric accuracy (both sides sung) 96.9 % → 98.3 %; notes
+unchanged. Checked against the ground truths: 94 % of the printed extender lines and 87 % of the
+melisma slurs come back after removing them; where text is printed once for several voices, 86 %
+of a removed line's syllables come back right, 6 % wrong. Syllables guessed from the context
+(a repeated measure, a vocable such as "doo") are grey (`color="#808080"`) for review.
+Repeats and verses are still open (they need the reading).
 
 ### Steps
 
@@ -3188,14 +3199,16 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    key mode left as it is (only 2 of 19 ground truths state it). On 31 stored results written
    again: `scaneval` numbers identical, app clef F1 0 → 100 %, lyrics F1 77 → 89 %, part-measures
    needing edits 4972 → 2819 of 11 612.
-2. **Baseline of the app as it is (paid, small).** The current pipeline (`transcription-v1`, Sol,
+2. **Skipped (owner, 2026-12-13):** the cost target lies far below a page-by-page reading with
+   Sol, so the app's current path is not a candidate and is not measured.
+   ~~**Baseline of the app as it is (paid, small).** The current pipeline (`transcription-v1`, Sol,
    page by page) on three development pieces, photos and PDF, scored with `scaneval eval`.
    Measured: note accuracy, cost, time per piece. Result: the size of the gap, in one table.
    The app's path is one call per page to `gpt-6.1-sol` (reasoning effort low, image detail high,
    strict JSON with the MusicXML as a string, a short context from the page before) plus
    validation and assembly; photos are only rotated, resized and flattened. Off Linux the worker
    refuses to start (no sandbox), so the baseline calls `OpenAITranscriptionProvider` and the
-   assembler directly with the same raster, prompt and settings.
+   assembler directly with the same raster, prompt and settings.~~
 3. **Independent number for the new pipeline (paid).** The two held-back pieces (Wie kann es sein,
    easy; Sandman, medium; never run through a model so far), all PDFs and one complete run at the
    current harness. A hard held-back piece is missing (der-affe left the data set); the owner may add
@@ -3233,7 +3246,9 @@ For the owner:
 - May the ground truth files be shared privately with Daniel, so he can run the evaluation?
 - What exactly is the target: 99 % note accuracy over all photos together, or for every piece?
   Is there a target for lyrics?
-- Budget for steps 2 and 3.
+- Budget for step 3.
+- Should the app show syllables guessed from the context (grey in `prediction.sung.musicxml`) for
+  review, and may a display leave out the melisma slurs the print does not have?
 - Production access: OpenAI directly (requests are not stored) or OpenRouter (all numbers since
   12 Dec were measured there; storage cannot be ruled out, billing about 25 % above the list
   prices in the code)?

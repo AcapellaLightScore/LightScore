@@ -61,6 +61,7 @@ Alles liegt im Arbeitsordner des Laufs (`runs/<Lauf>/work/<Stück>__<photo|pdf>_
 |---|---|
 | `prediction.musicxml` | Das Ergebnis. Eine Stimme je Notenzeile, geteilte Stellen als Akkord oder zweite Stimme. |
 | `prediction.split.musicxml` | Dasselbe mit geteilten Stimmen als eigene Zeilen. Nur vorhanden, wenn sich eine Stimme teilt. |
+| `prediction.sung.musicxml` | Die Fassung für die App, wie gesungen: die Zeilen der geteilten Fassung (oder `prediction.musicxml`, wenn sich nichts teilt), jede gesungene Note mit Silbe, Bögen und Haltelinien über Melismen. Siehe unten. |
 | `scoretext.txt` | Das Ergebnis im Zwischenformat, gut lesbar zur Fehlersuche. |
 | `log.json` | Protokoll: unsichere Stellen, angewandte Korrekturen, Urteil je Takt und Stimme. |
 | `gate.json` | Urteil der Foto-Schranke je Foto (nur bei Fotos). |
@@ -71,7 +72,7 @@ Alles liegt im Arbeitsordner des Laufs (`runs/<Lauf>/work/<Stück>__<photo|pdf>_
 
 Seit der Ausgabeversion musicxml-v2 (13.12., siehe `experiments/2026-12-13_output-v2/REPORT.md`) hat jede Stimme ihren Schlüssel (aus dem Überblick), ein Auftakt behält seine Länge statt einer versteckten Füllpause, und Silben sind als begin, middle, end oder single getrennt.
 
-Die Taktnummern sind in allen drei Notendateien dieselben: die gedruckten Nummern, vom System weitergezählt. Alle Texte, die der Code erzeugt (Fehlermeldungen, Gründe, Meldungen der Foto-Schranke), sind englisch.
+Die Taktnummern sind in allen Notendateien dieselben: die gedruckten Nummern, vom System weitergezählt. Alle Texte, die der Code erzeugt (Fehlermeldungen, Gründe, Meldungen der Foto-Schranke), sind englisch.
 
 ### Geteilte Stimmen
 
@@ -83,6 +84,16 @@ Stehen auf einer Zeile zwei oder drei Noten gleichzeitig, bekommt in `prediction
 - Bei zwei Stimmen mit eigenem Rhythmus entscheidet die Halsrichtung, wer oben ist, auch wenn sich die Stimmen kreuzen.
 - Die Zusatzzeilen stehen in der Datei **vor** ihrer Stimme: „Alt 1“, dann „Alt“.
 - Das Ergebnisobjekt nennt unter `split_parts` jede Zeile der Datei mit Namen, zugehöriger Stimme und dem Vermerk, ob sie eine Zusatzzeile ist. Die Namen allein reichen zur Zuordnung nicht, weil ein Stück auch echte Stimmen „Bass 1“ und „Bass 2“ haben kann.
+
+### Wie gesungen (für die App)
+
+`prediction.sung.musicxml` ([scaneval/sung.py](scaneval/sung.py), seit 13.12., siehe `experiments/2026-12-13_sung-output/REPORT.md`). Die Bewertung vergleicht weiter die gelesene Fassung mit der Vorlage; diese Datei ist nur für die App.
+
+- Jede gesungene Note bekommt eine Silbe: die gedruckte, sonst die einer Stimme, die im selben Rhythmus dasselbe singt (Text einmal für mehrere Stimmen gedruckt, zweite Stimme ohne Text), sonst aus dem Zusammenhang: ein Takt, der den Rhythmus eines früheren Takts derselben Stimme mit Text wiederholt, oder die Lautsilbe (doo, la, ba), die die Stimme oder eine Nachbarstimme gerade singt.
+- Aus dem Zusammenhang erschlossene Silben sind grau (`color="#808080"` am `<lyric>`), damit eine Prüfansicht sie zeigen kann.
+- Eine Silbe über mehrere Noten bekommt einen Bogen über die Noten und, wenn sie ihr Wort beendet, eine Haltelinie (`<extend>`). Getrennte Wörter haben Bindestriche (begin, middle, end).
+- Noten, für die keine Regel eine Silbe findet, zählt das Ergebnis (`sung_unresolved`, im Protokoll mit Stimme und Takt unter `sung`).
+- Noch nicht: Wiederholungen und Strophen ausgeschrieben. Die Lesung erfasst sie bisher nicht (nur die erste Strophe, keine Wiederholungszeichen).
 
 ### Unsichere Stellen
 
@@ -149,6 +160,8 @@ res = recognize(photos=["/pfad/seite1.jpg", "/pfad/seite2.jpg"], workdir="/auftr
 if res.ok:
     res.musicxml            # Pfad zu prediction.musicxml
     res.split_musicxml      # Fassung mit aufgeteilten Stimmen, None wenn sich keine Stimme teilt
+    res.sung_musicxml       # Fassung für die App, wie gesungen (None, wenn sie nicht geschrieben werden konnte)
+    res.sung_unresolved     # gesungene Noten, für die keine Silbe gefunden wurde
     res.uncertain           # unsichere Stellen
     res.complete            # falsch, wenn die zweite Lesung ausfiel oder ein System fehlt
 elif res.error_kind == "photo_rejected":

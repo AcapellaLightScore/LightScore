@@ -2,7 +2,7 @@
 
     from scaneval.api import recognize
     res = recognize(photos=["p1.jpg", "p2.jpg"], workdir="out/job-1")     # or pdf="score.pdf"
-    if res.ok: res.musicxml, res.split_musicxml, res.uncertain ...
+    if res.ok: res.musicxml, res.split_musicxml, res.sung_musicxml, res.uncertain ...
     else:      res.error_kind, res.error, res.photos (the photo gate's verdict per photo)
 
 recognize() does not raise for anything that goes wrong on the way (rejected photo, model error,
@@ -42,6 +42,10 @@ class Result:
     workdir: Path
     musicxml: Path | None = None        # one part per staff, divided places as chords / second voice
     split_musicxml: Path | None = None  # divided voices as lines of their own; None if no voice divides
+    # as sung (what the app imports): the split lines (or musicxml if nothing divides) with a syllable on
+    # every sung note it can find one for, slurs and extender lines over melismas; None if that failed
+    sung_musicxml: Path | None = None
+    sung_unresolved: int = 0            # sung notes left without a syllable in sung_musicxml
     parts: list[str] = field(default_factory=list)        # part names in musicxml, by index
     split_parts: list[dict] = field(default_factory=list)  # lines of split_musicxml: {"name", "part", "extra"}
     uncertain: list[dict] = field(default_factory=list)   # {"first", "last", "part", "split_parts", "code", "why"}
@@ -61,7 +65,7 @@ class Result:
 
     def to_json(self) -> dict:
         d = asdict(self)
-        for k in ("workdir", "musicxml", "split_musicxml"):
+        for k in ("workdir", "musicxml", "split_musicxml", "sung_musicxml"):
             d[k] = str(d[k]) if d[k] is not None else None
         return d
 
@@ -165,6 +169,9 @@ def recognize(photos: list | None = None, pdf=None, *, workdir, provider: str = 
     res.split_parts, of = _split_layout(res.parts, x.get("split_part_names", []), x.get("split_extra_lines", []))
     split = workdir / "prediction.split.musicxml"
     res.split_musicxml = split if res.split_parts and split.exists() else None
+    sung_file = workdir / "prediction.sung.musicxml"
+    res.sung_musicxml = sung_file if x.get("sung") and sung_file.exists() else None
+    res.sung_unresolved = (x.get("sung") or {}).get("unresolved", 0)
     every = sorted(i for v in of.values() for i in v)
     res.uncertain = [{"first": s["first"], "last": s["last"], "part": s["part"],
                       "split_parts": every if s["part"] is None else of.get(s["part"], []),
