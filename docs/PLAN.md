@@ -3051,3 +3051,157 @@ the left edge.
 Left undone: the lamp's `backlight()` strip is repainted every frame and is now the largest
 per-frame cost in the paper themes; the gel roll's lit notes use a shadow blur per frame; the
 profile has no real phone GPU. A phone remains the final judge (`?fps=1`).
+
+## Scan: new evaluation and integration
+
+Branch `scan` (from `unsere-version`), 2026-12-13. Planning only: no app code is changed yet.
+Later a PR of its own, separate from the design and singing work.
+
+### What was added
+
+`eval/scan/` holds a second evaluation and the recognition pipeline that was developed against
+it: the Python package `scaneval`, its 276 tests, and its documentation (state and integration
+guide `eval/scan/LIGHTSCORE.md`, development log `eval/scan/LOGBUCH.md`, both German; setup and
+rules in `eval/scan/README.md`). The app imports none of it; `npm test`,
+`npm run eval:transcription` and CI are untouched.
+
+Left out on purpose: the real score photos, PDFs and their MusicXML ground truth (copyrighted
+arrangements; this repository is public), page caches, run outputs, system crops, the one-off
+experiment scripts (machine-specific paths) and all keys. The data stays in a private folder
+named by `SCANEVAL_DATA`. Without it the 148 tests that read ground truth skip and 128 run.
+Routine tests fake every model response and do not start homr.
+
+### What the new evaluation measures
+
+- **Material:** 16 real a cappella pieces in three difficulties, each as PDF and as phone photos
+  (62 photos, 12 megapixels, creased, skewed, stained) with a verified MusicXML ground truth.
+  14 pieces are the development set (26,400 notes); two are held back as a test set and have
+  never been run.
+- **Headline, "99 % correct":** note accuracy = 1 − (pitch + duration + missing + extra) / notes
+  of the ground truth. Notes are compared as events per staff and measure (onset, pitch,
+  duration), independent of voice and chord notation. Measures are aligned per part
+  (Needleman-Wunsch in note units), so a dropped measure costs that measure only. Every
+  difference is classified. Enharmonic spelling is not an error. Divided voices are compared as
+  lines of their own, so their notes and errors count once per line.
+- **Reported next to it:** lyrics (about 97 % today), ties, rests, measures, key and time
+  signatures, each as an accuracy; a list of every error with part and measure; a 95 % interval.
+- **Per bar:** no "bars correct" headline. The pipeline marks unsure cells (measure × part); the
+  evaluation reports the marked share (6.5 %) and the accuracy outside the marks (99.7 %).
+- **Cost and time** per piece and per system, from the provider's billing where available.
+- **The metric tests itself:** planted errors of known kind and number must be counted exactly.
+- **Not measured:** dynamics, articulation, tempo, slurs, piano staves, instrumental parts.
+
+State on photos (one run each, details in `eval/scan/LIGHTSCORE.md`): 99.2 % over the 14
+development pieces in the last complete run (harness-v16), 99.6 % with three pieces replaced by
+newer single runs, 1.0–1.8 US cents per system, about 20 cents per piece. PDFs: 99.8–100 % on the
+three pieces run so far. These numbers come from the pieces the pipeline was tuned on.
+
+### How it differs from what the app has
+
+| | App today (AICAP-11…14, 19) | `eval/scan` |
+|---|---|---|
+| Unit of reading | one model call per page | one call per system, after locating the systems |
+| Model | GPT-6.1 Sol, low reasoning | GPT-6.1 Terra, no reasoning for the reading (about a third of Sol's price) |
+| Model output | complete MusicXML per page inside JSON | ScoreText, one line per measure; code turns it into MusicXML and applies key and accidentals |
+| Photos | bounded raster of the page as uploaded | photo gate (too small, blurred, no staves; no model), rotation, contrast, every staff straightened |
+| Checks | XML and notation validation, assembly across pages | measure lengths, measure counts, page order, key, clef and octave per part, with a targeted second call per suspicious system |
+| Second opinion | none | homr reads the same system images locally; a small model call on the image crop settles each disagreement |
+| Unsure places | whatever the model reports about itself | derived: a cell is safe only if the second reader agrees or the arbiter confirmed it at the image |
+| Scope | everything printed, including piano, instruments, dynamics, tempo | a cappella vocal staves with lyrics; at most three notes at once per staff |
+| Job handling | durable jobs, page leases, retries, usage and cost records, emergency stop, review and import UI | one call `recognize()` with progress, cancel, deadline, uniform errors, cost; no database, no UI |
+
+| | `npm run eval:transcription` | `scaneval` |
+|---|---|---|
+| Material | four synthetic CC0 exercises, generated | 16 real pieces with real photos |
+| Offline mode | replays recorded responses through renderer, provider parser, assembly; note F1 is 1 by construction | scores any existing prediction file; tests fake the model |
+| Metric | precision, recall, F1 in 12 categories by exact match per measure; measures needing edits | classified note errors against the ground truth, one headline accuracy, error list |
+| A wrong pitch | lowers precision and recall of notes and pitch, type not named | one pitch error |
+| Threshold | none set (`qualityThresholds: null`) | target 99 % note accuracy on photos |
+| Quality claim | none ("no evaluation result establishes production accuracy") | measured on real material, with the limits above |
+
+The app's own pipeline has not been measured on the real pieces. The nearest measurement is a
+single call with all pages (9 Dec, Terra and Sol alike): PDFs 98.8–100 %, photos 0–57 %.
+
+### What would replace or extend what
+
+- **Stays:** upload, private originals, job table, worker process, leases, usage and cost
+  records, emergency stop, progress socket, review and import UI, the offline replay evaluation
+  as the smoke test of that plumbing.
+- **Replaced for vocal scores:** what happens inside a job between "pages rendered" and "MusicXML
+  stored": prompt `transcription-v1`, the per-page provider call and the cross-page assembly give
+  way to the `scaneval` pipeline. `transcription-v1` stays as the path for material the new
+  pipeline does not cover (piano, instrumental), if that material is to be supported at all.
+- **Extended:** the photo gate before a job starts; unsure places from the second reading in the
+  review UI; the version with divided voices as lines of their own; quality thresholds in the
+  evaluation report; real pieces as a private fixture set.
+- **Not decided here:** whether `compareMusicXML` and the `scaneval` metric both stay. Step 1
+  answers that with data.
+
+### Steps
+
+Each step ends with a number from the evaluation. "Paid" steps are started by the owner only.
+
+1. **Both metrics on the same predictions (free).** Run `compareMusicXML` over predictions that
+   already exist in the private run folder and put note F1 next to note accuracy.
+   Measured: both numbers per piece and where they disagree. Result: one agreed headline.
+2. **Baseline of the app as it is (paid, small).** The current pipeline (`transcription-v1`, Sol,
+   page by page) on three development pieces, photos and PDF, scored with `scaneval eval`.
+   Measured: note accuracy, cost, time per piece. Result: the size of the gap, in one table.
+3. **Independent number for the new pipeline (paid).** The two held-back pieces, all PDFs and one
+   complete run at harness-v20. Measured: note accuracy on material the pipeline never saw.
+   Result: the thresholds for step 8.
+4. **Engine boundary in the worker, switched off.** A job-level interface next to
+   `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
+   process and reads `result.json`; chosen by an environment variable, default unchanged.
+   Measured offline: with recorded model responses the worker stores byte-identical MusicXML to a
+   direct `recognize()`; all existing tests stay green.
+5. **Worker image with Python, homr pinned, models baked in.** Measured: one piece in the
+   container reaches the accuracy of the same piece outside it (two runs of one state differ by
+   about 0.1 points over all pieces, single pieces by more); image size, memory and time per
+   system recorded.
+6. **Results into the app's shape.** Unsure places to review marks, split parts to the import,
+   stages to the progress socket, `error_kind` to failure reasons, cost by stage to the usage
+   records. Measured: no change in note accuracy from step 5; every unsure place of `result.json`
+   appears as a mark (count compared in a test).
+7. **Photo gate before the job.** Rejected photos cost nothing and are asked for again, with the
+   message in German and English. Measured on the 62 current photos (all accepted) and the five
+   old two-page photos (four rejected), without a model call.
+8. **Make it the default for vocal scores** once step 3's thresholds hold on a complete run through
+   the app's worker. Measured: that run.
+9. **Later:** ask for a new photo of a system that stays unsure; report missing pages from gaps
+   in the measure numbers.
+
+### Open questions
+
+For the owner:
+
+- Where does the private data live for anyone but this Mac: a private dataset (as for the voice
+  recordings), or the local folder only?
+- Is `eval/scan` now the place where the pipeline is changed, with the old development folder as
+  data folder only? Two copies of the code exist from today.
+- May the ground truth files be shared privately with Daniel, so he can run the evaluation?
+- What exactly is the target: 99 % note accuracy over all photos together, or for every piece?
+  Is there a target for lyrics?
+- Budget for steps 2 and 3.
+- Production access: OpenAI directly (requests are not stored) or OpenRouter (all numbers since
+  12 Dec were measured there; storage cannot be ruled out, billing about 25 % above the list
+  prices in the code)?
+
+For Daniel:
+
+- Is Python in the transcription worker acceptable beyond the inspection sandbox? The pipeline
+  needs OpenCV, music21 and homr (about 430 MB of models, CPU only), and it runs 4–15 minutes per
+  piece with up to 8 model calls and 3 homr processes at once.
+- The job model is per page (lease, three attempts, 180 seconds, one provider call). The new
+  pipeline is per job with 20–60 calls. Keep pages as the unit of progress only, and lease the
+  job? How should the many calls appear in `provider_calls` and the usage report (AICAP-19)?
+- Uploaded files are opened by OpenCV, Pillow and homr. Do they have to run inside the existing
+  sandbox, or is it enough to hand them the rasters of the bounded renderer?
+- Model change from Sol to Terra, and prompt pinning: the new pipeline has several prompts in
+  code. Is one version string (`harness-v20`) plus the commit enough as provenance?
+- Licences: homr is AGPL-3.0 with an additional permission for closed-source apps; PyMuPDF is
+  AGPL-3.0 (replaceable by the worker's Poppler renderer). Who checks this?
+- Scope: is non-vocal material (piano, band parts) part of the product, so that
+  `transcription-v1` has to stay next to the new path?
+- Should the Python tests run in CI (about one minute, no network), and where do quality
+  thresholds live?
