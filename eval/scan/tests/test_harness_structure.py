@@ -106,3 +106,11 @@ def test_brackets_survive_when_every_part_is_divided(tmp_path, monkeypatch):
     for p in split.findall("part"):
         assert [e.get("number") for e in p.iter("ending") if e.get("type") == "start"] == ["1", "2"]
     assert out.extra["sung"]["unfolded"]["order"] == ["1", "2", "3", "4", "2", "5", "6"]
+
+
+def test_recognize_reads_structure():
+    # the owner's decision of 13 Dec: the app's call reads repeats, endings, jumps and verses
+    from scaneval import api
+    for provider, model in api.MODELS.items():
+        r = H.HarnessRunner.from_method(api.METHOD.format(provider=provider, model=model))
+        assert r.structure and r.system == H.SYSTEM_STRUCTURE

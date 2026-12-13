@@ -98,7 +98,7 @@ uv run scaneval selftest --seeds 40                 # stress test of the metric 
 uv run scaneval inspect                             # ground-truth report
 
 # paid, owner only:
-uv run scaneval run --method "harness:openai:gpt-6.1-terra:none+aux=low+tight+crop=2576+warp+homr" \
+uv run scaneval run --method "harness:openai:gpt-6.1-terra:none+aux=low+tight+crop=2576+warp+homr+structure" \
     --pieces nachtigall --inputs photo --run-id my-run
 uv run scaneval recognize --photos page1.jpg page2.jpg --out jobs/4711
 ```

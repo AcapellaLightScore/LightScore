@@ -3221,8 +3221,9 @@ voice on a staff with two voices. Steps, each measured:
   (PDF): verses, structure and order 100 %, notes 99.87 %; Everybody Wants to be a Cat: its start
   sign read. Notes on the 8 pieces 84 → 76 errors; nothing invented in pieces without structure;
   cost +10 %. The sung files match the unfolded ground truths (71 and 51 measures). Fixed on the
-  way: the divisi split dropped ending brackets when every part was divided. Open: whether
-  `+structure` joins the recommended setting; more pieces with jumps and stacked verses.
+  way: the divisi split dropped ending brackets when every part was divided. The owner decided
+  on 2026-12-13: `+structure` is part of the recommended setting and of `api.recognize`. Open:
+  more pieces with jumps and stacked verses.
   Preparation:
   Harness option `+structure`: the transcription prompt gets `scoretext.SPEC_STRUCTURE` and one
   rule (head words where printed; stacked lines on the same notes are verses, two lines of two

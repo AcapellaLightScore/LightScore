@@ -19,7 +19,8 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-METHOD = "harness:{provider}:{model}:none+aux=low+tight+crop=2576+warp+homr"
+# +structure since 13 Dec 2026: repeats, endings, jumps and every verse, so the sung file comes out in sung order
+METHOD = "harness:{provider}:{model}:none+aux=low+tight+crop=2576+warp+homr+structure"
 MODELS = {"openai": "gpt-6.1-terra", "openrouter": "openai/gpt-6.1-terra"}
 # error_kind: what the app should do
 #   photo_rejected  ask for the photos in Result.rejected again (Result.photos has reason and message)
