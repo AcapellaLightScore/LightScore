@@ -295,10 +295,9 @@ def main():
         'steps': np.array(a.steps, np.int64)})[0]
     pitch[0] = quick_leaps(pitch[0], [(midi_of(n) + a.key_shift if n else None, f) for n, f in notes], ph_dur, seq, word_div)
     f0 = (440.0 * 2 ** ((pitch - 69) / 12)).astype(np.float32)
-    # Silence before a stop (zu Taube, fast dm dm) and in the rests: made on the spectrogram, after timing
-    # and pitch (the closure's time comes from the vowel before it, so what precedes it keeps its length).
+    # Silence before a word's stop (zu Taube, fast dm dm): made on the spectrogram, after timing and pitch
+    # (the closure's time comes from the vowel before it, so what precedes it keeps its length).
     ph_dur, quiet = stop_closures(seq, ph_dur, marks)
-    quiet += rest_spans(seq, ph_dur)
     mel = sess(os.path.join(aco, 'bass_acoustic.onnx')).run(None, {
         'tokens': tokens, 'languages': languages, 'durations': ph_dur[None].astype(np.int64), 'f0': f0,
         'gender': np.zeros((1, n_frames), np.float32), 'velocity': np.ones((1, n_frames), np.float32),
@@ -463,15 +462,16 @@ def held_hums(ph_dur: np.ndarray, seq, word_div, hums, vowel_max: float = 0.25) 
 
 
 def stop_closures(seq, ph_dur: np.ndarray, marks, before: float = 0.03, voiced: float = 0.025):
-    """Silence (as frame spans) just before a stop that follows a sung sound: one starting a word, and a
-    voiceless one inside a word (Au-to); for t, k, p through the first half of the stop too, as a closure
-    sounds. Returns the durations (changed) and the spans.
+    """Silence (as frame spans) just before a stop that starts a word after a sung sound; for t, k, p
+    through the first half of the stop too, as a closure sounds. Returns the durations (changed) and
+    the spans.
 
-    Right after a short note the voice runs through a stop as if it were not there: "zu Taube" became
-    "zu Daube", "Auto" "Audo", fast "dm dm" a single hum. After a rest the stops come out clean. A rest
-    phone (SP) put in front does not help (the voice sings a short one through), so the spectrogram is
-    made silent there. The silence's time comes from the vowel before: an r or m before the stop keeps
-    its length ("Labor, klettert": the r was cut)."""
+    Right after a short note the voice runs through a word's stop as if it were not there: "zu Taube"
+    became "zu Daube", fast "dm dm" a single hum. After a rest the stops come out clean. A rest phone
+    (SP) put in front does not help (the voice sings a short one through), so the spectrogram is made
+    silent there. The silence's time comes from the vowel before: an r or m before the stop keeps its
+    length ("Labor, klettert": the r was cut). Only at a word's start: inside words and at their ends
+    (Au-to, geht) it made fast singing choppy, and a final t after silence came out as a snap."""
     out = ph_dur.copy()
     t = lambda i: int(out[:i].sum())  # noqa: E731
     spans = []
@@ -480,15 +480,12 @@ def stop_closures(seq, ph_dur: np.ndarray, marks, before: float = 0.03, voiced: 
         if i == 0 or ph not in STOPS or seq[i - 1] in ('SP', 'AP'):
             continue
         is_voiced = ph in ('b', 'd', 'g', 'ɡ')
-        if not (i in marks.onsets or not is_voiced):
+        if i not in marks.onsets:
             continue
         prev = seq[i - 1]
         if not (vowel(prev) or _ph(prev) in VOICED):
             continue
         want = int(round((voiced if is_voiced else before) / FRAME))
-        # Inside a word after a long vowel a long closure is heard as a short vowel (später: "spetter").
-        if i not in marks.onsets and (prev.endswith('ː') or _ph(prev) in ('aw', 'aj', 'ɔʏ', 'ay', 'aw', 'oy', 'ey', 'ow', 'iy', 'uw')):
-            want = int(round(0.015 / FRAME))
         if vowel(prev) and i - 1 not in marks.glides:
             # The vowel itself gives its end; it keeps at least half of itself.
             gap = min(want, int(out[i - 1]) // 2)
@@ -507,14 +504,6 @@ def stop_closures(seq, ph_dur: np.ndarray, marks, before: float = 0.03, voiced: 
         if gap + stop > 0:
             spans.append((t(i) - gap, t(i) + stop))
     return out, spans
-
-
-def rest_spans(seq, ph_dur: np.ndarray) -> list:
-    """The rests (SP), to be sung as silence: after a word closed by m the voice hummed on into them
-    ("Dm" heard as "Dm-h" where the app lets the voice out 0.07 s late). The first frame is left to
-    the sound before it, to end softly."""
-    t = np.concatenate([[0], np.cumsum(ph_dur)]).astype(int)
-    return [(int(t[i]) + 1, int(t[i + 1])) for i, p in enumerate(seq) if p == 'SP' and i > 0 and t[i + 1] - t[i] > 1]
 
 
 def silence(mel: np.ndarray, spans) -> np.ndarray:

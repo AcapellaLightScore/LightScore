@@ -480,8 +480,10 @@ class RenderGroups(unittest.TestCase):
         self.assertEqual(out.sum(), dur.sum())
         self.assertEqual((out[7], out[6]), (10 + voiced, 9 - voiced))           # the m keeps its length, the u gives
         self.assertEqual((out[11], out[10]), (6 + gap, 30 - gap))               # and the r of Labor too
-        rests = r.rest_spans(seq, dur)
-        self.assertEqual(rests, [(int(start[14]) + 1, int(start[15]))])         # not the lead-in rest
+        # Inside a word (Au-to) and at its end (geht): none (choppy, and a final t came out as a snap).
+        _, inside = r.stop_closures(['SP', 'de/aw', 'de/t', 'de/oː', 'de/ɡ', 'de/eː', 'de/t', 'SP'],
+                                    np.array([30, 20, 5, 20, 5, 30, 5, 30]), self.marks({4}))
+        self.assertEqual(len(inside), 1)                                         # only the g of geht
         mel = np.full((int(dur.sum()), 4), 5.0)
         mel[2:12] = -9.0                                                         # the lead-in rest
         quiet = r.silence(mel, spans)

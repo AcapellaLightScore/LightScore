@@ -218,6 +218,11 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   break before a vowel syllable only after a syllable ending on a vowel (it cut the s of "fürs | er").
   Not changed: "später" vowel quality (ɛː is 0.21 s), "Städt-isch-e" (timing is Städ-ti-sche; if
   the score has them as separate words, not hyphenated, the e is read "eh": check the score).
+- 2026.12.18 sounded choppy in fast passages, with a snap at word ends (owner, German song): the
+  silence inside words and at their ends (a final t released after silence) and the hard silence
+  from the first frame of each rest. Both taken out (VERSION 2026.12.19); the silence stays only before
+  a word's first stop, as in 12.17, now taken from the vowel (the r of "Labor" kept). Lesson: changes
+  to the spectrogram cannot be judged from measurements here; keep them small and ask for a listen.
 
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,
