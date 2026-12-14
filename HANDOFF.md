@@ -231,6 +231,20 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   vocoder --diffsinger DiffSinger: about 3 s per second of singing. Samples go to the owner as files
   (the raw voice, without the app's gate). Uses glossary.json as committed, not the Mac's .local ticks.
 
+## Faster rendering on the Mac (2026-12-14)
+
+Measured on a 4-core cloud container for 25 s of singing: variance models ~3 s, acoustic model 8 s
+(20 diffusion steps), vocoder 8 s; steps 10 halves the acoustic part (sound not yet judged by ear).
+Two render processes side by side on the CPU were *slower* (46 s against 2 x 19 s).
+
+- `render.py --device auto` (default): the vocoder runs on the Apple GPU (MPS) when there is one, and
+  again on the CPU if that fails or gives non-finite audio. Untested on a Mac so far.
+- `render.py --onnx coreml`: opt-in, the voice models through ONNX Runtime's CoreML provider.
+- `render_service.py --parallel N` (default 1): N voices of a piece side by side; a failing voice stops
+  the others and reports its error, cancelling stops all. Tests: `SideBySide`.
+- `./speed_test.sh`: renders Evening Rise bass+tenor in each variant and prints the times. Asked the
+  owner to run it on the Mac; choose the defaults (parallel, coreml, steps) from its numbers.
+
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,
    Python deps, hf download of bucket lightscore-stimme bass-v1/onnx + vocoder-v1/vocoder, DiffSinger

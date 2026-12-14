@@ -293,7 +293,7 @@ class Jobs(unittest.TestCase):
         self.cache = tempfile.mkdtemp()
         svc = rs.Service.__new__(rs.Service)
         svc.a, svc.cache, svc.model, svc.jobs, svc.queue = None, self.cache, 'test', {}, []
-        svc.lock, svc.wake, svc.speed = th.Lock(), th.Event(), 2.0
+        svc.lock, svc.wake, svc.speed, svc.parallel = th.Lock(), th.Event(), 2.0, 1
         svc.glossary = rs.Glossary(os.path.join(self.cache, 'g.json'), os.path.join(self.cache, 'mine.json'))
         svc.g2p = type('G', (), {'known': staticmethod(lambda w, lang: False), 'language': staticmethod(lambda w, d: 'en')})()
         self.server = ThreadingHTTPServer(('127.0.0.1', 0), rs.handler(svc, []))
@@ -326,6 +326,90 @@ class Jobs(unittest.TestCase):
         _, _, fresh = self.call('POST', '/v1/jobs', {'timeline': tl})
         self.assertNotIn(fresh['id'], (first['id'], other['id']))                 # cancelled: asked anew
         self.assertEqual(self.call('POST', '/v1/jobs', {'timeline': tl, 'title': 3})[0], 400)
+
+
+FAKE_RENDER = """import sys, time
+txt, wav = sys.argv[1], sys.argv[2]
+name = txt.rsplit('/', 1)[-1]
+with open(sys.argv[0] + '.log', 'a') as f:
+    f.write(f'{name} {time.time()}\\n')
+if name.startswith('bad'):
+    time.sleep(0.2)
+    sys.exit('boom: ' + name)
+time.sleep(3 if name.startswith('slow') else 0.5)
+open(wav, 'wb').write(b'RIFF')
+"""
+
+
+class SideBySide(unittest.TestCase):
+    """Two voices of a piece at once (Apple-silicon Macs): both render, a failing voice stops the other
+    and names its error, cancelling stops both. render.py is a stand-in that sleeps: no models."""
+    def setUp(self):
+        sys.path.insert(0, HERE)
+        import render_service as rs
+        import threading as th
+        self.rs, self.here = rs, rs.HERE
+        self.cache, self.fake = tempfile.mkdtemp(), tempfile.mkdtemp()
+        with open(os.path.join(self.fake, 'render.py'), 'w') as f:
+            f.write(FAKE_RENDER)
+        rs.HERE = self.fake
+        svc = rs.Service.__new__(rs.Service)
+        svc.a = type('A', (), {'model': 'm', 'vocoder': 'v', 'diffsinger': 'd'})()
+        svc.cache, svc.model, svc.jobs, svc.queue = self.cache, 'test', {}, []
+        svc.lock, svc.wake, svc.speed, svc.parallel = th.Lock(), th.Event(), 2.0, 2
+        svc.glossary = rs.Glossary(os.path.join(self.cache, 'g.json'), os.path.join(self.cache, 'mine.json'))
+        svc.g2p = type('G', (), {'known': staticmethod(lambda w, lang: False), 'language': staticmethod(lambda w, d: 'en')})()
+        th.Thread(target=svc.worker, daemon=True).start()
+        self.svc = svc
+
+    def tearDown(self):
+        self.rs.HERE = self.here
+        shutil.rmtree(self.cache, ignore_errors=True)
+        shutil.rmtree(self.fake, ignore_errors=True)
+
+    def piece(self, *ids):
+        bass = bass_timeline()['parts'][0]
+        return {'bpm': 80, 'parts': [dict(bass, id=i, name=i) for i in ids]}
+
+    def until(self, job, states, limit=10):
+        end = time.time() + limit
+        while job.state not in states and time.time() < end:
+            time.sleep(0.05)
+        return job.state
+
+    def starts(self):
+        with open(os.path.join(self.fake, 'render.py.log')) as f:
+            return {line.split()[0]: float(line.split()[1]) for line in f}
+
+    def test_two_voices_at_once(self):
+        job = self.svc.submit({'timeline': self.piece('a', 'b', 'c')})
+        self.assertEqual(self.until(job, ('done', 'failed')), 'done', job.error)
+        st = self.starts()
+        self.assertLess(abs(st['a.txt'] - st['b.txt']), 0.4)            # side by side
+        self.assertGreater(st['c.txt'] - st['a.txt'], 0.4)              # the third once one is free
+        self.assertEqual(job.done_parts, 3)
+        self.assertTrue(all(os.path.exists(self.svc.part_path(job.key, p)) for p in 'abc'))
+
+    def test_a_failing_voice_stops_the_other(self):
+        start = time.time()
+        job = self.svc.submit({'timeline': self.piece('slow', 'bad')})
+        self.assertEqual(self.until(job, ('done', 'failed')), 'failed')
+        self.assertIn('boom: bad.txt', job.error)
+        self.assertLess(time.time() - start, 2.5)                       # slow (3 s) was stopped
+        self.assertFalse(job.procs)
+
+    def test_cancel_stops_both(self):
+        job = self.svc.submit({'timeline': self.piece('slow1', 'slow2')})
+        end = time.time() + 5
+        while len(job.procs) < 2 and time.time() < end:
+            time.sleep(0.05)
+        self.assertEqual(len(job.procs), 2)
+        procs = list(job.procs)
+        self.svc.cancel(job)
+        self.assertEqual(self.until(job, ('done', 'failed', 'cancelled')), 'cancelled')
+        for p in procs:
+            p.wait(2)
+        self.assertEqual(job.done_parts, 0)
 
 
 class HumsAndScat(unittest.TestCase):

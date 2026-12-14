@@ -240,6 +240,10 @@ def main():
     ap.add_argument('--steps', type=int, default=20)
     ap.add_argument('--depth', type=float, default=0.6)
     ap.add_argument('--expr', type=float, default=1.0, help='pitch expressiveness 0-1: lower = steadier notes, less drift')
+    ap.add_argument('--device', default='auto', choices=['auto', 'cpu', 'mps'],
+                    help='where the vocoder runs: auto = the Apple GPU (mps) when there is one, else cpu')
+    ap.add_argument('--onnx', default='cpu', choices=['cpu', 'coreml'],
+                    help='where the voice models run: coreml tries the Apple Neural Engine/GPU (the CPU takes what it cannot)')
     ap.add_argument('--cache', default=os.path.expanduser('~/.cache/lightscore-voice'))
     a = ap.parse_args()
 
@@ -257,7 +261,9 @@ def main():
     languages = np.array([[lang_map[p.split('/', 1)[0]] if '/' in p else lang_map[lang] for p in seq]], np.int64)
     wd = np.array([word_div], np.int64)
     wdur = np.array([word_dur], np.int64)
-    sess = lambda f: ort.InferenceSession(f, providers=['CPUExecutionProvider'])  # noqa: E731
+    providers = (['CoreMLExecutionProvider'] if a.onnx == 'coreml' and 'CoreMLExecutionProvider' in ort.get_available_providers()
+                 else []) + ['CPUExecutionProvider']
+    sess = lambda f: ort.InferenceSession(f, providers=providers)  # noqa: E731
     enc, mask = sess(os.path.join(var, 'bass_variance.linguistic.onnx')).run(None, {'tokens': tokens, 'languages': languages, 'word_div': wd, 'word_dur': wdur})
     # Notes (a melisma has several per syllable); rests take the next sung note's pitch.
     note_midi = [midi_of(n) + a.key_shift if n else None for n, _ in notes]
@@ -303,12 +309,12 @@ def main():
         'gender': np.zeros((1, n_frames), np.float32), 'velocity': np.ones((1, n_frames), np.float32),
         'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64)})[0]
     mel[0] = silence(mel[0], quiet)
-    wav = vocode(mel, f0, a.vocoder, a.diffsinger)
+    wav = vocode(mel, f0, a.vocoder, a.diffsinger, a.device)
     wav = wav * gain_curve(loudness, len(wav))
     # The loudest moment of every voice at the same level: quiet passages stay quiet only relative to it.
     sf.write(a.out, wav / max(1e-6, float(np.abs(wav).max())) * PEAK, RATE)
     if a.compare:
-        other = vocode(mel, f0, a.compare, a.diffsinger) * gain_curve(loudness, len(wav))
+        other = vocode(mel, f0, a.compare, a.diffsinger, a.device) * gain_curve(loudness, len(wav))
         sf.write(os.path.splitext(a.out)[0] + '-compare.wav', other / max(1e-6, float(np.abs(other).max())) * PEAK, RATE)
     print(f'{a.out}: {len(wav) / RATE:.1f} s, phones: {" ".join(seq)}')
 
@@ -609,8 +615,10 @@ def regulate(pred: np.ndarray, word_div, word_dur) -> np.ndarray:
     return np.array(out, np.int64)
 
 
-def vocode(mel: np.ndarray, f0: np.ndarray, vocoder_dir: str, diffsinger_dir: str) -> np.ndarray:
-    import pathlib, types, torch
+def vocode(mel: np.ndarray, f0: np.ndarray, vocoder_dir: str, diffsinger_dir: str, device: str = 'cpu') -> np.ndarray:
+    import pathlib, types
+    os.environ.setdefault('PYTORCH_ENABLE_MPS_FALLBACK', '1')   # an operation the GPU lacks runs on the CPU
+    import torch
     # DiffSinger's vocoder code imports lightning only for a log line; a stand-in keeps it light.
     stub = types.ModuleType('lightning.pytorch.utilities.rank_zero')
     stub.rank_zero_info = print
@@ -621,10 +629,23 @@ def vocode(mel: np.ndarray, f0: np.ndarray, vocoder_dir: str, diffsinger_dir: st
     from modules.nsf_hifigan.models import load_model  # noqa: E402
     ckpt = next(pathlib.Path(vocoder_dir).rglob('model.ckpt'))
     gen, _ = load_model(ckpt)
+    if device == 'auto':
+        device = 'mps' if getattr(torch.backends, 'mps', None) and torch.backends.mps.is_available() else 'cpu'
+    if device != 'cpu':
+        # The Apple GPU: several times faster than the CPU. Should it fail, the CPU sings it as before.
+        try:
+            with torch.no_grad():
+                y = gen.to(device)(torch.from_numpy(mel).transpose(1, 2).to(device), torch.from_numpy(f0).to(device))
+            out = y.view(-1).float().cpu().numpy()
+            if np.isfinite(out).all():
+                return out
+            print('vocoder on the GPU gave no sound; again on the CPU', file=sys.stderr)
+        except Exception as e:  # noqa: BLE001
+            print(f'vocoder on the GPU failed ({e}); again on the CPU', file=sys.stderr)
+        gen = gen.to('cpu')
     with torch.no_grad():
         y = gen(torch.from_numpy(mel).transpose(1, 2), torch.from_numpy(f0))
     return y.view(-1).numpy()
-
 
 if __name__ == '__main__':
     main()
