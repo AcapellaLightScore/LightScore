@@ -18,7 +18,7 @@ import onnxruntime as ort
 import soundfile as sf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from g2p import G2P, fetch_german_dict, words_of  # noqa: E402
+from g2p import G2P, VOCABLE, fetch_german_dict, words_of  # noqa: E402
 from phones import is_vowel  # noqa: E402
 
 RATE, HOP = 44100, 512
@@ -80,12 +80,22 @@ def vowel(p: str) -> bool:
     return bool(ph) and is_vowel(tag, ph)
 
 
+class Marks:
+    """What build() knows of the phones beyond their groups, by place in seq (groups: by index)."""
+    def __init__(self):
+        self.onsets = set()     # the consonants that start a word before its vowel: the S and p of Spatz
+        self.glides = set()     # a vocalised R that is no syllable of its own (vor: oː ɐ)
+        self.ends = set()       # the last phone of each word
+        self.hums = set()       # groups of a scat syllable closed by m (düm, bom)
+
+
 def build(lang: str, items, g2p: G2P, ph_map: dict):
     """Phones, word division (DiffSinger's groups: one per vowel, consonants join the group before),
     word durations and notes, all in frames."""
     seq, word_div, word_dur, notes, heads = [], [], [], [], []
     held = set()        # groups whose closing nasal is written to be held (dünn, bomm, dumm)
-    onsets = set()      # phones (by place in seq) that start a word before its vowel: the S and p of Spatz
+    marks = Marks()
+    onsets = marks.onsets
 
     def group(phones, n_frames, note):
         # n_frames and note may be lists: the notes of a melisma, all on this one syllable.
@@ -205,11 +215,17 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
             n_gl = len(members) - 1
             group(groups[members[0]], [frames(x) for x in ss[:-1]] + [frames(ss[-1] - cut)], nts)
             for q in members[1:]:
+                marks.glides.add(len(seq))
                 group(groups[q], [frames(cut / n_gl)], [nts[-1]])
         if ws and re.search(r'(mm|nn)$', ws[-1]) and len(word_div) > first_group:
             held.add(len(word_div) - 1)
+        if len(word_div) > first_group:
+            marks.ends.add(len(seq) - 1)
+            # Scat closed by m (düm, bom): on a long note the hum carries it, not the vowel.
+            if VOCABLE.match(ws[-1]) and seq[-1].endswith('/m') and any(vowel(p) for p in seq[-word_div[-1]:]):
+                marks.hums.add(len(word_div) - 1)
     group(['SP'], frames(0.4), None)
-    return seq, word_div, word_dur, notes, heads, loudness, held, onsets
+    return seq, word_div, word_dur, notes, heads, loudness, held, marks
 
 
 def main():
@@ -231,7 +247,7 @@ def main():
     g2p = G2P(fetch_german_dict(a.cache))
     var, aco = os.path.join(a.model, 'variance'), os.path.join(a.model, 'acoustic')
     ph_map = json.load(open(os.path.join(var, 'bass_variance.phonemes.json')))
-    seq, word_div, word_dur, notes, heads, loudness, held, onsets = build(lang, items, g2p, ph_map)
+    seq, word_div, word_dur, notes, heads, loudness, held, marks = build(lang, items, g2p, ph_map)
     lang_map = json.load(open(os.path.join(var, 'bass_variance.languages.json')))
     missing = [p for p in seq if p not in ph_map]
     if missing:
@@ -265,7 +281,9 @@ def main():
     ph_dur = regulate(ph_dur[0], word_div, word_dur)
     ph_dur = short_closures(ph_dur, seq, word_div, lang)
     ph_dur = short_codas(ph_dur, seq, word_div, held)
-    ph_dur = onset_room(ph_dur, seq, onsets)
+    ph_dur = held_hums(ph_dur, seq, word_div, marks.hums)
+    ph_dur = onset_room(ph_dur, seq, marks)
+    ph_dur = consonant_room(ph_dur, seq, marks)
     n_frames = int(ph_dur.sum())
     nm = np.array([[f for f in filled]], np.float32)
     rest = np.array([[n is None for n in note_midi]], bool)
@@ -277,12 +295,15 @@ def main():
         'steps': np.array(a.steps, np.int64)})[0]
     pitch[0] = quick_leaps(pitch[0], [(midi_of(n) + a.key_shift if n else None, f) for n, f in notes], ph_dur, seq, word_div)
     f0 = (440.0 * 2 ** ((pitch - 69) / 12)).astype(np.float32)
+    # Silence before a stop (zu Taube, fast dm dm) and in the rests: made on the spectrogram, after timing
+    # and pitch (the closure's time comes from the vowel before it, so what precedes it keeps its length).
+    ph_dur, quiet = stop_closures(seq, ph_dur, marks)
+    quiet += rest_spans(seq, ph_dur)
     mel = sess(os.path.join(aco, 'bass_acoustic.onnx')).run(None, {
         'tokens': tokens, 'languages': languages, 'durations': ph_dur[None].astype(np.int64), 'f0': f0,
         'gender': np.zeros((1, n_frames), np.float32), 'velocity': np.ones((1, n_frames), np.float32),
         'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64)})[0]
-    # A moment of silence before a word's stop (zu Taube, fast dm dm): on the spectrogram, before the vocoder.
-    mel[0] = silence(mel[0], stop_closures(seq, ph_dur, onsets))
+    mel[0] = silence(mel[0], quiet)
     wav = vocode(mel, f0, a.vocoder, a.diffsinger)
     wav = wav * gain_curve(loudness, len(wav))
     # The loudest moment of every voice at the same level: quiet passages stay quiet only relative to it.
@@ -316,6 +337,8 @@ def short_closures(ph_dur: np.ndarray, seq, word_div, lang: str, cap: float = 0.
 
 
 NASALS = {'n', 'ŋ', 'ng'}
+CODAS = NASALS | {'l'}
+FRICATIVES = {'f', 's', 'ʃ', 'ç', 'x', 'ts', 'pf', 'tʃ', 'th', 'sh', 'ch', 'hh', 'h'}
 SONORANTS = {'m', 'n', 'ŋ', 'ng', 'l', 'r', 'ʁ', 'j', 'w', 'y', 'v'}
 VOICED = SONORANTS | {'ɐ', 'z', 'ʒ', 'dh', 'zh', 'b', 'd', 'g', 'ɡ'}
 # The app opens a sung voice 0.15 s before a note that starts on a consonant (singing.ts, stemGatePlan);
@@ -327,7 +350,37 @@ def _ph(p: str) -> str:
     return p.split('/', 1)[1] if '/' in p else p
 
 
-def onset_room(ph_dur: np.ndarray, seq, onsets) -> np.ndarray:
+def fr(seconds: float) -> int:
+    return max(1, int(round(seconds / FRAME)))
+
+
+def _donors(seq, before: int, marks) -> list:
+    """The phones that may give time to what follows `before`, nearest first: closing consonants and R
+    glides back to the syllable's vowel. Shortening them moves no vowel's start, so no note moves."""
+    out = []
+    for d in range(before, -1, -1):
+        if seq[d] in ('SP', 'AP'):
+            break
+        out.append(d)
+        if vowel(seq[d]) and d not in marks.glides:
+            break
+    return out
+
+
+def _borrow(out: np.ndarray, seq, donors, need: int, vowel_keep: float = 0.06) -> int:
+    """Takes up to `need` frames from donors (each keeps a little: a vowel `vowel_keep` s); returns how many."""
+    got = 0
+    for d in donors:
+        if got >= need:
+            break
+        keep = fr(vowel_keep) if vowel(seq[d]) else fr(0.03)
+        take = int(min(need - got, max(0, out[d] - keep)))
+        out[d] -= take
+        got += take
+    return got
+
+
+def onset_room(ph_dur: np.ndarray, seq, marks) -> np.ndarray:
     """Room for the consonants that start a word, the next note's vowel staying where it is.
 
     After a rest the duration model draws them out (Spatz: S and p 0.42 s before the vowel), but the
@@ -336,7 +389,7 @@ def onset_room(ph_dur: np.ndarray, seq, onsets) -> np.ndarray:
     0.26 s of l, heard "how-l aif"): at most 0.1 s, the vowel before takes the rest. After a short
     R glide (vor Tod: 0.02 s of t) a consonant gets at least 0.05 s, from the vowel before it."""
     out = ph_dur.copy()
-    fr = lambda s: max(1, int(round(s / FRAME)))  # noqa: E731
+    onsets = marks.onsets
     i = 0
     while i < len(seq):
         if i not in onsets:
@@ -360,55 +413,108 @@ def onset_room(ph_dur: np.ndarray, seq, onsets) -> np.ndarray:
         elif before >= 0:
             # The phones before the cluster that may give time, nearest first: a closing consonant,
             # an R glide (vor: oː ɐ), down to the syllable's own vowel.
-            donors = []
-            for d in range(before, -1, -1):
-                if seq[d] in ('SP', 'AP'):
-                    break
-                donors.append(d)
-                if vowel(seq[d]) and _ph(seq[d]) != 'ɐ':
-                    break
+            donors = _donors(seq, before, marks)
             for q in run:
                 ph = _ph(seq[q])
                 if ph in SONORANTS and vowel(seq[before]) and out[q] > fr(0.1):
                     out[before] += out[q] - fr(0.1)
                     out[q] = fr(0.1)
                 need = fr(0.05) - out[q]
-                for d in donors:
-                    if need <= 0:
-                        break
-                    spare = out[d] - (fr(0.06) if vowel(seq[d]) else fr(0.03))
-                    take = int(min(need, max(0, spare)))
-                    out[d] -= take
-                    out[q] += take
-                    need -= take
+                if need > 0:
+                    out[q] += _borrow(out, seq, donors, need)
         i = j + 1
     return out
 
 
-def stop_closures(seq, ph_dur: np.ndarray, onsets, before: float = 0.03, voiced: float = 0.025) -> list:
-    """Frames to sing as silence: just before a stop that starts a word after a sung sound, and for a
-    voiceless one (t, k, p) the first half of the stop too, as a closure sounds.
-
-    Right after a short note the voice runs through a word's stop as if it were not there: "zu Taube"
-    became "zu Daube", "vor Tod" "vor 'od", fast "dm dm" a single hum ("dm-mm"). After a rest the stops
-    come out clean. A rest phone (SP) put in front does not help: the voice sings a short one through.
-    So the mel spectrogram is made silent there (silence()): timing and pitch stay as they are."""
-    t = np.concatenate([[0], np.cumsum(ph_dur)]).astype(int)
-    out = []
+def consonant_room(ph_dur: np.ndarray, seq, marks) -> np.ndarray:
+    """A word's closing s, f, sch at least 0.06 s ("fürs er-ste": 0.035 s of s, not heard), from the vowel
+    before it; and inside a word an f, s, sch, ch between two vowels at most 0.09 s, the vowel before it
+    taking the rest (Käfig: 0.14 s of f, heard "Käffich")."""
+    out = ph_dur.copy()
     for i, p in enumerate(seq):
         ph = _ph(p)
-        if i == 0 or i not in onsets or ph not in STOPS or seq[i - 1] in ('SP', 'AP'):
+        if ph not in FRICATIVES or i == 0:
+            continue
+        if i in marks.ends and out[i] < fr(0.06):
+            out[i] += _borrow(out, seq, _donors(seq, i - 1, marks), fr(0.06) - int(out[i]))
+        elif (i not in marks.onsets and i + 1 < len(seq) and vowel(seq[i - 1]) and vowel(seq[i + 1])
+              and i - 1 not in marks.glides and out[i] > fr(0.09)):
+            out[i - 1] += out[i] - fr(0.09)
+            out[i] = fr(0.09)
+    return out
+
+
+def held_hums(ph_dur: np.ndarray, seq, word_div, hums, vowel_max: float = 0.25) -> np.ndarray:
+    """A scat syllable closed by m (düm, the glossary's dm) on a long note: the vowel at most 0.25 s, the
+    m holds the rest. A vowel of 1 s broke in two (a bass "Dm" on a half note: "Dmm dm"); a bass holds
+    such a note on the hum."""
+    out = ph_dur.copy()
+    k = 0
+    for g, n in enumerate(word_div):
+        if g in hums:
+            idx = list(range(k, k + n))
+            vs = [i for i in idx if vowel(seq[i])]
+            m = idx[-1]
+            if vs and out[vs[0]] > fr(vowel_max):
+                out[m] += out[vs[0]] - fr(vowel_max)
+                out[vs[0]] = fr(vowel_max)
+        k += n
+    return out
+
+
+def stop_closures(seq, ph_dur: np.ndarray, marks, before: float = 0.03, voiced: float = 0.025):
+    """Silence (as frame spans) just before a stop that follows a sung sound: one starting a word, and a
+    voiceless one inside a word (Au-to); for t, k, p through the first half of the stop too, as a closure
+    sounds. Returns the durations (changed) and the spans.
+
+    Right after a short note the voice runs through a stop as if it were not there: "zu Taube" became
+    "zu Daube", "Auto" "Audo", fast "dm dm" a single hum. After a rest the stops come out clean. A rest
+    phone (SP) put in front does not help (the voice sings a short one through), so the spectrogram is
+    made silent there. The silence's time comes from the vowel before: an r or m before the stop keeps
+    its length ("Labor, klettert": the r was cut)."""
+    out = ph_dur.copy()
+    t = lambda i: int(out[:i].sum())  # noqa: E731
+    spans = []
+    for i, p in enumerate(seq):
+        ph = _ph(p)
+        if i == 0 or ph not in STOPS or seq[i - 1] in ('SP', 'AP'):
+            continue
+        is_voiced = ph in ('b', 'd', 'g', 'ɡ')
+        if not (i in marks.onsets or not is_voiced):
             continue
         prev = seq[i - 1]
         if not (vowel(prev) or _ph(prev) in VOICED):
             continue
-        is_voiced = ph in ('b', 'd', 'g', 'ɡ')
-        # Before the stop: at most half of the sound before it (fast notes keep their vowel).
-        gap = min(int(round((voiced if is_voiced else before) / FRAME)), int(ph_dur[i - 1]) // 2)
-        stop = 0 if is_voiced else int(ph_dur[i]) // 2
+        want = int(round((voiced if is_voiced else before) / FRAME))
+        # Inside a word after a long vowel a long closure is heard as a short vowel (später: "spetter").
+        if i not in marks.onsets and (prev.endswith('ː') or _ph(prev) in ('aw', 'aj', 'ɔʏ', 'ay', 'aw', 'oy', 'ey', 'ow', 'iy', 'uw')):
+            want = int(round(0.015 / FRAME))
+        if vowel(prev) and i - 1 not in marks.glides:
+            # The vowel itself gives its end; it keeps at least half of itself.
+            gap = min(want, int(out[i - 1]) // 2)
+        else:
+            donors = [d for d in _donors(seq, i - 2, marks)]
+            gap = 0
+            for d in donors:
+                if gap >= want:
+                    break
+                keep = max(fr(0.035), (int(out[d]) + 1) // 2) if vowel(seq[d]) else int(out[d])
+                take = int(min(want - gap, max(0, out[d] - keep)))
+                out[d] -= take
+                gap += take
+            out[i - 1] += gap
+        stop = 0 if is_voiced else int(out[i]) // 2
         if gap + stop > 0:
-            out.append((int(t[i]) - gap, int(t[i]) + stop))
-    return out
+            spans.append((t(i) - gap, t(i) + stop))
+    return out, spans
+
+
+def rest_spans(seq, ph_dur: np.ndarray) -> list:
+    """The rests (SP), to be sung as silence: after a word closed by m the voice hummed on into them
+    ("Dm" heard as "Dm-h" where the app lets the voice out 0.07 s late). The first frame is left to
+    the sound before it, to end softly."""
+    t = np.concatenate([[0], np.cumsum(ph_dur)]).astype(int)
+    return [(int(t[i]) + 1, int(t[i + 1])) for i, p in enumerate(seq) if p == 'SP' and i > 0 and t[i + 1] - t[i] > 1]
 
 
 def silence(mel: np.ndarray, spans) -> np.ndarray:
@@ -431,9 +537,9 @@ def silence(mel: np.ndarray, spans) -> np.ndarray:
 
 
 def short_codas(ph_dur: np.ndarray, seq, word_div, held=(), cap: float = 0.15) -> np.ndarray:
-    """An n or ng after the vowel at most `cap` seconds; the rest goes to the vowel. The duration model
+    """An n, ng or l after the vowel at most `cap` seconds; the rest goes to the vowel. The duration model
     gives it more than half of a long note ("ding, dong": 0.6 s of a 1 s note, and quieter), heard as
-    a gap or a breath between the words. m is left as it is (short anyway; the bass's "bomm"), and so
+    a gap or a breath between the words; "Ziel" on a long note: 0.73 s of l, heard "Zil". m is left as it is (short anyway; the bass's "bomm"), and so
     is a nasal written double (dünn, dumm), meant to be held. Before a rest the word ends there and
     nothing follows to carry it: up to 0.25 s ("sah'n" was heard as "sah")."""
     out = ph_dur.copy()
@@ -442,10 +548,11 @@ def short_codas(ph_dur: np.ndarray, seq, word_div, held=(), cap: float = 0.15) -
         idx = list(range(k, k + n))
         vs = [i for i in idx if vowel(seq[i])]
         last = k + n < len(seq) and seq[k + n] in ('SP', 'AP')
+
         lim = max(1, int(round((max(cap, 0.25) if last else cap) / FRAME)))
         if vs and g not in held:
             for i in idx:
-                if i > vs[-1] and seq[i].split('/', 1)[-1] in NASALS and out[i] > lim:
+                if i > vs[-1] and seq[i].split('/', 1)[-1] in CODAS and out[i] > lim:
                     out[vs[-1]] += out[i] - lim
                     out[i] = lim
         k += n

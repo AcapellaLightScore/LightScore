@@ -208,6 +208,16 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   needed: two same-pitch notes under a slur?), "reg-los" sung with a short ä (eː is in the phones:
   the voice), Taube still unaspirated (the closure helps the t start; aspiration is the voice),
   "sah'n" (n is 0.14 s before the rest, phones right; not reproduced).
+- Second round the same day (VERSION 2026.12.18; app 0225a3b): the silence before a stop now takes its
+  time from the vowel, so an r or m before it keeps its length (12.17 cut the r of "Labor, klettert");
+  also inside a word for t/k/p (Au-to; after a long vowel only briefly: "später" must not sound like
+  "spetter"). Coda l capped like n/ng (Ziel: 0.73 s of l). A word's final s/f/sch at least 0.06 s
+  (fürs: 0.035 s); f/s/sch/ch between vowels at most 0.09 s (Käfig: "Käffich"). Scat closed by m
+  (düm, the glossary's dm) on a long note: vowel at most 0.25 s, the m holds (a 1 s ü broke in two:
+  "Dmm dm"). Rests are silent in the mel (the voice hummed on into them: "dm-h"). App: the gate's
+  break before a vowel syllable only after a syllable ending on a vowel (it cut the s of "fürs | er").
+  Not changed: "später" vowel quality (ɛː is 0.21 s), "Städt-isch-e" (timing is Städ-ti-sche; if
+  the score has them as separate words, not hyphenated, the e is read "eh": check the score).
 
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,
