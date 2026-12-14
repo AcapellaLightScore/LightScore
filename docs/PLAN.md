@@ -3304,6 +3304,13 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    uncropped dispute with the same rhythm takes homr's pitches and stays marked. Free replay on 7
    stored runs: 81 errors fewer, one piece worse once (+4); Chilly 66 -> 46 (98.96 %), still just
    below 99 %. Not yet in a real run.
+   **`harness-v24` (2026-12-14, `eval/scan/experiments/2026-12-14_accidentals/REPORT.md`).** Two
+   implausible printed accidentals in the model's reading are rewritten, unmarked: a flat on a
+   note that is sharp at that point becomes a natural, a double sign a single one. None of the 17
+   ground truths (1516 printed accidentals) has either; on 9 stored runs the rules fired 10 times,
+   always right, all in Chilly (27 errors fewer). The report keeps a note, at the owner's request,
+   on why this seemed safe, where it can go wrong and how to switch it off. Chilly 46 -> 37
+   (99.17 %): replayed, all 14 development photos are above 99 %. Not yet in a real run.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

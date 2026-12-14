@@ -50,7 +50,7 @@ from .. import homr as homr_mod
 from .base import RunOutput, Runner
 from .llm_solo import SYSTEM as SOLO_SYSTEM
 
-HARNESS_VERSION = "harness-v23"  # v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
+HARNESS_VERSION = "harness-v24"  # v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
 PREP_VERSION = "prep-v2"
 
 _ABS_ACC = scoretext.SPEC[scoretext.SPEC.index("            accidentals:"):scoretext.SPEC.index("  rest ")]
@@ -648,6 +648,20 @@ def _clef_hint(part: dict) -> str:
     it the model decided system by system whether a tenor staff sounds an octave lower and at times
     wrote one whole system an octave off (Space Oddity, 49 notes)."""
     return _CLEF_HINT.get(str(part.get("clef", "")).strip().lower(), "")
+
+
+def _fix_accidentals(units: list, start_key: int | None) -> list[str]:
+    """harness-v24: implausible printed accidentals (R1 flat on a sharp note -> natural, R2 double
+    sign -> single), system after system so a key change carries on. Before the second channel:
+    an arbiter verdict for homr keeps the LLM's printed signs, so they should already be right.
+    Reasons and evidence: scoretext.implausible_accidentals."""
+    notes, fifths = [], start_key or 0
+    for u in units:
+        if not _measure_lines(u.text):
+            continue
+        u.text, n, fifths = scoretext.implausible_accidentals(u.text, fifths)
+        notes += [f"{u.label} {x}" for x in n]
+    return notes
 
 
 def _safe(fn, *args) -> list[str]:
@@ -1272,6 +1286,7 @@ class HarnessRunner(Runner):
                              extra={"gate": gate_log, "failed_units": failed_units})
 
         fix_notes += _safe(_resolve_overlaps, units)
+        fix_notes += _safe(_fix_accidentals, units, start_key)  # harness-v24, see scoretext.implausible_accidentals
         disputes, status = [], None
         second, second_units = "off", None
         self._tick("check")
@@ -1373,11 +1388,12 @@ class HarnessRunner(Runner):
                          "into ScoreText.", stage="single")
         (workdir / "response.txt").write_text(res.text)
         out = workdir / "prediction.musicxml"
+        text, acc_notes, _ = scoretext.implausible_accidentals(res.text)  # harness-v24 (written ScoreText)
         try:
-            rep = scoretext.to_musicxml(res.text, out, pitch_mode="written")
+            rep = scoretext.to_musicxml(text, out, pitch_mode="written")
         except Exception as e:
             return self._out(None, [res], t0, error=f"scoretext parse failed: {e!r}")
-        return self._out(out, [res], t0, extra={"pages": len(images), "measures": rep.measures,
+        return self._out(out, [res], t0, extra={"pages": len(images), "measures": rep.measures, "fixes": acc_notes,
                                                 "bad_tokens": len(rep.bad_tokens),
                                                 "duration_mismatches": len(rep.duration_mismatches)})
 

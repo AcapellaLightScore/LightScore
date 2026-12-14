@@ -205,6 +205,69 @@ class WrittenAccidentals:
         return f"{p.step}{ {1: '#', 2: '##', -1: 'b', -2: 'bb', 0: 'n'}[alter]}{p.octave}"
 
 
+_ACC_TOKEN = re.compile(r'"[^"]*"|(?<![^\s\[g])([A-Ga-g])(##|bb|#|b|n)?(-?\d)(?=[/\]\s~]|$)')
+
+
+def implausible_accidentals(text: str, fifths: int = 0) -> tuple[str, list[str], int]:
+    """harness-v24 (2026-12-14, experiments/2026-12-14_accidentals). Rewrites two printed
+    accidentals in WRITTEN ScoreText that a choir score practically never prints but the model
+    writes when it misreads a sign:
+      R1  a flat on a note that is sharp at that point (key signature or an earlier sign in the
+          measure) becomes a natural: the printed sign was a natural (Chilly m68: the key went to
+          three sharps, naturals before C and G were read as flats);
+      R2  a double flat / double sharp becomes a single one (Chilly m64, m81: a flat read as bb).
+    What we thought (the owner asked for this note, in case it causes trouble later): in all 17
+    ground truths (1516 printed accidentals) neither pattern occurs once; on 9 stored runs R1 fired
+    6 times and R2 4 times, every time right (27 errors fewer, all of them outside the marks).
+    All of it was in one piece (Chilly), so the evidence is thin. Where it can go wrong: real
+    double flats/sharps (late-romantic or jazz writing, enharmonic spelling), a flat that really
+    lowers a sharpened note by two semitones, or a tie from the previous measure that carries an
+    accidental (ties are not followed here). The rewritten notes are NOT marked as uncertain.
+    Every change goes to the run log (fixes: "accidental ..."). To switch it off: skip the call in
+    runners/harness.py (two places, both marked harness-v24).
+    A third rule (a sharp on a flattened note -> natural) was tried and dropped: Bohemian Rhapsody
+    prints 7 such sharps, and on the runs it fired once, wrongly.
+
+    fifths: the key at the start of text (measure heads with key= change it). Returns the text,
+    one note per change, and the key at the end (for the next system)."""
+    out, notes = [], []
+    state: dict[str, WrittenAccidentals] = {}
+    for ln in text.splitlines():
+        hm = re.match(r"^m(\d+)(.*)$", ln.split("|")[0].strip()) if "|" in ln else None
+        if not hm:
+            out.append(ln)
+            continue
+        km = re.search(r"key=(-?\d+)", hm.group(2))
+        if km:
+            fifths = int(km.group(1))
+        head, *segs = ln.split("|")
+        new = []
+        for seg in segs:
+            if ":" not in seg:
+                new.append(seg)
+                continue
+            pid, ev = seg.split(":", 1)
+            wa = state.setdefault(pid.strip(), WrittenAccidentals(fifths))
+            wa.new_measure(fifths)
+
+            def fix(m, pid=pid.strip(), wa=wa, num=hm.group(1)):
+                if not m.group(1):
+                    return m.group(0)  # a lyric
+                step, acc, octv = m.group(1), m.group(2), int(m.group(3))
+                if not acc:
+                    return m.group(0)
+                before = wa.implied(step.upper(), octv, {})
+                to = acc[0] if acc in ("bb", "##") else "n" if acc == "b" and before == 1 else acc
+                wa.measure[(step.upper(), octv)] = _ALTER[to]
+                if to != acc:
+                    notes.append(f"accidental m{num} {pid}: {m.group(0)} -> {step}{to}{octv} "
+                                 + ("(double sign, R2)" if len(acc) == 2 else "(flat on a sharp note, R1)"))
+                return f"{step}{to}{octv}"
+            new.append(f"{pid}:{_ACC_TOKEN.sub(fix, ev)}")
+        out.append("|".join([head] + new))
+    return "\n".join(out), notes, fifths
+
+
 @dataclass
 class ParseReport:
     measures: int = 0

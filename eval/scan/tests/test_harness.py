@@ -255,3 +255,14 @@ def test_a_misread_key_change_inside_a_system_is_corrected_by_the_two_systems_af
     us = [_u(1, 0, "m1 key=3 | S: F4/1\nm2 key=-3 | S: F4/1"), _u(1, 1, "m3 key=0 | S: F4/1"), _u(1, 2, "m4 key=-3 | S: F4/1")]
     _stabilize_keys(us, 3)
     assert "m2 key=-3 " in us[0].text and us[1].text.startswith("m3 key=-3")
+
+
+def test_fix_accidentals_carries_the_key_from_system_to_system():
+    # harness-v24: the key change in the first system decides R1 in the second
+    from types import SimpleNamespace
+    from scaneval.runners.harness import _fix_accidentals
+    units = [SimpleNamespace(label="p1s1", index=0, text="m1 key=0 | T: C4/1\nm2 key=3 | T: C4/1"),
+             SimpleNamespace(label="p1s2", index=1, text="m3 | T: Cb4/2 Fbb4/2")]
+    notes = _fix_accidentals(units, 0)
+    assert units[1].text == "m3 | T: Cn4/2 Fb4/2"
+    assert len(notes) == 2 and notes[0].startswith("p1s2 accidental m3 T")

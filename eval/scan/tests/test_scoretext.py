@@ -132,3 +132,28 @@ def test_gt_roundtrip_writes_the_clefs(tmp_path):
         pytest.skip("ground truth not available (set SCANEVAL_DATA)")
     txt = scoretext.from_score(events.parse(gt), pitch_mode="written")
     assert txt.splitlines()[1] == "CLEFS: P1=treble8; P2=treble8; P3=bass; P4=bass"
+
+
+def test_implausible_accidentals_flat_on_sharp_note_becomes_natural():
+    # harness-v24 R1: key of three sharps (C# G#), the model wrote Cb / Gb where naturals are printed
+    text = 'm68 key=3 | T: C4/4 Cb4/4 C4/4 B3/4 | B: A2/4 Gb3/4 G3/2'
+    out, notes, k = scoretext.implausible_accidentals(text)
+    assert out == 'm68 key=3 | T: C4/4 Cn4/4 C4/4 B3/4 | B: A2/4 Gn3/4 G3/2'
+    assert len(notes) == 2 and k == 3
+
+
+def test_implausible_accidentals_double_sign_becomes_single_and_lyrics_stay():
+    text = 'm64 key=-4 | A: F4/4"Bb4" Fbb4/4~ [C4 E##4]/2"la-"\nm65 | A: gDb4/8 D4/4.'
+    out, notes, _ = scoretext.implausible_accidentals(text)
+    assert out == 'm64 key=-4 | A: F4/4"Bb4" Fb4/4~ [C4 E#4]/2"la-"\nm65 | A: gDb4/8 D4/4.'
+    assert len(notes) == 2
+
+
+def test_implausible_accidentals_leave_plausible_signs_alone():
+    # a flat on a note the key leaves natural, a sharp on a flattened note (kept: real in Bohemian
+    # Rhapsody), a natural, and the key carried over from the previous system
+    text = 'm9 | S: Fb4/4 Bb4/4 E#4/4 Fn4/4'
+    out, notes, _ = scoretext.implausible_accidentals(text, fifths=-1)
+    assert out == text and notes == []
+    out, notes, _ = scoretext.implausible_accidentals('m10 | S: Fb4/4 Cb5/2.', fifths=2)
+    assert out == 'm10 | S: Fn4/4 Cn5/2.' and len(notes) == 2
