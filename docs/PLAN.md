@@ -3351,6 +3351,7 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    parts too. Paid run with v26 (`2026-12-14_v26-bleak`): PDF 96.2 % (8 errors, all one unprinted
    rest the model added after measure 4's first piece), photo 95.7 % (9), lyrics 100 % on both
    (v24: 91.9 / 88.6 %, lyrics 97.8 / 84.4 %). The piece is still below 99 %.
+   Owner (2026-12-14): leave In the Bleak at v26 for now; the invented rest at a split measure is the next lever if it comes back.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.
