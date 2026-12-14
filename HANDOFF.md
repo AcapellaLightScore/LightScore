@@ -223,6 +223,13 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   from the first frame of each rest. Both taken out (VERSION 2026.12.19); the silence stays only before
   a word's first stop, as in 12.17, now taken from the vowel (the r of "Labor" kept). Lesson: changes
   to the spectrogram cannot be judged from measurements here; keep them small and ask for a listen.
+- Rendering in a cloud session works (owner's wish: listen to passages in the chat instead of
+  restarting the app): pip install torch --index-url https://download.pytorch.org/whl/cpu, matplotlib,
+  onnxruntime, soundfile, cmudict; apt espeak-ng; git clone --depth 1 openvpi/DiffSinger; with a dummy
+  HF_TOKEN `hf buckets sync hf://buckets/Emanorick93/lightscore-stimme/bass-v1/onnx` and
+  `.../vocoder-v1/vocoder` (model.ckpt 57 MB). Then render.py SCORE.txt OUT.wav --model onnx --vocoder
+  vocoder --diffsinger DiffSinger: about 3 s per second of singing. Samples go to the owner as files
+  (the raw voice, without the app's gate). Uses glossary.json as committed, not the Mac's .local ticks.
 
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,
