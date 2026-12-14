@@ -27,6 +27,7 @@ class NoteEv:
     tie: str  # "", "start", "stop", "continue"
     lyric: str  # normalized first-verse syllable, "" if none
     grace: bool = False
+    other_lyrics: tuple[str, ...] = ()  # normalized syllables of the other lines (later verses), not compared here
 
     @property
     def is_rest(self) -> bool:
@@ -66,7 +67,7 @@ class ScoreEv:
         return sum(len(m.pitched()) for p in self.parts for m in p.measures)
 
 
-_LYRIC_STRIP = re.compile(r"[\s\-_.,;:!?\"'„“”‚‘’()\[\]–—…«»]+")
+_LYRIC_STRIP = re.compile(r"[\s\-_.,;:!?\"'„“”‚‘’´`ʼ()\[\]–—…«»]+")  # ´ ` ʼ: apostrophes as some editions type them (If Music)
 
 
 # a verse number printed in front of the first syllable ("2. Our") and music symbols printed in
@@ -88,6 +89,13 @@ def _q(x) -> Fraction:
 
 def _tie(n) -> str:
     return n.tie.type if n.tie is not None else ""
+
+
+def _other_lyrics(n) -> tuple[str, ...]:
+    if len(n.lyrics) < 2:
+        return ()
+    first = min(n.lyrics, key=lambda ly: ly.number or 1)
+    return tuple(t for t in (norm_lyric(ly.text) for ly in n.lyrics if ly is not first) if t)
 
 
 def _lyric(n) -> str:
@@ -141,10 +149,12 @@ def extract(score: m21.stream.Score | str | Path) -> ScoreEv:
                     lyr = _lyric(el)
                     for p in el.notes:
                         tie = _tie(p) or _tie(el)
-                        mev.notes.append(NoteEv(off, p.pitch.midi, p.pitch.nameWithOctave, dur, tie, lyr, grace))
+                        mev.notes.append(NoteEv(off, p.pitch.midi, p.pitch.nameWithOctave, dur, tie, lyr, grace,
+                                                _other_lyrics(el)))
                 elif isinstance(el, m21.note.Note):
                     mev.notes.append(
-                        NoteEv(off, el.pitch.midi, el.pitch.nameWithOctave, dur, _tie(el), _lyric(el), grace)
+                        NoteEv(off, el.pitch.midi, el.pitch.nameWithOctave, dur, _tie(el), _lyric(el), grace,
+                               _other_lyrics(el))
                     )
             for d in meas.recurse().getElementsByClass(m21.dynamics.Dynamic):
                 mev.dynamics.append((_q(d.getOffsetInHierarchy(meas)), d.value))

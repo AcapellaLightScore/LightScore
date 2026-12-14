@@ -186,9 +186,40 @@ def test_text_printed_in_another_part_is_not_an_error_invented_text_is():
 def test_verse_numbers_and_rest_signs_in_the_text_line_are_not_lyrics():
     # In the Bleak's ground truth: "2. Our", and a rest sign where verse 1 has no syllable
     assert [events.norm_lyric(t) for t in ["1. \U0001D13D", "2. Our", "don't", "1."]] == ["", "our", "dont", ""]
+    assert events.norm_lyric("fill´d,") == events.norm_lyric("fill'd") == "filld"  # If Music types ´
 
 
 def test_excluded_photos_stay_out_of_the_manifest_entry():
     p = {"photos_excluded": "another edition", "inputs": {"pdf": "x.pdf", "photos": {"kind": "images", "files": ["a.jpg"]}, "photo_pages": 1}}
     manifest.exclude_photos(p)
     assert p["inputs"]["photos"] is None and "photo_pages" not in p["inputs"] and p["inputs"]["pdf"] == "x.pdf"
+
+
+def test_two_voices_per_staff_against_one_part_per_voice_are_matched_line_by_line(tmp_path):
+    # In the Bleak: the GT writes S/A on one staff, the reading S and A as parts of their own
+    import music21 as m21
+
+    def score(parts):
+        s = m21.stream.Score()
+        for voices in parts:
+            p = m21.stream.Part()
+            m = m21.stream.Measure(number=1)
+            m.append(m21.meter.TimeSignature("4/4"))
+            if len(voices) == 1:
+                for x in voices[0]:
+                    m.append(m21.note.Note(x, quarterLength=1))
+            else:
+                for i, vs in enumerate(voices):
+                    v = m21.stream.Voice(id=str(i + 1))
+                    for x in vs:
+                        v.append(m21.note.Note(x, quarterLength=1))
+                    m.insert(0, v)
+            p.append(m)
+            s.insert(0, p)
+        return s
+    sop, alt = ["C5", "D5", "E5", "F5"], ["A4", "B4", "C5", "D5"]
+    gt, pred = tmp_path / "gt.musicxml", tmp_path / "pred.musicxml"
+    score([[sop, alt]]).write("musicxml", gt)
+    score([[sop], [alt]]).write("musicxml", pred)
+    r = evaluate.evaluate_files(gt, pred)
+    assert r.counts.gt_notes == 8 and r.counts.note_errors == 0

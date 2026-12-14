@@ -261,9 +261,10 @@ def compare_measure(gm: MeasureEv, pm: MeasureEv, part: str, c: Counts, errs: li
             if pn is None or pn.lyric != gn.lyric:
                 c.lyric_errors += 1
                 errs.append(ErrorItem(part, gm.number, pm.number, "lyric", gn.lyric, pn.lyric if pn else "-"))
-    # a lyric invented on a matched note is also an error, unless another part has that syllable
-    # printed at the same spot: text printed once for several voices, given to a voice that sings
-    # it (owner, 2026-12-14: left out of the score for now; Mondlicht, In the Bleak)
+    # a lyric invented on a matched note is also an error, unless that syllable is printed at the
+    # same spot: text printed once for several voices and given to a voice that sings it (owner,
+    # 2026-12-14: left out of the score for now; Mondlicht), or a later verse's syllable where
+    # verse 1 has none (In the Bleak; the verse score judges it)
     for gn, pn in matched:
         if pn.lyric and not gn.lyric:
             if printed is not None and (gm.number, gn.offset, pn.lyric) in printed:
@@ -471,7 +472,10 @@ def compare(gt: ScoreEv, pred: ScoreEv, pairs: list[tuple[int, int | None]] | No
     pairs = match_parts(gt, pred) if pairs is None else pairs
     gt = replace(gt, parts=[PartEv(p.name, merge_split_measures(p.measures)) for p in gt.parts])
     pred = replace(pred, parts=[PartEv(p.name, merge_split_measures(p.measures)) for p in pred.parts])
-    printed = {(m.number, n.offset, n.lyric) for p in gt.parts for m in p.measures for n in m.notes if n.lyric}
+    # every syllable printed at a spot, in any part and any verse: a predicted first-verse syllable
+    # found there is not invented (where verse 1 has none, the later verses are judged on their own)
+    printed = {(m.number, n.offset, t) for p in gt.parts for m in p.measures for n in m.notes
+               for t in (n.lyric, *n.other_lyrics) if t}
     used = set()
     for gi, pi in pairs:
         gpart = gt.parts[gi]
@@ -512,6 +516,20 @@ def evaluate_files(gt_path: str | Path, pred_path: str | Path, split: bool = Tru
     gs, ps = events.parse(gt_path), events.parse(pred_path)
     pairs = match_parts(events.extract(gs), events.extract(ps))
     ng, np_ = divisi.needs(gs), divisi.needs(ps)
+    if len(gs.parts) != len(ps.parts):
+        # one side writes two voices on one staff (In the Bleak: S/A and T/B), the other one line
+        # per voice: if both come to the same number of lines, the lines are matched directly
+        gs2, lay_g = divisi.split(gs, ng)
+        ps2, lay_p = divisi.split(ps, np_)
+        if len(lay_g) == len(lay_p):
+            gev, pev = events.extract(gs2), events.extract(ps2)
+            line_pairs = match_parts(gev, pev)
+            res = compare(gev, pev, line_pairs)
+            res.gt_ev, res.pred_ev, res.pred_layout = gev, pev, lay_p
+            # parts as the lines paired them (several prediction parts can belong to one GT part)
+            part_pairs = list(dict.fromkeys((lay_g[g][0], lay_p[p][0]) for g, p in line_pairs if p is not None))
+            res.structure = _structure_or_none(gs, ps, part_pairs, res)
+            return res
     eg = {gi: max(ng.get(gi, 0), np_.get(pi, 0) if pi is not None else 0) for gi, pi in pairs}
     ep = dict(np_)
     ep.update({pi: eg[gi] for gi, pi in pairs if pi is not None})
@@ -523,13 +541,17 @@ def evaluate_files(gt_path: str | Path, pred_path: str | Path, split: bool = Tru
     gev, pev = events.extract(gs2), events.extract(ps2)
     res = compare(gev, pev, explicit)
     res.gt_ev, res.pred_ev, res.pred_layout = gev, pev, lay_p
+    res.structure = _structure_or_none(gs, ps, pairs, res)
+    return res
+
+
+def _structure_or_none(gs, ps, pairs, res) -> dict:
     try:
         mmap = {g: p for g, p in res.alignment.get(0, (None, []))[1] if g is not None and p is not None}
-        res.structure = structure_metrics(gs, ps, pairs, mmap)
+        return structure_metrics(gs, ps, pairs, mmap)
     except Exception as e:  # never let the extra numbers break the comparison
-        res.structure = {"verse_accuracy": None, "structure_accuracy": None, "order_accuracy": None,
-                         "counts": {"error": repr(e)}}
-    return res
+        return {"verse_accuracy": None, "structure_accuracy": None, "order_accuracy": None,
+                "counts": {"error": repr(e)}}
 
 
 def structure_metrics(gs, ps, pairs: list[tuple[int, int | None]], mmap: dict[str, str]) -> dict:
@@ -605,9 +627,16 @@ def structure_metrics(gs, ps, pairs: list[tuple[int, int | None]], mmap: dict[st
     part_inv = {p: g for g, p in pairs if p is not None}
     gl = later(gs, lambda i: i, lambda n: n)
     pl = later(ps, lambda i: part_inv.get(i, f"?{i}"), lambda n: inv.get(n, f"?{n}"))
+    # text printed under another part at the same spot and given to this part too: not counted
+    # (owner, 2026-12-14, as for the first verse; see compare_measure)
+    printed: dict = {}
+    for (gi, n, off, v), texts in gl.items():
+        printed.setdefault((n, off, v), set()).update(texts)
     wrong = missing = extra = 0
     for k in gl.keys() | pl.keys():
         g, p = gl.get(k, set()), pl.get(k, set())
+        if not g:
+            p = p - printed.get(k[1:], set())
         dg, dp = len(g - p), len(p - g)
         w = min(dg, dp)
         wrong, missing, extra = wrong + w, missing + dg - w, extra + dp - w

@@ -3329,6 +3329,13 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    the first one's number ("4b"), and placed from the bar end, so a wrong note value in it costs one
    note. Verse numbers ("2. Our") and music symbols in the text line are not lyrics. Free dry run
    fine (6 jobs); the paid run is the owner's.
+   **Held-back run with v24 (2026-12-14, `2026-12-14_heldout`, 1.87 $, report
+   `eval/scan/experiments/2026-12-14_heldout/REPORT.md`):** Words 99.90 % PDF / 99.71 % photo (14
+   pages), If Music and Come Again 100 % (PDF), Wie kann es sein 100 % both, Sandman 99.57 % PDF /
+   99.91 % photo, 1.2-1.6 ct per system. In the Bleak (two voices per staff, measures in two pieces)
+   91.9 % PDF / 88.6 % photo, whole piece marked (homr has no reading of it): the one piece below 99 %.
+   Evaluation fixes from this run: a closed score (S/A on one staff) against one part per voice is
+   matched line by line, later-verse syllables where verse 1 has none, typed accents as apostrophes.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.
