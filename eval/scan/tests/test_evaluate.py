@@ -141,3 +141,43 @@ def test_marked_metrics_follow_the_alignment_and_book_every_note_error():
     m = marking.marked_metrics(gt, pred, res, [{"first": 2, "last": 2, "part": 1}])
     assert m["consistent"] and res.counts.note_errors == 3
     assert (m["notes_marked"], m["errors_marked"], m["errors_unmarked"]) == (1, 1, 2)
+
+
+def _bars(name, bars, ts="4/4"):
+    """bars: list of measures, each a list of (offset, midi or None, duration, lyric)"""
+    from fractions import Fraction as F
+    from scaneval.events import MeasureEv, NoteEv, PartEv
+    return PartEv(name, [MeasureEv(str(i), ts if i == 0 else None, 0 if i == 0 else None,
+                                   [NoteEv(F(o), m, "", F(d), "", ly) for o, m, d, ly in notes])
+                         for i, notes in enumerate(bars)])
+
+
+def test_a_measure_written_in_two_pieces_matches_the_whole_measure():
+    # owner 2026-12-14 (In the Bleak): three beats at a line end + the fourth beat are one measure
+    from scaneval.events import ScoreEv
+    pickup, full = [(0, 60, 1, "")], [(0, 62, 1, ""), (1, 64, 1, ""), (2, 65, 1, ""), (3, 67, 1, "")]
+    split = [[(0, 69, 1, ""), (1, 67, 1, ""), (2, 65, 1, "")], [(0, 64, 1, "")]]
+    whole = [[(0, 69, 1, ""), (1, 67, 1, ""), (2, 65, 1, ""), (3, 64, 1, "")]]
+    gt = ScoreEv("", "", [_bars("S", [pickup, full] + split + [full])])
+    pred = ScoreEv("", "", [_bars("S", [pickup, full] + whole + [full])])
+    c = evaluate.compare(gt, pred).counts
+    assert c.note_errors == 0 and c.measures_missing == 0
+    assert evaluate.compare(pred, gt).counts.note_errors == 0  # either side may be the split one
+
+
+def test_short_measures_that_do_not_add_up_to_a_bar_stay_apart():
+    from scaneval.events import ScoreEv
+    full = [(0, 62, 4, "")]
+    gt = ScoreEv("", "", [_bars("S", [full, [(0, 60, 3, "")], [(0, 60, 2, "")], full])])
+    assert len(evaluate.merge_split_measures(gt.parts[0].measures)) == 4
+
+
+def test_text_printed_in_another_part_is_not_an_error_invented_text_is():
+    # owner 2026-12-14: text printed once (under S) and given by the reading to B as well is left out
+    from scaneval.events import ScoreEv
+    gt = ScoreEv("", "", [_bars("S", [[(0, 72, 2, "la"), (2, 74, 2, "lu")]]),
+                          _bars("B", [[(0, 48, 2, ""), (2, 50, 2, "")]])])
+    pred = ScoreEv("", "", [_bars("S", [[(0, 72, 2, "la"), (2, 74, 2, "lu")]]),
+                            _bars("B", [[(0, 48, 2, "la"), (2, 50, 2, "xy")]])])
+    c = evaluate.compare(gt, pred).counts
+    assert (c.lyric_copied, c.lyric_errors, c.gt_lyrics) == (1, 1, 2)

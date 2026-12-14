@@ -48,6 +48,7 @@ class Counts:
     tie_errors: int = 0
     gt_lyrics: int = 0
     lyric_errors: int = 0
+    lyric_copied: int = 0  # syllables on notes the GT leaves without text, printed at that spot in another part: not counted (diagnostic)
     gt_measures: int = 0
     measures_missing: int = 0
     measures_extra: int = 0
@@ -195,7 +196,8 @@ def _pop_first(pool: list[NoteEv], pred) -> NoteEv | None:
     return None
 
 
-def compare_measure(gm: MeasureEv, pm: MeasureEv, part: str, c: Counts, errs: list[ErrorItem]) -> None:
+def compare_measure(gm: MeasureEv, pm: MeasureEv, part: str, c: Counts, errs: list[ErrorItem],
+                    printed: set | None = None) -> None:
     g_notes = gm.pitched()
     p_pool = pm.pitched()
     matched: list[tuple[NoteEv, NoteEv]] = []
@@ -259,9 +261,14 @@ def compare_measure(gm: MeasureEv, pm: MeasureEv, part: str, c: Counts, errs: li
             if pn is None or pn.lyric != gn.lyric:
                 c.lyric_errors += 1
                 errs.append(ErrorItem(part, gm.number, pm.number, "lyric", gn.lyric, pn.lyric if pn else "-"))
-    # a lyric invented on a matched note is also an error
+    # a lyric invented on a matched note is also an error, unless another part has that syllable
+    # printed at the same spot: text printed once for several voices, given to a voice that sings
+    # it (owner, 2026-12-14: left out of the score for now; Mondlicht, In the Bleak)
     for gn, pn in matched:
         if pn.lyric and not gn.lyric:
+            if printed is not None and (gm.number, gn.offset, pn.lyric) in printed:
+                c.lyric_copied += 1
+                continue
             c.lyric_errors += 1
             errs.append(ErrorItem(part, gm.number, pm.number, "lyric", "-", pn.lyric))
 
@@ -357,7 +364,39 @@ def normalize_pickup(g: list[MeasureEv], p: list[MeasureEv]) -> tuple[list[Measu
     return [g0, *g[1:]], [best, *p[1:]]
 
 
-def compare_part(g: PartEv, p: PartEv | None, pairs_out: list | None = None) -> tuple[Counts, list[ErrorItem]]:
+def merge_split_measures(ms: list[MeasureEv]) -> list[MeasureEv]:
+    """Two neighbouring short measures that together fill exactly one bar are one measure, written
+    in two pieces (In the Bleak: three beats at the end of a line, the fourth beat as the pickup of
+    the next section; the owner counts them as one measure, 2026-12-14). Either side may write it
+    either way, so both are merged before the comparison. The first measure (a pickup) is never
+    merged."""
+    out: list[MeasureEv] = []
+    trace = _signature_trace(ms)
+    i = 0
+    while i < len(ms):
+        m = ms[i]
+        bar = _bar_len(trace[i][0])
+        if 0 < i < len(ms) - 1 and bar is not None and _bar_len(trace[i + 1][0]) == bar:
+            a, b = _filled(m), _filled(ms[i + 1])
+            if a and b and a < bar and b < bar and a + b == bar:
+                n = ms[i + 1]
+                out.append(MeasureEv(m.number, m.time_sig, m.key_sig if m.key_sig is not None else n.key_sig,
+                                     m.notes + [replace(x, offset=x.offset + a) for x in n.notes],
+                                     m.dynamics + [(o + a, v) for o, v in n.dynamics]))
+                i += 2
+                continue
+        out.append(m)
+        i += 1
+    return out
+
+
+def _filled(m: MeasureEv) -> Fraction:
+    timed = [n for n in m.notes if not n.grace]
+    return max((n.offset + n.duration for n in timed), default=Fraction(0))
+
+
+def compare_part(g: PartEv, p: PartEv | None, pairs_out: list | None = None,
+                 printed: set | None = None) -> tuple[Counts, list[ErrorItem]]:
     c, errs = Counts(), []
     if p is not None:
         gm, pm = normalize_pickup(g.measures, p.measures)
@@ -377,7 +416,7 @@ def compare_part(g: PartEv, p: PartEv | None, pairs_out: list | None = None) -> 
             pairs_out.append((g.measures[gi].number if gi is not None else None,
                               p.measures[pi].number if pi is not None else None))
         if gi is not None and pi is not None:
-            compare_measure(g.measures[gi], p.measures[pi], g.name, c, errs)
+            compare_measure(g.measures[gi], p.measures[pi], g.name, c, errs, printed)
         elif gi is not None:
             _count_unaligned(g.measures[gi], g.name, c, errs, "gt")
         else:
@@ -424,6 +463,9 @@ def compare(gt: ScoreEv, pred: ScoreEv, pairs: list[tuple[int, int | None]] | No
     total, per_part, all_errs, mapping = Counts(), {}, [], []
     alignment: dict = {}
     pairs = match_parts(gt, pred) if pairs is None else pairs
+    gt = replace(gt, parts=[PartEv(p.name, merge_split_measures(p.measures)) for p in gt.parts])
+    pred = replace(pred, parts=[PartEv(p.name, merge_split_measures(p.measures)) for p in pred.parts])
+    printed = {(m.number, n.offset, n.lyric) for p in gt.parts for m in p.measures for n in m.notes if n.lyric}
     used = set()
     for gi, pi in pairs:
         gpart = gt.parts[gi]
@@ -431,7 +473,7 @@ def compare(gt: ScoreEv, pred: ScoreEv, pairs: list[tuple[int, int | None]] | No
         if pi is not None:
             used.add(pi)
         pairs_m: list = []
-        c, errs = compare_part(gpart, ppart, pairs_m)
+        c, errs = compare_part(gpart, ppart, pairs_m, printed)
         for e in errs:
             e.part_index = gi
         alignment[gi] = (pi, pairs_m)

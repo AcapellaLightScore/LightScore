@@ -3311,6 +3311,15 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    always right, all in Chilly (27 errors fewer). The report keeps a note, at the owner's request,
    on why this seemed safe, where it can go wrong and how to switch it off. Chilly 46 -> 37
    (99.17 %): replayed, all 14 development photos are above 99 %. Not yet in a real run.
+   **New held-back pieces (owner, 2026-12-14):** Words (schwer, 5 voices, 92 measures), If Music
+   (mittel), Come Again and In the Bleak (leicht; two voices per staff, 5 verses). Owner decisions
+   on them: If Music m22 lacked a quarter rest after the fermata note in the ground truth (added in
+   the data folder; original kept as `.bak`); In the Bleak writes one measure in two pieces (three
+   beats at a line end, the fourth as the next section's pickup) and the owner counts them as one,
+   so the evaluation now merges two neighbouring short measures that fill exactly one bar, on both
+   sides; text the reading gives to a voice where another voice has it printed is left out of the
+   lyric score for now (`counts.lyric_copied`). Re-scored step-3 run: notes unchanged, Mondlicht
+   lyrics 74.9 -> 95.0 %. Photos pending; then the four go in the manifest as `test`.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.
