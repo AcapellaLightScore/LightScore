@@ -287,3 +287,21 @@ def test_pickup_and_measure_split_over_two_lines_are_short_on_purpose():
           "m5 S: 3 vs 4", "m5 A: 3 vs 4", "m6 S: 1 vs 4", "m6 A: 1 vs 4",  # 3 + 1 beats
           "m9 S: 3 vs 4", "m9 A: 2 vs 4"]  # parts disagree: a real problem
     assert _short_measures_allowed(mm, parts, [1, 2, 3, 4, 5, 6, 7, 8, 9]) == {1, 5, 6}
+
+
+def test_two_staff_systems_pass_homr_measure_lengths_to_the_repair():
+    from types import SimpleNamespace
+    from fractions import Fraction as F
+    from scaneval.homr import Event, Staff
+    from scaneval.runners.harness import _counts_from_second_reading, _lengths_hint
+    q = lambda: Event(False, "4", [("C", 4, None)])
+    bars = lambda lens, extra=None: Staff("treble", [[q() for _ in range(n)] for n in lens])
+    units = [SimpleNamespace(label="p1s2", first=6, last=None, staves=2, text="")]
+    lens = {}
+    # read as 2 parts of two voices each (staves = parts = 2): the count still comes from 2 staves
+    _, want = _counts_from_second_reading(units, {"p1s2": [bars([1, 4, 4, 4, 3]), bars([2, 4, 4, 4, 3])]},
+                                          n_parts=2, lengths=lens)
+    assert want == {"p1s2": 5} and lens["p1s2"] == [None, F(4), F(4), F(4), F(3)]
+    hint = _lengths_hint(lens["p1s2"])
+    assert "?, 4, 4, 4, 3" in hint and "own measure" in hint
+    assert _lengths_hint([F(4)] * 4) == "" and _lengths_hint(None) == ""

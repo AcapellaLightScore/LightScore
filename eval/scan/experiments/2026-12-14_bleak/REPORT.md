@@ -77,3 +77,37 @@ again with homr's stored readings and no model call:
 So the marks shrink from the whole piece to the measures around the split measures, and every
 error stays marked. The note errors themselves come from the measure count, which changes the
 reading. Only a paid re-run of In the Bleak (PDF and photo, about 16 ct) can measure that.
+
+## Paid run with v25 (`2026-12-14_v25-bleak`, owner) and harness-v26
+
+| input | v24 | v25 |
+|---|---|---|
+| PDF | 91.9 % (17 errors) | 73.5 % (56 errors) |
+| photo | 88.6 % (24 errors) | 88.6 % (24 errors) |
+
+PDF: the count fix worked as intended: every system was told 5 measures, and system 1 came out
+right, with the pickup as m1 and "moan" (3 beats) as m5. Systems 2-4 start with the 1-beat end of
+the previous measure, and knowing only the count, the model mishandled it:
+
+- System 2: it merged that beat into the next measure (5 beats) and repeated the first full
+  measure at the end to reach 5.
+- System 3: it filled the beat up with rests to a whole measure.
+- System 4: it stayed at 4 measures.
+
+The cross-check now ran: 8 disputes, all kept as read and marked (no crop: the measure counts did
+not match).
+
+Photo: this time the overview read the score as 2 parts with two voices each (U, L), not 4 parts.
+With staves = parts = 2 nothing of v25 applied, so the result is the same.
+
+**harness-v26:**
+
+- On these systems the repair message also gives homr's length of every measure in quarter notes,
+  where both staves agree ("1, 4, 4, 4, 3"), and says that a shorter measure is a measure of its own:
+  it is not to be filled up with rests or merged with a neighbour. On the PDF both staves agreed on
+  1, 4, 4, 4, 3 in every system; on the photo they differ in the first measure of some systems
+  (1 vs 1½), which shows as "?".
+- The 2-staff count and the short-measure tolerance also apply to systems that have exactly two
+  staves (the photo's 2-part reading).
+
+Still gated: of the stored pieces only In the Bleak has systems with two staves.

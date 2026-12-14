@@ -3344,6 +3344,11 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    page's own staff count, so open scores are unchanged. Free replay on the stored In the Bleak
    reading: cells confirmed by homr 0 -> 51 of 64 (PDF) and 41 of 64 (photo), no error in a
    confirmed cell. The measure count acts on the reading itself; that needs a paid re-run.
+   Paid run with v25 (`2026-12-14_v25-bleak`): PDF 91.9 -> 73.5 %. Told 5 measures, the model folded
+   the 1-beat piece into a neighbour and repeated a measure, or filled it up with rests; the photo was
+   read as 2 parts and v25 did not apply (88.6 % unchanged). **`harness-v26`:** the repair is also
+   told homr's length of every measure (where both staves agree), and two staves count when read as 2
+   parts too. Needs another paid re-run of In the Bleak.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.
