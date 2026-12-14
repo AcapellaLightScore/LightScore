@@ -378,11 +378,17 @@ def merge_split_measures(ms: list[MeasureEv]) -> list[MeasureEv]:
         bar = _bar_len(trace[i][0])
         if 0 < i < len(ms) - 1 and bar is not None and _bar_len(trace[i + 1][0]) == bar:
             a, b = _filled(m), _filled(ms[i + 1])
-            if a and b and a < bar and b < bar and a + b == bar:
+            # the second piece carries the first one's number ("4b", see events): merged even when
+            # a wrong note value keeps the two from adding up to one bar
+            same_no = ms[i + 1].number == f"{m.number}b"
+            if a and b and (same_no or (a < bar and b < bar and a + b == bar)):
                 n = ms[i + 1]
+                # the second piece ends the bar: placed from the end, so a wrong note value in the
+                # first piece costs that note only, not the notes after it
+                at = bar - b if b < bar else a
                 out.append(MeasureEv(m.number, m.time_sig, m.key_sig if m.key_sig is not None else n.key_sig,
-                                     m.notes + [replace(x, offset=x.offset + a) for x in n.notes],
-                                     m.dynamics + [(o + a, v) for o, v in n.dynamics]))
+                                     m.notes + [replace(x, offset=x.offset + at) for x in n.notes],
+                                     m.dynamics + [(o + at, v) for o, v in n.dynamics]))
                 i += 2
                 continue
         out.append(m)

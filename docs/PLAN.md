@@ -3319,7 +3319,16 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    so the evaluation now merges two neighbouring short measures that fill exactly one bar, on both
    sides; text the reading gives to a voice where another voice has it printed is left out of the
    lyric score for now (`counts.lyric_copied`). Re-scored step-3 run: notes unchanged, Mondlicht
-   lyrics 74.9 -> 95.0 %. Photos pending; then the four go in the manifest as `test`.
+   lyrics 74.9 -> 95.0 %. In the manifest since 2026-12-14 as `test` (appended, not rebuilt). Words
+   (14 photos, 14 PDF pages) and In the Bleak (1 photo, another engraving of the same setting) are
+   in with photos and PDF; all 15 photos pass the gate (two Words pages are sideways and get turned).
+   If Music and Come Again run as PDF only: their photos show other editions than PDF and ground
+   truth (If Music: CPDL edition with verse 2 as a repeat with endings; Come Again: Musical Times
+   1866 instead of the Stefan Schwarz arrangement). New manifest key `photos_excluded: <reason>`,
+   kept by a rebuild. A measure written in two pieces is also merged when the second piece carries
+   the first one's number ("4b"), and placed from the bar end, so a wrong note value in it costs one
+   note. Verse numbers ("2. Our") and music symbols in the text line are not lyrics. Free dry run
+   fine (6 jobs); the paid run is the owner's.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

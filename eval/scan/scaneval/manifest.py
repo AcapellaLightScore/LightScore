@@ -121,6 +121,15 @@ def scan_piece(tier: str, piece_dir: Path) -> dict:
     return entry
 
 
+def exclude_photos(p: dict) -> dict:
+    """`photos_excluded: <reason>` keeps a piece's photos out of every run, e.g. when they show
+    another edition than the ground truth (If Music, Come Again, 2026-12-14)."""
+    if p.get("photos_excluded") and p["inputs"].get("photos"):
+        p["inputs"]["photos"] = None
+        p["inputs"].pop("photo_pages", None)
+    return p
+
+
 def build() -> dict:
     pieces = []
     for tier in TIERS:
@@ -138,10 +147,11 @@ def build() -> dict:
         if "conventions" in old:
             manifest["conventions"] = old["conventions"]
         for p in pieces:
-            for key in ("split", "gt_status", "notes", "photos_are_scan"):
+            for key in ("split", "gt_status", "notes", "photos_are_scan", "photos_excluded"):
                 if key in old_by_id.get(p["id"], {}):
                     p[key] = old_by_id[p["id"]][key]
     for p in pieces:
+        exclude_photos(p)
         if p.get("photos_are_scan") and p["inputs"].get("photos"):
             ph = p["inputs"].pop("photos")
             p["inputs"]["scan"] = ph.get("file") or ph.get("files")

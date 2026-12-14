@@ -69,9 +69,16 @@ class ScoreEv:
 _LYRIC_STRIP = re.compile(r"[\s\-_.,;:!?\"'„“”‚‘’()\[\]–—…«»]+")
 
 
+# a verse number printed in front of the first syllable ("2. Our") and music symbols printed in
+# the text line (a rest sign where a verse has no syllable, In the Bleak) are not lyrics
+_VERSE_NO = re.compile(r"^\s*\d+\.\s*")
+_MUSIC_SYMBOLS = re.compile("[\U0001D100-\U0001D1FF]")
+
+
 def norm_lyric(text: str | None) -> str:
     if not text:
         return ""
+    text = _MUSIC_SYMBOLS.sub("", _VERSE_NO.sub("", text))
     return _LYRIC_STRIP.sub("", text).casefold()
 
 

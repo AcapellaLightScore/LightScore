@@ -380,6 +380,94 @@ pieces:
   warnings: []
   split: dev
   gt_status: verified
+- id: words
+  title: Words
+  complexity: schwer
+  source_dir: schwer/Words
+  inputs:
+    pdf: schwer/Words/Words_PDF.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - schwer/Words/Fotos/IMG_6100.JPG
+      - schwer/Words/Fotos/IMG_6101.JPG
+      - schwer/Words/Fotos/IMG_6102.JPG
+      - schwer/Words/Fotos/IMG_6103.JPG
+      - schwer/Words/Fotos/IMG_6104.JPG
+      - schwer/Words/Fotos/IMG_6105.JPG
+      - schwer/Words/Fotos/IMG_6106.JPG
+      - schwer/Words/Fotos/IMG_6107.JPG
+      - schwer/Words/Fotos/IMG_6108.JPG
+      - schwer/Words/Fotos/IMG_6109.JPG
+      - schwer/Words/Fotos/IMG_6110.JPG
+      - schwer/Words/Fotos/IMG_6111.JPG
+      - schwer/Words/Fotos/IMG_6112.JPG
+      - schwer/Words/Fotos/IMG_6113.JPG
+    pdf_pages: 14
+    photo_pages: 14
+  ground_truth:
+    original: schwer/Words/Words_true.musicxml
+    normalized: benchmark/gt/words.musicxml
+  warnings: []
+  split: test
+  gt_status: verified
+- id: if-music
+  title: If Music
+  complexity: mittel
+  source_dir: mittel/If Music
+  inputs:
+    pdf: mittel/If Music/If Music_PDF.pdf
+    scan: null
+    photos: null
+    pdf_pages: 5
+  ground_truth:
+    original: mittel/If Music/If Music_True.musicxml
+    normalized: benchmark/gt/if-music.musicxml
+  warnings: []
+  split: test
+  gt_status: verified
+  notes: 'GT m22: quarter rest after the fermata note added (owner 2026-12-14)'
+  photos_excluded: photos show another edition (CPDL, verse 2 as a repeat with endings) than the PDF and ground truth (written
+    out); PDF only until photos of this edition exist
+- id: come-again
+  title: Come Again
+  complexity: leicht
+  source_dir: leicht/Come Again
+  inputs:
+    pdf: leicht/Come Again/Come Again_PDF.pdf
+    scan: null
+    photos: null
+    pdf_pages: 2
+  ground_truth:
+    original: leicht/Come Again/Come Again_True.musicxml
+    normalized: benchmark/gt/come-again.musicxml
+  warnings: []
+  split: test
+  gt_status: verified
+  photos_excluded: photos show another edition (Musical Times 1866) than the PDF and ground truth (arr. Stefan Schwarz); PDF
+    only until photos of this edition exist
+- id: in-the-bleak
+  title: In the Bleak
+  complexity: leicht
+  source_dir: leicht/In the Bleak
+  inputs:
+    pdf: leicht/In the Bleak/In the Bleak_PDF.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - leicht/In the Bleak/Fotos/IMG_6115.JPG
+    pdf_pages: 1
+    photo_pages: 1
+  ground_truth:
+    original: leicht/In the Bleak/In the Bleak_true.mxl
+    normalized: benchmark/gt/in-the-bleak.musicxml
+  warnings: []
+  split: test
+  gt_status: verified
+  notes: another engraving of the same setting in the photo; m4/m8/m12 written as 3 beats + 1-beat pickup, one measure (owner
+    2026-12-14); verse numbers in the GT lyric text
 conventions:
   photos: Photo/scan sets may use a different page layout than the clean PDF (rendered from the same XML); they always cover
     the whole piece.

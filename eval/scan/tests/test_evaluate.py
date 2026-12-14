@@ -181,3 +181,14 @@ def test_text_printed_in_another_part_is_not_an_error_invented_text_is():
                             _bars("B", [[(0, 48, 2, "la"), (2, 50, 2, "xy")]])])
     c = evaluate.compare(gt, pred).counts
     assert (c.lyric_copied, c.lyric_errors, c.gt_lyrics) == (1, 1, 2)
+
+
+def test_verse_numbers_and_rest_signs_in_the_text_line_are_not_lyrics():
+    # In the Bleak's ground truth: "2. Our", and a rest sign where verse 1 has no syllable
+    assert [events.norm_lyric(t) for t in ["1. \U0001D13D", "2. Our", "don't", "1."]] == ["", "our", "dont", ""]
+
+
+def test_excluded_photos_stay_out_of_the_manifest_entry():
+    p = {"photos_excluded": "another edition", "inputs": {"pdf": "x.pdf", "photos": {"kind": "images", "files": ["a.jpg"]}, "photo_pages": 1}}
+    manifest.exclude_photos(p)
+    assert p["inputs"]["photos"] is None and "photo_pages" not in p["inputs"] and p["inputs"]["pdf"] == "x.pdf"

@@ -97,7 +97,10 @@ def perturb(score: ScoreEv, plan: dict[str, int], seed: int = 0) -> tuple[ScoreE
                 m.notes[m.notes.index(n)] = replace(n, lyric=n.lyric + "x")
                 exp.lyric_errors += 1
             elif kind in ("drop_measure", "dup_measure"):
-                c = pick(lambda m, n: True)
+                # not one half of a measure written in two pieces ("4", "4b"): the evaluation
+                # compares those as one measure, so dropping a half is not a whole missing measure
+                nos = {m.number for part in s.parts for m in part.measures}
+                c = pick(lambda m, n: not m.number.endswith("b") and f"{m.number}b" not in nos)
                 if not c:
                     continue
                 structural.append((kind, c[0], c[1]))
