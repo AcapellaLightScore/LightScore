@@ -6,7 +6,7 @@ Free: reads the run log only, calls no model. Groups: split (test = held back, d
 pipeline was developed on) x input (photo, pdf). Per group: notes pooled over pieces (errors / notes
 of the ground truth, with a 95 % interval), the weakest piece, lyrics, later verses, repeat signs and
 endings, sung order, share of notes marked unsure and the accuracy outside the marks, cost per piece
-and per system, failed jobs. Then each group against the owner's targets (--target-notes, default 99 %;
+and per system, failed jobs. Then each group against the owner's targets (--target-notes, default 99 % for every piece;
 --target-ct-per-system, default 1.3 ct = 20 ct for about 5 pages x 3 systems).
 """
 
@@ -36,6 +36,7 @@ def summarize(rows: list[dict]) -> dict:
     out.update(notes=n, note_errors=e, note_accuracy=1 - e / n, ci=(lo, hi))  # interval of the accuracy
     worst = min(ok, key=lambda r: r["metrics"]["note_accuracy"])
     out["weakest"] = (worst["piece"], worst["metrics"]["note_accuracy"])
+    out["per_piece"] = sorted((r["piece"], r["metrics"]["note_accuracy"]) for r in ok)
     ln = sum(r["metrics"]["counts"]["gt_lyrics"] for r in ok)
     le = sum(r["metrics"]["counts"]["lyric_errors"] for r in ok)
     out["lyric_accuracy"] = 1 - le / ln if ln else None
@@ -84,10 +85,14 @@ def main() -> None:
             print("   failed:", f)
         if "notes" not in s:
             continue
-        met_n = s["note_accuracy"] >= a.target_notes
+        below = [(p, v) for p, v in s["per_piece"] if v < a.target_notes]
+        met_n = not below and not s["failed"]  # the owner's target (14 Dec): every piece, not the pool
         met_c = s["ct_per_system"] is not None and s["ct_per_system"] <= a.target_ct_per_system
         print(f"   notes     {s['note_accuracy']:.2%} ({s['note_errors']} errors in {s['notes']}, 95 % "
-              f"{s['ci'][0]:.2%}-{s['ci'][1]:.2%})  target {a.target_notes:.0%}: {'met' if met_n else 'NOT met'}")
+              f"{s['ci'][0]:.2%}-{s['ci'][1]:.2%})")
+        print(f"   target    every piece {a.target_notes:.0%}: {'met' if met_n else 'NOT met'}, "
+              f"{len(s['per_piece']) - len(below)} of {s['jobs']} pieces"
+              + (": below " + ", ".join(f"{p} {v:.2%}" for p, v in below) if below else ""))
         print(f"   weakest   {s['weakest'][0]} {s['weakest'][1]:.2%}")
         if s.get("lyric_accuracy") is not None:
             print(f"   lyrics    {s['lyric_accuracy']:.2%}")

@@ -3320,8 +3320,16 @@ For the owner:
 - Is `eval/scan` now the place where the pipeline is changed, with the old development folder as
   data folder only? Two copies of the code exist from today.
 - May the ground truth files be shared privately with Daniel, so he can run the evaluation?
-- What exactly is the target: 99 % note accuracy over all photos together, or for every piece?
-  Is there a target for lyrics?
+- ~~What exactly is the target: 99 % note accuracy over all photos together, or for every piece?~~
+  Decided 2026-12-14: every piece above 99 % (`tools/full_run.py` checks it per piece; on the last
+  full photo run `2026-12-13_v20` 9 of 14 pieces met it). Still open: a target for lyrics.
+- A hard held-back piece with poor photos: the owner has none at the moment (2026-12-14).
+- Where the money goes, PDF and photo alike (2026-12-14, from `cost_by_stage`): reading the
+  systems about 55-60 %, finding the systems on the page about 20-30 %, overview, repair and
+  arbiter the rest. The photo-only steps (gate, straightening, sharpening, cropping) run on the
+  machine and cost time, not money, so a PDF costs about what the photos of the same piece cost
+  (Love of my Life 0.117 against 0.115 $), only faster (about 30 s against 200 s). Possible free
+  saving for PDFs, to be measured: find the systems on a clean page without the model.
 - Budget for step 3.
 - May a display leave out the melisma slurs the print does not have? (Guessed syllables: shown grey
   for review, decided 2026-12-13.)
