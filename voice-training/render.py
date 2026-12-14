@@ -84,6 +84,7 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
     """Phones, word division (DiffSinger's groups: one per vowel, consonants join the group before),
     word durations and notes, all in frames."""
     seq, word_div, word_dur, notes, heads = [], [], [], [], []
+    held = set()        # groups whose closing nasal is written to be held (dünn, bomm, dumm)
 
     def group(phones, n_frames, note):
         # n_frames and note may be lists: the notes of a melisma, all on this one syllable.
@@ -122,6 +123,7 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
             group(['AP'], frames(secs[0][0] - gap), None)
             continue
         ws = words_of(word)
+        first_group = len(word_div)
         phones = [p for w in ws for p in g2p.word(w, lang)[0]]
         # English "the" before a vowel is "thee" (the only, the act).
         if lang == 'en' and ws == ['the']:
@@ -202,8 +204,10 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
             group(groups[members[0]], [frames(x) for x in ss[:-1]] + [frames(ss[-1] - cut)], nts)
             for q in members[1:]:
                 group(groups[q], [frames(cut / n_gl)], [nts[-1]])
+        if ws and re.search(r'(mm|nn)$', ws[-1]) and len(word_div) > first_group:
+            held.add(len(word_div) - 1)
     group(['SP'], frames(0.4), None)
-    return seq, word_div, word_dur, notes, heads, loudness
+    return seq, word_div, word_dur, notes, heads, loudness, held
 
 
 def main():
@@ -225,7 +229,7 @@ def main():
     g2p = G2P(fetch_german_dict(a.cache))
     var, aco = os.path.join(a.model, 'variance'), os.path.join(a.model, 'acoustic')
     ph_map = json.load(open(os.path.join(var, 'bass_variance.phonemes.json')))
-    seq, word_div, word_dur, notes, heads, loudness = build(lang, items, g2p, ph_map)
+    seq, word_div, word_dur, notes, heads, loudness, held = build(lang, items, g2p, ph_map)
     lang_map = json.load(open(os.path.join(var, 'bass_variance.languages.json')))
     missing = [p for p in seq if p not in ph_map]
     if missing:
@@ -258,6 +262,7 @@ def main():
     ph_dur = sess(os.path.join(var, 'bass_variance.dur.onnx')).run(None, {'encoder_out': enc, 'x_masks': mask, 'ph_midi': ph_midi, 'word_div': wd, 'word_dur': wdur})[0]
     ph_dur = regulate(ph_dur[0], word_div, word_dur)
     ph_dur = short_closures(ph_dur, seq, word_div, lang)
+    ph_dur = short_codas(ph_dur, seq, word_div, held)
     n_frames = int(ph_dur.sum())
     nm = np.array([[f for f in filled]], np.float32)
     rest = np.array([[n is None for n in note_midi]], bool)
@@ -267,6 +272,7 @@ def main():
         'encoder_out': enc, 'ph_dur': ph_dur[None].astype(np.int64), 'note_midi': nm, 'note_rest': rest, 'note_dur': nd,
         'pitch': base, 'expr': np.full((1, n_frames), a.expr, np.float32), 'retake': np.ones((1, n_frames), bool),
         'steps': np.array(a.steps, np.int64)})[0]
+    pitch[0] = quick_leaps(pitch[0], [(midi_of(n) + a.key_shift if n else None, f) for n, f in notes], ph_dur, seq, word_div)
     f0 = (440.0 * 2 ** ((pitch - 69) / 12)).astype(np.float32)
     mel = sess(os.path.join(aco, 'bass_acoustic.onnx')).run(None, {
         'tokens': tokens, 'languages': languages, 'durations': ph_dur[None].astype(np.int64), 'f0': f0,
@@ -302,6 +308,59 @@ def short_closures(ph_dur: np.ndarray, seq, word_div, lang: str, cap: float = 0.
                     out[i] = lim
         k += n
     return out
+
+
+NASALS = {'n', 'ŋ', 'ng'}
+
+
+def short_codas(ph_dur: np.ndarray, seq, word_div, held=(), cap: float = 0.15) -> np.ndarray:
+    """An n or ng after the vowel at most `cap` seconds; the rest goes to the vowel. The duration model
+    gives it more than half of a long note ("ding, dong": 0.6 s of a 1 s note, and quieter), heard as
+    a gap or a breath between the words. m is left as it is (short anyway; the bass's "bomm"), and so
+    is a nasal written double (dünn, dumm), meant to be held."""
+    out = ph_dur.copy()
+    lim = max(1, int(round(cap / FRAME)))
+    k = 0
+    for g, n in enumerate(word_div):
+        idx = list(range(k, k + n))
+        vs = [i for i in idx if vowel(seq[i])]
+        if vs and g not in held:
+            for i in idx:
+                if i > vs[-1] and seq[i].split('/', 1)[-1] in NASALS and out[i] > lim:
+                    out[vs[-1]] += out[i] - lim
+                    out[i] = lim
+        k += n
+    return out
+
+
+def quick_leaps(pitch: np.ndarray, notes, ph_dur, seq, word_div, leap: float = 7, hold: int = 20) -> np.ndarray:
+    """A leap of a fifth or more: the old note is held until the consonants before the new syllable,
+    and the voice moves across them. The pitch model slid the vowel down an octave over 0.2 s before
+    the consonant, heard as an extra syllable ("da (dum) bom"). notes: (midi or None, frames)."""
+    out = pitch.astype(np.float64).copy()
+    ph_start = np.concatenate([[0], np.cumsum(ph_dur)]).astype(int)
+    tail = {}       # where a group ends -> where its consonants after the vowel begin
+    k = 0
+    for n in word_div:
+        vs = [i for i in range(k, k + n) if vowel(seq[i])]
+        tail[int(ph_start[k + n])] = int(ph_start[vs[-1] + 1]) if vs else int(ph_start[k + n])
+        k += n
+    starts = np.concatenate([[0], np.cumsum([f for _, f in notes])]).astype(int)
+    for j in range(1, len(notes)):
+        a, b = notes[j - 1][0], notes[j][0]
+        if a is None or b is None or abs(b - a) < leap:
+            continue
+        B = int(starts[j])
+        c = tail.get(B, B)
+        if c >= B - 1:                   # no consonant between (a melisma, vowel to vowel): a short move
+            c = B - 3
+        end = min(len(out) - 1, B + 2)
+        lo = max(0, c - hold)
+        if c <= lo or end <= c:
+            continue
+        out[lo:c] = np.maximum(out[lo:c], a - 1) if b < a else np.minimum(out[lo:c], a + 1)
+        out[c:end] = np.linspace(out[c - 1], out[end], end - c, endpoint=False)
+    return out.astype(pitch.dtype)
 
 
 def gain_curve(points, n: int, smooth: float = 0.03) -> np.ndarray:

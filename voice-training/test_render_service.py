@@ -5,6 +5,11 @@ the audio, the cache, cancelling, errors and CORS. Needs ./setup_mac.sh to have 
 """
 import json, os, shutil, socket, subprocess, sys, tempfile, time, unittest, urllib.error, urllib.request, wave
 
+try:
+    import numpy as np
+except ImportError:      # only the renderer tests need it
+    np = None
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(HERE, '..', 'public', 'evening-rise.musicxml'), encoding='utf-8') as _f:
     SCORE = _f.read()
@@ -337,12 +342,38 @@ class RenderGroups(unittest.TestCase):
 
     def groups(self, words):
         items = [(w, [[n] for n in notes], [[0.5] for _ in notes]) for w, notes in words]
-        seq, word_div, _, notes, _, _ = self.render.build('en', items, self.g, {'de/ə': 1})
+        seq, word_div, _, notes, _, _, _ = self.render.build('en', items, self.g, {'de/ə': 1})
         out, k = [], 0
         for n in word_div:
             out.append(' '.join(seq[k:k + n]))
             k += n
         return out, [n for n, _ in notes]
+
+    def test_long_n_and_ng_give_way_to_the_vowel(self):
+        r = self.render
+        seq = ['SP', 'en/d', 'en/ih', 'en/ng', 'en/d', 'en/ao', 'en/ng', 'de/d', 'de/ʏ', 'de/n', 'SP']
+        word_div = [2, 3, 3, 2, 1]
+        dur = np.array([20, 10, 36, 50, 5, 30, 40, 8, 30, 50, 30])
+        out = r.short_codas(dur, seq, word_div, held={3})
+        lim = int(round(0.15 / r.FRAME))
+        self.assertEqual(list(out[[3, 6]]), [lim, lim])                  # ding, dong: the ng short
+        self.assertEqual(out[2], 36 + 50 - lim)                           # the vowel takes the rest
+        self.assertEqual(out[9], 50)                                      # dünn: written to be held
+        self.assertEqual(out.sum(), dur.sum())
+        _, _, _, _, _, _, held = r.build('en', [('dunn', [['C3']], [[1.0]]), ('dun', [['C3']], [[1.0]])], self.g, {'de/ə': 1})
+        self.assertEqual(held, {1})
+
+    def test_a_big_leap_moves_on_the_consonant(self):
+        r = self.render
+        # dah (48) with the b of boom at its end, then boom (36): the model slid down early.
+        seq, word_div = ['en/d', 'en/ah', 'en/b', 'en/uw'], [3, 1]
+        ph_dur = np.array([5, 85, 5, 60])
+        pitch = np.concatenate([np.full(70, 48.0), np.linspace(48, 36, 25), np.full(60, 36.0)])
+        out = r.quick_leaps(pitch, [(48, 95), (36, 60)], ph_dur, seq, word_div)
+        self.assertTrue((out[:90] >= 47).all())                           # held until the b (frame 90)
+        self.assertAlmostEqual(out[100], 36.0)
+        small = r.quick_leaps(pitch, [(48, 95), (43, 60)], ph_dur, seq, word_div)
+        self.assertTrue(np.array_equal(small, pitch))                     # a fourth: left to the model
 
     def test_schwa_keeps_its_note(self):
         groups, notes = self.groups([('cares', ['C3']), ('away', ['D3', 'E3'])])

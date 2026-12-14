@@ -175,9 +175,16 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   late. Cause: English singing borrows the German schwa (bass-v1 has no en/ax) and render.build read
   it by English rules, so it was no vowel: the syllable merged into its neighbour. Fixed (vowel by
   the phone's own language tag; VERSION 2026.12.15). Affected every English word with an unstressed
-  syllable sung on its own note (away, Christmas, together, about). Still open, score needed: a
-  breath between "ding, dong," (legato wanted), the bass "ah" after "way." chopped instead of held,
-  a phantom "dum" between "da da da" and "bom".
+  syllable sung on its own note (away, Christmas, together, about).
+  With the owner's score (Pentatonix transcription, .mxl) and the bass-v1 ONNX from the bucket the
+  passages were measured here (durations, pitch, mel loudness; no listening): "ding, dong": the
+  duration model gave the ng 0.6 s of each 1 s note, 4 dB quieter (the "breath"; also n in "one",
+  "dun"): n/ng after the vowel now at most 0.15 s, the vowel takes the rest (m untouched; a nasal
+  written double, dünn/bomm, stays held). "da (dum) bom": the pitch slid down the octave on the
+  vowel 0.2 s before the b: leaps of a fifth or more now hold the old note until the consonant and
+  move across it. VERSION 2026.12.16. The tenor/soprano "ah" after "way." (4 notes on one vowel)
+  measured continuous; the owner's "chopped" not reproduced, to be re-heard (the app's short break
+  before a vowel-initial syllable sits at its start).
 - Glossary never touches part of a word (whole words by the app's join flags only). A syllable that is
   also a dictionary word (en I, a, do, no; de du, da, ja) is respelt only when the words before and
   after it in that voice are scat too ("du du du", not "du bist"); the lab marks them "auch ein Wort".
