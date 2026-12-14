@@ -141,7 +141,7 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   http://localhost:3000. Closing its Terminal window stops both. Back to normal: "LightScore lokal".
 - The owner is not at home in the terminal: one command per block, prefer the icon. Cloud sessions
   cannot reach the Mac (Remote Control lists the folders, but "Cloud-Sitzungen hier Befehle im
-  Auto-Modus ausführen lassen" is off; the owner keeps it off for now).
+  Auto-Modus ausführen lassen" is off; the owner chose the desktop icon instead).
 - Mac renders about 3x faster than the 4-core Linux box (Evening Rise, 6 voices: 53 s).
 - Fixed since the first test (gesang): CSP connect-src allows http://127.0.0.1:8765 and
   http://localhost:8765 (the app said "nicht verfügbar"); a gate per sung voice silences its rests
