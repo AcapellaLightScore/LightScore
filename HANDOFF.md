@@ -188,6 +188,13 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 - Glossary never touches part of a word (whole words by the app's join flags only). A syllable that is
   also a dictionary word (en I, a, do, no; de du, da, ja) is respelt only when the words before and
   after it in that voice are scat too ("du du du", not "du bist"); the lab marks them "auch ein Wort".
+- Owner (2026-12-14): after a reload a piece still rendering vanished from the app while the service
+  kept singing it, unseen and not cancellable, and a new piece waited behind it. Now (service
+  086b103, app 702137e): asking again for a piece still rendering returns that job (no second one); a
+  dry run names it (active) and GET /v1/jobs lists what is still to finish, with the piece's title.
+  The app follows such a job again after a reload, offers "Gesang abbrechen" in the menu while it
+  renders (sung voices stay cached), and when another piece is started names the ones before it:
+  its own wait their turn, those left from before a reload are cancelled for it (said in the prompt).
 
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,
