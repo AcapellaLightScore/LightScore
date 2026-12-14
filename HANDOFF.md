@@ -3,6 +3,12 @@
 Owner: choir director, develops LightScore; Daniel (dasomji/AI-Capella) manages the final version.
 Talk to the owner in German, casually ("du"). Night paper is the base theme; dark mode first.
 
+**Working chat for LightScore Gesang (singing in the app, render service, syllable glossary):** the
+Claude Code session "LightScore Gesang" (https://claude.ai/code/session_01YMtX6fs6jEwmDcrcNFSYyg),
+from 2026-12-14. Earlier singing work happened in "Acapella App Stimmtraining" (voice training,
+model, first app version) and "Set up local voice rendering on this Mac" (setup_mac.sh, done); their
+results are in this file and in docs/PLAN.md ("Singing voice in the app").
+
 ## Repos and branches (fork: github.com/AcapellaLightScore/lightscore)
 - `unsere-version`: everything for the one big PR to Daniel later this week (only when the owner says).
   It contains D50–D54 (voice display, Druck & Papier, ensemble heading, light and paper, voice light).
@@ -124,6 +130,39 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   singing stays with cursor and voice light. Mac first via a local render service with the same API
   the cloud will have later; stems, not a mix; cache by piece version, part, voice, key, tempo, swing.
 
+## Gesang: state on the Mac and in the app (2026-12-14)
+- Mac folders (worktrees of the fork): `~/LightScore` (`unsere-version`, desktop icon "LightScore lokal"),
+  `~/LightScore-stimme` (`stimme-training`, render service, models in voice-training/.local),
+  `~/LightScore-gesang` (`gesang`, the app with Gesang; `.env` copied from ~/LightScore, never committed).
+  Both use the same Docker services (compose project `lightscore-foundation`, started from ~/LightScore).
+- Desktop icon "LightScore Gesang" (~/Desktop/LightScore Gesang.command, made by the owner from a pasted
+  heredoc): pulls stimme-training and gesang, npm ci, docker compose up from ~/LightScore, frees ports
+  3000 and 8765, starts ./serve.sh (log /tmp/lightscore-gesang-service.log) and npm run dev, opens
+  http://localhost:3000. Closing its Terminal window stops both. Back to normal: "LightScore lokal".
+- The owner is not at home in the terminal: one command per block, prefer the icon. Cloud sessions
+  cannot reach the Mac (Remote Control lists the folders, but "Cloud-Sitzungen hier Befehle im
+  Auto-Modus ausführen lassen" is off; the owner keeps it off for now).
+- Mac renders about 3x faster than the 4-core Linux box (Evening Rise, 6 voices: 53 s).
+- Fixed since the first test (gesang): CSP connect-src allows http://127.0.0.1:8765 and
+  http://localhost:8765 (the app said "nicht verfügbar"); a gate per sung voice silences its rests
+  (opens 0.15 s early before a consonant, 0.04 s before a vowel, closes 0.07 s after) and dips 50 ms
+  before each new vowel syllable ("oh oh oh" was slurred; owner: much better; dips before consonants
+  were tried and reverted: "dm" became "deh ehm"); singing already rendered loads quietly after a
+  reload; "Gesangssprache: Automatisch | Deutsch | Englisch" per piece (the guess sang a Daft Punk
+  medley in German).
+- Fixed in the service (stimme-training): language guessed from words, not syllables; vowelless
+  scat with m/n sung as "dum" (owner: "dam"/"doom" closest; VERSION 2026.12.13); lyrics of
+  punctuation only or named rest/breath/dyn no longer break a voice ("could not convert 'A#4'");
+  __pycache__ untracked (it blocked git pull on the Mac).
+- Syllable glossary and listening lab (owner's request): voice-training/glossary.json (191 de,
+  199 en: bass, hums, vowels, accompaniment syllables, doo-wop, variants) and http://127.0.0.1:8765/lab
+  (try a spelling as 4 rising / 4 bound / 8 fast / 2 long notes in three ranges, tick when right).
+  Ticks live in voice-training/.local/glossary-local.json on the Mac; only ticked entries respell a
+  piece's whole words. To be brought into the repo once the owner has worked through the list.
+  Latin: planned via pronunciation rules onto the existing phones (no retraining first).
+- First lab test pending: the Mac's service was still the old version (pull blocked by __pycache__);
+  the owner was given a one-time `git checkout -- voice-training/__pycache__ && git pull`.
+
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,
    Python deps, hf download of bucket lightscore-stimme bass-v1/onnx + vocoder-v1/vocoder, DiffSinger
@@ -131,3 +170,8 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 1. Owner tests the voice light live; fix what they report.
 2. Owner's verdict on Evening Rise; then: a real tenor recording session (speaker 2)? v2 data with
    breaths inside segments; render all six voices of a piece for practice tracks.
+3. Gesang (working chat above): the owner works through the syllable lab; then commit the ticked
+   glossary, add Latin rules. Open from listening: fast "dm dm" hummed through (renderer side), fast
+   syllables slurred, 't' unaspirated ("dime"), 'welcome' breaks, weak R. App: colour fill of the word,
+   tempo changes in local playback, breath marks in the app's parser, singing in rehearsals across
+   devices, attribution "Vocoder: OpenVPI, CC BY-NC-SA 4.0". Later: cloud render service.
