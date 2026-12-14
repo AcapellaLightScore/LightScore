@@ -50,7 +50,7 @@ from .. import homr as homr_mod
 from .base import RunOutput, Runner
 from .llm_solo import SYSTEM as SOLO_SYSTEM
 
-HARNESS_VERSION = "harness-v26"  # v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
+HARNESS_VERSION = "harness-v27"  # v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
 PREP_VERSION = "prep-v2"
 
 _ABS_ACC = scoretext.SPEC[scoretext.SPEC.index("            accidentals:"):scoretext.SPEC.index("  rest ")]
@@ -1284,6 +1284,7 @@ class HarnessRunner(Runner):
         units, reorder_note = _reorder_units(units)
         want_count: dict[str, int] = {}
         want_len: dict[str, list] = {}
+        first_texts: dict[str, str] = {}
         count_notes: list[str] = []
         if f_homr is not None:
             try:  # the second reader counts the barlines of every system independently
@@ -1376,6 +1377,7 @@ class HarnessRunner(Runner):
                 kn, start_key = _key_from_second_reading(units, workdir / "homr", start_key)
                 fix_notes += kn
                 before = [u.text for u in units]
+                first_texts.update({u.label: u.text for u in units})  # for free replays of the second channel
                 status = {}
                 disputes, arb_calls = arbiter.second_channel(units, part_ids, workdir, start_key, arb_call,
                                                              workers=self.workers, homr_results=homr_results,
@@ -1410,7 +1412,8 @@ class HarnessRunner(Runner):
 "second_reading": second, "second_reading_units": second_units, "failed_units": failed_units,
             "cell_status": {f"{k[0]}|{k[1]}|{k[2]}": v for k, v in (status or {}).items()},
             "units": [{"unit": u.label, "first": u.first, "last": u.last, "repaired": u.repaired, "warped": u.warped,
-                       "normal": u.normal, "problems_left": u.problems, "text": u.text} for u in units]},
+                       "normal": u.normal, "problems_left": u.problems, "text": u.text,
+                        "first_text": first_texts.get(u.label)} for u in units]},
             indent=1, ensure_ascii=False))
         for u in units:  # crops for inspection
             (workdir / f"{u.label}.jpg").write_bytes(u.image[1])

@@ -3352,6 +3352,11 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    rest the model added after measure 4's first piece), photo 95.7 % (9), lyrics 100 % on both
    (v24: 91.9 / 88.6 %, lyrics 97.8 / 84.4 %). The piece is still below 99 %.
    Owner (2026-12-14): leave In the Bleak at v26 for now; the invented rest at a split measure is the next lever if it comes back.
+   **`harness-v27`:** a natural the model wrote stays with the note when homr moves the note to another
+   line, also on a letter the key leaves natural (until v26 it was dropped as restating the key:
+   Sandman T1 m29-30, 4 errors; the same loss shows in dev pieces, about 13 errors in `2026-12-14_step3`).
+   The log now keeps the reading before the second channel (`first_text`), so the second channel can
+   be replayed for free. Not checked by a run yet.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

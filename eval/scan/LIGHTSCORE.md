@@ -2,7 +2,7 @@
 
 > **Im Repository:** Dieses Dokument stammt aus dem Entwicklungsordner der Evaluation. Im Repository liegen nur Code und Doku unter `eval/scan/`. Noten, Vorlagen (`benchmark/gt/`), Zwischenspeicher und Laufausgaben (`runs/`) liegen im privaten Datenordner `$SCANEVAL_DATA`, das Messprotokoll als Momentaufnahme unter `results/results.jsonl`. Siehe [README.md](README.md).
 
-Stand 14.12.2026, harness-v26. Dieses Dokument beschreibt, was das System kann und wie man es einbaut. Die Entstehungsgeschichte mit allen Versuchen steht im Logbuch [LOGBUCH.md](LOGBUCH.md).
+Stand 14.12.2026, harness-v27. Dieses Dokument beschreibt, was das System kann und wie man es einbaut. Die Entstehungsgeschichte mit allen Versuchen steht im Logbuch [LOGBUCH.md](LOGBUCH.md).
 
 ## In Kürze
 

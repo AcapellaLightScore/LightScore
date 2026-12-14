@@ -297,6 +297,10 @@ def test_fresh_reading_of_a_divided_cell_agrees_or_not():
 def test_signs_that_only_restate_the_key_are_not_printed_signs():
     # key of 3 flats: "Eb" says nothing, "En" and "F#" are printed signs
     assert arbiter.printed_alters("Eb4/4 En4/4 F#4/4 G4/4", -3) == [[None], [0], [1], [None]]
+    # a natural on a letter the key leaves natural is still a printed sign (Sandman m29: "Cn4" read a
+    # step above a B natural in two flats; homr's B3 keeps the natural)
+    assert arbiter.printed_alters("Cn4/2 C4/4", -2) == [[0], [None]]
+    assert arbiter.rewrite_cell("Cn4/2 C4/4", [[27], [27]], arbiter.printed_alters("Cn4/2 C4/4", -2), -2) == "Bn3/2 B3/4"
 
 
 def test_arbiter_verdict_for_homr_keeps_the_sign_the_llm_saw(tmp_path):

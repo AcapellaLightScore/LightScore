@@ -762,8 +762,12 @@ def printed_alters(body: str, key: int | None = None) -> list[list[int | None]] 
             m = _P.match(h)
             if m:
                 a = acc.get(m.group(2))
-                if key is not None and a is not None and a == key_alter(key, m.group(1).upper()):
-                    a = None  # only restates the key signature: says nothing about a printed sign
+                if key is not None and a and a == key_alter(key, m.group(1).upper()):
+                    a = None  # a sharp or flat the key already gives: says nothing about a printed sign
+                # A natural is kept even on a letter the key leaves natural: the LLM writes one only
+                # where it sees the sign, and the sign belongs to the note head next to it, wherever
+                # homr puts that head (Sandman T1 m29-30, 2 flats: read as "Cn4" a step too high,
+                # homr's B3 got the key's flat, 4 errors; 2026-12-14)
                 notes.append((_num(m.group(1).upper(), int(m.group(3))), a))
         out.append([a for _, a in sorted(notes, key=lambda x: x[0])])
     return out

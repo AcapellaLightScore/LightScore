@@ -27,8 +27,16 @@ ground truth, so the owner decided they run as PDF only.
 
 - **Sandman PDF, 4 of 5 errors in T1 m29-30:** a printed natural in a key of two flats. The model
   read it, homr did not. m29 comes from harness-v23's rule: a dispute without a crop, homr taken
-  unchecked, marked. In m30 the arbiter chose homr on a crop. Candidate for later, to be checked on
-  dev pieces only: don't take homr unchecked where the two readings differ only by an accidental.
+  unchecked, marked. In m30 the arbiter chose homr on a crop.
+  Looked at again (2026-12-14): the two readings do not differ only by an accidental. The model put
+  the whole passage m25-30 a step too high; homr had the right lines, and m25-28 came out right
+  through homr. The natural was lost in the merge: a sign the model wrote is moved to homr's note,
+  but a natural on a letter the key leaves natural (here presumably "Cn4", C being natural in two
+  flats) was dropped as "restating the key". harness-v27 keeps such a natural. The same loss
+  (GT natural, output with the key's flat or sharp in a cell where homr was taken) shows in the dev
+  pieces too: in `2026-12-14_step3` Walking in the Air m46, Hymn m66 and Chilly m63-64/m95, about
+  13 errors. The first reading was not stored, so whether the model had written the natural there
+  cannot be replayed; from v27 on the log keeps it (`units[].first_text`).
 - **Words photo, 6 errors:** 5 of them are in m58-60, a marked spot; the sixth is a missed flat.
   Words PDF has 2 errors, a natural missed in the bass in m72 (unmarked).
 - **In the Bleak:** the piece has two voices per staff (S/A, T/B), five verses, and measures written
