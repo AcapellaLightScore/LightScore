@@ -57,18 +57,26 @@ export function stemGatePlan(score: Score, partId: string, secPerBeat: number) {
     .filter((n) => n.partId === partId && !n.unpitched && Number.isFinite(n.startBeat) && n.durationBeats > 0)
     .sort((a, b) => a.startBeat - b.startBeat);
   const vowel = (text?: string) => !!text && /^[aeiouyäöüàáâèéêìíîòóôùúû]/i.test(text.trim());
+  // Ends on a sung vowel (oh, ah, la, the h of "oh" silent): what a new vowel syllable needs a break
+  // after. After a consonant (fürs | er) the consonant parts them; a break there cut it off.
+  const endsOpen = (text?: string) => !!text && /[aeiouyäöüàáâèéêìíîòóôùúûh]$/i.test(text.replace(/[^\p{L}]+$/u, ''));
   const open: [number, number][] = [];
   const dips: { at: number; vowel: boolean }[] = [];
   let joined = false;
+  let before: string | undefined;
   for (const n of notes) {
     const start = n.startBeat * secPerBeat, end = (n.startBeat + n.durationBeats) * secPerBeat;
     const newSyllable = !!n.lyric && !joined;
-    if (n.lyric) joined = !!n.lyricJoin;
+    const afterOpen = endsOpen(before);
+    if (n.lyric) {
+      joined = !!n.lyricJoin;
+      before = n.lyric;
+    }
     const on = start - (n.lyric && !vowel(n.lyric) ? PRE_CONSONANT : PRE_VOWEL);
     const last = open[open.length - 1];
     if (last && on - last[1] < JOIN) {
       // Only before vowels: before a consonant the break made fast "dm dm" sound like "deh ehm".
-      if (newSyllable && vowel(n.lyric) && start >= last[1] - POST - 1e-6) dips.push({ at: start, vowel: true });
+      if (newSyllable && vowel(n.lyric) && afterOpen && start >= last[1] - POST - 1e-6) dips.push({ at: start, vowel: true });
       last[1] = Math.max(last[1], end + POST);
     } else open.push([on, end + POST]);
   }

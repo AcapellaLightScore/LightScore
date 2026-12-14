@@ -121,4 +121,8 @@ describe('stem gate', () => {
     expect(open).toHaveLength(1);
     expect(dips).toEqual([{ at: 0.5, vowel: true }, { at: 1, vowel: true }]);
   });
+  it('breaks before a vowel syllable only after a vowel, not after a consonant (fürs | er)', () => {
+    const { dips } = plan([note(0, 0.5, 'oh,'), note(0.5, 0.5, 'oh'), note(1, 0.5, 'fürs'), note(1.5, 0.5, 'er', true), note(2, 0.5, 'ste'), note(2.5, 0.5, 'la'), note(3, 0.5, 'ah')]);
+    expect(dips).toEqual([{ at: 0.5, vowel: true }, { at: 3, vowel: true }]);
+  });
 });
