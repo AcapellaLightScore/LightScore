@@ -86,9 +86,9 @@ GLOSSARY_LOCAL = os.path.join(LOCAL, 'glossary-local.json')    # the ear's decis
 
 class Glossary:
     """How a cappella syllables are spelt for the voice, per language: the list in glossary.json
-    (syllable, suggested spelling, group), and what was decided by listening in the lab (/lab) --
-    a spelling and a tick, kept in .local so pulling never clashes. Only ticked entries change a
-    piece's lyrics."""
+    (syllable, spelling, group, ok: ticked by the owner's ear and brought into the repo), and what is
+    decided by listening in the lab (/lab) -- a spelling and a tick, kept in .local so pulling never
+    clashes; it wins over the list. Only ticked entries change a piece's lyrics."""
 
     def __init__(self, path=GLOSSARY, local=GLOSSARY_LOCAL):
         self.path, self.local = path, local
@@ -108,7 +108,7 @@ class Glossary:
         for e in base:
             d = mine.get(e['text'], {})
             out.append({'text': e['text'], 'group': e.get('group', ''), 'suggested': e.get('say', e['text']),
-                        'say': d.get('say', e.get('say', e['text'])), 'ok': bool(d.get('ok'))})
+                        'say': d.get('say', e.get('say', e['text'])), 'ok': bool(d.get('ok', e.get('ok')))})
             seen.add(e['text'])
         for text, d in mine.items():
             if text not in seen:

@@ -2,958 +2,1149 @@
  "de": [
   {
    "text": "dm",
-   "say": "dum",
-   "group": "Bass"
+   "say": "düm",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dmm",
-   "say": "dumm",
-   "group": "Bass"
+   "say": "düm",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dum",
    "say": "dum",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dumm",
    "say": "dumm",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dom",
-   "say": "dom",
-   "group": "Bass"
+   "say": "domm",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "domm",
    "say": "domm",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "döm",
-   "say": "döm",
-   "group": "Bass"
+   "say": "doem",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "düm",
    "say": "düm",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bm",
-   "say": "bum",
-   "group": "Bass"
+   "say": "büm",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bmm",
-   "say": "bumm",
-   "group": "Bass"
+   "say": "bümm",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bum",
-   "say": "bum",
-   "group": "Bass"
+   "say": "bumm",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bumm",
    "say": "bumm",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bom",
-   "say": "bom",
-   "group": "Bass"
+   "say": "bomm",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bomm",
    "say": "bomm",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bomp",
    "say": "bomp",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dn",
-   "say": "dun",
-   "group": "Bass"
+   "say": "dünn",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dnn",
-   "say": "dunn",
-   "group": "Bass"
+   "say": "dünn",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dun",
    "say": "dun",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bn",
-   "say": "bun",
-   "group": "Bass"
+   "say": "bün",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bun",
-   "say": "bun",
-   "group": "Bass"
+   "say": "bunn",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "tm",
    "say": "tum",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "tum",
    "say": "tum",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "gm",
    "say": "gum",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "jm",
    "say": "jum",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dong",
    "say": "dong",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dang",
    "say": "dang",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "ding",
    "say": "ding",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dung",
    "say": "dung",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bong",
    "say": "bong",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bang",
    "say": "bang",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dap",
-   "say": "dap",
-   "group": "Bass"
+   "say": "dab",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dop",
-   "say": "dop",
-   "group": "Bass"
+   "say": "doob",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dup",
-   "say": "dup",
-   "group": "Bass"
+   "say": "duub",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dab",
    "say": "dab",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dub",
    "say": "dub",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dib",
    "say": "dib",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dob",
    "say": "dob",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dag",
-   "say": "dag",
-   "group": "Bass"
+   "say": "daak",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dog",
-   "say": "dog",
-   "group": "Bass"
+   "say": "dok",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "m",
-   "say": "mm",
-   "group": "Summen"
+   "say": "ämmm",
+   "group": "Summen",
+   "ok": true
   },
   {
    "text": "mm",
-   "say": "mm",
-   "group": "Summen"
+   "say": "ämmm",
+   "group": "Summen",
+   "ok": true
   },
   {
    "text": "mmm",
-   "say": "mm",
-   "group": "Summen"
+   "say": "ämmm",
+   "group": "Summen",
+   "ok": true
   },
   {
    "text": "mmmm",
-   "say": "mm",
-   "group": "Summen"
+   "say": "ämmm",
+   "group": "Summen",
+   "ok": true
   },
   {
    "text": "hm",
-   "say": "hm",
-   "group": "Summen"
+   "say": "nn",
+   "group": "Summen",
+   "ok": true
   },
   {
    "text": "hmm",
-   "say": "hmm",
-   "group": "Summen"
+   "say": "nn",
+   "group": "Summen",
+   "ok": true
   },
   {
    "text": "hmmm",
-   "say": "hmm",
-   "group": "Summen"
+   "say": "nn",
+   "group": "Summen",
+   "ok": true
   },
   {
    "text": "n",
    "say": "nn",
-   "group": "Summen"
+   "group": "Summen",
+   "ok": true
   },
   {
    "text": "nn",
    "say": "nn",
-   "group": "Summen"
+   "group": "Summen",
+   "ok": true
   },
   {
    "text": "nnn",
    "say": "nn",
-   "group": "Summen"
+   "group": "Summen",
+   "ok": true
   },
   {
    "text": "ng",
-   "say": "ng",
-   "group": "Summen"
+   "say": "hang",
+   "group": "Summen",
+   "ok": true
   },
   {
    "text": "ngg",
-   "say": "ng",
-   "group": "Summen"
+   "say": "hang",
+   "group": "Summen",
+   "ok": true
   },
   {
    "text": "nng",
-   "say": "ng",
-   "group": "Summen"
+   "say": "hang",
+   "group": "Summen",
+   "ok": true
   },
   {
    "text": "hng",
-   "say": "hng",
-   "group": "Summen"
+   "say": "hang",
+   "group": "Summen",
+   "ok": true
   },
   {
    "text": "a",
-   "say": "ah",
-   "group": "Vokale"
+   "say": "aah",
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "aa",
-   "say": "ah",
-   "group": "Vokale"
+   "say": "aah",
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "ah",
-   "say": "ah",
-   "group": "Vokale"
+   "say": "aah",
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "aah",
-   "say": "ah",
-   "group": "Vokale"
+   "say": "aah",
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "ahh",
-   "say": "ah",
-   "group": "Vokale"
+   "say": "aah",
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "o",
-   "say": "oh",
-   "group": "Vokale"
+   "say": "ohh",
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "oo",
-   "say": "oh",
-   "group": "Vokale"
+   "say": "ohh",
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "oh",
-   "say": "oh",
-   "group": "Vokale"
+   "say": "ohh",
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "ooh",
-   "say": "oh",
-   "group": "Vokale"
+   "say": "ohh",
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "ohh",
-   "say": "oh",
-   "group": "Vokale"
+   "say": "ohh",
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "u",
-   "say": "uh",
-   "group": "Vokale"
+   "say": "uu",
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "uu",
-   "say": "uh",
-   "group": "Vokale"
+   "say": "uu",
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "uh",
-   "say": "uh",
-   "group": "Vokale"
+   "say": "uu",
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "uuh",
-   "say": "uh",
-   "group": "Vokale"
+   "say": "uu",
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "e",
    "say": "eh",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "ee",
    "say": "eh",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "eh",
    "say": "eh",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "i",
    "say": "ih",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "ii",
    "say": "ih",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "ih",
    "say": "ih",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "ü",
    "say": "üh",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "üh",
    "say": "üh",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "ö",
    "say": "öh",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "öh",
    "say": "öh",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "ä",
    "say": "äh",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "äh",
    "say": "äh",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "ei",
    "say": "ei",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "ai",
    "say": "ei",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "au",
    "say": "au",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "eu",
    "say": "eu",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "äu",
    "say": "eu",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "oi",
    "say": "eu",
-   "group": "Vokale"
+   "group": "Vokale",
+   "ok": true
   },
   {
    "text": "du",
-   "say": "du",
-   "group": "Silben"
+   "say": "duh",
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "duu",
-   "say": "du",
-   "group": "Silben"
+   "say": "duh",
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "duh",
-   "say": "du",
-   "group": "Silben"
+   "say": "duh",
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dü",
    "say": "dü",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dü-dü",
    "say": "dü-dü",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "da",
    "say": "da",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "daa",
    "say": "da",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dah",
    "say": "da",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dä",
    "say": "dä",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "de",
    "say": "de",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "di",
    "say": "di",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dii",
    "say": "di",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "do",
    "say": "do",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "doo",
    "say": "du",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "ba",
    "say": "ba",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "baa",
    "say": "ba",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "bah",
    "say": "ba",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "bä",
    "say": "bä",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "be",
    "say": "be",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "bi",
    "say": "bi",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "bo",
    "say": "bo",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "bu",
    "say": "bu",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "pa",
    "say": "pa",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "paa",
    "say": "pa",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "pam",
    "say": "pam",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "pom",
    "say": "pom",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "pum",
    "say": "pum",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "pa-pa",
    "say": "pa-pa",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dam",
    "say": "dam",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dei",
    "say": "dei",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dai",
    "say": "dei",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dau",
    "say": "dau",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "wa",
    "say": "wa",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "wah",
    "say": "wa",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "waa",
    "say": "wa",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "wau",
    "say": "wau",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "wuh",
    "say": "wuh",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "wu",
    "say": "wu",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "ja",
    "say": "ja",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "jah",
    "say": "ja",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "jo",
    "say": "jo",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "ju",
    "say": "ju",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "la",
    "say": "la",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "laa",
-   "say": "la",
-   "group": "Silben"
+   "say": "laa",
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "lah",
    "say": "la",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "la-la",
    "say": "la-la",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "lu",
    "say": "lu",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "luu",
    "say": "lu",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "li",
    "say": "li",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "lo",
    "say": "lo",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "na",
    "say": "na",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "nah",
    "say": "na",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "na-na",
    "say": "na-na",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "no",
    "say": "no",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "nu",
    "say": "nu",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "ni",
    "say": "ni",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "sch",
-   "say": "sch",
-   "group": "Silben"
+   "say": "scha",
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "schu",
    "say": "schu",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "schuu",
    "say": "schu",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "schu-bi-du",
    "say": "schu-bi-du",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "scha",
    "say": "scha",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "schi",
    "say": "schi",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "tsch",
-   "say": "tsch",
-   "group": "Silben"
+   "say": "tasch",
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "ts",
-   "say": "ts",
-   "group": "Silben"
+   "say": "tiss",
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "tss",
-   "say": "tss",
-   "group": "Silben"
+   "say": "tiss",
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "tsss",
-   "say": "tss",
-   "group": "Silben"
+   "say": "tiss",
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "k",
-   "say": "k",
-   "group": "Silben"
+   "say": "ke",
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "pf",
-   "say": "pf",
-   "group": "Silben"
+   "say": "püff",
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "didl",
    "say": "didl",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "didel",
    "say": "didel",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dl",
-   "say": "dl",
-   "group": "Silben"
+   "say": "dil",
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dudel",
    "say": "dudel",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dubi",
    "say": "dubi",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dubidu",
    "say": "dubidu",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "du-bi-du",
    "say": "du-bi-du",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dap-dap",
    "say": "dap-dap",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "di-dap",
    "say": "di-dap",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "du-wap",
    "say": "du-wap",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "ra",
    "say": "ra",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "rap",
-   "say": "rap",
-   "group": "Silben"
+   "say": "rahp",
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "ram",
    "say": "ram",
-   "group": "Silben"
+   "group": "Silben",
+   "ok": true
   },
   {
    "text": "dau-dau",
    "say": "dau-dau",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "bai",
    "say": "bai",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "bei",
    "say": "bei",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "baj",
    "say": "baj",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "dui",
    "say": "dui",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "doi",
    "say": "doi",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "deu",
    "say": "deu",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "buh",
    "say": "buh",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "muh",
    "say": "muh",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "mu",
    "say": "mu",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "mo",
    "say": "mo",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "ma",
    "say": "ma",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "mi",
    "say": "mi",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "me",
    "say": "me",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "ho",
-   "say": "ho",
-   "group": "Doppelvokale & Varianten"
+   "say": "hoh",
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "ha",
-   "say": "ha",
-   "group": "Doppelvokale & Varianten"
+   "say": "hah",
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "hu",
    "say": "hu",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "hi",
    "say": "hi",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "hei",
    "say": "hei",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "jei",
    "say": "jei",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "jau",
    "say": "jau",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "juh",
    "say": "juh",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "wo",
    "say": "wo",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "we",
    "say": "we",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "wi",
    "say": "wi",
-   "group": "Doppelvokale & Varianten"
+   "group": "Doppelvokale & Varianten",
+   "ok": true
   },
   {
    "text": "ga",
@@ -1020,997 +1211,1196 @@
   {
    "text": "dm",
    "say": "dum",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dmm",
    "say": "dum",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dum",
    "say": "dum",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "doom",
    "say": "doom",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dom",
-   "say": "dom",
-   "group": "Bass"
+   "say": "doom",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dome",
    "say": "dome",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bm",
-   "say": "bum",
-   "group": "Bass"
+   "say": "bonn",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bmm",
-   "say": "bum",
-   "group": "Bass"
+   "say": "bomm",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bum",
    "say": "bum",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "boom",
-   "say": "boom",
-   "group": "Bass"
+   "say": "boooom",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bom",
-   "say": "bom",
-   "group": "Bass"
+   "say": "boom",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bomp",
    "say": "bomp",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bomb",
    "say": "bomb",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dn",
    "say": "dun",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dun",
-   "say": "dun",
-   "group": "Bass"
+   "say": "duon",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "done",
    "say": "done",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bn",
    "say": "bun",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bun",
    "say": "bun",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "tm",
    "say": "tum",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "jm",
    "say": "jum",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "jum",
    "say": "jum",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "gm",
-   "say": "gum",
-   "group": "Bass"
+   "say": "gomm",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "nm",
-   "say": "nm",
-   "group": "Bass"
+   "say": "enn",
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dong",
    "say": "dong",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dang",
    "say": "dang",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "ding",
    "say": "ding",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dung",
    "say": "dung",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bong",
    "say": "bong",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "bang",
    "say": "bang",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dap",
    "say": "dap",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dop",
    "say": "dop",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dup",
    "say": "dup",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dab",
    "say": "dab",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dub",
    "say": "dub",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dib",
    "say": "dib",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dob",
    "say": "dob",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dat",
    "say": "dat",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dit",
    "say": "dit",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "dot",
    "say": "dot",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "doot",
    "say": "doot",
-   "group": "Bass"
+   "group": "Bass",
+   "ok": true
   },
   {
    "text": "m",
-   "say": "mm",
-   "group": "Hum"
+   "say": "hmm",
+   "group": "Hum",
+   "ok": true
   },
   {
    "text": "mm",
-   "say": "mm",
-   "group": "Hum"
+   "say": "hmm",
+   "group": "Hum",
+   "ok": true
   },
   {
    "text": "mmm",
-   "say": "mm",
-   "group": "Hum"
+   "say": "hmm",
+   "group": "Hum",
+   "ok": true
   },
   {
    "text": "mmmm",
-   "say": "mm",
-   "group": "Hum"
+   "say": "hmm",
+   "group": "Hum",
+   "ok": true
   },
   {
    "text": "hm",
-   "say": "hm",
-   "group": "Hum"
+   "say": "hmm",
+   "group": "Hum",
+   "ok": true
   },
   {
    "text": "hmm",
    "say": "hmm",
-   "group": "Hum"
+   "group": "Hum",
+   "ok": true
   },
   {
    "text": "hmmm",
    "say": "hmm",
-   "group": "Hum"
+   "group": "Hum",
+   "ok": true
   },
   {
    "text": "n",
-   "say": "nn",
-   "group": "Hum"
+   "say": "hmm",
+   "group": "Hum",
+   "ok": true
   },
   {
    "text": "nn",
-   "say": "nn",
-   "group": "Hum"
+   "say": "hmm",
+   "group": "Hum",
+   "ok": true
   },
   {
    "text": "nnn",
-   "say": "nn",
-   "group": "Hum"
+   "say": "hmm",
+   "group": "Hum",
+   "ok": true
   },
   {
    "text": "ng",
-   "say": "ng",
-   "group": "Hum"
+   "say": "hmm",
+   "group": "Hum",
+   "ok": true
   },
   {
    "text": "nng",
-   "say": "ng",
-   "group": "Hum"
+   "say": "hmm",
+   "group": "Hum",
+   "ok": true
   },
   {
    "text": "hng",
-   "say": "hng",
-   "group": "Hum"
+   "say": "hmm",
+   "group": "Hum",
+   "ok": true
   },
   {
    "text": "a",
    "say": "ah",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "aa",
    "say": "ah",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "ah",
    "say": "ah",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "aah",
    "say": "ah",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "ahh",
    "say": "ah",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "o",
    "say": "oh",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "oh",
    "say": "oh",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "ohh",
    "say": "oh",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "oo",
    "say": "oo",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "ooh",
    "say": "oo",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "ooo",
    "say": "oo",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "oooh",
    "say": "oo",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "u",
    "say": "oo",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "uu",
    "say": "oo",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "uh",
    "say": "uh",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "e",
-   "say": "eh",
-   "group": "Vowels"
+   "say": "ee",
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "eh",
-   "say": "eh",
-   "group": "Vowels"
+   "say": "ee",
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "ee",
    "say": "ee",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "i",
    "say": "ee",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "ii",
    "say": "ee",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "ai",
    "say": "ai",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "ay",
    "say": "ay",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "aye",
    "say": "aye",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "ow",
    "say": "ow",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "oe",
    "say": "oe",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "oi",
    "say": "oi",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "oy",
    "say": "oy",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "yo",
    "say": "yo",
-   "group": "Vowels"
+   "group": "Vowels",
+   "ok": true
   },
   {
    "text": "doo",
    "say": "doo",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "du",
    "say": "doo",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "duu",
    "say": "doo",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "dooh",
    "say": "doo",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "doh",
-   "say": "doh",
-   "group": "Syllables"
+   "say": "do",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "da",
    "say": "dah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "daa",
    "say": "dah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "dah",
    "say": "dah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "dee",
-   "say": "dee",
-   "group": "Syllables"
+   "say": "de",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "di",
-   "say": "dee",
-   "group": "Syllables"
+   "say": "de",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "dih",
    "say": "dih",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "do",
    "say": "doh",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "ba",
    "say": "bah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "baa",
    "say": "bah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "bah",
    "say": "bah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "bap",
    "say": "bap",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "bop",
    "say": "bop",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "bow",
    "say": "bow",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "bee",
-   "say": "bee",
-   "group": "Syllables"
+   "say": "be",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "bi",
-   "say": "bee",
-   "group": "Syllables"
+   "say": "be",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "bu",
-   "say": "boo",
-   "group": "Syllables"
+   "say": "buu",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "boo",
-   "say": "boo",
-   "group": "Syllables"
+   "say": "buu",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "pa",
    "say": "pah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "pah",
    "say": "pah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "pom",
    "say": "pom",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "pum",
    "say": "pum",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "pa-pa",
    "say": "pa-pa",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "wa",
    "say": "wah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "wah",
    "say": "wah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "waa",
    "say": "wah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "wop",
    "say": "wop",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "wo",
    "say": "wo",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "woo",
    "say": "woo",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "sha",
    "say": "sha",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "shoo",
    "say": "shoo",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "shu",
    "say": "shoo",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "shee",
    "say": "shee",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "shi",
    "say": "shi",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "la",
-   "say": "lah",
-   "group": "Syllables"
+   "say": "laa",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "lah",
-   "say": "lah",
-   "group": "Syllables"
+   "say": "laa",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "lee",
    "say": "lee",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "loo",
    "say": "loo",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "lu",
    "say": "loo",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "na",
    "say": "nah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "nah",
    "say": "nah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "nae",
    "say": "nae",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "no",
    "say": "no",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "noo",
    "say": "noo",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "nee",
    "say": "nee",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "ya",
    "say": "ya",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "yah",
    "say": "yah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "yeah",
-   "say": "yeah",
-   "group": "Syllables"
+   "say": "yäh",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "ye",
    "say": "ye",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "yoo",
    "say": "yoo",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "ti",
    "say": "ti",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "tee",
    "say": "tee",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "tah",
    "say": "tah",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "too",
    "say": "too",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "zoo",
    "say": "zoo",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "zhoo",
    "say": "zhoo",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "jen",
    "say": "jen",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "jin",
    "say": "jin",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "jing",
    "say": "jing",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "bing",
    "say": "bing",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "dweet",
    "say": "dweet",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "dwee",
    "say": "dwee",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "dwa",
    "say": "dwa",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "doodle",
-   "say": "doodle",
-   "group": "Syllables"
+   "say": "doodl",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "diddle",
-   "say": "diddle",
-   "group": "Syllables"
+   "say": "diddl",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "didl",
    "say": "didl",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "tss",
-   "say": "tss",
-   "group": "Syllables"
+   "say": "tiss",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "ts",
-   "say": "ts",
-   "group": "Syllables"
+   "say": "tiss",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "tch",
-   "say": "tch",
-   "group": "Syllables"
+   "say": "tic",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "ch",
-   "say": "ch",
-   "group": "Syllables"
+   "say": "shi",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "sh",
-   "say": "sh",
-   "group": "Syllables"
+   "say": "shi",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "k",
    "say": "k",
-   "group": "Syllables"
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "pf",
-   "say": "pf",
-   "group": "Syllables"
+   "say": "paf",
+   "group": "Syllables",
+   "ok": true
   },
   {
    "text": "doo-wop",
    "say": "doo-wop",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "doo-doo",
    "say": "doo-doo",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "doo-be-doo",
    "say": "doo-be-doo",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "doo-bee-doo-bee-doo",
    "say": "doo-bee-doo-bee-doo",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "shoo-bee",
    "say": "shoo-bee",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "shoo-bee-doo",
    "say": "shoo-bee-doo",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "shoo-wop",
    "say": "shoo-wop",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "sh-boom",
    "say": "sh-boom",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "sha-la-la",
    "say": "sha-la-la",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "sha-na-na",
    "say": "sha-na-na",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "bom-bom",
    "say": "bom-bom",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "dum-dum",
    "say": "dum-dum",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "dun-dun",
    "say": "dun-dun",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "ba-da",
    "say": "ba-da",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "ba-dum",
    "say": "ba-dum",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "ba-da-bah",
    "say": "ba-da-bah",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "ba-ba",
    "say": "ba-ba",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "da-da",
    "say": "da-da",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "dah-dah",
    "say": "dah-dah",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "bah-dah",
    "say": "bah-dah",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "ding-dong",
    "say": "ding-dong",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "oo-wah",
    "say": "oo-wah",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "ooh-wah",
    "say": "ooh-wah",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "ah-ooh",
    "say": "ah-ooh",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "wah-oo",
    "say": "wah-oo",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "wop-bop",
    "say": "wop-bop",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "bop-bop",
    "say": "bop-bop",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "bee-bop",
    "say": "bee-bop",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "be-bop",
    "say": "be-bop",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "dit-dit",
    "say": "dit-dit",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "dat-dat",
    "say": "dat-dat",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "doot-doot",
    "say": "doot-doot",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "la-la",
    "say": "la-la",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "na-na",
    "say": "na-na",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "yeah-yeah",
-   "say": "yeah-yeah",
-   "group": "Doo-wop & phrases"
+   "say": "yäh-yäh",
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "oh-oh",
    "say": "oh-oh",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "whoa",
    "say": "whoa",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "woah",
    "say": "woah",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "ooh-ooh",
    "say": "ooh-ooh",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "rama-lama",
    "say": "rama-lama",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "ding-a-ling",
    "say": "ding-a-ling",
-   "group": "Doo-wop & phrases"
+   "group": "Doo-wop & phrases",
+   "ok": true
   },
   {
    "text": "ga",

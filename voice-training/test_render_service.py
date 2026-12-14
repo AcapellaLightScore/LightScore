@@ -194,16 +194,18 @@ class GlossaryTests(unittest.TestCase):
         self.dir = tempfile.mkdtemp()
         base = os.path.join(self.dir, 'g.json')
         with open(base, 'w') as f:
-            json.dump({'en': [{'text': 'u', 'say': 'oo', 'group': 'Vowels'}, {'text': 'doo-wop', 'say': 'doo-wop', 'group': 'X'}]}, f)
+            json.dump({'en': [{'text': 'u', 'say': 'oo', 'group': 'Vowels'}, {'text': 'doo-wop', 'say': 'doo-wop', 'group': 'X'},
+                              {'text': 'i', 'say': 'ee', 'group': 'Vowels', 'ok': True}]}, f)
         self.g = render_service.Glossary(base, os.path.join(self.dir, 'local', 'mine.json'))
 
     def tearDown(self):
         shutil.rmtree(self.dir)
 
     def test_only_ticked_entries_apply(self):
-        self.assertEqual(self.g.mapping('en'), {})
+        self.assertEqual(self.g.mapping('en'), {'i': 'ee'})                      # ticked in the list itself
         self.g.decide('en', 'u', 'oo', True)
         self.g.decide('en', 'Da!', 'dah', False)
+        self.g.decide('en', 'i', 'ee', False)                                    # the lab wins over the list
         self.assertEqual(self.g.mapping('en'), {'u': 'oo'})
         texts = {e['text']: e for e in self.g.entries('en')}
         self.assertTrue(texts['u']['ok'])
@@ -270,6 +272,9 @@ class GlossaryTests(unittest.TestCase):
             self.assertEqual(len(texts), len(set(texts)), lang)
             for e in g[lang]:
                 self.assertEqual(e['text'], self.rs.norm_syllable(e['text']), e)
+                self.assertTrue(0 < len(e['say']) <= 60 and e['say'] == e['say'].strip().lower(), e)
+                self.assertIn(e.get('ok', False), (True, False), e)
+            self.assertGreater(sum(1 for e in g[lang] if e.get('ok')), 150, lang)   # the owner's ticks (2026-12-14)
 
 
 class HumsAndScat(unittest.TestCase):

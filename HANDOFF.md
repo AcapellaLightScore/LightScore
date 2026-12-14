@@ -158,7 +158,9 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   199 en: bass, hums, vowels, accompaniment syllables, doo-wop, variants) and http://127.0.0.1:8765/lab
   (try a spelling as 4 rising / 4 bound / 8 fast / 2 long notes in three ranges, tick when right).
   Ticks live in voice-training/.local/glossary-local.json on the Mac; only ticked entries respell a
-  piece's whole words. To be brought into the repo once the owner has worked through the list.
+  piece's whole words. The owner worked through the whole list (2026-12-14): their spellings and ticks
+  (191 de, 199 en) are now in glossary.json ("ok": true); the Mac's .local file still wins over it.
+  Not yet decided: the soft-g rows added afterwards (12 de, 8 en).
   Latin: planned via pronunciation rules onto the existing phones (no retraining first).
 - The owner uses the lab (2026-12-14). Hardest: a soft g (always sounds like k) and humming ("mmmm"
   came out as "em eme me me"). Hums: espeak spelt any hum but "mm"/"nn" out letter by letter, and the
@@ -179,8 +181,8 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 1. Owner tests the voice light live; fix what they report.
 2. Owner's verdict on Evening Rise; then: a real tenor recording session (speaker 2)? v2 data with
    breaths inside segments; render all six voices of a piece for practice tracks.
-3. Gesang (working chat above): the owner works through the syllable lab; then commit the ticked
-   glossary, add Latin rules, the owner's verdict on the soft-g variants. Open from listening: fast "dm dm" hummed through (renderer side), fast
+3. Gesang (working chat above): glossary ticked and committed; next: the owner's verdict on the soft-g
+   variants, Latin rules. Open from listening: fast "dm dm" hummed through (renderer side), fast
    syllables slurred, 't' unaspirated ("dime"), 'welcome' breaks, weak R. App: colour fill of the word,
    tempo changes in local playback, breath marks in the app's parser, singing in rehearsals across
    devices, attribution "Vocoder: OpenVPI, CC BY-NC-SA 4.0". Later: cloud render service.
