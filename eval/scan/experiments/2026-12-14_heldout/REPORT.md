@@ -36,7 +36,8 @@ ground truth, so the owner decided they run as PDF only.
   (GT natural, output with the key's flat or sharp in a cell where homr was taken) shows in the dev
   pieces too: in `2026-12-14_step3` Walking in the Air m46, Hymn m66 and Chilly m63-64/m95, about
   13 errors. The first reading was not stored, so whether the model had written the natural there
-  cannot be replayed; from v27 on the log keeps it (`units[].first_text`).
+  cannot be replayed; from v27 on the log keeps it (`units[].first_text`). Sandman moved to dev
+  (owner, 2026-12-14).
 - **Words photo, 6 errors:** 5 of them are in m58-60, a marked spot; the sixth is a missed flat.
   Words PDF has 2 errors, a natural missed in the bass in m72 (unmarked).
 - **In the Bleak:** the piece has two voices per staff (S/A, T/B), five verses, and measures written

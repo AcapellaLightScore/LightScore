@@ -171,8 +171,9 @@ pieces:
     original: mittel/Sandman/Mr. Sandman_true.musicxml
     normalized: benchmark/gt/sandman.musicxml
   warnings: []
-  split: test
+  split: dev
   gt_status: verified
+  notes: 'moved to dev 2026-12-14 after the held-back run (owner): harness-v27 changed because of its T1 m29-30'
 - id: space-oddity
   title: Space Oddity
   complexity: mittel
