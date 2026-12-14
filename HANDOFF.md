@@ -160,7 +160,8 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   Ticks live in voice-training/.local/glossary-local.json on the Mac; only ticked entries respell a
   piece's whole words. The owner worked through the whole list (2026-12-14): their spellings and ticks
   (191 de, 199 en) are now in glossary.json ("ok": true); the Mac's .local file still wins over it.
-  Not yet decided: the soft-g rows added afterwards (12 de, 8 en).
+  Soft g: the owner listened to the variants and keeps g as written (de rows ticked as they are,
+  2026-12-14); "nga"/"ngga" stay available as spellings. No rule change for g.
   Latin: planned via pronunciation rules onto the existing phones (no retraining first).
 - The owner uses the lab (2026-12-14). Hardest: a soft g (always sounds like k) and humming ("mmmm"
   came out as "em eme me me"). Hums: espeak spelt any hum but "mm"/"nn" out letter by letter, and the
@@ -181,8 +182,7 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 1. Owner tests the voice light live; fix what they report.
 2. Owner's verdict on Evening Rise; then: a real tenor recording session (speaker 2)? v2 data with
    breaths inside segments; render all six voices of a piece for practice tracks.
-3. Gesang (working chat above): glossary ticked and committed; next: the owner's verdict on the soft-g
-   variants, Latin rules. Open from listening: fast "dm dm" hummed through (renderer side), fast
+3. Gesang (working chat above): glossary ticked and committed, soft g left as is; next: Latin rules. Open from listening: fast "dm dm" hummed through (renderer side), fast
    syllables slurred, 't' unaspirated ("dime"), 'welcome' breaks, weak R. App: colour fill of the word,
    tempo changes in local playback, breath marks in the app's parser, singing in rehearsals across
    devices, attribution "Vocoder: OpenVPI, CC BY-NC-SA 4.0". Later: cloud render service.

@@ -1149,62 +1149,74 @@
   {
    "text": "ga",
    "say": "ga",
-   "group": "Weiches g"
+   "group": "Weiches g",
+   "ok": true
   },
   {
    "text": "ge",
    "say": "ge",
-   "group": "Weiches g"
+   "group": "Weiches g",
+   "ok": true
   },
   {
    "text": "gi",
    "say": "gi",
-   "group": "Weiches g"
+   "group": "Weiches g",
+   "ok": true
   },
   {
    "text": "go",
    "say": "go",
-   "group": "Weiches g"
+   "group": "Weiches g",
+   "ok": true
   },
   {
    "text": "gu",
    "say": "gu",
-   "group": "Weiches g"
+   "group": "Weiches g",
+   "ok": true
   },
   {
    "text": "gam",
    "say": "gam",
-   "group": "Weiches g"
+   "group": "Weiches g",
+   "ok": true
   },
   {
    "text": "gum",
    "say": "gum",
-   "group": "Weiches g"
+   "group": "Weiches g",
+   "ok": true
   },
   {
    "text": "gang",
    "say": "gang",
-   "group": "Weiches g"
+   "group": "Weiches g",
+   "ok": true
   },
   {
    "text": "gong",
    "say": "gong",
-   "group": "Weiches g"
+   "group": "Weiches g",
+   "ok": true
   },
   {
    "text": "gung",
    "say": "gung",
-   "group": "Weiches g"
+   "group": "Weiches g",
+   "ok": true
   },
   {
    "text": "nga",
    "say": "nga",
-   "group": "Weiches g"
+   "group": "Weiches g",
+   "ok": true
   },
   {
    "text": "ngga",
    "say": "ngga",
-   "group": "Weiches g"
+   "group": "Weiches g",
+   "ok": true
   }
  ],
  "en": [
