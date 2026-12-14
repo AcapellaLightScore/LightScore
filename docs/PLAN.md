@@ -3348,7 +3348,9 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    the 1-beat piece into a neighbour and repeated a measure, or filled it up with rests; the photo was
    read as 2 parts and v25 did not apply (88.6 % unchanged). **`harness-v26`:** the repair is also
    told homr's length of every measure (where both staves agree), and two staves count when read as 2
-   parts too. Needs another paid re-run of In the Bleak.
+   parts too. Paid run with v26 (`2026-12-14_v26-bleak`): PDF 96.2 % (8 errors, all one unprinted
+   rest the model added after measure 4's first piece), photo 95.7 % (9), lyrics 100 % on both
+   (v24: 91.9 / 88.6 %, lyrics 97.8 / 84.4 %). The piece is still below 99 %.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

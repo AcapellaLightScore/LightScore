@@ -111,3 +111,25 @@ With staves = parts = 2 nothing of v25 applied, so the result is the same.
   staves (the photo's 2-part reading).
 
 Still gated: of the stored pieces only In the Bleak has systems with two staves.
+
+## Paid run with v26 (`2026-12-14_v26-bleak`, owner)
+
+| input | v24 | v25 | v26 | marked (v26) | errors outside marks (v26) |
+|---|---|---|---|---|---|
+| PDF | 91.9 % (17) | 73.5 % (56) | 96.2 % (8) | 4.5 % | 4 |
+| photo | 88.6 % (24) | 88.6 % (24) | 95.7 % (9) | 26 % | 7 |
+
+Lyrics (verse 1) are 100 % on both; under v24 they were 97.8 % and 84.4 %. Cost: 7.5 ct (PDF) and
+6.0 ct (photo).
+
+The photo was again read as 2 parts of two voices; the 2-staff count now applies there as well.
+
+Remaining errors:
+
+- **PDF, all 8 at one spot:** the model wrote measure 4 as 3 beats plus a quarter rest that is not
+  printed (`G4/2. r/4`), then the 1-beat piece as a measure of its own. With the rest the first
+  piece is full, so the evaluation cannot merge the two pieces, and the two notes of the second
+  piece count as missing in the GT measure and extra in the next one (4 + 4). In the app this would
+  be one extra beat of rest.
+- **Photo:** the same at measure 4. Also two tenor pitches in m5, one duration in m14, and an extra
+  note in the last measure.
