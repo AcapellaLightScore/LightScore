@@ -21,7 +21,8 @@ Pipeline per piece:
   6. Option +homr: homr (open-source OMR, AGPL-3.0, separate install) reads every system crop in
      parallel to step 4. Cells where both readings have the same rhythm but different staff
      positions go to one small arbiter call each (scaneval.arbiter); "neither" stays as read
-     and is reported as uncertain.
+     and is reported as uncertain. A cell that cannot be cropped for the arbiter takes homr's
+     pitches unchecked and stays marked (v23).
   7. Photos: every system image the LLM reads is checked for being "normal" (all staves traced,
      straight, level; staffwarp.quality). Systems that are not normal read far worse, almost
      only in pitch; their measures are reported as uncertain (log.json / extra "uncertain").
@@ -49,7 +50,7 @@ from .. import homr as homr_mod
 from .base import RunOutput, Runner
 from .llm_solo import SYSTEM as SOLO_SYSTEM
 
-HARNESS_VERSION = "harness-v22"  # v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
+HARNESS_VERSION = "harness-v23"  # v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
 PREP_VERSION = "prep-v2"
 
 _ABS_ACC = scoretext.SPEC[scoretext.SPEC.index("            accidentals:"):scoretext.SPEC.index("  rest ")]
@@ -576,7 +577,8 @@ _TIME = re.compile(r"time=(\d+)/(\d+)")
 
 _WHY = {"crossing": "two voices cross: which is the upper one rests on the stems alone", "system": "whole system was off, corrected from the second reading", "unread": "no second reading", "rhythm": "second reading has another rhythm", "llm": "readings disagree",
         "llm~": "readings disagree", "homr~": "readings disagree, rhythm too", "homr": "readings disagree, image not normal",
-        "neither": "readings disagree, undecided", "nocrop": "readings disagree, undecided"}
+        "neither": "readings disagree, undecided", "nocrop": "readings disagree, undecided",
+        "unchecked": "readings disagree, second reading taken unchecked"}
 
 
 def _uncertain_spots(units: list, disputes: list, status: dict | None = None) -> list[dict]:
@@ -614,9 +616,10 @@ def _uncertain_spots(units: list, disputes: list, status: dict | None = None) ->
                 out.append({"first": m, "last": m, "part": pi, "why": _WHY.get(st, st), "code": st})
     if status is None:
         for d in disputes:
-            if d.verdict in ("neither", "nocrop"):
-                out.append({"first": d.measure, "last": d.measure, "part": d.part_index, "why": _WHY[d.verdict],
-                            "code": d.verdict})
+            if arbiter.uncertain(d):
+                code = "unchecked" if d.verdict == "homr" else d.verdict
+                out.append({"first": d.measure, "last": d.measure, "part": d.part_index, "why": _WHY[code],
+                            "code": code})
     return out
 
 

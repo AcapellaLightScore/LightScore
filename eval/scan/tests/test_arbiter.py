@@ -92,13 +92,29 @@ def test_second_channel_finds_disputes_aligns_octaves_and_applies_verdicts(tmp_p
     assert s["homr"] == 1 and s["uncertain"] == []
 
 
-def test_second_channel_marks_disputes_without_crop_as_uncertain(tmp_path, monkeypatch):
+def test_dispute_without_crop_takes_homr_unchecked_and_stays_marked(tmp_path, monkeypatch):
+    # v23: no crop, same rhythm -> homr's pitches (right 121:21 by wrong notes on stored runs), still marked
     monkeypatch.setattr(arbiter, "system_geometry", lambda g, n, hints=None: None)
     monkeypatch.setattr(arbiter.cv2, "imdecode", lambda *a: np.zeros((10, 100), np.uint8))
     units = _units()
+    status = {}
+    disputes, results = arbiter.second_channel(units, ["S", "B"], tmp_path, 0, lambda *a: None, homr_results=_homr(),
+                                               status=status)
+    assert [d.verdict for d in disputes] == ["homr"] and results == []
+    assert units[0].text.splitlines()[0] == "m5 key=0 | S: B4/4 C5/4 | B: C3/2"
+    assert status[("p1s1", 0, 0)] == "unchecked"
+    assert arbiter.summary(disputes)["uncertain"] == ["m5 S"]
+
+
+def test_dispute_without_crop_and_other_rhythm_stays_as_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(arbiter, "system_geometry", lambda g, n, hints=None: None)
+    monkeypatch.setattr(arbiter.cv2, "imdecode", lambda *a: np.zeros((10, 100), np.uint8))
+    hr = _homr()
+    hr["p1s1"][0].measures[0] = [Event(False, "8", [("B", 4, None)]), Event(False, "4.", [("C", 5, None)])]
+    units = _units()
     before = units[0].text
-    disputes, results = arbiter.second_channel(units, ["S", "B"], tmp_path, 0, lambda *a: None, homr_results=_homr())
-    assert [d.verdict for d in disputes] == ["nocrop"] and results == []
+    disputes, _ = arbiter.second_channel(units, ["S", "B"], tmp_path, 0, lambda *a: None, homr_results=hr)
+    assert [d.verdict for d in disputes] == ["nocrop"]
     assert units[0].text == before
     assert arbiter.summary(disputes)["uncertain"] == ["m5 S"]
 

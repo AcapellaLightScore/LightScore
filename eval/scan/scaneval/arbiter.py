@@ -378,7 +378,7 @@ class Dispute:
     homr: list[list[int]]
     homr_alters: list[list[int | None]]
     measures_in_unit: int
-    verdict: str = ""  # "llm", "homr", "neither", "nocrop"
+    verdict: str = ""  # "llm", "homr", "neither", "nocrop" (with extra["system_status"] "unchecked": homr taken, no crop)
     raw: str = ""
     cost: float = 0.0
     extra: dict = field(default_factory=dict)
@@ -750,7 +750,21 @@ def summary(disputes: list[Dispute]) -> dict:
     for d in disputes:
         c[d.verdict] = c.get(d.verdict, 0) + 1
     return {"disputes": len(disputes), **c, "cost_usd": round(sum(d.cost for d in disputes), 4),
-            "uncertain": [d.key() for d in disputes if d.verdict in ("neither", "nocrop")]}
+            "uncertain": [d.key() for d in disputes if uncertain(d)]}
+
+
+def take_unchecked(disputes: list[Dispute]) -> None:
+    """v23: an uncropped dispute with the same rhythm, outside a system-wide vote, takes homr's
+    pitches; extra["system_status"] = "unchecked" keeps the cell marked"""
+    for d in disputes:
+        if d.verdict == "nocrop" and d.extra.get("rhythm") == "same" and "system_offset" not in d.extra:
+            d.verdict = "homr"
+            d.extra["system_status"] = "unchecked"
+
+
+def uncertain(d: Dispute) -> bool:
+    """the dispute leaves its cell unvouched for: undecided, or homr taken without a check (v23)"""
+    return d.verdict in ("neither", "nocrop") or (getattr(d, "extra", None) or {}).get("system_status") == "unchecked"
 
 
 def to_json(disputes: list[Dispute]) -> str:
@@ -988,6 +1002,13 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
             for d in ds:
                 if d.extra.get("follows_vote") or d.verdict in ("homr", "llm"):
                     d.verdict = "neither"  # no majority: nothing is changed, the cells stay marked
+    # harness-v23 (2026-12-14, experiments/2026-12-14_nocrop): a dispute that could not be cropped
+    # used to keep the LLM's pitches. Counted against the GT on 11 stored runs, in such disputes
+    # with the same rhythm the LLM's pitches had 121 wrong notes, homr's 21. Free replay on 7 runs:
+    # 81 errors fewer in all (Chilly 66 -> 46 in the step-3 run), one piece worse once (I Sing You
+    # Sing m18, +4). So homr's pitches are taken there, unchecked: the cell stays marked
+    # ("unchecked"). With another rhythm or in a system-wide vote nothing changes.
+    take_unchecked(disputes)
     if status is not None:
         for d in disputes:
             if d.extra.get("system_status"):

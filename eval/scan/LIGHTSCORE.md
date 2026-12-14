@@ -2,7 +2,7 @@
 
 > **Im Repository:** Dieses Dokument stammt aus dem Entwicklungsordner der Evaluation. Im Repository liegen nur Code und Doku unter `eval/scan/`. Noten, Vorlagen (`benchmark/gt/`), Zwischenspeicher und Laufausgaben (`runs/`) liegen im privaten Datenordner `$SCANEVAL_DATA`, das Messprotokoll als Momentaufnahme unter `results/results.jsonl`. Siehe [README.md](README.md).
 
-Stand 14.12.2026, harness-v22. Dieses Dokument beschreibt, was das System kann und wie man es einbaut. Die Entstehungsgeschichte mit allen Versuchen steht im Logbuch [LOGBUCH.md](LOGBUCH.md).
+Stand 14.12.2026, harness-v23. Dieses Dokument beschreibt, was das System kann und wie man es einbaut. Die Entstehungsgeschichte mit allen Versuchen steht im Logbuch [LOGBUCH.md](LOGBUCH.md).
 
 ## In Kürze
 
@@ -35,7 +35,7 @@ Fotos / PDF
 
 - **Modell:** GPT-6.1 Terra von OpenAI. Die Lesung läuft ohne Denkschritt (`none`), die Hilfsaufrufe mit geringem (`low`).
 - **Zwischenformat:** Das Modell schreibt kein MusicXML, sondern ScoreText, eine Textzeile pro Takt. Der Code übersetzt das fest und nachvollziehbar nach MusicXML ([scaneval/scoretext.py](scaneval/scoretext.py)).
-- **homr** ist ein frei verfügbares Notenerkennungsprogramm. Es dient als zweite Meinung: Seine Lesung wird nur übernommen, wo der Schiedsrichter ihr am Bild recht gibt oder wo sie einen Fehler über ein ganzes System aufdeckt.
+- **homr** ist ein frei verfügbares Notenerkennungsprogramm. Es dient als zweite Meinung: Seine Lesung wird nur übernommen, wo der Schiedsrichter ihr am Bild recht gibt, wo sie einen Fehler über ein ganzes System aufdeckt oder wo sich für den Schiedsrichter kein Bildausschnitt bauen lässt (dann bleibt die Stelle markiert).
 - **Der Aufruf in der Vorverarbeitung** fragt nur, ob das Foto auf dem Kopf steht. Er läuft nach der Foto-Schranke: Ein abgelehntes Foto kostet nichts und verlässt das Gerät nicht.
 
 ## Eingabe
@@ -122,6 +122,7 @@ Alles andere ist markiert, auch wenn der Schiedsrichter der ersten Lesung recht 
 | `homr~` | `readings disagree, rhythm too` | zweite Lesung übernommen, aber auch der Rhythmus wich ab |
 | `homr` | `readings disagree, image not normal` | zweite Lesung übernommen, aber das Systembild ist nicht sauber begradigt |
 | `neither`, `nocrop` | `readings disagree, undecided` | keine Entscheidung möglich |
+| `unchecked` | `readings disagree, second reading taken unchecked` | kein Bildausschnitt möglich, bei gleichem Rhythmus gilt die zweite Lesung (homr hatte in diesen Fällen meist recht) |
 | `crossing` | `two voices cross: …` | zwei Stimmen kreuzen sich, die Zuordnung hängt allein an den Hälsen |
 | `system` | `whole system was off, corrected from the second reading` | eine Stimme war im ganzen System versetzt und wurde korrigiert |
 | `whole_page` | `page read as a whole` | auf der Fotoseite wurde kein System gefunden, nichts prüft die Lesung |
@@ -317,7 +318,7 @@ In der Reihenfolge ihrer Wirkung auf den Fotos dieser Sammlung:
 - **Zwei Gesamtläufe** liegen vor, harness-v16 und harness-v20. Die danach korrigierte Tonart-Regel (v21) ist nur getestet und an Chilly nachgerechnet, nicht neu gelaufen.
 - **Die Foto-Schranke** ist an allen 62 aktuellen Fotos (alle angenommen) und an den alten Fotos mit zwei Seiten (4 von 5 abgelehnt) geprüft.
 - **Der Umbau für den Einbau (v20)** ändert die Lesung nicht: Für 60 der 62 Fotos entstehen pixelgleiche Seiten wie zuvor, bei allen dasselbe Schranken-Urteil. Die zwei übrigen lagen noch in einer älteren, kleineren Auflösung im Zwischenspeicher. Die Fehlerwege (Abbruch, Frist, Ausfall eines Systems, Ausfall der zweiten Lesung) sind mit nachgestellten Modellantworten getestet, nicht im echten Betrieb.
-- **366 automatische Tests** decken die Bausteine ab. Ein Testlauf hing einmal ohne erkennbare Ursache, danach nicht wieder.
+- **367 automatische Tests** decken die Bausteine ab. Ein Testlauf hing einmal ohne erkennbare Ursache, danach nicht wieder.
 
 ## Für den Einbau noch zu tun
 

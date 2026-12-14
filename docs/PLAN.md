@@ -3297,6 +3297,13 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    Rules for the held-back pieces: the harness is frozen at the commit of the run; their errors are
    looked at for the report only. A change made because of them moves them to the development
    pieces, and the independent number has to come from new pieces.
+   **Chilly looked at, `harness-v23` (2026-12-14, `eval/scan/experiments/2026-12-14_nocrop/REPORT.md`).**
+   Its 66 errors: 21 from disputes that could not be cropped for the arbiter (the LLM's pitches
+   stayed, homr was right), 11 from arbiter crops whose guide lines miss a bent staff, 18 where homr
+   had no usable reading, 16 accidentals (the only errors outside the marks). New rule: an
+   uncropped dispute with the same rhythm takes homr's pitches and stays marked. Free replay on 7
+   stored runs: 81 errors fewer, one piece worse once (+4); Chilly 66 -> 46 (98.96 %), still just
+   below 99 %. Not yet in a real run.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.
