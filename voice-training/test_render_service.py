@@ -225,10 +225,24 @@ class GlossaryTests(unittest.TestCase):
         out = self.rs.apply_glossary(tl, {'doo-wop': 'dwop'})
         self.assertEqual([n.get('lyric') for n in out['parts'][0]['notes'][1:3]], ['dwop', None])
 
+    def test_real_words_only_among_scat(self):
+        def lyrics(*ls, joins=()):
+            tl = {'bpm': 100, 'parts': [{'id': 'P', 'notes': [{'start': i, 'dur': 1, 'midi': 50, 'lyric': l, 'join': i in joins}
+                                                              for i, l in enumerate(ls)]}]}
+            out = self.rs.apply_glossary(tl, {'i': 'ee', 'do': 'doh', 'du': 'duu', 'da': 'dah'},
+                                         lambda w: w in {'i', 'do', 'feel', 'it', 'du', 'bist', 'da', 'damals'}, {'i', 'do', 'da', 'du', 'doo'})
+            return [n.get('lyric') for n in out['parts'][0]['notes']]
+        self.assertEqual(lyrics('I', 'feel', 'it'), ['I', 'feel', 'it'])
+        self.assertEqual(lyrics('do', 'do', 'do'), ['doh', 'doh', 'doh'])
+        self.assertEqual(lyrics('Du', 'bist', 'du', 'du', 'du'), ['Du', 'bist', 'du', 'duu', 'duu'])
+        self.assertEqual(lyrics('doo', 'do', 'dm'), ['doo', 'doh', 'dm'])           # dm: no dictionary word, so scat
+        self.assertEqual(lyrics('Da', 'mals', joins={0}), ['Da', 'mals'])          # a syllable inside a word: never
+
     def test_lab_and_glossary_over_http(self):
         from http.server import ThreadingHTTPServer
         import threading as th
-        fake = type('S', (), {'glossary': self.g, 'jobs': {}})()
+        g2p = type('G', (), {'known': staticmethod(lambda w, lang: w == 'u')})()
+        fake = type('S', (), {'glossary': self.g, 'jobs': {}, 'g2p': g2p})()
         server = ThreadingHTTPServer(('127.0.0.1', 0), self.rs.handler(fake, []))
         th.Thread(target=server.serve_forever, daemon=True).start()
         url = f'http://127.0.0.1:{server.server_address[1]}'
@@ -239,7 +253,7 @@ class GlossaryTests(unittest.TestCase):
                                          headers={'Content-Type': 'application/json'})
             self.assertEqual(urllib.request.urlopen(req).status, 200)
             g = json.loads(urllib.request.urlopen(url + '/v1/glossary').read())
-            self.assertEqual([e['say'] for e in g['en'] if e['text'] == 'u'], ['ooh'])
+            self.assertEqual([(e['say'], e['word']) for e in g['en'] if e['text'] == 'u'], [('ooh', True)])
             bad = urllib.request.Request(url + '/v1/glossary', method='PUT', data=b'{"lang": "xx"}')
             with self.assertRaises(urllib.error.HTTPError) as e:
                 urllib.request.urlopen(bad)

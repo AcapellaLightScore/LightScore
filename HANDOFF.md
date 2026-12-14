@@ -168,6 +168,9 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   voiced from the start), the English g (lab on EN, "gah"), bound notes ("gleich"). New lab groups
   "Weiches g" / "Soft g". If the English g is softer: map German scat g onto en/ɡ by rule. Root fix
   for a v2 dataset: keep k as k (and p as p) in vocalise.py's ONSET.
+- Glossary never touches part of a word (whole words by the app's join flags only). A syllable that is
+  also a dictionary word (en I, a, do, no; de du, da, ja) is respelt only when the words before and
+  after it in that voice are scat too ("du du du", not "du bist"); the lab marks them "auch ein Wort".
 
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,

@@ -17,7 +17,7 @@ cache (.local/cache), so asking again for the same piece and settings is answere
   GET    /v1/jobs/{id}                    {state, progress, parts: {id: {name, state, url?}}, offsetSec, error?}
   GET    /v1/jobs/{id}/parts/{partId}     audio/wav (44.1 kHz mono)
   DELETE /v1/jobs/{id}                    cancel
-  GET    /v1/glossary                     {de: [{text, group, suggested, say, ok}], en: [...]}
+  GET    /v1/glossary                     {de: [{text, group, suggested, say, ok, word}], en: [...]}
   PUT    /v1/glossary                     {lang, text, say, ok, group?}   (decided by ear, kept in .local)
   GET    /lab                             the listening lab: try spellings of a cappella syllables
   (POST /v1/jobs with glossary: false renders the lyrics as written: what the lab does)
@@ -142,44 +142,54 @@ def norm_syllable(text: str) -> str:
     return re.sub(r"[^\w'’-]", '', (text or '').strip().lower()).strip('-')
 
 
-def apply_glossary(timeline: dict, mapping: dict[str, str]) -> dict:
+def apply_glossary(timeline: dict, mapping: dict[str, str], is_word=None, scat=()) -> dict:
     """The timeline with its scat respelt: a word (one syllable, or syllables joined by the app's
-    join flags) found in the mapping gets the mapping's spelling, syllable by syllable."""
+    join flags) found in the mapping gets the mapping's spelling, syllable by syllable. Only whole
+    words: a syllable inside a word (the "da" of "da-mals") is never touched. A real word that is
+    also a scat syllable (is_word: in the language's dictionary; en I, a, do, no; de du, da, ja) is
+    respelt only among scat: when the words before and after it in the voice are scat too (in
+    `scat`, the glossary's syllables, or no dictionary word): "du du du", not "du bist"."""
     if not mapping:
         return timeline
     parts = []
     for p in timeline['parts']:
         notes = [dict(n) for n in p['notes']]
-        word: list[int] = []
-
-        def flush():
-            if not word:
-                return
-            syls = [norm_syllable(notes[i]['lyric']) for i in word]
-            say = mapping.get('-'.join(syls)) or mapping.get(''.join(syls))
-            if say:
-                new = say.split('-')
-                if len(new) != len(word):        # another number of syllables: all on the first note
-                    new = [say.replace('-', '')] + [''] * (len(word) - 1)
-                for i, t in zip(word, new):
-                    if t:
-                        notes[i]['lyric'] = t
-                    else:
-                        notes[i].pop('lyric', None)
-                        notes[i].pop('join', None)
-                notes[word[-1]]['join'] = False
-                for i in word[:-1]:
-                    if 'lyric' in notes[i]:
-                        notes[i]['join'] = len(new) == len(word)
-            word.clear()
-
+        words, cur = [], []
         for i, n in enumerate(notes):
             if not (n.get('lyric') or '').strip():
                 continue
-            word.append(i)
+            cur.append(i)
             if not n.get('join'):
-                flush()
-        flush()
+                words.append(cur)
+                cur = []
+        if cur:
+            words.append(cur)
+        written = [[norm_syllable(notes[i]['lyric']) for i in w] for w in words]
+
+        def is_scat(k):
+            joined = ''.join(written[k])
+            return '-'.join(written[k]) in scat or joined in scat or joined in mapping or not is_word(joined)
+
+        for k, word in enumerate(words):
+            syls = written[k]
+            say = mapping.get('-'.join(syls)) or mapping.get(''.join(syls))
+            if not say:
+                continue
+            if is_word and is_word(''.join(syls)) and not all(is_scat(j) for j in (k - 1, k + 1) if 0 <= j < len(words)):
+                continue
+            new = say.split('-')
+            if len(new) != len(word):        # another number of syllables: all on the first note
+                new = [say.replace('-', '')] + [''] * (len(word) - 1)
+            for i, t in zip(word, new):
+                if t:
+                    notes[i]['lyric'] = t
+                else:
+                    notes[i].pop('lyric', None)
+                    notes[i].pop('join', None)
+            notes[word[-1]]['join'] = False
+            for i in word[:-1]:
+                if 'lyric' in notes[i]:
+                    notes[i]['join'] = len(new) == len(word)
         parts.append({**p, 'notes': notes})
     return {**timeline, 'parts': parts}
 
@@ -284,7 +294,8 @@ class Service:
         if language not in ('de', 'en'):
             raise ValueError('language: de or en')
         if timeline is not None and req.get('glossary', True):
-            timeline = apply_glossary(timeline, self.glossary.mapping(language))
+            timeline = apply_glossary(timeline, self.glossary.mapping(language), lambda w: self.g2p.known(w, language),
+                                      {e['text'] for e in self.glossary.entries(language)})
         settings = {'voice': req.get('voice', 'frederick'), 'language': language, 'tempo': tempo,
                     'transpose': transpose, 'swing': swing}
         source = timeline if timeline is not None else score
@@ -459,7 +470,9 @@ def handler(service: Service, origins: list[str]):
             if path == '/v1/voices':
                 return self.send_json(200, VOICES)
             if path == '/v1/glossary':
-                return self.send_json(200, {lang: service.glossary.entries(lang) for lang in ('de', 'en')})
+                # word: also a real word (du, I): respelt in a piece only among other syllables.
+                return self.send_json(200, {lang: [e | {'word': service.g2p.known(e['text'].replace('-', ''), lang)}
+                                                   for e in service.glossary.entries(lang)] for lang in ('de', 'en')})
             if path in ('/lab', '/lab/'):
                 with open(os.path.join(HERE, 'lab.html'), 'rb') as f:
                     data = f.read()

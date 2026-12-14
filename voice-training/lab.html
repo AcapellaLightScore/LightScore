@@ -25,6 +25,7 @@
   td.text { font-weight: 600; font-size: 16px; }
   td.group { font-size: 13px; opacity: .65; }
   tr.ok td.text::after { content: " ✓"; color: var(--accent); }
+  td.text .word { font-size: 12px; font-weight: 400; opacity: .6; margin-left: 6px; }
   .status { font-size: 13px; opacity: .75; min-width: 90px; }
   input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
   .count { opacity: .7; }
@@ -33,7 +34,9 @@
 <body>
 <h1>Silben-Labor</h1>
 <p class="hint">Schreibweise eingeben, anhören, ändern, bis es richtig klingt, dann den Haken setzen. Nur Silben mit Haken
-werden beim Rendern eines Stücks umgeschrieben. Erstes Rendern einer Probe dauert ein paar Sekunden.</p>
+werden beim Rendern eines Stücks umgeschrieben, und nur ganze Wörter, nie eine Silbe mitten im Wort („da“ in
+„da-mals“ bleibt). Silben, die auch echte Wörter sind („du“, „I“), werden nur zwischen anderen Silben umgeschrieben:
+„du du du“ ja, „du bist“ nicht. Erstes Rendern einer Probe dauert ein paar Sekunden.</p>
 
 <div class="bar">
   <span class="seg" id="lang"><button data-v="de" class="on">Deutsch</button><button data-v="en">Englisch</button></span>
@@ -162,6 +165,13 @@ function draw() {
       <td><input type="text" class="say"></td><td><button class="play norm">▶</button></td>
       <td><input type="checkbox" class="ok"></td><td class="status"></td>`;
     tr.querySelector('.text').textContent = e.text;
+    if (e.word) {
+      const w = document.createElement('span');
+      w.className = 'word';
+      w.textContent = 'auch ein Wort';
+      w.title = 'Wird im Stück nur zwischen anderen Silben umgeschrieben (du du du), nicht in Sätzen (du bist).';
+      tr.querySelector('.text').append(w);
+    }
     tr.querySelector('.group').textContent = e.group;
     tr.querySelector('.raw').textContent = '▶ ' + e.text;
     const say = tr.querySelector('.say'), ok = tr.querySelector('.ok'), status = tr.querySelector('.status');
