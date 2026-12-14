@@ -72,6 +72,14 @@ def name_of(lang: str, p: str, ph_map: dict) -> str:
     return f'{lang}/{p.rstrip("012")}'
 
 
+def vowel(p: str) -> bool:
+    """A phone of the voice's set ('en/ey', 'de/ə') is a vowel by its own language: English singing
+    borrows the German schwa (name_of), and read as English it was no vowel, so the syllable was lost
+    ("a-way": the a slid onto "throw cares", "Christ-mas": the mas came a bar late)."""
+    tag, _, ph = p.partition('/')
+    return bool(ph) and is_vowel(tag, ph)
+
+
 def build(lang: str, items, g2p: G2P, ph_map: dict):
     """Phones, word division (DiffSinger's groups: one per vowel, consonants join the group before),
     word durations and notes, all in frames."""
@@ -125,7 +133,7 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
         # Split into groups at each vowel; consonants before the first vowel go to the group before.
         groups, lead = [], []
         for p in phones:
-            if is_vowel(lang, p.split('/', 1)[1]):
+            if vowel(p):
                 groups.append([p])
             elif groups:
                 groups[-1].append(p)
@@ -147,7 +155,7 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
         # Only right after a vowel (war: aː ɐ), and only where the word has more vowels than written
         # syllables; after a consonant -er is a syllable (spä-ter, je-der).
         n_syl = len(ns)
-        glide = [k > 0 and g[0].endswith('/ɐ') and is_vowel(lang, groups[k - 1][-1].split('/', 1)[1])
+        glide = [k > 0 and g[0].endswith('/ɐ') and vowel(groups[k - 1][-1])
                  for k, g in enumerate(groups)]
         if len(groups) <= n_syl:
             glide = [False] * len(groups)

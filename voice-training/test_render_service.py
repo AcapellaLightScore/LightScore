@@ -313,5 +313,45 @@ class HumsAndScat(unittest.TestCase):
         self.assertEqual(self.g.german('dm')[0], ['d', 'ʊ', 'm'])
 
 
+
+class RenderGroups(unittest.TestCase):
+    """English singing borrows the German schwa (bass-v1 has no en/ax): it is still a vowel, so every
+    syllable keeps its own note ("a-way", "Christ-mas")."""
+    def setUp(self):
+        try:
+            import cmudict, onnxruntime, soundfile  # noqa: F401
+        except ImportError:
+            self.skipTest('cmudict, onnxruntime or soundfile not installed')
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from g2p import G2P
+        import render
+        self.render = render
+        self.dir = tempfile.mkdtemp()
+        path = os.path.join(self.dir, 'de.dict')
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('du\td uː\n')
+        self.g = G2P(path)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def groups(self, words):
+        items = [(w, [[n] for n in notes], [[0.5] for _ in notes]) for w, notes in words]
+        seq, word_div, _, notes, _, _ = self.render.build('en', items, self.g, {'de/ə': 1})
+        out, k = [], 0
+        for n in word_div:
+            out.append(' '.join(seq[k:k + n]))
+            k += n
+        return out, [n for n, _ in notes]
+
+    def test_schwa_keeps_its_note(self):
+        groups, notes = self.groups([('cares', ['C3']), ('away', ['D3', 'E3'])])
+        self.assertEqual(groups, ['SP en/k', 'en/eh en/r en/z', 'de/ə en/w', 'en/ey', 'SP'])
+        self.assertEqual(notes, [None, 'C3', 'D3', 'E3', None])
+        groups, notes = self.groups([('christmas', ['C3', 'D3'])])
+        self.assertEqual(groups, ['SP en/k en/r', 'en/ih en/s en/m', 'de/ə en/s', 'SP'])
+        self.assertEqual(notes, [None, 'C3', 'D3', None])
+
+
 if __name__ == '__main__':
     unittest.main()

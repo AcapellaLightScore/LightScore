@@ -171,6 +171,13 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   voiced from the start), the English g (lab on EN, "gah"), bound notes ("gleich"). New lab groups
   "Weiches g" / "Soft g". If the English g is softer: map German scat g onto en/ɡ by rule. Root fix
   for a v2 dataset: keep k as k (and p as p) in vocalise.py's ONSET.
+- Owner's listening, Carol of the Bells (2026-12-14): "a-way" a far too early, "Christ-mas" mas a bar
+  late. Cause: English singing borrows the German schwa (bass-v1 has no en/ax) and render.build read
+  it by English rules, so it was no vowel: the syllable merged into its neighbour. Fixed (vowel by
+  the phone's own language tag; VERSION 2026.12.15). Affected every English word with an unstressed
+  syllable sung on its own note (away, Christmas, together, about). Still open, score needed: a
+  breath between "ding, dong," (legato wanted), the bass "ah" after "way." chopped instead of held,
+  a phantom "dum" between "da da da" and "bom".
 - Glossary never touches part of a word (whole words by the app's join flags only). A syllable that is
   also a dictionary word (en I, a, do, no; de du, da, ja) is respelt only when the words before and
   after it in that voice are scat too ("du du du", not "du bist"); the lab marks them "auch ein Wort".
