@@ -464,10 +464,10 @@ pieces:
     original: leicht/In the Bleak/In the Bleak_true.mxl
     normalized: benchmark/gt/in-the-bleak.musicxml
   warnings: []
-  split: test
+  split: dev
   gt_status: verified
-  notes: another engraving of the same setting in the photo; m4/m8/m12 written as 3 beats + 1-beat pickup, one measure (owner
-    2026-12-14); verse numbers in the GT lyric text
+  notes: moved to dev 2026-12-14 after the held-back run (owner); another engraving of the same setting in the photo; m4/m8/m12
+    written as 3 beats + 1-beat pickup, one measure (owner 2026-12-14); verse numbers in the GT lyric text
 conventions:
   photos: Photo/scan sets may use a different page layout than the clean PDF (rendered from the same XML); they always cover
     the whole piece.

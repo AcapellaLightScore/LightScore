@@ -3336,6 +3336,7 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    91.9 % PDF / 88.6 % photo, whole piece marked (homr has no reading of it): the one piece below 99 %.
    Evaluation fixes from this run: a closed score (S/A on one staff) against one part per voice is
    matched line by line, later-verse syllables where verse 1 has none, typed accents as apostrophes.
+   In the Bleak moved to the development pieces afterwards (owner, 2026-12-14), so it can be worked on.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

@@ -41,7 +41,8 @@ ground truth, so the owner decided they run as PDF only.
   - On the photo, two notes are also missing in m13.
 
 Held-back rule: these errors are reported, not acted on. A change made because of them moves the
-piece to the development set.
+piece to the development set. The owner moved In the Bleak to the development pieces right after
+this run (2026-12-14), so it can be worked on; Words, If Music and Come Again stay held back.
 
 ## Evaluation fixes found with this run (no change to the reading)
 
