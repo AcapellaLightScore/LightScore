@@ -59,7 +59,7 @@ export function stemGatePlan(score: Score, partId: string, secPerBeat: number) {
   const vowel = (text?: string) => !!text && /^[aeiouyäöüàáâèéêìíîòóôùúû]/i.test(text.trim());
   // Ends on a sung vowel (oh, ah, la, the h of "oh" silent): what a new vowel syllable needs a break
   // after. After a consonant (fürs | er) the consonant parts them; a break there cut it off.
-  const endsOpen = (text?: string) => !!text && /[aeiouyäöüàáâèéêìíîòóôùúûh]$/i.test(text.replace(/[^\p{L}]+$/u, ''));
+  const endsOpen = (text?: string) => !!text && /[aeiouyäöüàáâèéêìíîòóôùúû]h?$/i.test(text.replace(/[^\p{L}]+$/u, ''));
   const open: [number, number][] = [];
   const dips: { at: number; vowel: boolean }[] = [];
   let joined = false;

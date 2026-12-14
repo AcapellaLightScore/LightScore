@@ -124,5 +124,7 @@ describe('stem gate', () => {
   it('breaks before a vowel syllable only after a vowel, not after a consonant (fürs | er)', () => {
     const { dips } = plan([note(0, 0.5, 'oh,'), note(0.5, 0.5, 'oh'), note(1, 0.5, 'fürs'), note(1.5, 0.5, 'er', true), note(2, 0.5, 'ste'), note(2.5, 0.5, 'la'), note(3, 0.5, 'ah')]);
     expect(dips).toEqual([{ at: 0.5, vowel: true }, { at: 3, vowel: true }]);
+    // Städt isch e (written as words of their own): "sch" is no vowel, so no break before the e either.
+    expect(plan([note(0, 0.5, 'Städt'), note(0.5, 0.5, 'isch'), note(1, 0.5, 'e')]).dips).toEqual([]);
   });
 });
