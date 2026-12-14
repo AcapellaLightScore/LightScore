@@ -195,6 +195,19 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   The app follows such a job again after a reload, offers "Gesang abbrechen" in the menu while it
   renders (sung voices stay cached), and when another piece is started names the ones before it:
   its own wait their turn, those left from before a reload are cancelled for it (said in the prompt).
+- Owner's listening 2026-12-14 (Daft Punk medley, Hymn of Axiom, Lullaby, Spatz), measured here with
+  the bass-v1 ONNX (phone timings, mel loudness; no listening) and fixed in VERSION 2026.12.17:
+  word onsets after a rest were drawn out to 0.4 s and cut by the app's gate (opens 0.15 s early):
+  now within 0.13 s (Spatz, Lächeln); a word-initial l/m after a vowel at most 0.1 s (how life);
+  after the short R glide of "vor" a consonant gets 0.05 s (vor Tod, vor Katzen); after a short note
+  the voice sang through a word's stop (zu Daube, dm dm as one hum): the mel is now silent just before
+  it (and through half of t/k/p) -- an SP phone there was sung through, measured as loud as the vowel.
+  English: wind/winds/tears as nouns; the reading with as many syllables as written notes
+  (be-lov-ed); bare dm/bn as "dum" (espeak spelt "dee-em"). German: 'ner/'nen/'nem with schwa,
+  ´ ` ’ as apostrophes. Open: "candlelight beams" (second note of the melisma not heard; score
+  needed: two same-pitch notes under a slur?), "reg-los" sung with a short ä (eː is in the phones:
+  the voice), Taube still unaspirated (the closure helps the t start; aspiration is the voice),
+  "sah'n" (n is 0.14 s before the rest, phones right; not reproduced).
 
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,
