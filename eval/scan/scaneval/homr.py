@@ -53,6 +53,8 @@ class Event:
 class Staff:
     clef: str  # "treble", "treble8" or "bass"
     measures: list[list[Event]]
+    phys: int | None = None  # for a voice line cut out of a staff (arbiter.split_voice_staves): its staff
+    phys_n: int | None = None  # and the number of staves in the image
 
 
 def parse_tokens(log: str) -> list[list[str]]:

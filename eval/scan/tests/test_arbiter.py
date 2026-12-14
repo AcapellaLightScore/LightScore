@@ -398,3 +398,23 @@ def test_fresh_reading_does_not_overrule_by_more_than_a_few_steps():
     n = lambda *ps: sorted(arbiter._num(p[0], int(p[1:])) for p in ps)
     assert arbiter.check_overrules("A2/2. & G2/2.", "voice1: G4/2.\nvoice2: E4/2.", n("G4", "E4")) is None   # another clef
     assert arbiter.check_overrules("F#3/2 & A3/2", "voice1: C4/2\nvoice2: A3/2", n("C4", "A3")) == "C#4/2 & A3/2"  # 4 steps
+
+
+def test_two_voice_staves_are_split_into_upper_and_lower_lines():
+    # v25, In the Bleak: S/A on one staff, T/B on the other; chords become two voice lines
+    sa = Staff("treble", [[Event(False, "4", [("A", 4, None), ("F", 4, None)]), Event(True, "4", [])],
+                          [Event(False, "2", [("C", 5, None)])]])
+    tb = Staff("bass", [[Event(False, "4", [("C", 4, None), ("F", 3, None)]), Event(True, "4", [])],
+                        [Event(False, "2", [("A", 3, None), ("F", 3, None)])]])
+    lines = arbiter.split_voice_staves([sa, tb], 4)
+    assert [ln.phys for ln in lines] == [0, 0, 1, 1] and all(ln.phys_n == 2 for ln in lines)
+    assert [e.pitches[0][0] for e in (lines[0].measures[0][0], lines[1].measures[0][0])] == ["A", "F"]
+    assert lines[0].measures[0][1].rest and lines[1].measures[0][1].rest
+    assert lines[0].measures[1][0].pitches == lines[1].measures[1][0].pitches == [("C", 5, None)]  # one note: both
+    assert arbiter.split_voice_staves([sa, tb, sa, tb], 4) == [sa, tb, sa, tb]  # open score: unchanged
+
+
+def test_dispute_on_a_voice_line_is_not_taken_unchecked():
+    d = SimpleNamespace(verdict="nocrop", extra={"rhythm": "same", "voice_line": True})
+    arbiter.take_unchecked([d])
+    assert d.verdict == "nocrop"

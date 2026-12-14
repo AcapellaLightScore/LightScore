@@ -2,7 +2,7 @@
 
 > **Im Repository:** Dieses Dokument stammt aus dem Entwicklungsordner der Evaluation. Im Repository liegen nur Code und Doku unter `eval/scan/`. Noten, Vorlagen (`benchmark/gt/`), Zwischenspeicher und Laufausgaben (`runs/`) liegen im privaten Datenordner `$SCANEVAL_DATA`, das Messprotokoll als Momentaufnahme unter `results/results.jsonl`. Siehe [README.md](README.md).
 
-Stand 14.12.2026, harness-v24. Dieses Dokument beschreibt, was das System kann und wie man es einbaut. Die Entstehungsgeschichte mit allen Versuchen steht im Logbuch [LOGBUCH.md](LOGBUCH.md).
+Stand 14.12.2026, harness-v25. Dieses Dokument beschreibt, was das System kann und wie man es einbaut. Die Entstehungsgeschichte mit allen Versuchen steht im Logbuch [LOGBUCH.md](LOGBUCH.md).
 
 ## In Kürze
 
@@ -308,6 +308,7 @@ In der Reihenfolge ihrer Wirkung auf den Fotos dieser Sammlung:
 - **Fehlende Seiten** erkennt das System nicht.
 - **Seltene Ausrutscher über ein ganzes System:** eine Stimme um eine Oktave oder einen festen Abstand versetzt, eine falsche Tonart. Die meisten werden erkannt und korrigiert oder markiert, einzelne kosten 10 bis 30 Fehler in einem Stück.
 - **Vorzeichen in abgesicherten Takten:** homr bestätigt die Lage der Noten, nicht jedes Vorzeichen.
+- **Zwei Stimmen pro Notenzeile (seit harness-v25):** Hat ein System weniger Notenzeilen als Stimmen (In the Bleak: Sopran/Alt und Tenor/Bass auf je einer Zeile), zählt homrs Taktzahl schon bei zwei übereinstimmenden Zeilen, jede homr-Zeile wird in obere und untere Stimme geteilt und dient so als Gegenprobe, und ein Auftakt oder ein über zwei Zeilen geteilter Takt (3 + 1 Schläge) gilt nicht als Längenfehler. Wo homr nur eine von zwei Noten liest, bekommen beide Stimmen sie; solche Streitfälle werden nie ungeprüft übernommen. Alles greift nur, wenn die Seite selbst weniger Notenzeilen als Stimmen hat; bei allen anderen Stücken ändert sich nichts. Bericht: [experiments/2026-12-14_bleak/REPORT.md](experiments/2026-12-14_bleak/REPORT.md).
 - **Zwei Vorzeichen werden umgeschrieben (seit harness-v24), ohne Markierung:** ein b auf einem Ton, der an dieser Stelle erhöht ist, wird zum Auflösungszeichen. Ein Doppel-b oder Doppelkreuz wird zum einfachen Zeichen. *Vermerk, falls das später Probleme macht:* Wir haben das eingebaut, weil keine der 17 Vorlagen (1516 gedruckte Vorzeichen) ein solches Zeichen enthält und das Modell sie nur schreibt, wenn es ein Zeichen falsch liest (Chilly: Auflösungszeichen als b, b als Doppel-b). In den gespeicherten Läufen lag die Regel 10-mal richtig und nie falsch, aber alles in einem Stück. Falsch wird sie bei echten Doppel-Vorzeichen (Spätromantik, Jazz, enharmonische Schreibweise), bei einem b, das einen erhöhten Ton wirklich um zwei Halbtöne senkt, und bei einem übergebundenen Vorzeichen aus dem Vortakt. Jede Änderung steht im Laufprotokoll (`fixes`, „accidental …“). Abschalten: die beiden mit harness-v24 vermerkten Aufrufe in `runners/harness.py` überspringen. Begründung im Code: `scoretext.implausible_accidentals`; Bericht: [experiments/2026-12-14_accidentals/REPORT.md](experiments/2026-12-14_accidentals/REPORT.md).
 - **Mehr als drei gleichzeitige Noten** auf einer Zeile sind nicht vorgesehen.
 - **Dynamik, Artikulation und Tempoangaben** werden nicht ausgewertet. In der Fassung mit aufgeteilten Stimmen fehlen in den geteilten Stimmen außerdem Bögen.
@@ -322,7 +323,7 @@ In der Reihenfolge ihrer Wirkung auf den Fotos dieser Sammlung:
 - **Zwei Gesamtläufe** liegen vor, harness-v16 und harness-v20. Die danach korrigierte Tonart-Regel (v21) ist nur getestet und an Chilly nachgerechnet, nicht neu gelaufen.
 - **Die Foto-Schranke** ist an allen 62 aktuellen Fotos (alle angenommen) und an den alten Fotos mit zwei Seiten (4 von 5 abgelehnt) geprüft.
 - **Der Umbau für den Einbau (v20)** ändert die Lesung nicht: Für 60 der 62 Fotos entstehen pixelgleiche Seiten wie zuvor, bei allen dasselbe Schranken-Urteil. Die zwei übrigen lagen noch in einer älteren, kleineren Auflösung im Zwischenspeicher. Die Fehlerwege (Abbruch, Frist, Ausfall eines Systems, Ausfall der zweiten Lesung) sind mit nachgestellten Modellantworten getestet, nicht im echten Betrieb.
-- **420 automatische Tests** decken die Bausteine ab. Ein Testlauf hing einmal ohne erkennbare Ursache, danach nicht wieder.
+- **425 automatische Tests** decken die Bausteine ab. Ein Testlauf hing einmal ohne erkennbare Ursache, danach nicht wieder.
 
 ## Für den Einbau noch zu tun
 

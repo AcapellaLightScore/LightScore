@@ -3337,6 +3337,13 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    Evaluation fixes from this run: a closed score (S/A on one staff) against one part per voice is
    matched line by line, later-verse syllables where verse 1 has none, typed accents as apostrophes.
    In the Bleak moved to the development pieces afterwards (owner, 2026-12-14), so it can be worked on.
+   **`harness-v25` (2026-12-14, `eval/scan/experiments/2026-12-14_bleak/REPORT.md`):** systems with
+   fewer staves than parts (two voices per staff). homr's measure count is taken from 2 agreeing
+   staves, homr's staves are split into upper and lower voice lines for the second reading, and a
+   pickup or a measure split over two lines is not reported as a duration problem. Gated on the
+   page's own staff count, so open scores are unchanged. Free replay on the stored In the Bleak
+   reading: cells confirmed by homr 0 -> 51 of 64 (PDF) and 41 of 64 (photo), no error in a
+   confirmed cell. The measure count acts on the reading itself; that needs a paid re-run.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

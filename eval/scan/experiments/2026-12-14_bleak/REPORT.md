@@ -40,7 +40,7 @@ Of the 20 pieces with logs from step 3 and the held-back run, In the Bleak is th
 systems have fewer staves than parts. A change that applies only when staves < parts leaves every
 other piece as it is.
 
-## Proposed (not built)
+## Built as harness-v25 (owner, 2026-12-14)
 
 1. **Barline count with 2 staves:** take homr's measure count per system when all its staves agree,
    also when there are only 2, but only where a system has fewer staves than parts. The reading is
@@ -50,4 +50,30 @@ other piece as it is.
    each homr staff into an upper and a lower line (the top and bottom note of every chord), and
    assign those lines to the parts. Confirmations, disputes and marks then work as on open scores.
 
-Both need a paid re-run of In the Bleak (PDF and photo, about 16 ct) to measure.
+In addition, on such scores a pickup or a measure split over two lines (all parts the same short
+length; the first measure, or two neighbours that together fill one bar) is no longer reported as a
+duration problem, so the repair does not push the pieces back together.
+
+Where homr read only one note of a two-note chord, both voice lines get that note, so one of them
+is certainly wrong. Disputes on voice lines are therefore never taken unchecked (the v23 rule): they
+go to the arbiter with a crop, or stay marked.
+
+Everything is gated on the page's own staff count (`Unit.staves` from the locate call) being lower
+than the number of parts, with homr finding exactly that many staves. A homr reading that misses
+staves on an open score does not trigger it.
+
+## Free replay (`replay_voices.py`)
+
+The stored reading (4 measures per system, no second reading), sent through the second channel
+again with homr's stored readings and no model call:
+
+| input | cells confirmed by homr | unconfirmed | disputes | errors in confirmed cells |
+|---|---|---|---|---|
+| PDF, v24 | 0 of 64 | 64 | 0 | - |
+| PDF, v25 | 51 of 64 | 13 | 0 | 0 |
+| photo, v24 | 0 of 64 | 64 | 0 | - |
+| photo, v25 | 41 of 64 | 21 + 2 marked disputes | 2 | 0 |
+
+So the marks shrink from the whole piece to the measures around the split measures, and every
+error stays marked. The note errors themselves come from the measure count, which changes the
+reading. Only a paid re-run of In the Bleak (PDF and photo, about 16 ct) can measure that.

@@ -50,7 +50,7 @@ from .. import homr as homr_mod
 from .base import RunOutput, Runner
 from .llm_solo import SYSTEM as SOLO_SYSTEM
 
-HARNESS_VERSION = "harness-v24"  # v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
+HARNESS_VERSION = "harness-v25"  # v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
 PREP_VERSION = "prep-v2"
 
 _ABS_ACC = scoretext.SPEC[scoretext.SPEC.index("            accidentals:"):scoretext.SPEC.index("  rest ")]
@@ -411,7 +411,8 @@ def _reorder_units(units: list) -> tuple[list, list[str]]:
     return units, notes
 
 
-def _counts_from_second_reading(units: list, homr_results: dict, min_staves: int = 3) -> tuple[list[str], dict[str, int]]:
+def _counts_from_second_reading(units: list, homr_results: dict, min_staves: int = 3,
+                                n_parts: int | None = None) -> tuple[list[str], dict[str, int]]:
     """Measures per system from the second reader, where all its staves of a system agree.
 
     The first measure numbers come from the locate call and are sometimes off by one. The system
@@ -420,12 +421,20 @@ def _counts_from_second_reading(units: list, homr_results: dict, min_staves: int
     64 errors in the run of 2026-12-13; in every stored case where homr's staves agreed on another
     count than the LLM wrote, homr was right). So an unanimous count of at least three staves
     corrects the expected last measure of a system and the first measure of the next one, and is
-    returned as the number of measures the transcription must have ({unit label: count})."""
+    returned as the number of measures the transcription must have ({unit label: count}).
+
+    harness-v25 (2026-12-14, experiments/2026-12-14_bleak): a system with fewer staves than parts
+    (two voices per staff, In the Bleak: 4 parts on 2 staves) can never reach three staves. There
+    both staves agreeing is enough. In the Bleak was told 4 measures per system where 5 are printed
+    (a pickup, and a measure split over two lines) and dropped one per system, 17 errors; homr
+    counted 5 on both staves of every system, PDF and photo. Open scores (staves = parts) as before."""
     notes, want = [], {}
     for i, u in enumerate(units):
         staves = homr_results.get(u.label) or []
         counts = {len(st.measures) for st in staves}
-        if len(staves) < min_staves or len(counts) != 1:
+        closed = n_parts and u.staves is not None and u.staves == len(staves) and 2 <= u.staves < n_parts
+        need = min(min_staves, 2) if closed else min_staves  # fewer staves on the page, not missed by homr
+        if len(staves) < need or len(counts) != 1:
             continue
         h = counts.pop()
         if h <= 0:
@@ -444,6 +453,36 @@ def _counts_from_second_reading(units: list, homr_results: dict, min_staves: int
             if _measure_lines(nxt.text):
                 nxt.text = _shift_to(nxt.text, nxt.first)
     return notes, want
+
+
+def _short_measures_allowed(mismatches: list[str], part_ids: list[str], numbers: list[int]) -> set[int]:
+    """harness-v25: measures that are short on purpose, not reported as a duration problem. Only
+    used where systems have fewer staves than parts (In the Bleak, experiments/2026-12-14_bleak):
+    there the repair was pushing a pickup and a measure split over two lines (three beats at a line
+    end, the fourth before the next line's first numbered measure) back into full measures, which
+    loses a measure per system. A measure counts as short on purpose if every part has the same
+    length in it and it is the first measure (pickup), or it and a neighbour together fill exactly
+    one bar. Mismatches look like "m5 S: 3 vs 4" (scoretext)."""
+    fill: dict[int, dict[str, tuple]] = {}
+    for d in mismatches:
+        m = re.match(r"m(\d+) ([^:/]+)(/\d+)?: (\S+) vs (\S+)", d)
+        if m:
+            fill.setdefault(int(m.group(1)), {})[m.group(2)] = (Fraction(m.group(4)), Fraction(m.group(5)))
+    whole = {}
+    for n, by_part in fill.items():
+        vals = set(by_part.values())
+        if set(by_part) >= set(part_ids) and len(vals) == 1:
+            whole[n] = vals.pop()
+    out = set()
+    for n, (f, bar) in whole.items():
+        if not 0 < f < bar:
+            continue
+        if numbers and n == numbers[0]:
+            out.add(n)
+        for k in (n - 1, n + 1):
+            if k in whole and whole[k][1] == bar and f + whole[k][0] == bar:
+                out.add(n)
+    return out
 
 
 def _key_from_second_reading(units: list, hdir: Path, start_key: int | None, share: float = 0.7,
@@ -1018,9 +1057,11 @@ class HarnessRunner(Runner):
                                       f"(the next part of the score starts at m{min(b)})")
         _, rep = scoretext.parse(head + "\n" + "\n".join(lines), "written")
         by_num = {_num(ln): o for ln, o in zip(lines, owner)}
+        closed = any(u.staves is not None and u.staves < len(part_ids) for u in units)
+        allowed = _short_measures_allowed(rep.duration_mismatches, part_ids, sorted(by_num)) if closed else set()
         for d in rep.duration_mismatches:
             n = int(re.match(r"m(\d+)", d).group(1))
-            if n in by_num:
+            if n in by_num and n not in allowed:
                 probs[by_num[n]].append(f"measure duration wrong: {d} quarter notes")
         for b in rep.bad_tokens + (rep.unknown_head if self.structure else []):
             m = re.match(r"m(\d+)", b)
@@ -1216,7 +1257,8 @@ class HarnessRunner(Runner):
         count_notes: list[str] = []
         if f_homr is not None:
             try:  # the second reader counts the barlines of every system independently
-                count_notes, want_count = _counts_from_second_reading(units, self._wait(f_homr))
+                count_notes, want_count = _counts_from_second_reading(units, self._wait(f_homr),
+                                                                      n_parts=len(part_ids))
             except (Stopped, llm.FatalLLMError):
                 raise
             except Exception as e:

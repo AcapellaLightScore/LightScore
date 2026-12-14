@@ -266,3 +266,24 @@ def test_fix_accidentals_carries_the_key_from_system_to_system():
     notes = _fix_accidentals(units, 0)
     assert units[1].text == "m3 | T: Cn4/2 Fb4/2"
     assert len(notes) == 2 and notes[0].startswith("p1s2 accidental m3 T")
+
+
+def test_measure_count_from_two_staves_only_where_the_page_has_fewer_staves_than_parts():
+    from types import SimpleNamespace
+    from scaneval.runners.harness import _counts_from_second_reading
+    st = lambda n: SimpleNamespace(measures=[[]] * n)
+    units = [SimpleNamespace(label="p1s1", first=1, last=4, staves=2, text=""),
+             SimpleNamespace(label="p1s2", first=5, last=8, staves=2, text="")]
+    notes, want = _counts_from_second_reading(units, {"p1s1": [st(5), st(5)], "p1s2": [st(5), st(5)]}, n_parts=4)
+    assert want == {"p1s1": 5, "p1s2": 5} and units[0].last == 5 and units[1].first == 6
+    open_ = [SimpleNamespace(label="p1s1", first=1, last=4, staves=4, text="")]  # homr found 2 of 4 staves
+    assert _counts_from_second_reading(open_, {"p1s1": [st(5), st(5)]}, n_parts=4)[1] == {}
+
+
+def test_pickup_and_measure_split_over_two_lines_are_short_on_purpose():
+    from scaneval.runners.harness import _short_measures_allowed
+    parts = ["S", "A"]
+    mm = ["m1 S: 1 vs 4", "m1 A: 1 vs 4",  # pickup
+          "m5 S: 3 vs 4", "m5 A: 3 vs 4", "m6 S: 1 vs 4", "m6 A: 1 vs 4",  # 3 + 1 beats
+          "m9 S: 3 vs 4", "m9 A: 2 vs 4"]  # parts disagree: a real problem
+    assert _short_measures_allowed(mm, parts, [1, 2, 3, 4, 5, 6, 7, 8, 9]) == {1, 5, 6}

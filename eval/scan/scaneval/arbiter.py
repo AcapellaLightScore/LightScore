@@ -333,6 +333,30 @@ def _sim(a: list[str], b: list[str]) -> float:
     return 2 * prev[-1] / (len(a) + len(b))
 
 
+def split_voice_staves(staves: list[Staff], n_parts: int) -> list[Staff]:
+    """harness-v25 (2026-12-14, experiments/2026-12-14_bleak): two voices per staff (In the Bleak:
+    S/A and T/B, 4 parts on 2 staves). homr reads such a staff as one line of chords, and a staff
+    can be paired with one part only, so no cell got a second reading at all, although homr's
+    reading of the PDF was right note for note. Where there are exactly half as many staves as
+    parts, every staff becomes two lines: the top note of each chord (upper voice) and the bottom
+    note (lower voice); a single note goes to both (unison, or one voice not read). Each line keeps
+    its staff (phys) for the crops. Otherwise the staves are returned as they are."""
+    if not staves or len(staves) * 2 != n_parts:
+        return staves
+
+    def one(e: Event, top: bool) -> Event:
+        if e.rest or len(e.pitches) <= 1:
+            return Event(e.rest, e.dur, list(e.pitches), e.x, e.y)
+        ps = sorted(e.pitches, key=lambda p: _num(p[0], p[1]))
+        return Event(False, e.dur, [ps[-1] if top else ps[0]], e.x, e.y)
+
+    out = []
+    for i, st in enumerate(staves):
+        for top in (True, False):
+            out.append(Staff(st.clef, [[one(e, top) for e in m] for m in st.measures], phys=i, phys_n=len(staves)))
+    return out
+
+
 def assign_staves(staves: list[Staff], rhythms: list[list[list[str]]], min_score: float = 0.6) -> list[int | None]:
     """Monotone assignment of homr staves to parts by rhythm similarity; rhythms[p][i] = list of
     durations of part p in measure i of the LLM reading. Identity if the counts agree."""
@@ -755,8 +779,12 @@ def summary(disputes: list[Dispute]) -> dict:
 
 def take_unchecked(disputes: list[Dispute]) -> None:
     """v23: an uncropped dispute with the same rhythm, outside a system-wide vote, takes homr's
-    pitches; extra["system_status"] = "unchecked" keeps the cell marked"""
+    pitches; extra["system_status"] = "unchecked" keeps the cell marked. Not on a voice line cut out
+    of a two-voice staff (v25): where homr read one note of two, both lines got it, so one of them
+    is wrong for certain (In the Bleak photo, m6 S and A, replay)."""
     for d in disputes:
+        if d.extra.get("voice_line"):
+            continue
         if d.verdict == "nocrop" and d.extra.get("rhythm") == "same" and "system_offset" not in d.extra:
             d.verdict = "homr"
             d.extra["system_status"] = "unchecked"
@@ -809,6 +837,8 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
     for u in units:
         lines = [ln for ln in u.text.splitlines() if re.match(r"m\d", ln)]
         staves = list(homr_results.get(u.label) or [])  # a copy: regrouping must not change the caller's readings
+        if getattr(u, "staves", None) is not None and u.staves == len(staves) and u.staves < len(part_ids):
+            staves = split_voice_staves(staves, len(part_ids))  # the page has fewer staves than parts, not homr
         used[u.label] = staves
         keys = []
         for ln in lines:
@@ -933,9 +963,12 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
         if fix and clefs[pid]:
             clef = clefs[pid].most_common(1)[0][0]
         line = [ln for ln in u.text.splitlines() if re.match(r"m\d", ln)][li]
-        disputes.append(Dispute(u.label, li, int(re.match(r"m(\d+)", line).group(1)), pid, pi, w,
+        st_ = used[u.label][w]  # a voice line cut out of a staff points at that staff for the crop
+        disputes.append(Dispute(u.label, li, int(re.match(r"m(\d+)", line).group(1)), pid, pi,
+                                w if st_.phys is None else st_.phys,
                                 clef, shift[pid], [ev[2] for ev in cell.events], llm_, hom,
-                                alters, nm, extra={"key": k, "staves": nst,
+                                alters, nm, extra={"key": k, "staves": nst if st_.phys_n is None else st_.phys_n,
+                                                   **({"voice_line": True} if st_.phys is not None else {}),
                                                    "rhythm": "same" if same_rhythm(cell, meas) else "differs",
                                                    **({"clef_fix": fix} if fix else {}),
                                                    **({"system_offset": slip_off[(u.label, pid)]} if system else {}),
