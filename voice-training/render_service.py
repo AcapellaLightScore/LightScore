@@ -5,15 +5,18 @@ file per part. Same API the cloud service will offer later (docs/PLAN.md, "Singi
 
 Started by ./serve.sh after ./setup_mac.sh. Binds to 127.0.0.1 only; answers CORS requests from
 localhost origins (and any --origin). One piece renders at a time; finished parts are kept in a
-cache (.local/cache), so asking again for the same piece and settings is answered at once.
+cache (.local/cache), so asking again for the same piece and settings is answered at once. Asking
+while it is still being rendered (the app reloaded) gives the job already running, not a second one.
 
   GET    /v1/health                       {ok, version, model}
   GET    /v1/voices                       [{id, name, lowMidi, highMidi, languages, licence}]
   POST   /v1/jobs                         {timeline | score, parts?, voice?, language?, tempo?, transpose?, swing?,
-                                           dryRun?} -> 202 {id, key, estimateSec}   (dryRun: 200 {key, estimateSec, cached})
+                                           title?, dryRun?} -> 202 {id, key, estimateSec}
+                                           (dryRun: 200 {key, estimateSec, cached, active: id of the job rendering it, or null})
     timeline: the app's own notes (timeline_score.py): {bpm, parts: [{id, name, notes: [{start, dur,
     midi, lyric?, join?}]}]} -- preferred, it lines up exactly with the app's playback. score:
     MusicXML text, converted here (tempo and swing apply to it only).
+  GET    /v1/jobs                         [{id, key, title, state, progress}]: queued and running, in turn
   GET    /v1/jobs/{id}                    {state, progress, parts: {id: {name, state, url?}}, offsetSec, error?}
   GET    /v1/jobs/{id}/parts/{partId}     audio/wav (44.1 kHz mono)
   DELETE /v1/jobs/{id}                    cancel
@@ -211,9 +214,10 @@ def seconds_of(score_txt: str) -> float:
 
 
 class Job:
-    def __init__(self, key, req, parts, language):
+    def __init__(self, key, req, parts, language, title=''):
         self.id = uuid.uuid4().hex[:12]
         self.key = key
+        self.title = title           # the piece's name, only to show which one is rendering
         self.req = req
         self.language = language
         self.parts = {pid: {'name': name, 'state': 'queued'} for pid, name in parts}
@@ -300,7 +304,10 @@ class Service:
                     'transpose': transpose, 'swing': swing}
         source = timeline if timeline is not None else score
         key = hashlib.sha256(json.dumps([source, settings, VERSION, self.model], sort_keys=True).encode()).hexdigest()[:20]
-        job = Job(key, settings | {'score': score, 'timeline': timeline}, parts, language)
+        title = req.get('title') or ''
+        if not isinstance(title, str):
+            raise ValueError('title: text')
+        job = Job(key, settings | {'score': score, 'timeline': timeline}, parts, language, title.strip()[:120])
         for pid in job.parts:
             if os.path.exists(self.part_path(key, pid)):
                 job.parts[pid]['state'] = 'done'
@@ -308,6 +315,10 @@ class Service:
         if req.get('dryRun'):
             return job
         with self.lock:
+            # Already being rendered (asked again after the app reloaded): that job, not a second one.
+            running = self.active(key)
+            if running:
+                return running
             self.jobs[job.id] = job
             if job.done_parts == len(job.parts):
                 job.state = 'done'
@@ -315,6 +326,17 @@ class Service:
                 self.queue.append(job)
                 self.wake.set()
         return job
+
+    def active(self, key: str):
+        """The job queued or rendering this key, if any."""
+        return next((j for j in self.jobs.values() if j.key == key and j.state in ('queued', 'running') and not j.cancelled), None)
+
+    def running(self) -> list:
+        """The jobs still to finish: the one rendering first, then the queue in turn."""
+        with self.lock:
+            todo = [j for j in self.jobs.values() if j.state == 'running' and not j.cancelled]
+            todo += [j for j in self.queue if not j.cancelled]
+        return [{'id': j.id, 'key': j.key, 'title': j.title, 'state': j.state, 'progress': j.progress()} for j in todo]
 
     def estimate(self, job: Job) -> float:
         todo = [pid for pid, p in job.parts.items() if p['state'] != 'done']
@@ -483,6 +505,8 @@ def handler(service: Service, origins: list[str]):
                 self.end_headers()
                 self.wfile.write(data)
                 return
+            if path == '/v1/jobs':
+                return self.send_json(200, service.running())
             m = re.fullmatch(r'/v1/jobs/([0-9a-f]+)', path)
             if m:
                 job = self.job_or_404(m.group(1))
@@ -519,8 +543,9 @@ def handler(service: Service, origins: list[str]):
             except (ValueError, json.JSONDecodeError) as e:
                 return self.send_json(400, {'error': str(e)})
             if req.get('dryRun'):
+                active = service.active(job.key)
                 return self.send_json(200, {'key': job.key, 'estimateSec': service.estimate(job),
-                                            'cached': job.done_parts == len(job.parts)})
+                                            'cached': job.done_parts == len(job.parts), 'active': active and active.id})
             self.send_json(202, {'id': job.id, 'key': job.key, 'estimateSec': service.estimate(job)})
 
         def do_PUT(self):

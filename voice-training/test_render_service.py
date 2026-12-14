@@ -282,6 +282,52 @@ class GlossaryTests(unittest.TestCase):
             self.assertGreater(sum(1 for e in g[lang] if e.get('ok')), 150, lang)   # the owner's ticks (2026-12-14)
 
 
+class Jobs(unittest.TestCase):
+    """Asked again while it renders (the app reloaded): the same job, listed and cancellable. No models:
+    the worker is not started, so jobs stay in the queue."""
+    def setUp(self):
+        sys.path.insert(0, HERE)
+        import render_service as rs
+        import threading as th
+        from http.server import ThreadingHTTPServer
+        self.cache = tempfile.mkdtemp()
+        svc = rs.Service.__new__(rs.Service)
+        svc.a, svc.cache, svc.model, svc.jobs, svc.queue = None, self.cache, 'test', {}, []
+        svc.lock, svc.wake, svc.speed = th.Lock(), th.Event(), 2.0
+        svc.glossary = rs.Glossary(os.path.join(self.cache, 'g.json'), os.path.join(self.cache, 'mine.json'))
+        svc.g2p = type('G', (), {'known': staticmethod(lambda w, lang: False), 'language': staticmethod(lambda w, d: 'en')})()
+        self.server = ThreadingHTTPServer(('127.0.0.1', 0), rs.handler(svc, []))
+        th.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.base = f'http://127.0.0.1:{self.server.server_address[1]}'
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        shutil.rmtree(self.cache, ignore_errors=True)
+
+    call = RenderServiceTest.call
+
+    def test_asked_again_while_rendering(self):
+        tl = bass_timeline()
+        code, _, first = self.call('POST', '/v1/jobs', {'timeline': tl, 'title': 'Evening Rise'})
+        self.assertEqual(code, 202)
+        _, _, dry = self.call('POST', '/v1/jobs', {'timeline': tl, 'dryRun': True})
+        self.assertEqual((dry['active'], dry['cached']), (first['id'], False))
+        _, _, again = self.call('POST', '/v1/jobs', {'timeline': tl, 'title': 'Evening Rise'})
+        self.assertEqual(again['id'], first['id'])                                # not a second job
+        _, _, other = self.call('POST', '/v1/jobs', {'timeline': tl, 'transpose': 2})
+        self.assertNotEqual(other['id'], first['id'])                             # another key: its own
+        _, _, todo = self.call('GET', '/v1/jobs')
+        self.assertEqual([(j['id'], j['title'], j['state']) for j in todo],
+                         [(first['id'], 'Evening Rise', 'queued'), (other['id'], '', 'queued')])
+        self.assertEqual(self.call('DELETE', f"/v1/jobs/{first['id']}")[2]['state'], 'cancelled')
+        self.assertEqual([j['id'] for j in self.call('GET', '/v1/jobs')[2]], [other['id']])
+        self.assertIsNone(self.call('POST', '/v1/jobs', {'timeline': tl, 'dryRun': True})[2]['active'])
+        _, _, fresh = self.call('POST', '/v1/jobs', {'timeline': tl})
+        self.assertNotIn(fresh['id'], (first['id'], other['id']))                 # cancelled: asked anew
+        self.assertEqual(self.call('POST', '/v1/jobs', {'timeline': tl, 'title': 3})[0], 400)
+
+
 class HumsAndScat(unittest.TestCase):
     """Hums, however they are written, are one held nasal (espeak spelt "mmmm" as "em em em em");
     "nga" and "ngga" give a voiced, soft g to try."""
