@@ -28,6 +28,7 @@ touch this folder. The plan for building it into the app is in `docs/PLAN.md`, s
 | `benchmark/gt_report.md` | Size of each ground truth (parts, measures, notes) |
 | `results/results.jsonl` | Snapshot of all measured runs up to 13 Dec 2026 (279 rows: method, piece, metrics, cost, time) |
 | `tools/two_metrics.py`, `tools/app-metric.ts` | Score every recorded prediction with `scaneval` and with the app's `compareMusicXML` side by side (free) |
+| `tools/full_run.py` | One complete run summed up: held-back pieces apart from development pieces, photos apart from PDFs, against the targets (free) |
 | `tools/structure_runs.py` | A run with `+structure` against the latest earlier run of the same pieces: notes, lyrics, verses, structure, order, cost (free) |
 | `tools/structure_check.py` | Round trip of repeat signs, endings, jump marks and verses through ScoreText v2 on every ground truth (free) |
 | `tools/rerender.py` | Write stored readings (`work/*/scoretext.txt`) again with the current output code and score old against new (free) |

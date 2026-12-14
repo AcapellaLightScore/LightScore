@@ -175,6 +175,86 @@ def check_agrees(body: str, answer: str) -> bool:
     return flat(a) == flat(b) or once(mine) == once(theirs)
 
 
+def check_overrules(body: str, answer: str, theirs: list[int] | None, max_move: int = 4) -> str | None:
+    """The cell with the pitches of the fresh reading, if that reading and homr agree against the
+    first one; None otherwise. The fresh reading alone is unreliable, homr alone too in divided
+    cells, but they are independent of each other: the same notes in both, octaves included, and
+    the same rhythm voice by voice as in the first reading (so that syllables, ties and printed
+    accidentals stay where they are). Cells with chords are left alone (which note of a chord
+    carries which accidental would be a guess), and so is a note that would move by more than
+    max_move staff steps (in the stored runs no rewrite moved a note further than 4).
+    Known limits, which is why the caller leaves the cell marked: homr vouches for the notes of
+    the measure, not for their order or voice; an accidental stays at its position even if the
+    letter under it changes. Scarborough Fair p8s3: the first reading had the
+    whole divided bass line one step too high in two runs, homr and the check both had it right."""
+    if not theirs:
+        return None
+    v1, v2 = re.search(r"voice1:\s*(.*)", answer or ""), re.search(r"voice2:\s*(.*)", answer or "")
+    new = [v.group(1).strip() for v in (v1, v2) if v and v.group(1).strip() not in ("", "-")]
+    parts = re.split(r'(&)(?=(?:[^"]*"[^"]*")*[^"]*$)', body)
+    old_i = [i for i, v in enumerate(parts) if v != "&" and v.strip() not in ("", "R")]
+    if len(new) != len(old_i) or "[" in "".join(body.split('"')[0::2]) or "[" in "".join(new):
+        return None
+    a, b = [parse_cell(parts[i]) for i in old_i], [parse_cell(v) for v in new]
+    if any(c is None for c in a + b):
+        return None
+    for x, y in zip(a, b):
+        if [(r, d) for _, r, d, _ in x.events] != [(r, d) for _, r, d, _ in y.events]:
+            return None
+    mine = voices_pitches(body)
+    fresh = " & ".join(new)
+    if mine is None or theirs not in (voices_pitches(fresh), voices_pitches(fresh, shared_once=True)):
+        return None
+    if theirs in (mine, voices_pitches(body, shared_once=True)):
+        return None  # nothing to change
+    for x, y in zip(a, b):  # a slip is a step or a few; more is another clef or octave frame, not a slip
+        for (_, _, _, p), (_, _, _, q) in zip(x.events, y.events):
+            if p and abs(_num(*p[0]) - _num(*q[0])) > max_move:
+                return None
+    for i, x, y in zip(old_i, a, b):
+        toks = list(x.tokens)
+        for (ti, rest, _, _), (_, _, _, ps) in zip(x.events, y.events):
+            if rest:
+                continue
+            m = _TOK.match(toks[ti])
+            q = _P.match(m.group(1))
+            toks[ti] = f"{ps[0][0]}{q.group(2) or ''}{ps[0][1]}/{m.group(2)}{m.group(3)}"
+        lead = parts[i][:len(parts[i]) - len(parts[i].lstrip())]
+        trail = parts[i][len(parts[i].rstrip()):]
+        parts[i] = lead + " ".join(toks) + trail
+    return "".join(parts)
+
+
+def tie_partner(old: str, new: str, neighbour: str, forward: bool) -> str | None:
+    """A measure next to a rewritten one, with the note a tie connects it to moved along: tied
+    notes have one pitch. forward: neighbour is the following measure. Only where the neighbour
+    had the old pitch (the first reading was consistent with itself) and the same voices; None
+    if nothing changes."""
+    sp = lambda body: re.split(r'(&)(?=(?:[^"]*"[^"]*")*[^"]*$)', body)
+    po, pn, pb = sp(old), sp(new), sp(neighbour)
+    if not (len(po) == len(pn) == len(pb)):
+        return None
+    changed = False
+    for i in range(0, len(po), 2):
+        a, b, c = parse_cell(po[i]), parse_cell(pn[i]), parse_cell(pb[i])
+        if a is None or b is None or c is None or len(a.events) != len(b.events):
+            continue
+        mine_i, theirs_i = (-1, 0) if forward else (0, -1)
+        (_, r1, _, p1), (_, _, _, p2), (ti, r3, _, p3) = a.events[mine_i], b.events[mine_i], c.events[theirs_i]
+        if r1 or r3 or len(p1) != 1 or len(p3) != 1 or p1 == p2 or p3 != p1:
+            continue
+        tied = (a.tokens[a.events[-1][0]] if forward else c.tokens[ti])
+        if "~" not in _TOK.match(tied).group(3).split('"')[0]:
+            continue
+        toks = list(c.tokens)
+        m = _TOK.match(toks[ti])
+        q = _P.match(m.group(1))
+        toks[ti] = f"{p2[0][0]}{q.group(2) or ''}{p2[0][1]}/{m.group(2)}{m.group(3)}"
+        pb[i] = pb[i][:len(pb[i]) - len(pb[i].lstrip())] + " ".join(toks) + pb[i][len(pb[i].rstrip()):]
+        changed = True
+    return "".join(pb) if changed else None
+
+
 def voices_cross(body: str) -> bool:
     """Is a later voice of the cell ever above an earlier one while both sound? (The first voice is
     the one with the stems up, i.e. normally the upper one.)"""
@@ -688,7 +768,9 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
                    _fix_octaves: bool = True, check_divided: bool = True) -> tuple[list[Dispute], list]:
     """units: harness Units (label, image, staves, text). call(system, images, user) -> LLMResult.
     homr_results: label -> list[Staff] (already read, e.g. in parallel with the transcription).
-    Rewrites u.text in place where the arbiter sides with homr; returns (disputes, arbiter LLM results).
+    Rewrites u.text in place where the arbiter sides with homr, and in a divided cell where a fresh
+    reading and homr agree against the first reading (that cell keeps its mark); returns
+    (disputes, arbiter LLM results).
 
     status (optional dict, filled in place): (unit label, line index, part index) -> what the second
     reading says about that cell, for every cell with pitched notes: "confirmed" (homr read the same
@@ -708,6 +790,7 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
     used: dict[str, list[Staff]] = {}
     two_voices: list[tuple] = []  # cells with a second voice (" & "): compared as a bag of pitches below
     divided: list[tuple] = []  # cells with a chord or a second voice: checked afresh at the end if unconfirmed
+    homr_meas: dict[tuple, list] = {}  # homr's notes of a cell, where its barlines are its own
     pairs: dict[str, list[int]] = {p: [] for p in part_ids}
     for u in units:
         lines = [ln for ln in u.text.splitlines() if re.match(r"m\d", ln)]
@@ -739,6 +822,8 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
             for li, c in enumerate(cells):
                 cell = parse_cell(c.get(pid, ""))
                 meas = staves[w].measures[li]
+                if not regrouped & {(u.label, w)}:
+                    homr_meas[(u.label, li, pi)] = meas
                 if cell is None and voices_pitches(c.get(pid, "")) is not None:
                     two_voices.append((u.label, li, pi, pid, voices_pitches(c.get(pid, "")), meas))
                 if cell is None or not same_shape(cell, meas):
@@ -933,7 +1018,8 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
     # Divided cells nothing vouches for yet: the model reads that one measure of that one staff
     # afresh, without the first reading. If the two readings agree the cell is confirmed. Tested on
     # 62 such cells (experiments/2026-12-12_night/divisi_checker.py): agreement in 33, 32 of them
-    # right. A differing answer changes nothing: alone the check is unreliable (2 of 9 right).
+    # right. A differing answer alone changes nothing (unreliable: 2 of 9 right); since harness-v22
+    # it rewrites the cell where homr has exactly its notes (see the block marked harness-v22).
     if status is not None and check_divided and call is not None:
         todo = []
         for u, li, pi, pid, k, nm in divided:
@@ -966,10 +1052,41 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
             ok = r is not None and check_agrees(body, r.text)
             if ok:
                 status[(label, li, pi)] = "confirmed"
+            # harness-v22 (2026-12-13, experiments/2026-12-13_divided): a differing fresh reading used to
+            # change nothing. Where homr has exactly its notes, two independent readings stand against
+            # the first one and the cell takes the fresh pitches. Replay on the stored runs v16, v20
+            # and v21: 29 rewrites in 21 distinct measures (20 of them in Scarborough Fair), every one
+            # removed errors, none added one. Not applied to a part without any single-voice cell
+            # homr confirms: its octave and clef are then unknown, and the fresh reading and homr
+            # would share the same wrong frame. The cell KEEPS its mark ("unread"): the notes are
+            # vouched for, their order and voices are not. To switch the rule off, skip this block.
+            took = None
+            pid = part_ids[pi]
+            if not ok and r is not None and (label, li, pi) in homr_meas and pairs[pid] and clefs[pid]:
+                theirs = sorted(n + 7 * shift[pid] for e in homr_meas[(label, li, pi)] for n in e.steps())
+                took = check_overrules(body, r.text, theirs)
+            if took is not None:
+                u = next(x for x in units if x.label == label)
+                lines = u.text.splitlines()
+                at = [i for i, ln in enumerate(lines) if re.match(r"m\d", ln)]
+                head, parts = split_line(lines[at[li]])
+                parts[pid] = took
+                lines[at[li]] = join_line(head, parts, list(parts))
+                for lj, forward in ((li + 1, True), (li - 1, False)):  # a tie into the next / from the last measure
+                    if 0 <= lj < len(at):
+                        h2, p2 = split_line(lines[at[lj]])
+                        moved = tie_partner(body, took, p2.get(pid, ""), forward)
+                        if moved is not None:
+                            p2[pid] = moved
+                            lines[at[lj]] = join_line(h2, p2, list(p2))
+                u.text = "\n".join(lines)
+                if notes is not None:
+                    notes.append(f"{label} {pid} line {li + 1}: divided measure rewritten (fresh reading and second reading agree against the first)")
             if r is not None:
                 results.append(r)
             log.append({"unit": label, "line": li, "part": part_ids[pi], "first": body,
-                        "answer": r.text[:300] if r is not None else None, "agrees": bool(ok)})
+                        "answer": r.text[:300] if r is not None else None, "agrees": bool(ok),
+                        **({"rewritten": took} if took is not None else {})})
         (hdir / "divided_checks.json").write_text(json.dumps(log, indent=1, ensure_ascii=False))
     (hdir / "disputes.json").write_text(to_json(disputes))
     return disputes, [r for r in results if r is not None]

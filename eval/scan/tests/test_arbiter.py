@@ -295,3 +295,90 @@ def test_arbiter_verdict_for_homr_keeps_the_sign_the_llm_saw(tmp_path):
     mine = arbiter.printed_alters(cell, -5)
     alters = [[(m_[j] if h is None else h) for j, h in enumerate(hs)] for hs, m_ in zip(d.homr_alters, mine)]
     assert arbiter.rewrite_cell(cell, d.homr, alters, -5) == "Dn5/2 D5/2"
+
+
+def test_fresh_reading_and_homr_together_overrule_the_first_reading_of_a_divided_cell():
+    n = lambda *ps: sorted(arbiter._num(p[0], int(p[1:])) for p in ps)
+    first = 'G3/4."let" A3/8 B3/4"me" & Db3/4. F3/8~ G3/4'   # Scarborough Fair m163: one step too high
+    fresh = "voice1: F3/4. G3/8 A3/4\nvoice2: D3/4. E3/8 F3/4"
+    theirs = n("F3", "G3", "A3", "D3", "E3", "F3")
+    # syllables, the tie and the printed flat stay where they were
+    assert arbiter.check_overrules(first, fresh, theirs) == 'F3/4."let" G3/8 A3/4"me" & Db3/4. E3/8~ F3/4'
+    assert arbiter.check_overrules(first, fresh, n("F3", "G3", "A3", "D3", "E3")) is None      # homr has other notes
+    assert arbiter.check_overrules(first, fresh, n("F2", "G2", "A2", "D2", "E2", "F2")) is None  # another octave
+    assert arbiter.check_overrules(first, fresh, None) is None                                   # no second reading
+    assert arbiter.check_overrules(first, "voice1: F3/4 G3/4 A3/4\nvoice2: D3/4. E3/8 F3/4", theirs) is None  # rhythm
+    assert arbiter.check_overrules(first, "voice1: F3/4. G3/8 A3/4\nvoice2: -", n("F3", "G3", "A3")) is None  # voices
+    assert arbiter.check_overrules(first, "sorry", theirs) is None
+    # a note head shared by both voices may count once in homr
+    assert arbiter.check_overrules("G3/2. & G3/2.", "voice1: F3/2.\nvoice2: F3/2.", n("F3")) == "F3/2. & F3/2."
+    # chords are left alone, and so is a cell homr already agrees with
+    assert arbiter.check_overrules("[G3 B3]/2. & E3/2.", "voice1: [F3 A3]/2.\nvoice2: D3/2.", n("F3", "A3", "D3")) is None
+    assert arbiter.check_overrules("F3/2. & D3/2.", "voice1: D3/2.\nvoice2: F3/2.", n("D3", "F3")) is None
+    # an ampersand inside a syllable does not split the cell
+    assert arbiter.check_overrules('G3/2."you & me" & E3/2.', "voice1: F3/2.\nvoice2: D3/2.", n("F3", "D3")) == \
+        'F3/2."you & me" & D3/2.'
+
+
+def _stub_geometry(monkeypatch):
+    import cv2
+    monkeypatch.setattr(arbiter, "system_geometry", lambda *a, **k: SimpleNamespace(bars=[], strips=[np.zeros((10, 100), np.uint8)]))
+    monkeypatch.setattr(arbiter, "measure_bounds", lambda *a, **k: [0, 30, 60, 100])
+    monkeypatch.setattr(arbiter, "crop_png", lambda *a, **k: b"png")
+    return cv2.imencode(".jpg", np.full((40, 200), 255, np.uint8))[1].tobytes()
+
+
+def test_divided_cell_is_rewritten_in_the_second_channel_only_with_homr_behind_the_fresh_reading(tmp_path, monkeypatch):
+    jpg = _stub_geometry(monkeypatch)
+    ev = lambda d, *ps: Event(False, d, [(p[0], int(p[1]), None) for p in ps])
+    text = 'm1 | B: G3/2.~"ply" & E3/2.\nm2 | B: G3/2."thyme" & E3/2.\nm3 | B: C3/2. & C3/2.\nm4 | B: F3/2.'
+    mk = lambda t=text: SimpleNamespace(label="p1s1", index=0, staves=1, image=("image/jpeg", jpg), text=t)
+    # homr: m1 as the fresh reading, m2 not, m3 far away from the first reading, m4 confirms the part's octave
+    staff = lambda: Staff("bass", [[ev("2.", "D3", "F3")], [ev("2.", "C3", "F3")], [ev("2.", "D2", "F2")], [ev("2.", "F3")]])
+    asked = []
+
+    def call(system, images, user):
+        asked.append(system)
+        return SimpleNamespace(text="voice1: F2/2.\nvoice2: D2/2." if len(asked) == 3 else "voice1: F3/2.\nvoice2: D3/2.", cost_usd=0.0)
+    unit, status, notes = mk(), {}, []
+    arbiter.second_channel([unit], ["B"], tmp_path, 0, call, workers=1, homr_results={"p1s1": [staff()]}, status=status, notes=notes)
+    assert asked == [arbiter.CHECK_SYSTEM] * 3
+    # m1 rewritten and the tied note of m2 moved along; m3 is not a slip of a few steps and stays
+    assert unit.text == 'm1 | B: F3/2.~"ply" & D3/2.\nm2 | B: F3/2."thyme" & E3/2.\nm3 | B: C3/2. & C3/2.\nm4 | B: F3/2.'
+    # the rewritten cell keeps its mark: the notes are vouched for, their order and voices are not
+    assert status == {("p1s1", 0, 0): "unread", ("p1s1", 1, 0): "unread", ("p1s1", 2, 0): "unread", ("p1s1", 3, 0): "confirmed"}
+    assert len(notes) == 1 and "p1s1 B line 1" in notes[0]
+    import json
+    log = json.loads((tmp_path / "homr" / "divided_checks.json").read_text())
+    assert [c.get("rewritten") for c in log] == ['F3/2.~"ply" & D3/2.', None, None]
+
+    # a part without any single-voice cell: octave and clef are unknown, nothing is rewritten
+    asked.clear()
+    alone = mk('m1 | B: G3/2."ply" & E3/2.')
+    arbiter.second_channel([alone], ["B"], tmp_path / "b", 0, call, workers=1,
+                           homr_results={"p1s1": [Staff("bass", [[ev("2.", "D3", "F3")]])]}, status={})
+    assert asked and alone.text == 'm1 | B: G3/2."ply" & E3/2.'
+
+    # homr an octave above the model's convention (tenor): compared in the model's octave
+    asked.clear()
+    tenor = mk('m1 | T: G3/2."ply" & E3/2.\nm2 | T: F3/2.\nm3 | T: F3/2.')
+    hr = {"p1s1": [Staff("treble", [[ev("2.", "D4", "F4")], [ev("2.", "F4")], [ev("2.", "F4")]])]}
+    arbiter.second_channel([tenor], ["T"], tmp_path / "t", 0, call, workers=1, homr_results=hr, status={})
+    assert tenor.text.splitlines()[0] == 'm1 | T: F3/2."ply" & D3/2.'
+
+
+def test_tied_note_in_the_neighbouring_measure_follows_a_rewritten_one():
+    old, new = 'G3/2.~"ply" & G3/2.~', 'F3/2.~"ply" & F3/2.~'
+    assert arbiter.tie_partner(old, new, 'G3/4 G3/4"Pars-" & G3/4 A3/4', True) == 'F3/4 G3/4"Pars-" & F3/4 A3/4'
+    assert arbiter.tie_partner(old, new, 'A3/4 G3/4 & G3/4 A3/4', True) == 'A3/4 G3/4 & F3/4 A3/4'   # only the voice that fits
+    assert arbiter.tie_partner(old, new, 'G3/2.', True) is None                                      # other voices
+    assert arbiter.tie_partner('G3/2. & G3/2.', 'F3/2. & F3/2.', 'G3/4 & G3/4', True) is None        # no tie
+    # backwards: the measure before ends with a tie into the rewritten note
+    assert arbiter.tie_partner('G3/2 A3/4 & E3/2.', 'F3/2 A3/4 & E3/2.', 'C3/2 G3/4~ & E3/2.~', False) == 'C3/2 F3/4~ & E3/2.~'
+    assert arbiter.tie_partner('G3/2 A3/4 & E3/2.', 'F3/2 A3/4 & E3/2.', 'C3/2 G3/4 & E3/2.', False) is None
+
+
+def test_fresh_reading_does_not_overrule_by_more_than_a_few_steps():
+    n = lambda *ps: sorted(arbiter._num(p[0], int(p[1:])) for p in ps)
+    assert arbiter.check_overrules("A2/2. & G2/2.", "voice1: G4/2.\nvoice2: E4/2.", n("G4", "E4")) is None   # another clef
+    assert arbiter.check_overrules("F#3/2 & A3/2", "voice1: C4/2\nvoice2: A3/2", n("C4", "A3")) == "C#4/2 & A3/2"  # 4 steps

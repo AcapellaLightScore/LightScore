@@ -3277,6 +3277,19 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    current harness. A hard held-back piece is missing (der-affe left the data set); the owner may add
    one with deliberately poor photos. Measured: note accuracy on material the pipeline never saw.
    Result: the thresholds for step 8.
+   **Prepared 2026-12-14, not run.** The repo copy took over `harness-v22` from the development
+   folder unchanged (a divided measure takes the fresh reading's pitches where homr has the same
+   notes; arbiter tests pass), so both copies read the same way again. Run `2026-12-14_step3`:
+   recommended setting with `+structure`, all 16 photo sets and all 17 PDFs in one command
+   (33 jobs, the two held-back pieces among them), about 6-8 $ (estimate from the last cost of
+   each piece, PDFs cost about the same as the photos of the same piece), about 1-1.5 hours.
+   The Radio PDF is the 4-page five-voice copy (the old drum staff is gone), so no piece is
+   scored against a page the ground truth does not show. Summary, free:
+   `tools/full_run.py --run 2026-12-14_step3`, held-back pieces apart from the development pieces,
+   photos apart from PDFs, against the owner's targets (99 % notes, 1.3 ct per system).
+   Rules for the held-back pieces: the harness is frozen at the commit of the run; their errors are
+   looked at for the report only. A change made because of them moves them to the development
+   pieces, and the independent number has to come from new pieces.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.
