@@ -3277,7 +3277,14 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    current harness. A hard held-back piece is missing (der-affe left the data set); the owner may add
    one with deliberately poor photos. Measured: note accuracy on material the pipeline never saw.
    Result: the thresholds for step 8.
-   **Prepared 2026-12-14, not run.** The repo copy took over `harness-v22` from the development
+   **Run 2026-12-14 (`2026-12-14_step3`, 3.38 $, owner; report
+   `eval/scan/experiments/2026-12-14_step3/REPORT.md`).** Owner chose photos plus the PDFs of the
+   two held-back pieces. Held back: Wie kann es sein 99.63 % (photo) / 99.88 % (PDF), Sandman
+   99.91 % / 99.91 %, repeats and sung order of Sandman 100 %; photos 1.31 ct per system.
+   Development photos: 99.56 % pooled (316 -> 116 errors against `v20`), 13 of 14 pieces above
+   99 %, Chilly 98.51 %; 1.40 ct per system. Mondlicht's low lyric score comes from the ground truth
+   (11 syllables on rests) and from text printed once for two voices. Missing before step 8: a hard
+   held-back piece and a second run. Preparation: The repo copy took over `harness-v22` from the development
    folder unchanged (a divided measure takes the fresh reading's pitches where homr has the same
    notes; arbiter tests pass), so both copies read the same way again. Run `2026-12-14_step3`:
    recommended setting with `+structure`, all 16 photo sets and all 17 PDFs in one command
