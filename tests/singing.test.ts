@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { singingKey, singingServiceUrl, stemGatePlan, timelineOf } from '../src/singing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SingingStore, singingKey, singingServiceUrl, stemGatePlan, timelineOf } from '../src/singing';
 import type { Score } from '../src/score';
 
 // A two-voice fragment: a word over two notes with a melisma, a clap, and a voice without notes.
@@ -48,6 +48,63 @@ describe('singing render service', () => {
     const source = readFileSync('server/http.server.ts', 'utf8');
     const connect = /connect-src ([^;\n]+);/.exec(source)?.[1].split(' ') ?? [];
     expect(connect).toContain(new URL(singingServiceUrl()).origin);
+  });
+});
+
+describe('a rendering asked for before a reload', () => {
+  // The service as the app sees it: one job (j1) rendering this piece, one (j0) for another piece.
+  function service(active: string | null) {
+    const posts: Record<string, unknown>[] = [], deleted: string[] = [];
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url).pathname, method = init?.method ?? 'GET';
+      if (path === '/v1/health') return json({ ok: true });
+      if (path === '/v1/jobs' && method === 'POST') {
+        const body = JSON.parse(String(init?.body));
+        if (body.dryRun) return json({ key: 'k', estimateSec: 60, cached: false, active });
+        posts.push(body);
+        return json({ id: active ?? 'j2', key: 'k', estimateSec: 60 }, 202);
+      }
+      if (path === '/v1/jobs')
+        return json([{ id: 'j1', key: 'k', title: 'Test', state: 'running', progress: 0.3 }, { id: 'j0', key: 'o', title: 'Carol', state: 'queued', progress: 0 }]);
+      if (method === 'DELETE') {
+        deleted.push(path.split('/').pop()!);
+        return json({ state: 'cancelled' });
+      }
+      return json({ state: 'running', progress: 0.3, offsetSec: 0.4, parts: { P1: { name: 'Tenor', state: 'running' } } });
+    });
+    vi.stubGlobal('fetch', fetch);
+    return { posts, deleted };
+  }
+  const until = async (ok: () => boolean) => {
+    for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 5));
+    expect(ok()).toBe(true);
+  };
+  const ctx = {} as BaseAudioContext;
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is followed again after the reload, and can be cancelled', async () => {
+    const fake = service('j1');
+    const store = new SingingStore(), timeline = timelineOf(score, 90), key = singingKey(timeline, 0);
+    await store.restore(timeline, 0, ctx, 'Test');
+    await until(() => store.entry(key)?.progress === 0.3);
+    expect(store.entry(key)).toMatchObject({ status: 'rendering' });
+    expect(store.entry(key)?.quiet).toBeUndefined();                   // asked for: "ready" is told
+    expect(fake.posts.map((p) => p.title)).toEqual(['Test']);
+    // j1 is this page's again; j0 is left from before the reload.
+    expect((await store.pending()).map((j) => [j.id, j.mine])).toEqual([['j1', true], ['j0', false]]);
+    store.cancel(key);
+    expect(store.entry(key)?.status).toBe('cancelled');
+    await until(() => fake.deleted.includes('j1'));
+    expect((await store.pending()).every((j) => !j.mine)).toBe(true);
+  });
+
+  it('is not started anew when the service is not rendering it', async () => {
+    const fake = service(null);
+    const store = new SingingStore(), timeline = timelineOf(score, 90);
+    await store.restore(timeline, 0, ctx, 'Test');
+    expect(store.entry(singingKey(timeline, 0))).toBeUndefined();
+    expect(fake.posts).toEqual([]);
   });
 });
 

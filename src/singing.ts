@@ -96,7 +96,7 @@ export interface Stems {
   buffers: ReadonlyMap<string, AudioBuffer>;
 }
 
-export type SingingStatus = 'rendering' | 'ready' | 'failed';
+export type SingingStatus = 'rendering' | 'ready' | 'failed' | 'cancelled';
 
 export interface SingingEntry {
   status: SingingStatus;
@@ -107,6 +107,9 @@ export interface SingingEntry {
   /** Loaded from the service's store without asking (after a reload): no toasts. */
   quiet?: boolean;
 }
+
+/** A job the service still has to finish; mine: this page follows it (else it is left from before a reload). */
+export interface PendingJob { id: string; key: string; title: string; state: string; progress: number; mine: boolean }
 
 interface JobStatus {
   state: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
@@ -130,11 +133,13 @@ async function call<T>(path: string, init?: RequestInit & { timeoutMs?: number }
 }
 
 /** The renderings of this page's life, by singingKey(); listeners hear of every change. */
-class SingingStore {
+export class SingingStore {
   private entries = new Map<string, SingingEntry>();
   private listeners = new Set<(key: string, entry: SingingEntry) => void>();
   private quiet = new Set<string>();
   private looked = new Set<string>();
+  /** The service's job behind each rendering this page follows; stopped once cancelled or replaced. */
+  private runs = new Map<string, { id?: string; stopped?: boolean }>();
 
   onChange(listener: (key: string, entry: SingingEntry) => void) {
     this.listeners.add(listener);
@@ -154,39 +159,68 @@ class SingingStore {
     }
   }
 
-  /** How long rendering would take, and whether the service has it already. */
+  /** How long rendering would take, whether the service has it already, or is rendering it (active). */
   estimate(timeline: Timeline, transpose: number) {
-    return call<{ estimateSec: number; cached: boolean }>('/v1/jobs', {
+    return call<{ estimateSec: number; cached: boolean; active?: string | null }>('/v1/jobs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ timeline, transpose, language: timeline.language, dryRun: true }),
     });
   }
 
-  /** Starts rendering (unless it runs or is done); the voices are fetched as they finish. */
-  start(timeline: Timeline, transpose: number, ctx: BaseAudioContext): string {
+  /**
+   * Starts rendering (unless it runs or is done); the voices are fetched as they finish. A piece the
+   * service is rendering already (asked for before a reload) is followed, not started again.
+   */
+  start(timeline: Timeline, transpose: number, ctx: BaseAudioContext, title = ''): string {
     const key = singingKey(timeline, transpose);
     const known = this.entries.get(key);
-    if (known && known.status !== 'failed') return key;
+    if (known && (known.status === 'rendering' || known.status === 'ready')) return key;
     if (known) this.quiet.delete(key);
     this.set(key, { status: 'rendering', progress: 0, stems: null });
-    void this.follow(key, timeline, transpose, ctx);
+    void this.follow(key, timeline, transpose, ctx, title);
     return key;
   }
 
-  /** Loads, without asking, a singing the service has already made (it keeps them on disk). */
-  async restore(timeline: Timeline, transpose: number, ctx: BaseAudioContext) {
+  /**
+   * Picks up, without asking, what the service has for this piece: a singing it has made (kept on
+   * disk), quietly; or one it is still rendering, asked for before the page reloaded, followed again.
+   */
+  async restore(timeline: Timeline, transpose: number, ctx: BaseAudioContext, title = '') {
     const key = singingKey(timeline, transpose);
     if (this.entries.has(key) || this.looked.has(key)) return;
     this.looked.add(key);
     try {
       if (!(await this.available())) return;
-      if (!(await this.estimate(timeline, transpose)).cached || this.entries.has(key)) return;
-      this.quiet.add(key);
-      this.start(timeline, transpose, ctx);
+      const { cached, active } = await this.estimate(timeline, transpose);
+      if (this.entries.has(key) || !(cached || active)) return;
+      if (cached) this.quiet.add(key);
+      this.start(timeline, transpose, ctx, title);
     } catch {
       // Nothing there: "Gesang" offers to generate it as before.
     }
+  }
+
+  /** Stops rendering this piece; the voices already sung stay with the service (a new start is quicker). */
+  cancel(key: string) {
+    const run = this.runs.get(key);
+    if (!run || this.entries.get(key)?.status !== 'rendering') return;
+    run.stopped = true;
+    if (run.id) void this.stop(run.id);
+    this.quiet.delete(key);
+    this.set(key, { status: 'cancelled', progress: 0, stems: null });
+  }
+
+  /** The jobs the service still has to finish, the one rendering first. */
+  async pending(): Promise<PendingJob[]> {
+    const jobs = await call<Omit<PendingJob, 'mine'>[]>('/v1/jobs', { timeoutMs: 3000 });
+    const mine = new Set([...this.runs.values()].filter((r) => !r.stopped).map((r) => r.id));
+    return jobs.map((j) => ({ ...j, mine: mine.has(j.id) }));
+  }
+
+  /** Cancels a job of the service: one this page stopped following, or left from before a reload. */
+  async stop(id: string) {
+    await call(`/v1/jobs/${id}`, { method: 'DELETE' }).catch(() => undefined);
   }
 
   private set(key: string, entry: SingingEntry) {
@@ -195,14 +229,20 @@ class SingingStore {
     for (const l of this.listeners) l(key, entry);
   }
 
-  private async follow(key: string, timeline: Timeline, transpose: number, ctx: BaseAudioContext) {
+  private async follow(key: string, timeline: Timeline, transpose: number, ctx: BaseAudioContext, title: string) {
+    const run: { id?: string; stopped?: boolean } = {};
+    const previousRun = this.runs.get(key);
+    if (previousRun) previousRun.stopped = true;
+    this.runs.set(key, run);
     const buffers = new Map<string, AudioBuffer>();
     try {
       const { id } = await call<{ id: string }>('/v1/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ timeline, transpose, language: timeline.language }),
+        body: JSON.stringify({ timeline, transpose, language: timeline.language, title }),
       });
+      run.id = id;
+      if (run.stopped) return void this.stop(id);
       for (;;) {
         const job = await call<JobStatus>(`/v1/jobs/${id}`);
         let arrived = false;
@@ -213,8 +253,11 @@ class SingingStore {
           buffers.set(partId, await ctx.decodeAudioData(await res.arrayBuffer()));
           arrived = true;
         }
+        if (run.stopped) return;
         const stems = buffers.size ? { offsetSec: job.offsetSec, bpm: timeline.bpm, transpose, buffers: new Map(buffers) } : null;
-        if (job.state === 'failed' || job.state === 'cancelled') throw new Error(job.error || job.state);
+        // Cancelled elsewhere (another tab, or for a new piece): as if cancelled here.
+        if (job.state === 'cancelled') return this.set(key, { status: 'cancelled', progress: 0, stems: null });
+        if (job.state === 'failed') throw new Error(job.error || job.state);
         if (job.state === 'done') {
           this.set(key, { status: 'ready', progress: 1, stems });
           return;
@@ -225,6 +268,7 @@ class SingingStore {
         await new Promise((r) => setTimeout(r, POLL_MS));
       }
     } catch (err) {
+      if (run.stopped) return;
       this.set(key, { status: 'failed', progress: 0, stems: null, error: err instanceof Error ? err.message : String(err) });
     }
   }

@@ -969,8 +969,9 @@ function updateSingingStems() {
   if (!audioEngine) return;
   const now = playbackSound === 'sung' ? currentSinging() : null;
   audioEngine.setStems(now ? singing.entry(now.key)?.stems ?? null : null);
-  // Made before (another visit, or this tempo and key earlier): loaded from the service at once.
-  if (now && !singing.entry(now.key)) void singing.restore(now.timeline, transpose, audioEngine.context);
+  // Made before (another visit, or this tempo and key earlier): loaded from the service at once;
+  // still being made (asked for before the page reloaded): followed again, so it can be cancelled.
+  if (now && !singing.entry(now.key)) void singing.restore(now.timeline, transpose, audioEngine.context, currentSong?.title);
 }
 
 singing.onChange((key, entry) => {
@@ -978,6 +979,7 @@ singing.onChange((key, entry) => {
   updateSingingStems();
   if (entry.quiet) return;
   if (entry.status === 'ready') toast(t('singingReady'));
+  else if (entry.status === 'cancelled') toast(t('singingCancelled'));
   else if (entry.status === 'failed') toast(t('singingFailed', { msg: entry.error ?? '' }), 'error');
 });
 
@@ -986,7 +988,7 @@ async function chooseSung() {
   const now = currentSinging();
   if (!now || !audioEngine) return;
   const entry = singing.entry(now.key);
-  if (entry && entry.status !== 'failed') {
+  if (entry && (entry.status === 'rendering' || entry.status === 'ready')) {
     selectSound('sung');
     return;
   }
@@ -995,21 +997,29 @@ async function chooseSung() {
     return;
   }
   try {
-    const { estimateSec, cached } = await singing.estimate(now.timeline, transpose);
-    if (!cached) {
+    const { estimateSec, cached, active } = await singing.estimate(now.timeline, transpose);
+    // Still being rendered (asked for before a reload): followed again without asking.
+    if (!cached && !active) {
+      // Other pieces still to finish first: this page's wait their turn; those left from before a
+      // reload (nobody follows them any more) are cancelled for this one, as the prompt says.
+      const others = (await singing.pending().catch(() => [])).filter((j) => j.key !== now.key);
+      const notes = others.map((j) =>
+        t(j.mine ? 'singingWaits' : 'singingStops', { title: j.title || t('singingUntitled'), pct: Math.round(j.progress * 100) }),
+      );
       const ok = await libraryPrompt({
         title: t('singingTitle'),
-        body: t('singingBody', { min: Math.max(1, Math.round(estimateSec / 60)) }),
+        body: [t('singingBody', { min: Math.max(1, Math.round(estimateSec / 60)) }), ...notes].join(' '),
         confirmLabel: t('singingGenerate'),
       });
       if (!ok) return;
+      await Promise.all(others.filter((j) => !j.mine).map((j) => singing.stop(j.id)));
       toast(t('singingStarted'));
     }
   } catch (err) {
     toast(t('singingFailed', { msg: errorText(err) }), 'error');
     return;
   }
-  singing.start(now.timeline, transpose, audioEngine.context);
+  singing.start(now.timeline, transpose, audioEngine.context, currentSong?.title);
   selectSound('sung');
 }
 
@@ -1024,17 +1034,17 @@ function singingLabel(): string {
 
 function soundItems() {
   const choose = (sound: Sound) => () => selectSound(sound);
-  const rendering = (() => {
-    const now = currentSinging();
-    return !!now && singing.entry(now.key)?.status === 'rendering';
-  })();
+  const now = currentSinging();
+  const rendering = !!now && singing.entry(now.key)?.status === 'rendering';
   const options = [
     { label: t('soundPiano'), checked: playbackSound === 'piano', onSelect: choose('piano') },
     { label: t('soundVoice'), checked: playbackSound === 'voice', onSelect: choose('voice') },
     { label: singingLabel(), checked: playbackSound === 'sung', busy: rendering, onSelect: () => void chooseSung() },
   ];
   // One entry that opens in place: the sound chosen, and the others to choose from.
-  const items = [{ label: t('sound'), icon: 'quarter' as const, value: options.find((o) => o.checked)?.label ?? '', options, onSelect: () => {} }];
+  const items: MenuItem[] = [{ label: t('sound'), icon: 'quarter' as const, value: options.find((o) => o.checked)?.label ?? '', options, onSelect: () => {} }];
+  // While it renders: stop it (the voices already sung are kept, so starting again is quicker).
+  if (rendering && now) items.push({ label: t('singingCancel'), icon: 'close', onSelect: () => singing.cancel(now.key) });
   if (playbackSound !== 'sung' || !currentSong) return items;
   const language = singingLanguage();
   const languages = [
