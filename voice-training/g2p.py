@@ -63,7 +63,7 @@ class G2P:
 
     def language(self, words: list[str], hint: str = 'de') -> str:
         """The language of a line: by which dictionary knows more of its words (umlauts count for German)."""
-        words = [w for w in words if not VOCABLE.match(w)]     # scat syllables belong to no language
+        words = [w for w in words if not (VOCABLE.match(w) or HUM.match(w))]     # scat and hums belong to no language
         de = sum(1 for w in words if w in self.de) + 2 * sum(1 for w in words if re.search('[äöüß]', w))
         en = sum(1 for w in words if w in self.cmu)
         return 'de' if de > en else 'en' if en > de else hint
@@ -71,6 +71,9 @@ class G2P:
     def german(self, word: str) -> tuple[list[str], str]:
         if word in GERMAN_FIXES:
             return list(GERMAN_FIXES[word]), 'fixed'
+        hum = hum_phones(word, 'de')
+        if hum:
+            return hum, 'hum'
         # Scat without a vowel (dm, bn, db): a hummed attack, never a word (the dictionary reads "dm"
         # as D-Mark, espeak spells "bm" out letter by letter). Sung as "dum": without a vowel the voice
         # hummed fast "dm dm" through, the d lost; a short u came closest (owner's listening test).
@@ -146,6 +149,9 @@ class G2P:
                     yield [first] + deeper
 
     def english(self, word: str) -> tuple[list[str], str]:
+        hum = hum_phones(word, 'en')
+        if hum:
+            return hum, 'hum'
         if word in self.cmu:
             return [p.lower() for p in self.cmu[word][0]], 'dictionary'
         phones = []
@@ -164,17 +170,34 @@ class G2P:
 
 # Scat syllables (bam, dum, di, tung, mm): read by rule, not by a dictionary or espeak (which spells
 # out "mm" letter by letter). An open syllable has a long vowel, one closed by a nasal a short one.
-VOCABLE = re.compile(r'^(?:(b|d|t|g|k|l|m|n|h|j|w)?(au|ai|eu|[aeiouäöü])(m|n|ng|l)?|(mm|nn))$')
+# "nga" starts on the velar nasal, "ngga" on ŋ then g: a g the voice hums into, voiced from the start
+# (the plain g came out as k: the training scat wrote every k it heard as g).
+VOCABLE = re.compile(r'^(?:(ngg|ng|b|d|t|g|k|l|m|n|h|j|w)?(au|ai|eu|[aeiouäöü])(m|n|ng|l)?|(mm|nn))$')
 VOCABLE_LONG = {'a': 'aː', 'e': 'eː', 'i': 'iː', 'o': 'oː', 'u': 'uː', 'ä': 'ɛː', 'ö': 'øː', 'ü': 'yː', 'au': 'aw', 'ai': 'aj', 'eu': 'ɔʏ'}
 VOCABLE_SHORT = {'a': 'a', 'e': 'ɛ', 'i': 'ɪ', 'o': 'ɔ', 'u': 'ʊ', 'ä': 'ɛ', 'ö': 'œ', 'ü': 'ʏ', 'au': 'aw', 'ai': 'aj', 'eu': 'ɔʏ'}
 VOCABLE_CONS = {'b': 'b', 'd': 'd', 't': 't', 'g': 'ɡ', 'k': 'k', 'l': 'l', 'm': 'm', 'n': 'n', 'h': 'h', 'j': 'j', 'w': 'v', 'ng': 'ŋ'}
+
+# A hum, however it is written (m, mmmm, hmm, nnn, ng, nng): one held nasal, with the h if written.
+# Without this rule the dictionaries read "m" as the letter (ɛm) and espeak spells "mmmm" out
+# ("em em em em"); in training every hum was one long m.
+HUM = re.compile(r'^(h?)(m+|n+g*)h?$')
+
+
+def hum_phones(word: str, lang: str) -> list[str] | None:
+    m = HUM.match(word)
+    if not m:
+        return None
+    nasal = 'm' if m.group(2)[0] == 'm' else 'ŋ' if m.group(2).endswith('g') else 'n'
+    if lang == 'en':
+        return (['hh'] if m.group(1) else []) + [{'ŋ': 'ng'}.get(nasal, nasal)]
+    return (['h'] if m.group(1) else []) + [nasal]
 
 
 def vocable_phones(m: re.Match) -> list[str]:
     onset, vowel, coda, hum = m.groups()
     if hum:
         return [hum[0]]
-    out = [VOCABLE_CONS[onset]] if onset else []
+    out = ['ŋ', 'ɡ'] if onset == 'ngg' else [VOCABLE_CONS[onset]] if onset else []
     out.append((VOCABLE_SHORT if coda else VOCABLE_LONG)[vowel])
     if coda:
         out.append(VOCABLE_CONS[coda])

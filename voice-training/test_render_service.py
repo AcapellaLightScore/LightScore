@@ -257,5 +257,42 @@ class GlossaryTests(unittest.TestCase):
             for e in g[lang]:
                 self.assertEqual(e['text'], self.rs.norm_syllable(e['text']), e)
 
+
+class HumsAndScat(unittest.TestCase):
+    """Hums, however they are written, are one held nasal (espeak spelt "mmmm" as "em em em em");
+    "nga" and "ngga" give a voiced, soft g to try."""
+    def setUp(self):
+        try:
+            import cmudict  # noqa: F401
+        except ImportError:
+            self.skipTest('cmudict not installed')
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from g2p import G2P
+        self.dir = tempfile.mkdtemp()
+        path = os.path.join(self.dir, 'de.dict')
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('m\tɛ m\nhm\th m̩\n')       # the letter, and the dictionary's own hum
+        self.g = G2P(path)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_hums(self):
+        de = {'m': ['m'], 'mm': ['m'], 'mmmm': ['m'], 'hm': ['h', 'm'], 'hmmm': ['h', 'm'], 'nnn': ['n'], 'ng': ['ŋ'], 'nng': ['ŋ'], 'hng': ['h', 'ŋ']}
+        for word, phones in de.items():
+            self.assertEqual(self.g.german(word), (phones, 'hum'), word)
+        en = {'m': ['m'], 'mmmm': ['m'], 'hmm': ['hh', 'm'], 'nng': ['ng']}
+        for word, phones in en.items():
+            self.assertEqual(self.g.english(word), (phones, 'hum'), word)
+        self.assertEqual(self.g.language(['mmmm', 'hmm'], 'en'), 'en')
+
+    def test_scat_g(self):
+        self.assertEqual(self.g.german('ga')[0], ['ɡ', 'aː'])
+        self.assertEqual(self.g.german('nga')[0], ['ŋ', 'aː'])
+        self.assertEqual(self.g.german('ngga')[0], ['ŋ', 'ɡ', 'aː'])
+        self.assertEqual(self.g.german('nang')[0], ['n', 'a', 'ŋ'])
+        self.assertEqual(self.g.german('dm')[0], ['d', 'ʊ', 'm'])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -954,6 +954,66 @@
    "text": "wi",
    "say": "wi",
    "group": "Doppelvokale & Varianten"
+  },
+  {
+   "text": "ga",
+   "say": "ga",
+   "group": "Weiches g"
+  },
+  {
+   "text": "ge",
+   "say": "ge",
+   "group": "Weiches g"
+  },
+  {
+   "text": "gi",
+   "say": "gi",
+   "group": "Weiches g"
+  },
+  {
+   "text": "go",
+   "say": "go",
+   "group": "Weiches g"
+  },
+  {
+   "text": "gu",
+   "say": "gu",
+   "group": "Weiches g"
+  },
+  {
+   "text": "gam",
+   "say": "gam",
+   "group": "Weiches g"
+  },
+  {
+   "text": "gum",
+   "say": "gum",
+   "group": "Weiches g"
+  },
+  {
+   "text": "gang",
+   "say": "gang",
+   "group": "Weiches g"
+  },
+  {
+   "text": "gong",
+   "say": "gong",
+   "group": "Weiches g"
+  },
+  {
+   "text": "gung",
+   "say": "gung",
+   "group": "Weiches g"
+  },
+  {
+   "text": "nga",
+   "say": "nga",
+   "group": "Weiches g"
+  },
+  {
+   "text": "ngga",
+   "say": "ngga",
+   "group": "Weiches g"
   }
  ],
  "en": [
@@ -1951,6 +2011,46 @@
    "text": "ding-a-ling",
    "say": "ding-a-ling",
    "group": "Doo-wop & phrases"
+  },
+  {
+   "text": "ga",
+   "say": "gah",
+   "group": "Soft g"
+  },
+  {
+   "text": "gah",
+   "say": "gah",
+   "group": "Soft g"
+  },
+  {
+   "text": "gee",
+   "say": "gee",
+   "group": "Soft g"
+  },
+  {
+   "text": "go",
+   "say": "go",
+   "group": "Soft g"
+  },
+  {
+   "text": "goo",
+   "say": "goo",
+   "group": "Soft g"
+  },
+  {
+   "text": "gum",
+   "say": "gum",
+   "group": "Soft g"
+  },
+  {
+   "text": "gung",
+   "say": "gung",
+   "group": "Soft g"
+  },
+  {
+   "text": "gong",
+   "say": "gong",
+   "group": "Soft g"
   }
  ]
 }

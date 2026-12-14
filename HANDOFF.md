@@ -160,8 +160,14 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   Ticks live in voice-training/.local/glossary-local.json on the Mac; only ticked entries respell a
   piece's whole words. To be brought into the repo once the owner has worked through the list.
   Latin: planned via pronunciation rules onto the existing phones (no retraining first).
-- First lab test pending: the Mac's service was still the old version (pull blocked by __pycache__);
-  the owner was given a one-time `git checkout -- voice-training/__pycache__ && git pull`.
+- The owner uses the lab (2026-12-14). Hardest: a soft g (always sounds like k) and humming ("mmmm"
+  came out as "em eme me me"). Hums: espeak spelt any hum but "mm"/"nn" out letter by letter, and the
+  dictionaries read "m" as the letter; now every m+/n+/ng/hm(m) is one held nasal, de and en
+  (VERSION 2026.12.14). Soft g, cause: vocalise.py wrote every k the recogniser heard in the scat
+  takes as g, so the voice learned de/ɡ as k. To try in the lab: "nga" (ŋ onset), "ngga" (ŋ then g,
+  voiced from the start), the English g (lab on EN, "gah"), bound notes ("gleich"). New lab groups
+  "Weiches g" / "Soft g". If the English g is softer: map German scat g onto en/ɡ by rule. Root fix
+  for a v2 dataset: keep k as k (and p as p) in vocalise.py's ONSET.
 
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,
@@ -171,7 +177,7 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 2. Owner's verdict on Evening Rise; then: a real tenor recording session (speaker 2)? v2 data with
    breaths inside segments; render all six voices of a piece for practice tracks.
 3. Gesang (working chat above): the owner works through the syllable lab; then commit the ticked
-   glossary, add Latin rules. Open from listening: fast "dm dm" hummed through (renderer side), fast
+   glossary, add Latin rules, the owner's verdict on the soft-g variants. Open from listening: fast "dm dm" hummed through (renderer side), fast
    syllables slurred, 't' unaspirated ("dime"), 'welcome' breaks, weak R. App: colour fill of the word,
    tempo changes in local playback, breath marks in the app's parser, singing in rehearsals across
    devices, attribution "Vocoder: OpenVPI, CC BY-NC-SA 4.0". Later: cloud render service.
