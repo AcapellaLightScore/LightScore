@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Silben-Labor – LightScore Gesang</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #d9577a; }
+  body { font: 15px/1.4 -apple-system, system-ui, sans-serif; margin: 0; padding: 16px 20px 60px; max-width: 1100px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.hint { margin: 0 0 14px; opacity: .75; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: Canvas; z-index: 2; }
+  .bar label { display: inline-flex; gap: 6px; align-items: center; }
+  .seg button { border: 1px solid var(--line); background: none; padding: 5px 12px; cursor: pointer; font: inherit; color: inherit; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+  .seg button.on { background: var(--accent); color: white; border-color: var(--accent); }
+  input[type=text], select { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: none; color: inherit; }
+  input.say { width: 150px; }
+  button.play { font: inherit; border: 1px solid var(--line); border-radius: 6px; background: none; color: inherit; padding: 3px 10px; cursor: pointer; white-space: nowrap; }
+  button.play:hover { border-color: var(--accent); }
+  .try { display: flex; gap: 8px; align-items: center; padding: 12px 0; flex-wrap: wrap; }
+  table { border-collapse: collapse; width: 100%; }
+  th { text-align: left; font-weight: 600; font-size: 13px; opacity: .7; padding: 8px 6px; }
+  td { padding: 5px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+  td.text { font-weight: 600; font-size: 16px; }
+  td.group { font-size: 13px; opacity: .65; }
+  tr.ok td.text::after { content: " ✓"; color: var(--accent); }
+  .status { font-size: 13px; opacity: .75; min-width: 90px; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+  .count { opacity: .7; }
+</style>
+</head>
+<body>
+<h1>Silben-Labor</h1>
+<p class="hint">Schreibweise eingeben, anhören, ändern, bis es richtig klingt, dann den Haken setzen. Nur Silben mit Haken
+werden beim Rendern eines Stücks umgeschrieben. Erstes Rendern einer Probe dauert ein paar Sekunden.</p>
+
+<div class="bar">
+  <span class="seg" id="lang"><button data-v="de" class="on">Deutsch</button><button data-v="en">Englisch</button></span>
+  <label>Muster
+    <select id="pattern">
+      <option value="vier">4 Töne aufwärts</option>
+      <option value="gleich">4× gleicher Ton, gebunden</option>
+      <option value="schnell">8 schnelle Achtel</option>
+      <option value="lang">2 lange Töne</option>
+    </select>
+  </label>
+  <label>Lage
+    <select id="range">
+      <option value="45">tief</option>
+      <option value="52" selected>mittel</option>
+      <option value="59">hoch</option>
+    </select>
+  </label>
+  <label>Suchen <input type="text" id="filter" placeholder="z. B. du" size="10"></label>
+  <label>Gruppe <select id="group"><option value="">alle</option></select></label>
+  <label><input type="checkbox" id="open"> nur ohne Haken</label>
+  <span class="count" id="count"></span>
+</div>
+
+<div class="try">
+  <strong>Frei ausprobieren:</strong>
+  <input type="text" id="free" placeholder="z. B. dum oder doo-wop" size="18">
+  <button class="play" id="freePlay">▶ Anhören</button>
+  <span class="status" id="freeStatus"></span>
+  <span style="flex:1"></span>
+  <strong>Neue Silbe:</strong>
+  <input type="text" id="newText" placeholder="wie in den Noten" size="12">
+  <input type="text" id="newSay" placeholder="Schreibweise" size="12">
+  <button class="play" id="add">Hinzufügen</button>
+</div>
+
+<table>
+  <thead><tr><th>Silbe (in den Noten)</th><th>Gruppe</th><th>▶ wie geschrieben</th><th>Schreibweise fürs Modell</th><th>▶</th><th>passt</th><th></th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let lang = 'de', data = { de: [], en: [] };
+const audio = new Audio();
+const done = new Map(); // probe key -> blob URL
+
+const PATTERNS = {
+  vier:    { bpm: 90,  notes: [[0, .85, 0], [1, .85, 2], [2, .85, 4], [3, .85, 7]] },
+  gleich:  { bpm: 110, notes: [[0, 1, 0], [1, 1, 0], [2, 1, 0], [3, 1, 0]] },
+  schnell: { bpm: 140, notes: [0, 2, 4, 5, 7, 5, 4, 2].map((o, i) => [i * .5, .5, o]) },
+  lang:    { bpm: 80,  notes: [[0, 3.5, 0], [4, 3.5, 5]] },
+};
+
+/** "doo-wop", "ba ba": syllables with the app's join flags, cycled over the pattern's notes. */
+function timeline(text) {
+  const syls = [];
+  for (const word of text.trim().split(/\s+/)) {
+    const parts = word.split('-').filter(Boolean);
+    parts.forEach((p, i) => syls.push({ lyric: p, join: i < parts.length - 1 }));
+  }
+  if (!syls.length) return null;
+  const p = PATTERNS[$('#pattern').value], base = Number($('#range').value);
+  const notes = p.notes.map(([start, dur, o], i) => ({ start, dur, midi: base + o, ...syls[i % syls.length] }));
+  notes[notes.length - 1].join = false;
+  return { bpm: p.bpm, parts: [{ id: 'probe', name: 'Probe', notes }] };
+}
+
+async function render(text, status) {
+  const tl = timeline(text);
+  if (!tl) return;
+  const key = JSON.stringify([lang, tl]);
+  if (done.has(key)) return play(done.get(key), status);
+  status.textContent = 'rendert …';
+  try {
+    const r = await fetch('/v1/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ timeline: tl, language: lang, glossary: false }) });
+    const job = await r.json();
+    if (!r.ok) throw new Error(job.error || r.status);
+    for (;;) {
+      const s = await (await fetch('/v1/jobs/' + job.id)).json();
+      if (s.state === 'failed' || s.state === 'cancelled') throw new Error(s.error || s.state);
+      if (s.state === 'done') {
+        const url = URL.createObjectURL(await (await fetch(s.parts.probe.url)).blob());
+        done.set(key, url);
+        return play(url, status);
+      }
+      status.textContent = 'rendert … ' + Math.round(s.progress * 100) + ' %';
+      await new Promise((ok) => setTimeout(ok, 700));
+    }
+  } catch (e) {
+    status.textContent = 'Fehler: ' + e.message;
+  }
+}
+
+function play(url, status) {
+  audio.pause();
+  audio.src = url;
+  audio.currentTime = 0;
+  audio.play();
+  status.textContent = '▶';
+  audio.onended = () => { if (status.textContent === '▶') status.textContent = ''; };
+}
+
+async function save(text, say, ok, group) {
+  const r = await fetch('/v1/glossary', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lang, text, say, ok, group }) });
+  if (!r.ok) alert('Speichern ging nicht: ' + ((await r.json()).error || r.status));
+}
+
+function draw() {
+  const list = data[lang];
+  const groups = [...new Set(list.map((e) => e.group))];
+  const sel = $('#group'), chosen = sel.value;
+  sel.innerHTML = '<option value="">alle</option>' + groups.map((g) => `<option>${g}</option>`).join('');
+  sel.value = groups.includes(chosen) ? chosen : '';
+  const f = $('#filter').value.trim().toLowerCase();
+  const shown = list.filter((e) => (!f || e.text.includes(f) || e.say.includes(f)) && (!sel.value || e.group === sel.value) && (!$('#open').checked || !e.ok));
+  $('#count').textContent = `${list.filter((e) => e.ok).length} von ${list.length} mit Haken`;
+  const body = $('#rows');
+  body.innerHTML = '';
+  for (const e of shown) {
+    const tr = document.createElement('tr');
+    tr.className = e.ok ? 'ok' : '';
+    tr.innerHTML = `<td class="text"></td><td class="group"></td><td><button class="play raw">▶ ${''}</button></td>
+      <td><input type="text" class="say"></td><td><button class="play norm">▶</button></td>
+      <td><input type="checkbox" class="ok"></td><td class="status"></td>`;
+    tr.querySelector('.text').textContent = e.text;
+    tr.querySelector('.group').textContent = e.group;
+    tr.querySelector('.raw').textContent = '▶ ' + e.text;
+    const say = tr.querySelector('.say'), ok = tr.querySelector('.ok'), status = tr.querySelector('.status');
+    say.value = e.say;
+    ok.checked = e.ok;
+    tr.querySelector('.raw').onclick = () => render(e.text, status);
+    tr.querySelector('.norm').onclick = () => render(say.value, status);
+    say.onkeydown = (ev) => { if (ev.key === 'Enter') render(say.value, status); };
+    say.onchange = async () => {
+      // A new spelling has not been heard yet: the tick goes.
+      e.say = say.value.trim().toLowerCase(); e.ok = false; ok.checked = false; tr.className = '';
+      await save(e.text, e.say, false, e.group);
+      $('#count').textContent = `${list.filter((x) => x.ok).length} von ${list.length} mit Haken`;
+    };
+    ok.onchange = async () => {
+      e.say = say.value.trim().toLowerCase(); e.ok = ok.checked; tr.className = e.ok ? 'ok' : '';
+      await save(e.text, e.say, e.ok, e.group);
+      $('#count').textContent = `${list.filter((x) => x.ok).length} von ${list.length} mit Haken`;
+    };
+    body.appendChild(tr);
+  }
+}
+
+async function load() {
+  data = await (await fetch('/v1/glossary')).json();
+  draw();
+}
+
+$('#lang').onclick = (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  lang = b.dataset.v;
+  for (const x of $('#lang').children) x.classList.toggle('on', x === b);
+  draw();
+};
+for (const id of ['#filter', '#group', '#open']) $(id).oninput = draw;
+$('#freePlay').onclick = () => render($('#free').value, $('#freeStatus'));
+$('#free').onkeydown = (ev) => { if (ev.key === 'Enter') render($('#free').value, $('#freeStatus')); };
+$('#add').onclick = async () => {
+  const text = $('#newText').value.trim().toLowerCase(), say = $('#newSay').value.trim().toLowerCase() || text;
+  if (!text) return;
+  await save(text, say, false, 'Eigene');
+  $('#newText').value = ''; $('#newSay').value = '';
+  await load();
+  $('#filter').value = text; draw();
+};
+load();
+</script>
+</body>
+</html>

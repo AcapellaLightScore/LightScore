@@ -17,6 +17,10 @@ cache (.local/cache), so asking again for the same piece and settings is answere
   GET    /v1/jobs/{id}                    {state, progress, parts: {id: {name, state, url?}}, offsetSec, error?}
   GET    /v1/jobs/{id}/parts/{partId}     audio/wav (44.1 kHz mono)
   DELETE /v1/jobs/{id}                    cancel
+  GET    /v1/glossary                     {de: [{text, group, suggested, say, ok}], en: [...]}
+  PUT    /v1/glossary                     {lang, text, say, ok, group?}   (decided by ear, kept in .local)
+  GET    /lab                             the listening lab: try spellings of a cappella syllables
+  (POST /v1/jobs with glossary: false renders the lyrics as written: what the lab does)
 """
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time, uuid
 import xml.etree.ElementTree as ET
@@ -76,6 +80,110 @@ def timeline_words(timeline: dict) -> list[str]:
     return words
 
 
+GLOSSARY = os.path.join(HERE, 'glossary.json')                 # the list (in Git)
+GLOSSARY_LOCAL = os.path.join(LOCAL, 'glossary-local.json')    # the ear's decisions (this computer)
+
+
+class Glossary:
+    """How a cappella syllables are spelt for the voice, per language: the list in glossary.json
+    (syllable, suggested spelling, group), and what was decided by listening in the lab (/lab) --
+    a spelling and a tick, kept in .local so pulling never clashes. Only ticked entries change a
+    piece's lyrics."""
+
+    def __init__(self, path=GLOSSARY, local=GLOSSARY_LOCAL):
+        self.path, self.local = path, local
+        self.lock = threading.Lock()
+
+    def _read(self, path, default):
+        try:
+            with open(path, encoding='utf-8') as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return default
+
+    def entries(self, lang: str) -> list[dict]:
+        base = self._read(self.path, {}).get(lang, [])
+        mine = self._read(self.local, {}).get(lang, {})
+        out, seen = [], set()
+        for e in base:
+            d = mine.get(e['text'], {})
+            out.append({'text': e['text'], 'group': e.get('group', ''), 'suggested': e.get('say', e['text']),
+                        'say': d.get('say', e.get('say', e['text'])), 'ok': bool(d.get('ok'))})
+            seen.add(e['text'])
+        for text, d in mine.items():
+            if text not in seen:
+                out.append({'text': text, 'group': d.get('group') or 'Eigene', 'suggested': text,
+                            'say': d.get('say', text), 'ok': bool(d.get('ok'))})
+        return out
+
+    def decide(self, lang: str, text: str, say: str, ok: bool, group: str = ''):
+        text, say = norm_syllable(text), say.strip().lower()
+        if lang not in ('de', 'en') or not text or not say or len(text) > 60 or len(say) > 60:
+            raise ValueError('glossary: lang de or en, text and say (at most 60 characters)')
+        with self.lock:
+            mine = self._read(self.local, {})
+            entry = {'say': say, 'ok': bool(ok)}
+            if group:
+                entry['group'] = group[:40]
+            mine.setdefault(lang, {})[text] = entry
+            os.makedirs(os.path.dirname(self.local), exist_ok=True)
+            tmp = self.local + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(mine, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, self.local)
+
+    def mapping(self, lang: str) -> dict[str, str]:
+        """Ticked entries only: written syllable (or hyphenated word) -> spelling for the voice."""
+        return {e['text']: e['say'] for e in self.entries(lang) if e['ok'] and e['say'] != e['text']}
+
+
+def norm_syllable(text: str) -> str:
+    """A lyric as the glossary writes it: lower case, no punctuation but hyphens and apostrophes."""
+    return re.sub(r"[^\w'’-]", '', (text or '').strip().lower()).strip('-')
+
+
+def apply_glossary(timeline: dict, mapping: dict[str, str]) -> dict:
+    """The timeline with its scat respelt: a word (one syllable, or syllables joined by the app's
+    join flags) found in the mapping gets the mapping's spelling, syllable by syllable."""
+    if not mapping:
+        return timeline
+    parts = []
+    for p in timeline['parts']:
+        notes = [dict(n) for n in p['notes']]
+        word: list[int] = []
+
+        def flush():
+            if not word:
+                return
+            syls = [norm_syllable(notes[i]['lyric']) for i in word]
+            say = mapping.get('-'.join(syls)) or mapping.get(''.join(syls))
+            if say:
+                new = say.split('-')
+                if len(new) != len(word):        # another number of syllables: all on the first note
+                    new = [say.replace('-', '')] + [''] * (len(word) - 1)
+                for i, t in zip(word, new):
+                    if t:
+                        notes[i]['lyric'] = t
+                    else:
+                        notes[i].pop('lyric', None)
+                        notes[i].pop('join', None)
+                notes[word[-1]]['join'] = False
+                for i in word[:-1]:
+                    if 'lyric' in notes[i]:
+                        notes[i]['join'] = len(new) == len(word)
+            word.clear()
+
+        for i, n in enumerate(notes):
+            if not (n.get('lyric') or '').strip():
+                continue
+            word.append(i)
+            if not n.get('join'):
+                flush()
+        flush()
+        parts.append({**p, 'notes': notes})
+    return {**timeline, 'parts': parts}
+
+
 def seconds_of(score_txt: str) -> float:
     """Length of a converted voice (render.py score): its beats at its tempo, plus the silences."""
     with open(score_txt, encoding='utf-8') as f:
@@ -122,6 +230,7 @@ class Service:
         os.makedirs(self.cache, exist_ok=True)
         self.model = model_id([a.model, a.vocoder])
         self.jobs: dict[str, Job] = {}
+        self.glossary = Glossary()
         self.queue: list[Job] = []
         self.lock = threading.Lock()
         self.wake = threading.Event()
@@ -174,6 +283,8 @@ class Service:
         language = req.get('language') or self.g2p.language(words, 'de')
         if language not in ('de', 'en'):
             raise ValueError('language: de or en')
+        if timeline is not None and req.get('glossary', True):
+            timeline = apply_glossary(timeline, self.glossary.mapping(language))
         settings = {'voice': req.get('voice', 'frederick'), 'language': language, 'tempo': tempo,
                     'transpose': transpose, 'swing': swing}
         source = timeline if timeline is not None else score
@@ -317,7 +428,7 @@ def handler(service: Service, origins: list[str]):
             if origin and (local.match(origin) or origin in origins):
                 self.send_header('Access-Control-Allow-Origin', origin)
                 self.send_header('Vary', 'Origin')
-                self.send_header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
+                self.send_header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
                 self.send_header('Access-Control-Allow-Headers', 'Content-Type')
                 self.send_header('Access-Control-Allow-Private-Network', 'true')
 
@@ -347,6 +458,18 @@ def handler(service: Service, origins: list[str]):
                 return self.send_json(200, {'ok': True, 'version': VERSION, 'model': service.model})
             if path == '/v1/voices':
                 return self.send_json(200, VOICES)
+            if path == '/v1/glossary':
+                return self.send_json(200, {lang: service.glossary.entries(lang) for lang in ('de', 'en')})
+            if path in ('/lab', '/lab/'):
+                with open(os.path.join(HERE, 'lab.html'), 'rb') as f:
+                    data = f.read()
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/html; charset=utf-8')
+                self.send_header('Content-Length', str(len(data)))
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                self.wfile.write(data)
+                return
             m = re.fullmatch(r'/v1/jobs/([0-9a-f]+)', path)
             if m:
                 job = self.job_or_404(m.group(1))
@@ -386,6 +509,20 @@ def handler(service: Service, origins: list[str]):
                 return self.send_json(200, {'key': job.key, 'estimateSec': service.estimate(job),
                                             'cached': job.done_parts == len(job.parts)})
             self.send_json(202, {'id': job.id, 'key': job.key, 'estimateSec': service.estimate(job)})
+
+        def do_PUT(self):
+            if urlparse(self.path).path != '/v1/glossary':
+                return self.send_json(404, {'error': 'not found'})
+            n = int(self.headers.get('Content-Length') or 0)
+            if n > 4096:
+                return self.send_json(413, {'error': 'too large'})
+            try:
+                b = json.loads(self.rfile.read(n) or b'{}')
+                service.glossary.decide(b.get('lang', ''), str(b.get('text', '')), str(b.get('say', '')), bool(b.get('ok')),
+                                        str(b.get('group', '')))
+            except (ValueError, json.JSONDecodeError) as e:
+                return self.send_json(400, {'error': str(e)})
+            self.send_json(200, {'ok': True})
 
         def do_DELETE(self):
             m = re.fullmatch(r'/v1/jobs/([0-9a-f]+)', urlparse(self.path).path)

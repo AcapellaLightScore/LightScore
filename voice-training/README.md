@@ -64,3 +64,13 @@ posts a MusicXML with its settings (tempo, transpose, swing, parts) and fetches 
 finished parts are cached in `.local/cache`. API and timing contract: `docs/PLAN.md`, "Singing voice
 in the app". Test: `.local/venv/bin/python -m unittest test_render_service -v` (renders the bass of
 Evening Rise, about half a minute).
+
+## Silben-Labor (Glossar für Scat- und A-cappella-Silben)
+
+Mit laufendem `./serve.sh`: <http://127.0.0.1:8765/lab>. Für Deutsch und Englisch eine Liste typischer
+Silben (`glossary.json`: Bass, Summen, Vokale, Begleitsilben, Doo-wop, Varianten) mit einer
+vorgeschlagenen Schreibweise fürs Modell. Jede Probe wird als kurzes Muster gerendert (4 Töne,
+gebunden, schnelle Achtel oder lang) in tiefer, mittlerer oder hoher Lage. Wenn eine Schreibweise
+richtig klingt: Haken setzen. Die Entscheidungen liegen in `.local/glossary-local.json` (nicht in
+Git). Beim Rendern eines Stücks werden nur Silben mit Haken umgeschrieben, als ganzes Wort (eine
+Silbe oder die verbundenen Silben eines Worts, z. B. „doo-wop“), nie Silben mitten in anderen Wörtern.

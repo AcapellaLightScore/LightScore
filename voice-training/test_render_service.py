@@ -185,5 +185,77 @@ class ScoreLines(unittest.TestCase):
         finally:
             musicxml_score.known_words = known
 
+
+class GlossaryTests(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import render_service
+        self.rs = render_service
+        self.dir = tempfile.mkdtemp()
+        base = os.path.join(self.dir, 'g.json')
+        with open(base, 'w') as f:
+            json.dump({'en': [{'text': 'u', 'say': 'oo', 'group': 'Vowels'}, {'text': 'doo-wop', 'say': 'doo-wop', 'group': 'X'}]}, f)
+        self.g = render_service.Glossary(base, os.path.join(self.dir, 'local', 'mine.json'))
+
+    def tearDown(self):
+        shutil.rmtree(self.dir)
+
+    def test_only_ticked_entries_apply(self):
+        self.assertEqual(self.g.mapping('en'), {})
+        self.g.decide('en', 'u', 'oo', True)
+        self.g.decide('en', 'Da!', 'dah', False)
+        self.assertEqual(self.g.mapping('en'), {'u': 'oo'})
+        texts = {e['text']: e for e in self.g.entries('en')}
+        self.assertTrue(texts['u']['ok'])
+        self.assertEqual(texts['da']['group'], 'Eigene')
+        self.assertRaises(ValueError, self.g.decide, 'la', 'u', 'oo', True)
+
+    def test_words_are_respelt_syllable_by_syllable(self):
+        tl = {'bpm': 100, 'parts': [{'id': 'P', 'notes': [
+            {'start': 0, 'dur': 1, 'midi': 50, 'lyric': 'U,'},
+            {'start': 1, 'dur': 1, 'midi': 50, 'lyric': 'doo', 'join': True},
+            {'start': 2, 'dur': 1, 'midi': 50, 'lyric': 'wop'},
+            {'start': 3, 'dur': 1, 'midi': 50},
+            {'start': 4, 'dur': 1, 'midi': 50, 'lyric': 'Ca', 'join': True},
+            {'start': 5, 'dur': 1, 'midi': 50, 'lyric': 'u'}]}]}
+        out = self.rs.apply_glossary(tl, {'u': 'oo', 'doo-wop': 'du-wap', 'ca': 'kah'})
+        lyr = [(n.get('lyric'), n.get('join')) for n in out['parts'][0]['notes']]
+        self.assertEqual(lyr, [('oo', False), ('du', True), ('wap', False), (None, None), ('Ca', True), ('u', None)])
+        self.assertEqual(tl['parts'][0]['notes'][0]['lyric'], 'U,')          # the input is left as it was
+        out = self.rs.apply_glossary(tl, {'doo-wop': 'dwop'})
+        self.assertEqual([n.get('lyric') for n in out['parts'][0]['notes'][1:3]], ['dwop', None])
+
+    def test_lab_and_glossary_over_http(self):
+        from http.server import ThreadingHTTPServer
+        import threading as th
+        fake = type('S', (), {'glossary': self.g, 'jobs': {}})()
+        server = ThreadingHTTPServer(('127.0.0.1', 0), self.rs.handler(fake, []))
+        th.Thread(target=server.serve_forever, daemon=True).start()
+        url = f'http://127.0.0.1:{server.server_address[1]}'
+        try:
+            page = urllib.request.urlopen(url + '/lab').read().decode()
+            self.assertIn('Silben-Labor', page)
+            req = urllib.request.Request(url + '/v1/glossary', method='PUT', data=json.dumps({'lang': 'en', 'text': 'u', 'say': 'ooh', 'ok': True}).encode(),
+                                         headers={'Content-Type': 'application/json'})
+            self.assertEqual(urllib.request.urlopen(req).status, 200)
+            g = json.loads(urllib.request.urlopen(url + '/v1/glossary').read())
+            self.assertEqual([e['say'] for e in g['en'] if e['text'] == 'u'], ['ooh'])
+            bad = urllib.request.Request(url + '/v1/glossary', method='PUT', data=b'{"lang": "xx"}')
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(bad)
+            self.assertEqual(e.exception.code, 400)
+        finally:
+            server.shutdown()
+
+    def test_the_list_is_well_formed(self):
+        with open(self.rs.GLOSSARY, encoding='utf-8') as f:
+            g = json.load(f)
+        for lang in ('de', 'en'):
+            texts = [e['text'] for e in g[lang]]
+            self.assertGreater(len(texts), 150)
+            self.assertEqual(len(texts), len(set(texts)), lang)
+            for e in g[lang]:
+                self.assertEqual(e['text'], self.rs.norm_syllable(e['text']), e)
+
 if __name__ == '__main__':
     unittest.main()
