@@ -25,3 +25,11 @@
 - Scope: this PR only; squash merge after green required CI on the head carrying this entry.
 - Rule: R1.
 - Link: https://github.com/dasomji/AI-Capella/pull/12
+
+## 2026-12-14 · Merge #13 (weekly dependency update) under R1
+- Case: weekly dependency PR #13 changes only dependency versions in the `package.json` files and lockfiles (patch/minor). Held back after CI failures or the consequence check: all `@aws-sdk/*` and `@smithy/*` (a real S3 write test failed with ECONNRESET under @smithy/node-http-handler 4.14), `verovio` pinned at 6.3.0 (sanitizer round-trip test), and `@anthropic-ai/sdk` kept at ^0.122.0 in `functions/` (a 0.x minor bump is outside R1). No migration (schema-drift and `db:migrate` green). One behaviour change without config: better-auth 1.7.21+ logs a `sendVerificationEmail` failure and lets sign-up succeed instead of failing it (better-auth#12052). Cross-family consequence check (Claude Opus): stricter until the SDK bump was dropped; nothing deploys on merge (deploy workflow runs only on PRs and manual dispatch; no Railway or Coolify deployment), so only Daniel's development is affected today.
+- Proposal: audit run 2026-12-14; merge once every CI job, including the `integration-browser` gate, is green on the exact head carrying this entry.
+- Decision: rule R1 (dependency PRs, level 3) in the installed register, kitchen release 9d0f05a2ae.
+- Scope: this PR only; squash merge after green CI on the head; an exact revert is covered on failure.
+- Rule: R1.
+- Link: https://github.com/dasomji/AI-Capella/pull/13
