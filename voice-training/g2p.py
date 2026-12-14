@@ -25,6 +25,18 @@ def fetch_german_dict(cache: str) -> str:
 # Slips of the MFA German dictionary, found by ear (word: phones).
 GERMAN_FIXES = {
     'zoo': ['ts', 'oː'],
+    # 'ner, 'nen, 'nem (einer, einen, einem): sung with a schwa ("zu 'ner Taube": na, not "neer").
+    'ner': ['n', 'ɐ'],
+    'nen': ['n', 'ə', 'n'],
+    'nem': ['n', 'ə', 'm'],
+}
+
+# English words read two ways: the one songs mean (the wind blows, tears are cried). The dictionary
+# lists the verb first; to wind, to tear are rare in lyrics.
+ENGLISH_SUNG = {
+    'wind': ['w', 'ih1', 'n', 'd'],
+    'winds': ['w', 'ih1', 'n', 'd', 'z'],
+    'tears': ['t', 'ih1', 'r', 'z'],
 }
 
 # Aspiration and the palatal allophones of k/g are not separate sounds for a singer.
@@ -148,21 +160,35 @@ class G2P:
                 for deeper in self._splits(tail, depth + 1):
                     yield [first] + deeper
 
-    def english(self, word: str) -> tuple[list[str], str]:
+    def english(self, word: str, syllables: int | None = None) -> tuple[list[str], str]:
         hum = hum_phones(word, 'en')
         if hum:
             return hum, 'hum'
+        # Scat without a vowel (dm, bn): as in German a hummed attack, "dum" (espeak spelt "dee-em").
+        bare = re.fullmatch(r'([bdtgk])([mn])', word)
+        if bare:
+            return [bare.group(1), 'ah1', bare.group(2)], 'vocable'
         if word in self.cmu:
-            return [p.lower() for p in self.cmu[word][0]], 'dictionary'
+            variants = [[p.lower() for p in v] for v in self.cmu[word]]
+            if word in ENGLISH_SUNG:
+                variants.insert(0, list(ENGLISH_SUNG[word]))
+            # Written over as many notes as one reading has syllables (be-lov-ed: three, not "belovd"):
+            # that reading.
+            if syllables:
+                fits = [v for v in variants if sum(p[-1].isdigit() for p in v) == syllables]
+                if fits:
+                    return fits[0], 'dictionary'
+            return variants[0], 'dictionary'
         phones = []
         for p in espeak(word, 'en-us'):
             phones += ESPEAK_EN.get(p, [])
         return phones, 'espeak'
 
-    def word(self, word: str, lang: str) -> tuple[list[str], list[list[str]], str]:
-        """(phones, recogniser tokens per phone, source) for one word."""
+    def word(self, word: str, lang: str, syllables: int | None = None) -> tuple[list[str], list[list[str]], str]:
+        """(phones, recogniser tokens per phone, source) for one word; syllables: the notes it is written
+        over, to choose between readings (English)."""
         if lang == 'en':
-            phones, src = self.english(word)
+            phones, src = self.english(word, syllables)
             return phones, [arpa_tokens(p) for p in phones], src
         phones, src = self.german(word)
         return phones, [german_tokens(p) for p in phones], src
@@ -215,5 +241,6 @@ def edit(a: list[str], b: list[str]) -> int:
 
 def words_of(line: str) -> list[str]:
     """A lyric line as lower-case words (apostrophes kept for English contractions)."""
-    line = line.lower().replace('’', "'").replace('-', ' ')
+    # Every apostrophe-like sign as one (scores write sah´n, geht`s, we’ll).
+    line = re.sub('[’‘ʼ´`]', "'", line.lower()).replace('-', ' ')
     return [w.strip("'") for w in re.findall(r"[a-zäöüß']+", line) if w.strip("'")]

@@ -388,7 +388,7 @@ class RenderGroups(unittest.TestCase):
 
     def groups(self, words):
         items = [(w, [[n] for n in notes], [[0.5] for _ in notes]) for w, notes in words]
-        seq, word_div, _, notes, _, _, _ = self.render.build('en', items, self.g, {'de/ə': 1})
+        seq, word_div, _, notes, _, _, _, _ = self.render.build('en', items, self.g, {'de/ə': 1})
         out, k = [], 0
         for n in word_div:
             out.append(' '.join(seq[k:k + n]))
@@ -406,7 +406,7 @@ class RenderGroups(unittest.TestCase):
         self.assertEqual(out[2], 36 + 50 - lim)                           # the vowel takes the rest
         self.assertEqual(out[9], 50)                                      # dünn: written to be held
         self.assertEqual(out.sum(), dur.sum())
-        _, _, _, _, _, _, held = r.build('en', [('dunn', [['C3']], [[1.0]]), ('dun', [['C3']], [[1.0]])], self.g, {'de/ə': 1})
+        _, _, _, _, _, _, held, _ = r.build('en', [('dunn', [['C3']], [[1.0]]), ('dun', [['C3']], [[1.0]])], self.g, {'de/ə': 1})
         self.assertEqual(held, {1})
 
     def test_a_big_leap_moves_on_the_consonant(self):
@@ -420,6 +420,53 @@ class RenderGroups(unittest.TestCase):
         self.assertAlmostEqual(out[100], 36.0)
         small = r.quick_leaps(pitch, [(48, 95), (43, 60)], ph_dur, seq, word_div)
         self.assertTrue(np.array_equal(small, pitch))                     # a fourth: left to the model
+
+    def test_word_onsets_get_their_room(self):
+        r = self.render
+        fr = lambda s: max(1, int(round(s / r.FRAME)))  # noqa: E731
+        # After a rest: S and p of Spatz drawn out to 0.42 s, the app lets the voice in 0.15 s early.
+        dur = np.array([68, 27, 9, 20, 30])
+        out = r.onset_room(dur, ['SP', 'de/ʃ', 'de/p', 'de/a', 'SP'], {1, 2})
+        self.assertLessEqual(out[1] + out[2], fr(r.GATE_EARLY))
+        self.assertGreaterEqual(out[2], 3)                                   # the p keeps closure and release
+        self.assertEqual((out[3], out.sum()), (20, dur.sum()))              # the vowel stays on its beat
+        # vor Tod: the t squeezed into the short R glide gets its time from the o before it.
+        dur = np.array([30, 7, 9, 2, 2, 40, 30])
+        out = r.onset_room(dur, ['SP', 'de/f', 'de/oː', 'de/ɐ', 'de/t', 'de/oː', 'SP'], {1, 4})
+        self.assertEqual(out[4], fr(0.05))
+        self.assertEqual((out[2], out[3], out[5]), (9 - (fr(0.05) - 2), 2, 40))
+        # how life: a long l is heard as part of "how"; the aw takes it back.
+        dur = np.array([30, 7, 36, 22, 15, 30])
+        out = r.onset_room(dur, ['SP', 'en/hh', 'en/aw', 'en/l', 'en/ay', 'SP'], {1, 3})
+        self.assertEqual((out[2], out[3], out[4]), (36 + 22 - fr(0.1), fr(0.1), 15))
+
+    def test_a_stop_after_a_sung_sound_starts_in_silence(self):
+        r = self.render
+        seq = ['SP', 'de/ts', 'de/uː', 'de/t', 'de/aw', 'de/d', 'de/ʊ', 'de/m', 'de/d', 'de/ʊ', 'SP']
+        dur = np.array([28, 6, 20, 5, 40, 5, 9, 10, 5, 9, 30])
+        start = np.concatenate([[0], np.cumsum(dur)])
+        spans = r.stop_closures(seq, dur, {1, 3, 5, 8})
+        gap = int(round(0.03 / r.FRAME))
+        voiced = int(round(0.025 / r.FRAME))
+        self.assertEqual(spans, [(start[3] - gap, start[3] + 2),                # zu Tau: before the t and its first half
+                                 (start[5] - voiced, start[5]),                 # a d: just before it
+                                 (start[8] - voiced, start[8])])                # fast dm dm: between m and d
+        mel = np.full((int(dur.sum()), 4), 5.0)
+        mel[2:12] = -9.0                                                         # the lead-in rest
+        quiet = r.silence(mel, spans)
+        self.assertTrue((quiet[spans[0][0]:spans[0][1]] == -9.0).all())
+        self.assertTrue((quiet[spans[0][0] - 2] == 5.0).all())                  # around it, as sung
+
+    def test_readings_as_sung(self):
+        g = self.g
+        self.assertEqual(g.word('wind', 'en')[0], ['w', 'ih1', 'n', 'd'])            # the wind, not to wind
+        self.assertEqual(g.word('tears', 'en')[0], ['t', 'ih1', 'r', 'z'])
+        self.assertEqual(g.word('beloved', 'en', 3)[0], ['b', 'ih0', 'l', 'ah1', 'v', 'ah0', 'd'])   # be-lov-ed
+        self.assertEqual(g.word('beloved', 'en', 2)[0], ['b', 'ih0', 'l', 'ah1', 'v', 'd'])
+        self.assertEqual(g.word('dm', 'en')[0], ['d', 'ah1', 'm'])                    # not "dee-em"
+        self.assertEqual(g.word('ner', 'de')[0], ['n', 'ɐ'])                          # zu 'ner Taube
+        from g2p import words_of
+        self.assertEqual(words_of("Sah´n geht`s, we’ll 'ner"), ["sah'n", "geht's", "we'll", 'ner'])
 
     def test_schwa_keeps_its_note(self):
         groups, notes = self.groups([('cares', ['C3']), ('away', ['D3', 'E3'])])
