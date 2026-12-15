@@ -55,6 +55,8 @@ def model_id(paths) -> str:
     for root in paths:
         for dirpath, _, files in sorted(os.walk(root)):
             for f in sorted(files):
+                if f.endswith('.coreml.onnx'):            # coreml_patch.py's copies compute the same
+                    continue
                 p = os.path.join(dirpath, f)
                 h.update(f'{os.path.relpath(p, root)}:{os.path.getsize(p)}'.encode())
     return h.hexdigest()[:12]

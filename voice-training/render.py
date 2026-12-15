@@ -243,8 +243,8 @@ def main():
     ap.add_argument('--device', default='auto', choices=['auto', 'cpu', 'mps'],
                     help='where the vocoder runs: auto = the Apple GPU (mps) when there is one, else cpu')
     ap.add_argument('--onnx', default='cpu', choices=['cpu', 'coreml'],
-                    help='where the voice models run: coreml tries the Apple Neural Engine/GPU (fails on the acoustic '
-                         'model as exported: an empty attention slice; kept for a later export)')
+                    help='where the voice models run: coreml tries the Apple Neural Engine/GPU with the copies '
+                         'coreml_patch.py makes (NAME.coreml.onnx); the CPU sings what it cannot')
     ap.add_argument('--cache', default=os.path.expanduser('~/.cache/lightscore-voice'))
     a = ap.parse_args()
 
@@ -262,9 +262,7 @@ def main():
     languages = np.array([[lang_map[p.split('/', 1)[0]] if '/' in p else lang_map[lang] for p in seq]], np.int64)
     wd = np.array([word_div], np.int64)
     wdur = np.array([word_dur], np.int64)
-    providers = (['CoreMLExecutionProvider'] if a.onnx == 'coreml' and 'CoreMLExecutionProvider' in ort.get_available_providers()
-                 else []) + ['CPUExecutionProvider']
-    sess = lambda f: ort.InferenceSession(f, providers=providers)  # noqa: E731
+    sess = lambda f: Session(f, a.onnx == 'coreml')  # noqa: E731
     enc, mask = sess(os.path.join(var, 'bass_variance.linguistic.onnx')).run(None, {'tokens': tokens, 'languages': languages, 'word_div': wd, 'word_dur': wdur})
     # Notes (a melisma has several per syllable); rests take the next sung note's pitch.
     note_midi = [midi_of(n) + a.key_shift if n else None for n, _ in notes]
@@ -602,6 +600,33 @@ def gain_curve(points, n: int, smooth: float = 0.03) -> np.ndarray:
         level = db
     curve = np.interp(np.arange(n) / RATE, xs, ys)
     return 10 ** (curve / 20)
+
+
+class Session:
+    """A voice model on the CPU, or (coreml) on the Apple Neural Engine/GPU through the copy that
+    coreml_patch.py made; should that fail to load or run, the CPU takes over."""
+    def __init__(self, path: str, coreml: bool = False):
+        self.path, self.coreml = path, None
+        patched = path[:-len('.onnx')] + '.coreml.onnx'
+        if coreml and os.path.exists(patched) and 'CoreMLExecutionProvider' in ort.get_available_providers():
+            for opts in ({'ModelFormat': 'MLProgram', 'MLComputeUnits': 'ALL'}, {}):
+                try:
+                    self.coreml = ort.InferenceSession(patched, providers=[('CoreMLExecutionProvider', opts), 'CPUExecutionProvider'])
+                    break
+                except Exception as e:  # noqa: BLE001
+                    print(f'CoreML: {os.path.basename(patched)} not loaded ({str(e)[:200]})', file=sys.stderr)
+        self.cpu = None if self.coreml else ort.InferenceSession(path, providers=['CPUExecutionProvider'])
+
+    def run(self, names, feed):
+        if self.coreml:
+            try:
+                return self.coreml.run(names, feed)
+            except Exception as e:  # noqa: BLE001
+                print(f'CoreML: {os.path.basename(self.path)} failed, on the CPU instead ({str(e)[:200]})', file=sys.stderr)
+                self.coreml = None
+        if self.cpu is None:
+            self.cpu = ort.InferenceSession(self.path, providers=['CPUExecutionProvider'])
+        return self.cpu.run(names, feed)
 
 
 def regulate(pred: np.ndarray, word_div, word_dur) -> np.ndarray:

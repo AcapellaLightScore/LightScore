@@ -412,6 +412,39 @@ class SideBySide(unittest.TestCase):
         self.assertEqual(job.done_parts, 0)
 
 
+class CoremlPatch(unittest.TestCase):
+    """coreml_patch.py drops a Concat's empty Slice (CoreML refuses empty tensors) and nothing else."""
+    def test_empty_slice_dropped_same_result(self):
+        try:
+            import onnx
+            from onnx import TensorProto, helper as h
+        except ImportError:
+            self.skipTest('onnx not installed')
+        import numpy as np
+        sys.path.insert(0, HERE)
+        import coreml_patch as cp
+        const = lambda n, v: h.make_node('Constant', [], [n], value=h.make_tensor(n, TensorProto.INT64, [1], [v]))  # noqa: E731
+        nodes = [const('s', 3), const('e', 99), const('ax', 1), const('z', 0), const('o', 1),
+                 h.make_node('Slice', ['x', 's', 'e', 'ax'], ['rest']),           # x[:, 3:]: empty
+                 h.make_node('Slice', ['x', 'z', 'o', 'ax'], ['first']),          # x[:, :1]: kept
+                 h.make_node('Neg', ['x'], ['n']),
+                 h.make_node('Concat', ['n', 'rest'], ['y'], axis=1),
+                 h.make_node('Concat', ['n', 'first'], ['w'], axis=1)]
+        g = h.make_graph(nodes, 'g', [h.make_tensor_value_info('x', TensorProto.FLOAT, [2, 3])],
+                         [h.make_tensor_value_info('y', TensorProto.FLOAT, None), h.make_tensor_value_info('w', TensorProto.FLOAT, None)])
+        model = h.make_model(g, opset_imports=[h.make_opsetid('', 17)], ir_version=8)
+        path = os.path.join(tempfile.mkdtemp(), 'm.onnx')
+        onnx.save(model, path)
+        feed = {'x': np.arange(6, dtype=np.float32).reshape(2, 3)}
+        loaded, empty = cp.empty_slices(path, [feed])
+        self.assertEqual(empty, {'rest'})
+        patched = cp.without(loaded, empty)
+        self.assertEqual([n.op_type for n in patched.graph.node if 'y' in n.output], ['Identity'])
+        self.assertNotIn('rest', [o for n in patched.graph.node for o in n.output])
+        self.assertTrue(cp.same(loaded, patched, [feed]))
+        shutil.rmtree(os.path.dirname(path))
+
+
 class HumsAndScat(unittest.TestCase):
     """Hums, however they are written, are one held nasal (espeak spelt "mmmm" as "em em em em");
     "nga" and "ngga" give a voiced, soft g to try."""

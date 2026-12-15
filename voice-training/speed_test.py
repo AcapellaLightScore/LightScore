@@ -32,7 +32,7 @@ def trial(name, extra, together, tmp):
     errors = [p.communicate()[1] for p in procs]
     took = time.time() - start
     bad = [e.strip().splitlines()[-1] for p, e in zip(procs, errors) if p.returncode != 0 and e.strip()]
-    notes = sorted({line for e in errors for line in e.splitlines() if 'GPU' in line})
+    notes = sorted({line[:160] for e in errors for line in e.splitlines() if 'GPU' in line or 'CoreML' in line})
     sung = sum(seconds(v) for v in VOICES)
     print(f'{name:<44} {took:6.1f} s   ({took / sung:.2f} s per sung second)' + (f'   FAILED: {bad[0]}' if bad else ''), flush=True)
     for n in notes:
@@ -48,6 +48,9 @@ def main():
         trial('as before (CPU only, one after the other)', ['--device', 'cpu'], False, tmp)
         trial('vocoder on the GPU', ['--device', 'auto'], False, tmp)
         trial('vocoder on the GPU, two voices at once', ['--device', 'auto'], True, tmp)
+        if subprocess.run([sys.executable, os.path.join(HERE, 'coreml_patch.py')]).returncode == 0:
+            trial('+ voice models on the Neural Engine (CoreML)', ['--device', 'auto', '--onnx', 'coreml'], True, tmp)
+            trial('  the same, one voice after the other', ['--device', 'auto', '--onnx', 'coreml'], False, tmp)
         trial('+ half the diffusion steps (sound may change)', ['--device', 'auto', '--steps', '10'], True, tmp)
     print('\nPlease send these lines to Claude.')
 
