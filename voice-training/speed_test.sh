@@ -12,4 +12,4 @@ python -c "import torch_acoustic as t, sys; sys.exit(0 if t.ready() else 1)" 2>/
   pip install -q -U huggingface_hub   # a recent hf: buckets cp
   python torch_acoustic.py prepare
 }
-exec python "$HERE/speed_test.py"
+exec python "$HERE/speed_test.py" "$@"
