@@ -7,6 +7,7 @@ import { serverToAudioTime } from './rehearsal/client-clock';
 import type { NoteEvent, Score } from './score';
 import { getBeatMarkers } from './score';
 import { dynamicLevels } from './dynamics';
+import { beatboxKit, loadBeatboxSamples } from './beatbox';
 
 const DEFAULT_DUCKED_VOLUME = 0.25; // default level for non-soloed parts when at least one part is soloed
 const RELEASE_TIME = 0.25;
@@ -518,6 +519,28 @@ function playTap(ctx: AudioContext, destination: AudioNode, startTime: number, s
   return { sources: [src], gain, until: startTime + 0.1 };
 }
 
+// One beatboxed hit (beatbox.ts): the recording as cut, its peak at -1 dBFS, played whole. Matched
+// in loudness to the taps it stands in for.
+const BEATBOX_LEVEL = 0.55;
+export function playBeatboxHit(ctx: AudioContext, destination: AudioNode, startTime: number, buffer: AudioBuffer, level: number): Voice {
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const gain = ctx.createGain();
+  gain.gain.value = BEATBOX_LEVEL * level;
+  src.connect(gain).connect(destination);
+  src.start(startTime);
+  src.addEventListener('ended', () => {
+    for (const node of [src, gain]) {
+      try {
+        node.disconnect();
+      } catch {
+        // already disconnected
+      }
+    }
+  });
+  return { sources: [src], gain, until: startTime + buffer.duration };
+}
+
 /** A stamp or bass drum: a low sine falling in pitch, with a little low noise for the floor. */
 function playThump(ctx: AudioContext, destination: AudioNode, startTime: number, level: number): Voice {
   const osc = ctx.createOscillator();
@@ -616,6 +639,7 @@ export class AudioEngine {
     this.score = score;
     this.sound = sound;
     if (sound === 'piano') void loadPianoSamples(this.ctx);
+    if (sound === 'sung') void loadBeatboxSamples(this.ctx);
     this.beatMarkers = getBeatMarkers(score);
     this.dynamicLevel = dynamicLevels(score);
     this.masterGain = this.ctx.createGain();
@@ -700,8 +724,16 @@ export class AudioEngine {
     if (sound === this.sound) return;
     this.sound = sound;
     if (sound === 'piano') void loadPianoSamples(this.ctx);
+    if (sound === 'sung') void loadBeatboxSamples(this.ctx);
     this.applyTone();
     if (!this.canonical && this.playing && !this.isCountingIn()) this.play(this.scheduledBeat(), 60 / this.secPerBeat, this.lastTranspose);
+  }
+
+  /** A percussion note: with the sung voices a beatboxed hit (beatbox.ts) where one was recorded,
+   *  otherwise the synthesized tap. */
+  private playPercussion(destination: AudioNode, start: number, staffMidi: number, level: number): Voice {
+    const hit = this.sound === 'sung' ? beatboxKit()?.pick(staffMidi) : null;
+    return hit ? playBeatboxHit(this.ctx, destination, start, hit, level) : playTap(this.ctx, destination, start, staffMidi, level);
   }
 
   /** One note in the current sound (the synthesized piano stands in until the samples are loaded). */
@@ -1109,7 +1141,7 @@ export class AudioEngine {
         const finish=audioAt(Math.min(end,note.startBeat+note.durationBeats));
         if(finish<=start)continue;
         const level=this.dynamicLevel(note.partId,note.startBeat);
-        this.scheduledVoices.push(note.unpitched?playTap(this.ctx,gain,start,note.midi,level):this.playNote(gain,start,finish-start,note.midi+s.transposition,level));
+        this.scheduledVoices.push(note.unpitched?this.playPercussion(gain,start,note.midi,level):this.playNote(gain,start,finish-start,note.midi+s.transposition,level));
       }
       if(s.metronome)for(const marker of this.beatMarkers)
         if(marker.beat>=beat && marker.beat<endBeat)this.scheduledVoices.push(playClick(this.ctx,this.metronomeGain,Math.max(this.ctx.currentTime,audioAt(marker.beat)),marker.isDownbeat));
@@ -1244,7 +1276,7 @@ export class AudioEngine {
       }
       try {
         const level = this.dynamicLevel(note.partId, note.startBeat);
-        this.scheduledVoices.push(note.unpitched ? playTap(this.ctx, gainNode, start, note.midi, level) : this.playNote(gainNode, start, dur, note.midi + this.lastTranspose, level));
+        this.scheduledVoices.push(note.unpitched ? this.playPercussion(gainNode, start, note.midi, level) : this.playNote(gainNode, start, dur, note.midi + this.lastTranspose, level));
       } catch (err) {
         console.error('Skipping a note that could not be scheduled:', note, err);
       }
