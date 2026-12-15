@@ -3374,6 +3374,9 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    photos and hold 82 % / 86 % of the note errors; systems with a mark hold 33/38 and 102/108. Complexity
    known before reading (notes, bend) predicts errors barely better than chance. Proposal: a stronger
    model (Astra or Sol) re-reads only the marked cells; tested on the stored v27 work folders (paid, owner).
+   Tool built (`scaneval escalate`, escalate-v1, free part checked: a stub model changes nothing and
+   reproduces the stored scores). Scope in the v27 dev run: 137 systems, 333 cells; estimated about
+   2 ct per system with Sol, 7.5 ct with Astra. Next: one system, then all, run by the owner.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

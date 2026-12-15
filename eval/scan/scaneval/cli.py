@@ -144,6 +144,71 @@ def cmd_run(a) -> None:
     print(runlog.report([r for r in runlog.load_rows() if r["run_id"] == (a.run_id or r["run_id"])]))
 
 
+def cmd_escalate(a) -> None:
+    """Re-read the marked cells of a stored harness run with another model (scaneval.escalate)."""
+    import json as _json
+    from pathlib import Path
+
+    from . import escalate, manifest
+
+    run = Path(a.run) if Path(a.run).is_dir() else manifest.ROOT / "runs" / a.run
+    provider, _, model = a.model.partition(":")
+    if not model:
+        sys.exit("--model must be <provider>:<model>, e.g. openai:gpt-6.2-sol")
+    tag = f"{model}-{a.effort}" + ("+homr" if a.with_homr else "")
+    out = Path(a.out) if a.out else run / "escalate" / tag
+    pieces = None if a.pieces == "all" else set(a.pieces.split(","))
+    inputs = None if a.inputs == "all" else set(a.inputs.split(","))
+    works = [w for w in sorted((run / "work").glob("*__*")) if (w / "log.json").exists() and (w / "scoretext.txt").exists()
+             and (pieces is None or w.name.split("__")[0] in pieces) and (inputs is None or w.name.split("__")[1] in inputs)]
+    if not works:
+        sys.exit(f"no harness work folders in {run / 'work'}")
+    if not a.dry_run:
+        from .llm import FatalLLMError, preflight
+
+        try:
+            print("model:", preflight(provider, model))
+        except FatalLLMError as e:
+            sys.exit(f"aborted before any request: {e}")
+    left = a.limit
+    rows = []
+    for w in works:
+        if left is not None and left <= 0:
+            break
+        job = escalate.load_job(w)
+        try:
+            gt = manifest.ROOT / manifest.piece(job.piece)["ground_truth"]["normalized"]
+            gt = gt if gt.exists() else None
+        except Exception:  # noqa: BLE001 - a piece without GT is escalated, not scored
+            gt = None
+        r = escalate.escalate_job(job, out / f"{job.piece}__{job.kind}", provider, model, a.effort,
+                                  with_homr=a.with_homr, max_systems=left, parallel=a.parallel, gt=gt,
+                                  dry_run=a.dry_run)
+        if left is not None:
+            left -= r["systems"]
+        rows.append(r)
+        if a.dry_run:
+            print(f"{job.piece:28} {job.kind:5} systems {r['systems']:3}/{r['systems_total']:<3} cells {r['cells']:4}")
+        else:
+            sc = (f"errors {r['errors_before']:4} -> {r['errors_after']:4} (fixed {r['fixed']}, new {r['introduced']})"
+                  if "errors_before" in r else "no GT")
+            print(f"{job.piece:28} {job.kind:5} systems {r['systems']:3} cells {r['cells']:4} changed {r['cells_changed']:3} "
+                  f"rejected {r['cells_rejected']:2} | {sc} | {r['cost_usd'] * 100:.1f} ct, slowest {r['seconds_max']} s"
+                  + (f" | FAILED {len(r['failed'])}" if r["failed"] else ""), flush=True)
+    tot = lambda k: sum(r.get(k, 0) or 0 for r in rows)
+    print(f"total: {len(rows)} jobs, {tot('systems')} systems, {tot('cells')} cells", end="")
+    if a.dry_run:
+        print(" (dry run: nothing called, nothing paid)")
+        return
+    print(f", changed {tot('cells_changed')}, rejected {tot('cells_rejected')}; errors {tot('errors_before')} -> "
+          f"{tot('errors_after')} (fixed {tot('fixed')}, new {tot('introduced')}); cost {tot('cost_usd'):.2f} $ "
+          f"(paid now {tot('cost_paid_usd'):.2f} $)")
+    with open(out / "results.jsonl", "a") as f:
+        for r in rows:
+            f.write(_json.dumps(r, ensure_ascii=False) + "\n")
+    print("details:", out)
+
+
 def cmd_selftest(a) -> None:
     from . import selftest
 
@@ -196,6 +261,18 @@ def main(argv: list[str] | None = None) -> None:
     ru.add_argument("--parallel", type=int, default=2)
     ru.add_argument("--dry-run", action="store_true", help="prepare inputs/requests only, call nothing, log nothing")
     ru.set_defaults(fn=cmd_run)
+    es = sub.add_parser("escalate", help="re-read the marked cells of a stored harness run with another model (paid)")
+    es.add_argument("--run", required=True, help="run id under $SCANEVAL_DATA/runs, or a run folder")
+    es.add_argument("--model", required=True, help="<provider>:<model>, e.g. openai:gpt-6.2-sol")
+    es.add_argument("--effort", default="high")
+    es.add_argument("--pieces", default="all", help="'all' or comma-separated piece ids")
+    es.add_argument("--inputs", default="all", help="'all' or comma-separated: pdf,photo")
+    es.add_argument("--with-homr", action="store_true", help="also cells where the arbiter took the second reading")
+    es.add_argument("--limit", type=int, help="at most this many systems in all (the most marked first, per piece)")
+    es.add_argument("--parallel", type=int, default=4)
+    es.add_argument("--out", help="output folder (default: <run>/escalate/<model>-<effort>)")
+    es.add_argument("--dry-run", action="store_true", help="list the systems and cells only, call nothing")
+    es.set_defaults(fn=cmd_escalate)
     s = sub.add_parser("selftest")
     s.add_argument("--seeds", type=int, default=10)
     s.set_defaults(fn=cmd_selftest)

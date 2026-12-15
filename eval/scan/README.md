@@ -81,14 +81,14 @@ the owner (for example a private dataset) is an open question in `docs/PLAN.md`.
 - **Routine tests never call a paid model.** Model responses are faked inside the tests; homr is
   not started. Keep it that way for every new test.
 - **Runs that cost money are started only by the owner, explicitly.** That is every
-  `scaneval run` with an `llm:` or `harness:` method and every `scaneval recognize`
-  (about 10–35 US cents per piece). `scaneval eval`, `report`, `inspect` and `selftest` are free.
+  `scaneval run` with an `llm:` or `harness:` method, every `scaneval recognize`
+  (about 10–35 US cents per piece) and every `scaneval escalate` without `--dry-run`. `scaneval eval`, `report`, `inspect` and `selftest` are free.
 - **No keys in files.** `OPENAI_API_KEY` or `OPENROUTER_API_KEY` come from the shell environment
   of the one command that needs them.
 - **No scores in the repository**: no photos, PDFs, ground truth, system crops or predictions.
   `.gitignore` here blocks the usual places; check `git status` before committing.
-- **The test split is not for development.** `wie-kann-es-sein` and `sandman` have never been run
-  through the pipeline.
+- **The test split is not for development.** Its pieces (`split: test` in the manifest) are only
+  reported on; a piece that a change was made for moves to dev.
 
 ## Commands
 
@@ -102,6 +102,10 @@ uv run scaneval inspect                             # ground-truth report
 uv run scaneval run --method "harness:openai:gpt-6.1-terra:none+aux=low+tight+crop=2576+warp+homr+structure" \
     --pieces nachtigall --inputs photo --run-id my-run
 uv run scaneval recognize --photos page1.jpg page2.jpg --out jobs/4711
+uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol --limit 1   # one system first
+uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol
+# free: which systems and cells a stronger model would re-read (experiments/2026-12-15_escalation)
+uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol --dry-run
 ```
 
 ## The headline number

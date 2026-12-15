@@ -61,3 +61,43 @@ budget of 1-2 systems catches about half; re-reading all marked systems catches 
 Open: whether the stronger model reads these cells better at all (the Hymn photo m65-72 soprano
 passage, one line too high, is such a cell: homr had no reading there). Cost of Astra / Sol per
 system is not known yet; one system first gives the figure.
+
+## The tool: `scaneval escalate` (escalate-v1, built 2026-12-15)
+
+`scaneval/escalate.py`, command `scaneval escalate`. It works on a stored run's work folders.
+
+- **Cells:** the run's marks (`uncertain_spots`); `--with-homr` adds the cells where the arbiter took
+  the second reading on a normal image (Space Oddity p3s3).
+- **Per marked system one call:** the system image, the run's reading of the system, the list of
+  marked cells per part; the system prompt is the harness's (`SYSTEM_STRUCTURE`).
+- **What is taken:** only the marked cells. A new cell is rejected (the old one stays) if a voice no
+  longer fills the measure (the longest voice of the line as it was, or the time signature where the
+  line is all bar rests), if the measure is missing from the answer, or if the escalated text does
+  not parse.
+- **Answers stored** per system under `<run>/escalate/<model>-<effort>/<piece>__<input>/`, keyed by
+  model, effort, prompt and image: running the same command again pays nothing for systems already
+  answered (so `--limit 1` first, then the full run, pays the first system once).
+- **Scoring:** the run's text and the escalated text both through `scoretext.to_musicxml` and
+  `evaluate_files` against the GT: errors before / after, fixed, introduced, lyric errors, cost,
+  slowest system. `changes.json` lists every changed and rejected cell.
+
+Free checks done: with a stub model that answers with the run's own reading, all 33 jobs keep their
+text and the scores equal the stored run (PDF 38, photo 108 note errors; In the Bleak photo scores
+40 here vs. 27 stored entries, same before and after). Tests: `tests/test_escalate.py` (stub model,
+no data folder).
+
+**Scope in the v27 dev run (dry run):** 137 systems with 333 marked cells (132 / 310 without In the
+Bleak). 4 jobs have no marked cell.
+
+**Expected cost (estimate):** a Terra transcription call costs 0.8 ct per system (about 5,000 input
+and 840 output tokens). At the same token counts: `gpt-6.2-sol` about 2 ct per system (about 2.7 $
+for all 137), `gpt-6.2-astra` about 7.5 ct (about 10 $). Stronger models may think longer; the
+`--limit 1` run gives the real figure. `gpt-6.3-astra` has no price in `llm.PRICES` yet: its cost
+would be logged as 0.
+
+Commands (paid ones started by the owner):
+
+    uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol --dry-run
+    uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol --limit 1
+    uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol
+    uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-astra

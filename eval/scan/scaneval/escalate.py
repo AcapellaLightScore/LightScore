@@ -1,0 +1,342 @@
+"""Escalation: a stronger model re-reads only the cells (measure x part) a run marks as uncertain.
+
+Experiment, eval only (experiments/2026-12-15_escalation). It works on the work folders of a stored
+harness run: the system images (<unit>.jpg), log.json (units, marks, cell status) and scoretext.txt
+are all there, so testing a stronger model needs no new full run.
+
+Per marked system, the model gets the system image, the run's reading of that system and the list
+of uncertain cells, and answers with the whole system. Only the marked cells are taken from the
+answer; every other cell stays as it was. A new cell is taken only if each of its voices still
+fills the measure (or it is a bar rest); otherwise the old one stays ("rejected").
+
+Answers are stored per system under the output folder, keyed by model and prompt, so a second run
+of the same command pays nothing for systems already answered. Nothing here is called by the
+harness or the app."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from fractions import Fraction
+from pathlib import Path
+
+from . import arbiter, scoretext
+
+ESCALATE_VERSION = "escalate-v1"
+
+USER = """{what} Parts (use exactly these ids, top to bottom): {parts}.
+It starts at measure {first} and ends at measure {last}.
+
+Below is a transcription of this image. Two independent readings of it disagree in these places,
+so they may be wrong:
+{cells}
+
+Look at the image again and re-read these places note by note: the line or space of every note
+against the five staff lines and the ledger lines, accidentals printed in front of the note, rhythm
+and ties. Everything else was confirmed by two readings: copy it unchanged. Output the COMPLETE
+ScoreText for this image in one ```scoretext block.
+
+Transcription:
+```scoretext
+{text}
+```"""
+
+_NOTE_KINDS = ("pitch", "duration", "missing", "extra")
+
+
+def measure_lines(text: str) -> list[str]:
+    return [ln.strip() for ln in scoretext._extract_body(text).splitlines() if re.match(r"^\s*m\d+", ln)]
+
+
+def mnum(line: str) -> int:
+    return int(re.match(r"^m(\d+)", line).group(1))
+
+
+def voice_len(voice: str) -> Fraction | None:
+    """Duration of one voice in quarter notes; None for a bar rest, an empty or unreadable voice."""
+    from .runners.harness import _voice_len
+
+    return _voice_len(voice)
+
+
+def _voices(body: str) -> list[str]:
+    """The voices of a cell (" & " outside lyrics separates them)."""
+    out, cur, quoted = [], "", False
+    i = 0
+    while i < len(body):
+        c = body[i]
+        if c == '"':
+            quoted = not quoted
+        if not quoted and body.startswith(" & ", i):
+            out.append(cur)
+            cur, i = "", i + 3
+            continue
+        cur += c
+        i += 1
+    return out + [cur]
+
+
+def cell_ok(new: str, line_parts: dict[str, str], bar: Fraction | None = None) -> str | None:
+    """None if the new cell may replace the old one, else the reason. Every voice must last as long
+    as the measure: the longest voice of the line as it was (the old cell included), or the time
+    signature where the whole line is bar rests."""
+    new = new.strip()
+    if not new:
+        return "empty"
+    if new == "R":
+        return None
+    lens = [voice_len(v) for body in line_parts.values() for v in _voices(body)]
+    lens = [x for x in lens if x]
+    want = max(lens) if lens else bar
+    for v in _voices(new):
+        got = voice_len(v)
+        if got is None:
+            return "unreadable voice"
+        if want is not None and got != want:
+            return f"lasts {got} instead of {want} quarters"
+    return None
+
+
+@dataclass
+class Job:
+    piece: str
+    kind: str
+    workdir: Path
+    final: str  # scoretext.txt: header line(s) and one line per measure
+    log: dict
+    part_ids: list[str]
+
+    @property
+    def head(self) -> list[str]:
+        return [ln for ln in self.final.splitlines() if ln.startswith(("PARTS:", "CLEFS:"))]
+
+
+def load_job(workdir: Path) -> Job:
+    piece, kind = workdir.name.split("__")[:2]
+    final = (workdir / "scoretext.txt").read_text()
+    head = final.splitlines()[0]
+    part_ids = [p.split("=")[0].strip() for p in head[len("PARTS:"):].split(";")]
+    return Job(piece, kind, workdir, final, json.loads((workdir / "log.json").read_text()), part_ids)
+
+
+def marked_cells(job: Job, with_homr: bool = False) -> set[tuple[int, str]]:
+    """(measure number, part id) of every cell the run marks as uncertain; with_homr adds the cells
+    where the arbiter took the second reading on a normal image (vouched for in the marks)."""
+    out = set()
+    for s in job.log.get("uncertain_spots") or []:
+        pids = job.part_ids if s.get("part") is None else [job.part_ids[s["part"]]] if s["part"] < len(job.part_ids) else []
+        for m in range(int(s["first"]), int(s["last"]) + 1):
+            out.update((m, p) for p in pids)
+    if with_homr:
+        ms = {u["unit"]: [mnum(ln) for ln in measure_lines(u["text"] or "")] for u in job.log.get("units", [])}
+        for k, v in (job.log.get("cell_status") or {}).items():
+            lab, li, pi = k.split("|")
+            if v == "homr" and lab in ms and int(li) < len(ms[lab]) and int(pi) < len(job.part_ids):
+                out.add((ms[lab][int(li)], job.part_ids[int(pi)]))
+    return out
+
+
+@dataclass
+class System:
+    unit: dict
+    cells: list[tuple[int, str]]
+    prompt: str = ""
+    answer: str | None = None
+    cost_usd: float = 0.0
+    seconds: float = 0.0
+    cached: bool = False
+    error: str | None = None
+    changed: list[dict] = field(default_factory=list)
+    rejected: list[dict] = field(default_factory=list)
+
+
+def systems(job: Job, cells: set[tuple[int, str]]) -> list[System]:
+    """The marked cells grouped by the system that holds their measure (the first one, as the
+    harness merges overlapping systems), only systems with an image."""
+    owner, out = {}, {}
+    for u in job.log.get("units", []):
+        for ln in measure_lines(u["text"] or ""):
+            owner.setdefault(mnum(ln), u["unit"])
+    units = {u["unit"]: u for u in job.log.get("units", [])}
+    for m, p in sorted(cells):
+        lab = owner.get(m)
+        if lab is not None and (job.workdir / f"{lab}.jpg").exists():
+            out.setdefault(lab, System(units[lab], []))
+            out[lab].cells.append((m, p))
+    return list(out.values())
+
+
+def _ranges(cells: list[tuple[int, str]], part_ids: list[str]) -> str:
+    by = {}
+    for m, p in cells:
+        by.setdefault(p, []).append(m)
+    out = []
+    for p in part_ids:
+        ms = sorted(by.get(p, []))
+        runs = []
+        for m in ms:
+            if runs and m == runs[-1][1] + 1:
+                runs[-1][1] = m
+            else:
+                runs.append([m, m])
+        out += [f"- {p}: " + ", ".join(f"m{a}" if a == b else f"m{a}-m{b}" for a, b in runs)] if runs else []
+    return "\n".join(out)
+
+
+def build_prompt(job: Job, s: System) -> str:
+    from .runners.harness import _clef_hint
+
+    lab = s.unit["unit"]
+    m = re.match(r"p(\d+)s(\d+)$", lab)
+    n_pages = len(job.log.get("located") or []) or 1
+    if m:
+        what = (f"This image is system {m.group(2)} of page {m.group(1)}/{n_pages}, cropped and enlarged."
+                " Edges of the neighbouring systems may be visible at the top or bottom: ignore them.")
+        if s.unit.get("warped"):
+            what += (" The photo has been straightened staff by staff: all staff lines are horizontal"
+                     " and evenly spaced; the staves are stacked without gaps.")
+    else:
+        what = "This image is one page of the score."
+    parts = (job.log.get("overview") or {}).get("parts") or [{"id": p} for p in job.part_ids]
+    parts_txt = "; ".join(f"{p['id']}={p.get('name', p['id'])}{_clef_hint(p)}" for p in parts)
+    lines = measure_lines(s.unit["text"] or "")
+    return USER.format(what=what, parts=parts_txt, first=mnum(lines[0]), last=mnum(lines[-1]),
+                       cells=_ranges(s.cells, job.part_ids), text="\n".join(lines))
+
+
+def apply(final: str, answer: str, cells: list[tuple[int, str]], part_ids: list[str]) -> tuple[str, list[dict], list[dict]]:
+    """Take the marked cells from the answer into the final text. Returns the new text, the cells
+    changed and the cells rejected (with the reason)."""
+    new_lines = {mnum(ln): ln for ln in measure_lines(answer)}
+    out, changed, rejected = [], [], []
+    want = {}
+    for m, p in cells:
+        want.setdefault(m, []).append(p)
+    bar = None
+    for ln in final.splitlines():
+        t = re.search(r"time=(\d+)/(\d+)", ln.split("|")[0]) if re.match(r"^m\d+", ln) else None
+        if t:
+            bar = Fraction(4 * int(t.group(1)), int(t.group(2)))
+        if not re.match(r"^m\d+", ln) or mnum(ln) not in want:
+            out.append(ln)
+            continue
+        m = mnum(ln)
+        head, parts = arbiter.split_line(ln)
+        theirs = arbiter.split_line(new_lines[m])[1] if m in new_lines else {}
+        for p in want[m]:
+            if p not in theirs:
+                rejected.append({"measure": m, "part": p, "why": "not in the answer"})
+                continue
+            new = theirs[p].strip()
+            if new == parts.get(p, "").strip():
+                continue
+            why = cell_ok(new, parts, bar) if p in parts else "part not in the line"
+            if why:
+                rejected.append({"measure": m, "part": p, "why": why, "new": new})
+                continue
+            changed.append({"measure": m, "part": p, "old": parts[p], "new": new})
+            parts[p] = new
+        out.append(arbiter.join_line(head, parts, part_ids))
+    return "\n".join(out) + ("\n" if final.endswith("\n") else ""), changed, rejected
+
+
+def _key(provider: str, model: str, effort: str, prompt: str, image: bytes) -> str:
+    h = hashlib.sha256()
+    for x in (ESCALATE_VERSION, provider, model, effort, prompt):
+        h.update(x.encode() + b"\0")
+    h.update(image)
+    return h.hexdigest()[:16]
+
+
+def ask(job: Job, s: System, outdir: Path, provider: str, model: str, effort: str, call) -> None:
+    """One model call per system, stored under outdir; a stored answer is used again (free)."""
+    import time
+
+    from .runners.harness import SYSTEM_STRUCTURE
+
+    image = (job.workdir / f"{s.unit['unit']}.jpg").read_bytes()
+    s.prompt = build_prompt(job, s)
+    f = outdir / f"{s.unit['unit']}.{_key(provider, model, effort, s.prompt, image)}.json"
+    if f.exists():
+        d = json.loads(f.read_text())
+        s.answer, s.cost_usd, s.seconds, s.cached = d["answer"], d["cost_usd"], d["seconds"], True
+        return
+    t0 = time.perf_counter()
+    try:
+        res = call(provider, model, SYSTEM_STRUCTURE, [("image/jpeg", image)], s.prompt, effort=effort)
+    except Exception as e:  # noqa: BLE001 - one failed system keeps the old reading
+        s.error = f"{type(e).__name__}: {e}"[:300]
+        return
+    s.answer, s.cost_usd, s.seconds = res.text, res.cost_usd, time.perf_counter() - t0
+    f.write_text(json.dumps({"unit": s.unit["unit"], "model": model, "effort": effort, "prompt": s.prompt,
+                             "answer": s.answer, "cost_usd": s.cost_usd, "seconds": s.seconds,
+                             "tokens": [res.input_tokens, res.output_tokens]}, ensure_ascii=False, indent=1))
+
+
+def _errors(gt: Path, xml: Path):
+    from . import evaluate
+
+    r = evaluate.evaluate_files(gt, xml)
+    note = Counter((e.part_index, e.gt_measure, e.kind, e.gt) for e in r.errors if e.kind in _NOTE_KINDS)
+    lyric = sum(1 for e in r.errors if e.kind == "lyric")
+    return r, note, lyric
+
+
+def escalate_job(job: Job, outdir: Path, provider: str, model: str, effort: str = "high", call=None,
+                 with_homr: bool = False, max_systems: int | None = None, parallel: int = 4,
+                 gt: Path | None = None, dry_run: bool = False) -> dict:
+    """Escalate one job; with gt, score the run's text and the escalated one against it."""
+    if call is None:
+        from . import llm
+
+        call = llm.complete
+    outdir.mkdir(parents=True, exist_ok=True)
+    sys_ = systems(job, marked_cells(job, with_homr))
+    sys_.sort(key=lambda s: -len(s.cells))
+    sys_ = sys_[:max_systems] if max_systems is not None else sys_
+    row = {"piece": job.piece, "input": job.kind, "model": model, "effort": effort, "version": ESCALATE_VERSION,
+           "systems": len(sys_), "cells": sum(len(s.cells) for s in sys_),
+           "systems_total": len(job.log.get("units", []))}
+    if dry_run:
+        for s in sys_:
+            s.prompt = build_prompt(job, s)
+        row["prompt_chars"] = sum(len(s.prompt) for s in sys_)
+        return row
+    with ThreadPoolExecutor(max(1, parallel)) as ex:
+        list(ex.map(lambda s: ask(job, s, outdir, provider, model, effort, call), sys_))
+    text = job.final
+    for s in sys_:
+        if s.answer is None:
+            continue
+        text, s.changed, s.rejected = apply(text, s.answer, s.cells, job.part_ids)
+    xml = outdir / "escalated.musicxml"
+    (outdir / "escalated.scoretext.txt").write_text(text)
+    try:
+        scoretext.to_musicxml(text, xml, pitch_mode="written")
+    except Exception as e:  # noqa: BLE001 - keep the run's text: the escalation broke the parse
+        row["parse_error"] = repr(e)[:300]
+        text = job.final
+        scoretext.to_musicxml(text, xml, pitch_mode="written")
+    row.update({"cost_usd": round(sum(s.cost_usd for s in sys_), 4),
+                "cost_paid_usd": round(sum(s.cost_usd for s in sys_ if not s.cached), 4),
+                "seconds_max": round(max((s.seconds for s in sys_), default=0.0), 1),
+                "seconds_sum": round(sum(s.seconds for s in sys_), 1),
+                "failed": [f"{s.unit['unit']}: {s.error}" for s in sys_ if s.error],
+                "cells_changed": sum(len(s.changed) for s in sys_),
+                "cells_rejected": sum(len(s.rejected) for s in sys_)})
+    (outdir / "changes.json").write_text(json.dumps(
+        [{"unit": s.unit["unit"], "cells": s.cells, "changed": s.changed, "rejected": s.rejected,
+          "error": s.error, "cached": s.cached} for s in sys_], ensure_ascii=False, indent=1))
+    if gt is not None:
+        before_xml = outdir / "run.musicxml"
+        scoretext.to_musicxml(job.final, before_xml, pitch_mode="written")
+        rb, nb, lb = _errors(gt, before_xml)
+        ra, na, la = _errors(gt, xml)
+        row.update({"errors_before": rb.counts.note_errors, "errors_after": ra.counts.note_errors,
+                    "fixed": sum((nb - na).values()), "introduced": sum((na - nb).values()),
+                    "lyric_errors_before": lb, "lyric_errors_after": la,
+                    "accuracy_before": rb.summary()["note_accuracy"], "accuracy_after": ra.summary()["note_accuracy"]})
+    return row
