@@ -243,7 +243,8 @@ def main():
     ap.add_argument('--device', default='auto', choices=['auto', 'cpu', 'mps'],
                     help='where the vocoder runs: auto = the Apple GPU (mps) when there is one, else cpu')
     ap.add_argument('--onnx', default='cpu', choices=['cpu', 'coreml'],
-                    help='where the voice models run: coreml tries the Apple Neural Engine/GPU (the CPU takes what it cannot)')
+                    help='where the voice models run: coreml tries the Apple Neural Engine/GPU (fails on the acoustic '
+                         'model as exported: an empty attention slice; kept for a later export)')
     ap.add_argument('--cache', default=os.path.expanduser('~/.cache/lightscore-voice'))
     a = ap.parse_args()
 

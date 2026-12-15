@@ -4,8 +4,9 @@ file per part. Same API the cloud service will offer later (docs/PLAN.md, "Singi
   python render_service.py [--port 8765] [--host 127.0.0.1] [--origin http://localhost:5173 ...]
 
 Started by ./serve.sh after ./setup_mac.sh. Binds to 127.0.0.1 only; answers CORS requests from
-localhost origins (and any --origin). One piece renders at a time (--parallel 2: two of its voices
-side by side; ./speed_test.sh tells whether that helps on this computer); finished parts are kept in a
+localhost origins (and any --origin). One piece renders at a time, on an Apple-silicon Mac two of its
+voices side by side (one sings on the CPU while the other is voiced on the GPU: 2.2x as fast as before
+in ./speed_test.sh); finished parts are kept in a
 cache (.local/cache), so asking again for the same piece and settings is answered at once. Asking
 while it is still being rendered (the app reloaded) gives the job already running, not a second one.
 
@@ -26,7 +27,7 @@ while it is still being rendered (the app reloaded) gives the job already runnin
   GET    /lab                             the listening lab: try spellings of a cappella syllables
   (POST /v1/jobs with glossary: false renders the lyrics as written: what the lab does)
 """
-import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time, uuid
+import argparse, hashlib, json, os, platform, re, shutil, subprocess, sys, tempfile, threading, time, uuid
 from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
 import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -42,6 +43,10 @@ VOICES = [{
     'id': 'frederick', 'name': 'Frederick', 'lowMidi': 31, 'highMidi': 80, 'languages': ['de', 'en'],
     'licence': 'Voice: Frederick (private). Vocoder: OpenVPI PC-NSF-HiFiGAN, CC BY-NC-SA 4.0.',
 }]
+
+
+def apple_silicon() -> bool:
+    return sys.platform == 'darwin' and platform.machine() == 'arm64'
 
 
 def model_id(paths) -> str:
@@ -250,7 +255,7 @@ class Service:
         self.glossary = Glossary()
         self.queue: list[Job] = []
         self.lock = threading.Lock()
-        self.parallel = max(1, a.parallel)
+        self.parallel = max(1, a.parallel or (2 if apple_silicon() else 1))
         self.wake = threading.Event()
         speed_file = os.path.join(self.cache, 'speed.json')
         # Render seconds per second of singing, learnt from finished parts (2.0 on a 4-core container).
@@ -617,8 +622,9 @@ def main():
     ap.add_argument('--vocoder', default=os.path.join(LOCAL, 'models', 'vocoder'))
     ap.add_argument('--diffsinger', default=os.path.join(LOCAL, 'DiffSinger'))
     ap.add_argument('--cache', default=os.path.join(LOCAL, 'cache'), help='where finished parts are kept')
-    ap.add_argument('--parallel', type=int, default=1,
-                    help='voices rendered side by side (on 4 CPU cores 2 was slower: see ./speed_test.sh)')
+    ap.add_argument('--parallel', type=int, default=0,
+                    help='voices rendered side by side (default 2 on an Apple-silicon Mac, where the vocoder runs on '
+                         'the GPU; else 1: on CPU cores alone two were slower). See ./speed_test.sh')
     a = ap.parse_args()
     service = Service(a)
     server = ThreadingHTTPServer((a.host, a.port), handler(service, a.origin))

@@ -242,8 +242,12 @@ Two render processes side by side on the CPU were *slower* (46 s against 2 x 19 
 - `render.py --onnx coreml`: opt-in, the voice models through ONNX Runtime's CoreML provider.
 - `render_service.py --parallel N` (default 1): N voices of a piece side by side; a failing voice stops
   the others and reports its error, cancelling stops all. Tests: `SideBySide`.
-- `./speed_test.sh`: renders Evening Rise bass+tenor in each variant and prints the times. Asked the
-  owner to run it on the Mac; choose the defaults (parallel, coreml, steps) from its numbers.
+- `./speed_test.sh`: renders Evening Rise bass+tenor in each variant and prints the times.
+
+Owner's MacBook Pro (2026-12-15), 50 s of singing: CPU only 15.9 s; vocoder on GPU 12.1 s; plus two
+voices at once 7.2 s (so `--parallel` defaults to 2 on Apple silicon); CoreML fails (dynamic-shape
+slice with zero elements in the encoder's attention: not supported by the CoreML EP); steps 10 4.5 s,
+awaiting the owner's ear (samples schritte-20/10 sent) before it becomes the default.
 
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,

@@ -48,7 +48,6 @@ def main():
         trial('as before (CPU only, one after the other)', ['--device', 'cpu'], False, tmp)
         trial('vocoder on the GPU', ['--device', 'auto'], False, tmp)
         trial('vocoder on the GPU, two voices at once', ['--device', 'auto'], True, tmp)
-        trial('+ voice models via CoreML', ['--device', 'auto', '--onnx', 'coreml'], True, tmp)
         trial('+ half the diffusion steps (sound may change)', ['--device', 'auto', '--steps', '10'], True, tmp)
     print('\nPlease send these lines to Claude.')
 
