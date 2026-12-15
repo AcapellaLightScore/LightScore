@@ -265,6 +265,25 @@ awaiting the owner's ear (samples schritte-20/10 sent) before it becomes the def
   faster: 5.9 s against 11 s for schnell-de). A failure or non-finite output falls back to ONNX.
 - Not yet measured on the Mac; the pitch model (variance) is still ONNX on the CPU.
 
+### Phrase by phrase, workers that stay loaded (2026-12-15)
+- `render.py --serve`: Singer (models, dictionaries, vocoder) loaded once (5.5 s on the cloud box),
+  then one score per JSON line on stdin; raw float wav out. render_service keeps `--parallel` such
+  workers (2 on Apple silicon), started with the service (logs: cache/worker-N.log).
+- `phrases.py`: each voice cut at rests >= 0.5 s (>= 0.2 s once a phrase passed 8 s); never inside
+  a legato (Evening Rise has no rest at all: one phrase per voice). Phrases of all voices are sung in
+  the order of the music; each is offered at once (status parts[id].segments [{start, url}]), the
+  whole part file is kept as before once all its phrases are. Segments are kept in the cache too: a
+  cancelled or interrupted piece asked again only sings what is missing.
+- Levels: fixed SCALE 2.0 (raw peaks 0.25-0.46 across scores/*.txt) with a soft limit above 0.9,
+  instead of each voice scaled to its own peak (VERSION 2026.12.20). Dynamics over the whole voice.
+- Checked: bass.txt sung whole and in two phrases: second phrase starts in the same 50 ms window,
+  envelope correlation 0.94. Real service, 2 voices x 4 phrases: first phrase served after 7.4 s
+  (incl. worker start), all after 22 s on the 4-core box.
+- App (gesang): Stems carry segments per part; the engine lays phrases as they arrive without
+  restarting playback (a voice joining for the first time still re-lays, so its stand-in notes stop).
+  Profile before/after (roll-dense-voice, staff-demo, x4, 3 runs): same within noise, no audio stalls;
+  the profile has no sung scenario, so the new path is covered by tests/stems.test.ts only.
+
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,
    Python deps, hf download of bucket lightscore-stimme bass-v1/onnx + vocoder-v1/vocoder, DiffSinger
