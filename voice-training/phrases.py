@@ -20,6 +20,15 @@ LIMIT = 0.9            # above this the peaks are rounded off, never beyond 0.99
 SPLIT = 0.5            # a rest at least this long ends a phrase
 SPLIT_LONG = 0.2       # ... or this long, once a phrase has gone on for LONG seconds
 LONG = 8.0
+# A voice that doesn't rest (a held line, a round) is cut where a singer could breathe: at a written
+# breath once a phrase has BREATH_AFTER seconds; else after a word on a note of at least HELD seconds
+# once it has LONG seconds (FIRST_LONG for the voice's first phrase, so the piece is heard soon);
+# after MOST seconds after any word. Each phrase is sung on its own, so at such a cut the voice ends
+# its word and starts the next anew, a catch breath's worth.
+BREATH_AFTER = 2.0
+FIRST_LONG = 4.0
+HELD = 0.4
+MOST = 12.0
 
 
 def rows_of(text: str):
@@ -39,6 +48,13 @@ def seconds(row, beat: float) -> float:
     return sum(beats) * beat
 
 
+def last_note(row, beat: float) -> float:
+    """How long a word's last note lasts: the one a singer could breathe after."""
+    notes = row[1].split(',')
+    beats = [sum(float(b) for b in x.split('~')) for x in row[2].split(',')]
+    return (beats[-1] if len(beats) > 1 or len(notes) == 1 else beats[0]) * beat
+
+
 def split(text: str):
     """(header line, phrases [{start, end, lines}] in seconds from beat 0, loudness points of the
     whole voice [(seconds in its file, dB, ramp)], length of the voice's file in seconds)."""
@@ -47,6 +63,7 @@ def split(text: str):
     beat = 60.0 / float(rows[0][1])
     phrases, loudness, t = [], [], 0.0
     current = None
+    last = 0.0          # how long the last note of the current phrase lasts
 
     def close():
         nonlocal current
@@ -57,7 +74,27 @@ def split(text: str):
             phrases.append(current)
         current = None
 
-    for r in rows[1:]:
+    body = rows[1:]
+
+    def held_ahead(i, until):
+        """The longest last note of the words from body[i] on that start before `until` (up to a breath or
+        a rest that would end the phrase anyway)."""
+        most, at = 0.0, t
+        for r in body[i:]:
+            if at >= until or r[0] == 'breath':
+                break
+            if r[0] == 'dyn':
+                continue
+            d = seconds(r, beat)
+            if r[0] == 'rest':
+                if d >= SPLIT_LONG:
+                    break
+            else:
+                most = max(most, last_note(r, beat))
+            at += d
+        return most
+
+    for i, r in enumerate(body):
         if r[0] == 'dyn':
             loudness.append((OFFSET_SEC + t, float(r[1]), len(r) > 2 and r[2] == 'ramp'))
             continue
@@ -70,10 +107,18 @@ def split(text: str):
                 current['end'] += d
             t += d
             continue
+        if current:
+            run = t - current['start']
+            enough = FIRST_LONG if not phrases else LONG
+            # After a held word, unless a longer one comes before MOST.
+            if (r[0] == 'breath' and run >= BREATH_AFTER) or (r[0] != 'breath' and (run >= MOST or (
+                    run >= enough and last >= HELD and last >= held_ahead(i, current['start'] + enough + 4)))):
+                close()
         if current is None:
             current = {'start': t, 'end': t, 'rows': []}
         current['rows'].append(r)
         current['end'] += d
+        last = last_note(r, beat) if r[0] != 'breath' else 0.0
         t += d
     close()
     return header, phrases, loudness, t + 2 * OFFSET_SEC

@@ -20,7 +20,8 @@ def render(score, out, extra):
     return subprocess.Popen([sys.executable, os.path.join(HERE, 'render.py'), score, out,
                              '--model', os.path.join(LOCAL, 'models', 'onnx'), '--vocoder', os.path.join(LOCAL, 'models', 'vocoder'),
                              '--diffsinger', os.path.join(LOCAL, 'DiffSinger')] + extra,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True) if '--steps' in extra else \
+        render(score, out, extra + ['--steps', '20'])     # the trials compare against the trained 20
 
 
 def trial(name, extra, together, tmp):
@@ -49,6 +50,7 @@ def warm_trial(name, extra, tmp, workers=2):
             '--vocoder', os.path.join(LOCAL, 'models', 'vocoder'), '--diffsinger', os.path.join(LOCAL, 'DiffSinger')]
     start = time.time()
     logs = [open(os.path.join(tmp, f'worker-{i}.log'), 'w') for i in range(workers)]
+    extra = extra if '--steps' in extra else extra + ['--steps', '20']
     procs = [subprocess.Popen(base + extra, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=logs[i], text=True) for i in range(workers)]
     try:
         for p in procs:
@@ -99,7 +101,7 @@ def warm_trials(tmp):
         warm_trial('  the same, a single worker', ['--device', 'auto', '--acoustic', 'torch'], tmp, workers=1)
     if os.path.exists(os.path.join(LOCAL, 'models', 'onnx', 'bass_acoustic.coreml.onnx')):
         warm_trial('+ voice models on the Neural Engine (CoreML)', ['--device', 'auto', '--acoustic', 'onnx', '--onnx', 'coreml'], tmp)
-    warm_trial('+ half the diffusion steps (sound may change)', ['--device', 'auto', '--steps', '10'], tmp)
+    warm_trial('+ half the diffusion steps (the default now)', ['--device', 'auto', '--steps', '10'], tmp)
     warm_trial('  as before, CPU only, for comparison', ['--device', 'cpu', '--acoustic', 'onnx'], tmp)
 
 
@@ -123,7 +125,7 @@ def main():
         if subprocess.run([sys.executable, os.path.join(HERE, 'coreml_patch.py')]).returncode == 0:
             trial('+ voice models on the Neural Engine (CoreML)', ['--device', 'auto', '--acoustic', 'onnx', '--onnx', 'coreml'], True, tmp)
             trial('  the same, one voice after the other', ['--device', 'auto', '--acoustic', 'onnx', '--onnx', 'coreml'], False, tmp)
-        trial('+ half the diffusion steps (sound may change)', ['--device', 'auto', '--steps', '10'], True, tmp)
+        trial('+ half the diffusion steps (the default now)', ['--device', 'auto', '--steps', '10'], True, tmp)
         trial('  as before, CPU only, for comparison', ['--device', 'cpu', '--acoustic', 'onnx'], False, tmp)
         warm_trials(tmp)
     print('\nPlease send these lines to Claude.')

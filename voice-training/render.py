@@ -238,7 +238,7 @@ def options(argv=None):
     ap.add_argument('--diffsinger', required=True, help='a DiffSinger checkout (for the vocoder code)')
     ap.add_argument('--key-shift', type=float, default=0.0, help='semitones (sung pitch moves, timbre stays)')
     ap.add_argument('--compare', help='a second vocoder: the same singing is also written with it, as OUT-compare.wav')
-    ap.add_argument('--steps', type=int, default=20)
+    ap.add_argument('--steps', type=int, default=10)   # half of the trained 20: as good by measure (HANDOFF), twice as fast
     ap.add_argument('--depth', type=float, default=0.6)
     ap.add_argument('--expr', type=float, default=1.0, help='pitch expressiveness 0-1: lower = steadier notes, less drift')
     ap.add_argument('--device', default='auto', choices=['auto', 'cpu', 'mps'],

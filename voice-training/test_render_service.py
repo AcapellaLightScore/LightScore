@@ -438,6 +438,42 @@ class Phrases(unittest.TestCase):
         self.assertEqual(len(set(names)), 6)
 
 
+class PhraseCuts(unittest.TestCase):
+    """A voice that doesn't rest is still sung in short phrases: cut at its breaths, else after a word
+    on a held note, at most every MOST seconds; the first phrase short, so the piece is heard soon."""
+    def phrases(self, body):
+        import phrases
+        return phrases.split('en 60\n' + body)[1]
+
+    def test_cut_after_held_words(self):
+        import phrases
+        # 30 words of one beat (1 s at 60 bpm), every fifth held for two: no rests, no breaths.
+        body = ''.join(f'la{k} C3 {2 if k % 5 == 4 else 1}\n' for k in range(30))
+        ps = self.phrases(body)
+        self.assertGreater(len(ps), 3)
+        self.assertLessEqual(ps[0]['end'] - ps[0]['start'], phrases.FIRST_LONG + 2)
+        for a, b in zip(ps, ps[1:]):
+            self.assertAlmostEqual(a['end'], b['start'])                 # nothing lost, nothing doubled
+            self.assertTrue(a['lines'][-1].endswith(' 2'), a['lines'])  # cut after a held word
+        for p in ps:
+            self.assertLessEqual(p['end'] - p['start'], phrases.MOST + 2)
+        self.assertEqual(sum(len(p['lines']) for p in ps), 30)
+
+    def test_cut_after_any_word_at_most(self):
+        import phrases
+        ps = self.phrases(''.join(f'la{k} C3 0.25\n' for k in range(120)))   # 30 s of short notes
+        self.assertGreater(len(ps), 2)
+        for p in ps:
+            self.assertLessEqual(p['end'] - p['start'], phrases.MOST + 0.3)
+
+    def test_cut_at_breaths(self):
+        ps = self.phrases('a C3 2\nb C3 1\nbreath 0.5\nc C3 2\nd C3 1\nbreath 0.5\ne C3 1\n')
+        self.assertEqual([p['lines'][0].split()[0] for p in ps], ['a', 'breath', 'breath'])
+
+    def test_short_voices_whole(self):
+        self.assertEqual(len(self.phrases('a C3 1\nb C3 2\nc C3 1\n')), 1)
+
+
 class CoremlPatch(unittest.TestCase):
     """coreml_patch.py drops a Concat's empty Slice (CoreML refuses empty tensors) and nothing else."""
     def test_empty_slice_dropped_same_result(self):

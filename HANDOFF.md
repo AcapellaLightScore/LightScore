@@ -260,7 +260,14 @@ awaiting the owner's ear (samples schritte-20/10 sent) before it becomes the def
   as options); setup_mac.sh no longer fetches the checkpoint. CoreML (patched) runs but was slower
   cold (14.8 s vs 8.7 s) and only partly placed on the Neural Engine: not pursued.
 - Cold runs (each render.py started anew) overstate loading: 8.7 s for the same two voices.
-- Open: steps 10 as the default, if it sounds the same (A/B samples sent to the owner).
+- Steps 10 is the default now (render.py --steps): measured against a second 20-step render, 10 vs 20
+  differs no more than 20 vs 20 (random noise) in every band; the highs 0.2-0.3 dB quieter. Owner
+  heard no difference on laptop speakers. VERSION 2026.12.21 (new cache keys). speed_test.py
+  passes --steps 20 to its other trials.
+- Voices that don't rest are cut too (phrases.py): at a written breath once a phrase has 2 s; else
+  after the word whose last note is the longest within the next few seconds, once a phrase has 8 s
+  (the first: 4 s); after any word at 12 s. Evening Rise bass without its breaths: one cut, its
+  envelope at the join like the whole render's (samples sent to the owner).
 
 ### Acoustic model on the Apple GPU (2026-12-15)
 - `torch_acoustic.py`: the acoustic network from the training checkpoint (bucket bass-v1/checkpoints/
