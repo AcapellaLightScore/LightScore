@@ -336,7 +336,7 @@ with open(sys.argv[0] + '.log', 'a') as f:
 if name.startswith('bad'):
     time.sleep(0.2)
     sys.exit('boom: ' + name)
-time.sleep(3 if name.startswith('slow') else 0.5)
+time.sleep(4 if name.startswith('slow') else 1.5)
 open(wav, 'wb').write(b'RIFF')
 """
 
@@ -383,19 +383,19 @@ class SideBySide(unittest.TestCase):
 
     def test_two_voices_at_once(self):
         job = self.svc.submit({'timeline': self.piece('a', 'b', 'c')})
-        self.assertEqual(self.until(job, ('done', 'failed')), 'done', job.error)
+        self.assertEqual(self.until(job, ('done', 'failed'), 20), 'done', job.error)
         st = self.starts()
-        self.assertLess(abs(st['a.txt'] - st['b.txt']), 0.4)            # side by side
-        self.assertGreater(st['c.txt'] - st['a.txt'], 0.4)              # the third once one is free
+        self.assertLess(abs(st['a.txt'] - st['b.txt']), 1.4)            # side by side: one starts while the other sings
+        self.assertGreater(st['c.txt'] - min(st['a.txt'], st['b.txt']), 1.4)   # the third once one is free
         self.assertEqual(job.done_parts, 3)
         self.assertTrue(all(os.path.exists(self.svc.part_path(job.key, p)) for p in 'abc'))
 
     def test_a_failing_voice_stops_the_other(self):
-        start = time.time()
         job = self.svc.submit({'timeline': self.piece('slow', 'bad')})
         self.assertEqual(self.until(job, ('done', 'failed')), 'failed')
         self.assertIn('boom: bad.txt', job.error)
-        self.assertLess(time.time() - start, 2.5)                       # slow (3 s) was stopped
+        self.assertLess(time.time() - self.starts()['slow.txt'], 3)     # slow (4 s) was stopped
+        self.assertFalse(os.path.exists(self.svc.part_path(job.key, 'slow')))
         self.assertFalse(job.procs)
 
     def test_cancel_stops_both(self):
@@ -408,7 +408,7 @@ class SideBySide(unittest.TestCase):
         self.svc.cancel(job)
         self.assertEqual(self.until(job, ('done', 'failed', 'cancelled')), 'cancelled')
         for p in procs:
-            p.wait(2)
+            p.wait(3)
         self.assertEqual(job.done_parts, 0)
 
 
