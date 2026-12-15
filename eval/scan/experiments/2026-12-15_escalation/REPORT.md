@@ -101,3 +101,40 @@ Commands (paid ones started by the owner):
     uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol --limit 1
     uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol
     uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-astra
+
+## First paid run: `gpt-6.2-sol`, effort high, on the v27 dev run (owner, 2026-12-15, 3.73 $)
+
+All marked systems of the 33 jobs (137 systems, 333 cells). The figures below are escalate-v2: the
+rules of v1 changed twice afterwards and were replayed on the stored answers (free,
+`replay_rules.py`), see below. Without In the Bleak:
+
+| | note errors before -> after | fixed / new | lyric errors | pieces below 99 % | Sol cost | slowest system |
+|---|---|---|---|---|---|---|
+| PDF (16 jobs) | 38 -> **9** (99.87 -> **99.97 %**) | 30 / 1 | 128 -> 113 | 0 -> 0 | 1.14 $ (7 ct per piece) | 49 s |
+| photo (15 jobs) | 108 -> **24** (99.61 -> **99.91 %**) | 88 / 4 | 146 -> 140 | 1 -> 0 | 2.45 $ (16 ct per piece) | 74 s |
+
+- Largest gains: Chilly photo 28 -> 3, Radio PDF 26 -> 0, Hymn photo 22 -> 2 (the soprano passage a
+  line too high), Scarborough photo 20 -> 0, Radio photo 15 -> 1. In the Bleak photo 40 -> 23.
+- New errors (5): Space Oddity T m33 (both inputs, E4 read as G4), Chilly photo B m94 and 2 more.
+- Left (33): mostly where no mark is (Space Oddity p3s3 5 + 5, Walking 2, Sandman 1), Mondlicht photo 8,
+  Misty 2, Nachtigall 1 + 1 (the new cell was rejected: a split measure, 3/4 in a 3/2 line).
+- Cost: about 2.7 ct per escalated system (7,000 input, 2,000 output tokens). Added to the run's
+  1.2 ct per system that is well above the 20 ct per piece target for long photo pieces.
+- Time: one call per system, 5 to 74 s. With all systems of a piece in parallel, the piece takes about
+  as long as its slowest system longer (here systems ran 4 at a time, pieces one after the other).
+
+### Rule changes after the run (escalate-v2, replayed for free)
+
+1. **Measure length from the other parts.** v1 compared a new cell with the longest voice of the
+   line *including the old cell*. Where the old cell was too long (Radio PDF m11 T and m55 A2: 17/4
+   quarters in 4/4, the doubled spot), the right new cell was turned away. Now: the most common voice
+   length of the other parts, else the time signature, else the old cell. Radio PDF 25 -> 0.
+2. **Syllables kept.** Re-reading a cell, Sol at times divides a part into two voices and puts the
+   syllables on one of them only (Scarborough photo T m45-48, Hymn PDF T m26-29). The evaluation's
+   main line is the lower voice, so the syllables went missing. Now a voice without syllables gets
+   them note by note from a voice with the same number of notes (the other voice, else the old cell).
+   Lyric errors 128 -> 113 (PDF) and 146 -> 140 (photo) instead of 132 and 145.
+   Tried and dropped: rejecting any cell whose number of voices changes. Lyrics were better (112 / 137),
+   but Scarborough's divisi was real: photo note errors 24 -> 28.
+
+Both rules were found on this run's answers, so they are fitted to it; a run on other pieces checks them.

@@ -3377,6 +3377,10 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    Tool built (`scaneval escalate`, escalate-v1, free part checked: a stub model changes nothing and
    reproduces the stored scores). Scope in the v27 dev run: 137 systems, 333 cells; estimated about
    2 ct per system with Sol, 7.5 ct with Astra. Next: one system, then all, run by the owner.
+   **First paid run with `gpt-6.2-sol` (3.73 $):** with escalate-v2 (two rules fitted on this run's
+   answers, replayed for free) note errors PDF 38 -> 9 (99.97 %), photos 108 -> 24 (99.91 %), 118 fixed,
+   5 new; lyric errors down too; no piece below 99 %. About 2.7 ct and up to 74 s per escalated system
+   (7 ct per PDF, 16 ct per photo piece on top). Open: Astra in comparison, fresh pieces, cost.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

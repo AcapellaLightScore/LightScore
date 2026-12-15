@@ -106,3 +106,23 @@ def test_dry_run_calls_nothing(tmp_path):
 
     r = escalate.escalate_job(job, tmp_path / "out", "stub", "strong", call=never, dry_run=True)
     assert r["systems"] == 1 and r["cells"] == 6 and r["prompt_chars"] > 0
+
+
+def test_the_measure_comes_from_the_other_parts_not_from_an_overlong_old_cell():
+    final = "PARTS: S=Soprano; A=Alto; T=Tenor\nm1 key=0 time=4/4 | S: C5/1 | A: A4/1 | T: E4/1 E4/4\n"
+    text, changed, rejected = escalate.apply(final, "m1 | S: C5/1 | A: A4/1 | T: E4/1", [(1, "T")], ["S", "A", "T"])
+    assert "T: E4/1" in text and text.count("E4/4") == 0 and len(changed) == 1 and not rejected
+
+
+def test_syllables_the_model_drops_are_kept_note_by_note():
+    assert escalate.keep_lyrics('C4/4"Pars-" D4/4"ley" r/4 E4/4~"sage" E4/4', "C4/4 B3/4 r/4 E4/4~ E4/4") == \
+        'C4/4"Pars-" B3/4"ley" r/4 E4/4~"sage" E4/4'
+    assert escalate.keep_lyrics('C4/4"a" D4/4"b"', "C4/2") == "C4/2"  # other note count: left alone
+    assert escalate.keep_lyrics('C4/4"a" D4/4"b"', 'C4/4"x" D4/4') == 'C4/4"x" D4/4'  # has syllables: its own
+
+
+def test_a_divided_voice_without_syllables_gets_them_from_the_other_voice():
+    assert escalate.keep_lyrics('B3/4"ma-" C4/4"ry" A3/4"and"', 'B3/4"ma-" C4/4"ry" A3/4"and" & G3/4 A3/4 A3/4') == \
+        'B3/4"ma-" C4/4"ry" A3/4"and" & G3/4"ma-" A3/4"ry" A3/4"and"'
+    assert escalate.keep_lyrics('A3/4"leave" A3/4"your"', 'A3/4 A3/4 & A3/4"leave" A3/4"your"') == \
+        'A3/4"leave" A3/4"your" & A3/4"leave" A3/4"your"'

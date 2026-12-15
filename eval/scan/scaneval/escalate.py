@@ -25,7 +25,8 @@ from pathlib import Path
 
 from . import arbiter, scoretext
 
-ESCALATE_VERSION = "escalate-v1"
+ESCALATE_VERSION = "escalate-v2"  # v2: measure length from the other parts (not the old cell: Radio m11, m55), syllables kept where the model drops them (Scarborough T m45-48)
+PROMPT_VERSION = "escalate-v1"  # part of the key of stored answers: change it only when the request changes
 
 USER = """{what} Parts (use exactly these ids, top to bottom): {parts}.
 It starts at measure {first} and ends at measure {last}.
@@ -79,18 +80,23 @@ def _voices(body: str) -> list[str]:
     return out + [cur]
 
 
-def cell_ok(new: str, line_parts: dict[str, str], bar: Fraction | None = None) -> str | None:
+def cell_ok(new: str, others: dict[str, str], old: str = "", bar: Fraction | None = None) -> str | None:
     """None if the new cell may replace the old one, else the reason. Every voice must last as long
-    as the measure: the longest voice of the line as it was (the old cell included), or the time
-    signature where the whole line is bar rests."""
+    as the measure: the most common voice length of the other parts in that line, else the time
+    signature, else the old cell. The old cell is not the measure: a cell read too long (Radio PDF
+    m11 T, m55 A2: 17/4 in 4/4) would turn away the right one."""
     new = new.strip()
     if not new:
         return "empty"
     if new == "R":
         return None
-    lens = [voice_len(v) for body in line_parts.values() for v in _voices(body)]
-    lens = [x for x in lens if x]
-    want = max(lens) if lens else bar
+    lens = Counter(x for body in others.values() for v in _voices(body) if (x := voice_len(v)))
+    if lens:
+        top = max(lens.values())
+        want = max(x for x, n in lens.items() if n == top)
+    else:
+        olds = [x for v in _voices(old) if (x := voice_len(v))]
+        want = bar or (max(olds) if olds else None)
     for v in _voices(new):
         got = voice_len(v)
         if got is None:
@@ -98,6 +104,39 @@ def cell_ok(new: str, line_parts: dict[str, str], bar: Fraction | None = None) -
         if want is not None and got != want:
             return f"lasts {got} instead of {want} quarters"
     return None
+
+
+def _notes(body: str) -> list:
+    return [m for m in scoretext._TOKEN.finditer(body)
+            if m.group("body") and not m.group("body").startswith(("r", "g"))]
+
+
+def _with_lyrics(voice: str, lyrics: list[str]) -> str:
+    out, pos = [], 0
+    for m, lyr in zip(_notes(voice), lyrics):
+        out += [voice[pos:m.end()], lyr or ""]
+        pos = m.end()
+    return "".join(out) + voice[pos:]
+
+
+def keep_lyrics(old: str, new: str) -> str:
+    """The model at times leaves the syllables off a voice of a cell it re-reads: off the whole cell,
+    or off one voice when it divides the part (Scarborough photo T m45-48, Hymn PDF T m26-29; the
+    lower voice is the main line, the upper one doubles it, see divisi.py). A voice of the new cell
+    without any syllable gets them note by note from a voice with the same number of notes: another
+    voice of the new cell, else a voice of the old cell."""
+    voices = _voices(new)
+    if all('"' in v for v in voices):
+        return new
+    sources = [v for v in voices if '"' in v] + [v for v in _voices(old) if '"' in v]
+    out = []
+    for v in voices:
+        if '"' not in v:
+            src = next((s for s in sources if len(_notes(s)) == len(_notes(v)) > 0), None)
+            if src is not None:
+                v = _with_lyrics(v, [m.group("lyric") for m in _notes(src)])
+        out.append(v)
+    return " & ".join(x.strip() for x in out)
 
 
 @dataclass
@@ -230,10 +269,12 @@ def apply(final: str, answer: str, cells: list[tuple[int, str]], part_ids: list[
             if p not in theirs:
                 rejected.append({"measure": m, "part": p, "why": "not in the answer"})
                 continue
-            new = theirs[p].strip()
+            new = keep_lyrics(parts.get(p, ""), theirs[p].strip())
             if new == parts.get(p, "").strip():
                 continue
-            why = cell_ok(new, parts, bar) if p in parts else "part not in the line"
+            why = (cell_ok(new, {q: b for q, b in parts.items() if q != p}, parts[p], bar) if p in parts
+                   else "part not in the line")
+
             if why:
                 rejected.append({"measure": m, "part": p, "why": why, "new": new})
                 continue
@@ -245,7 +286,7 @@ def apply(final: str, answer: str, cells: list[tuple[int, str]], part_ids: list[
 
 def _key(provider: str, model: str, effort: str, prompt: str, image: bytes) -> str:
     h = hashlib.sha256()
-    for x in (ESCALATE_VERSION, provider, model, effort, prompt):
+    for x in (PROMPT_VERSION, provider, model, effort, prompt):
         h.update(x.encode() + b"\0")
     h.update(image)
     return h.hexdigest()[:16]
