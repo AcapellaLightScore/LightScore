@@ -1,4 +1,4 @@
-import { stemGatePlan, type Stems } from './singing';
+import { stemGatePlan, type StemSegment, type Stems } from './singing';
 import { countInClickTimes, playbackSchedule } from './rehearsal/schedule';
 import { positionAt } from './rehearsal/controller';
 import { secondsAt, beatAt, type PieceTiming } from './rehearsal/timeline';
@@ -605,9 +605,11 @@ export class AudioEngine {
   private beatMarkers: ReturnType<typeof getBeatMarkers>;
   private dynamicLevel: (partId: string, beat: number) => number;
   private scheduledUpToBeat = 0; // notes/clicks with a beat before this have already been scheduled for the current play() session
-  // Sung voices (Sound 'sung'): one recording per part, laid by play() (see layStems).
+  // Sung voices (Sound 'sung'): each part's phrases, laid by play() (see layStems) and as they arrive.
   private stems: Stems | null = null;
   private stemGains = new Map<string, GainNode>();
+  private stemInputs = new Map<string, AudioNode>();
+  private laidSegments = new Set<StemSegment>();
 
   constructor(score: Score, sound: Sound = 'piano') {
     activeEngine = this;
@@ -723,43 +725,81 @@ export class AudioEngine {
    */
   setStems(stems: Stems | null) {
     if (stems === this.stems) return;
+    const before = this.stems;
     this.stems = stems;
-    if (this.sound === 'sung' && !this.canonical && this.playing && !this.waiting && !this.isCountingIn())
-      this.play(this.scheduledBeat(), 60 / this.secPerBeat, this.lastTranspose);
+    // Waiting for the sound to be allowed: play() lays everything once it is.
+    if (this.sound !== 'sung' || this.canonical || !this.playing || this.waiting) return;
+    // More phrases of voices already singing: laid where the music is, nothing else touched.
+    if (stems && before && [...stems.segments.keys()].every((id) => this.stemInputs.has(id) || !this.stemFor(id))) {
+      this.laySegments();
+      return;
+    }
+    // A voice joins (its stand-in notes make way), or the singing went: laid anew from here.
+    if (!this.waiting && !this.isCountingIn()) this.play(this.scheduledBeat(), 60 / this.secPerBeat, this.lastTranspose);
   }
 
   /** Whether this part plays its sung recording: only at exactly the tempo and key it was sung at,
    *  and not in a rehearsal across devices (that schedules by its own tempo map). */
-  private stemFor(partId: string): AudioBuffer | null {
+  private stemFor(partId: string): readonly StemSegment[] | null {
     const s = this.stems;
     if (this.sound !== 'sung' || !s || this.canonical) return null;
     if (Math.abs(s.bpm - 60 / this.secPerBeat) > 1e-6 || s.transpose !== this.lastTranspose) return null;
-    return s.buffers.get(partId) ?? null;
+    const list = s.segments.get(partId);
+    return list && list.length ? list : null;
   }
 
-  /** Starts each part's sung recording at the place play() starts from, into the part's channel. */
+  /** Starts each part's sung phrases at the place play() starts from, into the part's channel. */
   private layStems() {
     this.stemGains.clear();
+    this.stemInputs.clear();
+    this.laidSegments.clear();
+    this.laySegments();
+  }
+
+  /**
+   * Lays the phrases not laid yet: a part's first through its own gain (the printed dynamics) and gate,
+   * which its later phrases share. A phrase arriving late joins where the music is; while a voice's
+   * next phrase is still being sung, that voice is silent there (its stand-in notes stay out).
+   */
+  private laySegments() {
     if (this.sound !== 'sung' || !this.stems) return;
-    for (const partId of this.stems.buffers.keys()) {
-      const buffer = this.stemFor(partId);
+    // The place in the recordings that sounds at playStartCtxTime.
+    const offset = this.stems.offsetSec + this.playStartBeat * this.secPerBeat;
+    for (const partId of this.stems.segments.keys()) {
+      const segments = this.stemFor(partId);
       const destination = this.partGains.get(partId);
-      if (!buffer || !destination) continue;
-      const offset = this.stems.offsetSec + this.playStartBeat * this.secPerBeat;
-      if (offset >= buffer.duration) continue;
+      if (!segments || !destination) continue;
+      let input = this.stemInputs.get(partId);
+      const gain = this.stemGains.get(partId) ?? this.ctx.createGain();
       try {
-        const gain = this.ctx.createGain();
-        gain.gain.value = this.dynamicLevel(partId, Math.max(0, this.playStartBeat));
-        gain.connect(destination);
-        const source = this.ctx.createBufferSource();
-        source.buffer = buffer;
-        source.connect(this.stemGate(partId, gain));
-        const at = this.playStartCtxTime + Math.max(0, -offset);
-        source.start(at, Math.max(0, offset));
-        this.stemGains.set(partId, gain);
-        this.scheduledVoices.push({ sources: [source], gain, until: at + buffer.duration - Math.max(0, offset) });
+        if (!input) {
+          gain.gain.value = this.dynamicLevel(partId, Math.max(0, this.playStartBeat));
+          gain.connect(destination);
+          input = this.stemGate(partId, gain);
+          this.stemGains.set(partId, gain);
+          this.stemInputs.set(partId, input);
+        }
       } catch (err) {
         console.error('Skipping a sung voice that could not be started:', partId, err);
+        continue;
+      }
+      for (const segment of segments) {
+        if (this.laidSegments.has(segment)) continue;
+        this.laidSegments.add(segment);
+        // When the phrase's first sample would sound; started later (it arrived late), it starts inside.
+        const due = this.playStartCtxTime + segment.start - offset;
+        const at = Math.max(due, this.playStartCtxTime, this.ctx.currentTime + 0.02);
+        const into = at - due;
+        if (into >= segment.buffer.duration) continue;
+        try {
+          const source = this.ctx.createBufferSource();
+          source.buffer = segment.buffer;
+          source.connect(input);
+          source.start(at, into);
+          this.scheduledVoices.push({ sources: [source], gain, until: due + segment.buffer.duration });
+        } catch (err) {
+          console.error('Skipping a sung phrase that could not be started:', partId, err);
+        }
       }
     }
   }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SingingStore, singingKey, singingServiceUrl, stemGatePlan, timelineOf } from '../src/singing';
+import { SingingStore, singingKey, singingServiceUrl, stemGatePlan, timelineOf, type Stems } from '../src/singing';
 import type { Score } from '../src/score';
 
 // A two-voice fragment: a word over two notes with a melisma, a clap, and a voice without notes.
@@ -105,6 +105,46 @@ describe('a rendering asked for before a reload', () => {
     await store.restore(timeline, 0, ctx, 'Test');
     expect(store.entry(singingKey(timeline, 0))).toBeUndefined();
     expect(fake.posts).toEqual([]);
+  });
+});
+
+describe('a rendering sung phrase by phrase', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('offers each phrase as it comes, keeps the ones it has, and fetches a part kept whole only when it has none', async () => {
+    // The service: P1's phrases arrive one per poll; P2 was finished before (kept whole, no phrases).
+    const polls = [
+      { P1: { name: 'Tenor', state: 'running', segments: [{ start: 0, url: '/s/P1/0' }] } },
+      { P1: { name: 'Tenor', state: 'done', url: '/w/P1', segments: [{ start: 0, url: '/s/P1/0' }, { start: 4, url: '/s/P1/1' }] },
+        P2: { name: 'Bass', state: 'done', url: '/w/P2', segments: [] } },
+    ];
+    const fetched: string[] = [];
+    let poll = 0;
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url).pathname;
+      if (path === '/v1/jobs' && init?.method === 'POST') return json({ id: 'j9', key: 'k', estimateSec: 5 }, 202);
+      if (path === '/v1/jobs/j9') {
+        const parts = polls[Math.min(poll, polls.length - 1)];
+        poll++;
+        return json({ state: poll >= polls.length ? 'done' : 'running', progress: poll / polls.length, offsetSec: 0.4, parts });
+      }
+      if (path.startsWith('/s/') || path.startsWith('/w/')) fetched.push(path);   // (not another test's polls)
+      return new Response(new ArrayBuffer(8));
+    }));
+    const ctx = { decodeAudioData: async () => ({ duration: 1 }) } as unknown as BaseAudioContext;
+    const store = new SingingStore(), timeline = timelineOf(score, 90);
+    const seen: (Stems | null)[] = [];
+    store.onChange((_k, entry) => seen.push(entry.stems));
+    const key = store.start(timeline, 0, ctx, 'Test');
+    for (let i = 0; i < 80 && store.entry(key)?.status !== 'ready'; i++) await new Promise((r) => setTimeout(r, 50));
+    expect(store.entry(key)?.status).toBe('ready');
+    expect(fetched).toEqual(['/s/P1/0', '/s/P1/1', '/w/P2']);
+    const firstWithP1 = seen.find((s) => s?.segments.get('P1'))!;
+    const final = store.entry(key)!.stems!;
+    expect(final.segments.get('P1')!.map((s) => s.start)).toEqual([0, 4]);
+    expect(final.segments.get('P1')![0]).toBe(firstWithP1.segments.get('P1')![0]);   // the same phrase object
+    expect(final.segments.get('P2')!.map((s) => s.start)).toEqual([0]);
   });
 });
 

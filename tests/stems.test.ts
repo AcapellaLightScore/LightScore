@@ -1,0 +1,72 @@
+import { describe, expect, it, vi } from 'vitest';
+import { AudioEngine } from '../src/audioEngine';
+import type { StemSegment, Stems } from '../src/singing';
+
+// The sung voices arrive phrase by phrase (the render service sings them in the order of the music):
+// each phrase is laid where it belongs, a late one joins where the music is, and the playback is
+// not laid anew for them -- only when a voice joins whose stand-in notes have to make way.
+function engine() {
+  const e = Object.create(AudioEngine.prototype) as AudioEngine;
+  const starts: { buffer: unknown; at: number; into: number }[] = [];
+  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, cancelAndHoldAtTime() {} });
+  const ctx = {
+    currentTime: 9,
+    createGain: () => ({ gain: param(), connect() { return this; } }),
+    createBufferSource: () => {
+      const source = { buffer: null as unknown, connect() { return this; }, start: (at: number, into: number) => starts.push({ buffer: source.buffer, at, into }), stop() {} };
+      return source;
+    },
+  };
+  const play = vi.fn();
+  Object.assign(e, {
+    ctx, sound: 'sung', canonical: null, playing: true, waiting: false, secPerBeat: 0.5, lastTranspose: 0,
+    playStartCtxTime: 10, playStartBeat: 0, partGains: new Map([['a', {}], ['b', {}]]), stems: null,
+    stemGains: new Map(), stemInputs: new Map(), laidSegments: new Set(), scheduledVoices: [],
+    dynamicLevel: () => 1, stemGate: (_id: string, gain: unknown) => gain, isCountingIn: () => false,
+    scheduledBeat: () => 0, play,
+  });
+  return { e, ctx, starts, play };
+}
+const seg = (start: number, seconds = 2): StemSegment => ({ start, buffer: { duration: seconds } as AudioBuffer });
+const stems = (parts: Record<string, StemSegment[]>, bpm = 120): Stems =>
+  ({ offsetSec: 0.4, bpm, transpose: 0, segments: new Map(Object.entries(parts)) });
+
+describe('sung phrases', () => {
+  it('are laid where they belong, and more of them join without laying the playback anew', () => {
+    const { e, ctx, starts, play } = engine();
+    const first = seg(0), second = seg(4), third = seg(6.5);
+    (e as unknown as { stems: Stems }).stems = stems({ a: [first] });
+    (e as unknown as { layStems(): void }).layStems();
+    expect(starts).toHaveLength(1);
+    expect(starts[0].buffer).toBe(first.buffer);
+    expect(starts[0].at).toBeCloseTo(10);
+    expect(starts[0].into).toBeCloseTo(0.4);                                      // beat 0 is 0.4 s in
+    e.setStems(stems({ a: [first, second] }));
+    expect(play).not.toHaveBeenCalled();
+    expect(starts[1].buffer).toBe(second.buffer);
+    expect(starts[1].at).toBeCloseTo(13.6);
+    expect(starts[1].into).toBeCloseTo(0);
+    ctx.currentTime = 16.5;                                                       // sung late: joins inside
+    e.setStems(stems({ a: [first, second, third] }));
+    expect(starts[2].at).toBeCloseTo(16.52);
+    expect(starts[2].into).toBeCloseTo(0.42);
+    expect(starts).toHaveLength(3);                                               // none laid twice
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('of a voice that was not singing yet lay the playback anew from where the music is', () => {
+    const { e, play } = engine();
+    const first = seg(0);
+    (e as unknown as { stems: Stems }).stems = stems({ a: [first] });
+    (e as unknown as { layStems(): void }).layStems();
+    e.setStems(stems({ a: [first], b: [seg(0)] }));
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('are not played at another tempo than they were sung at', () => {
+    const { e, starts } = engine();
+    (e as unknown as { stems: Stems }).stems = stems({ a: [seg(0)] }, 100);
+    (e as unknown as { layStems(): void }).layStems();
+    expect(starts).toEqual([]);
+  });
+});

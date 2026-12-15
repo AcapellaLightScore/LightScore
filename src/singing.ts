@@ -14,7 +14,7 @@ import type { Score } from './score';
 
 const URL_KEY = 'ai-capella-singing-url';
 const DEFAULT_URL = 'http://127.0.0.1:8765';
-const POLL_MS = 1500;
+const POLL_MS = 1000;
 
 /** Where the render service answers (a different one can be set per device in localStorage). */
 export function singingServiceUrl(): string {
@@ -94,14 +94,24 @@ export function singingKey(timeline: Timeline, transpose: number): string {
   return `${h.toString(16)}-${text.length}`;
 }
 
-/** The finished voices of one rendering: what audioEngine.ts plays. */
+/** One sung phrase of a part (or the whole part): where it starts in the part's recording, in seconds. */
+export interface StemSegment {
+  start: number;
+  buffer: AudioBuffer;
+}
+
+/** The voices of one rendering sung so far: what audioEngine.ts plays. */
 export interface Stems {
   /** Seconds of silence in every recording before beat 0. */
   offsetSec: number;
   /** The tempo and key it was sung at: played only at exactly these. */
   bpm: number;
   transpose: number;
-  buffers: ReadonlyMap<string, AudioBuffer>;
+  /**
+   * Per part, its phrases as the service sings them, in the order of the music (a part the service
+   * had finished before: one segment, the whole part, at 0). A phrase keeps its object as more arrive.
+   */
+  segments: ReadonlyMap<string, readonly StemSegment[]>;
 }
 
 export type SingingStatus = 'rendering' | 'ready' | 'failed' | 'cancelled';
@@ -123,7 +133,7 @@ interface JobStatus {
   state: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   progress: number;
   offsetSec: number;
-  parts: Record<string, { name: string; state: string; url?: string }>;
+  parts: Record<string, { name: string; state: string; url?: string; segments?: { start: number; url: string }[] }>;
   error?: string;
 }
 
@@ -242,7 +252,8 @@ export class SingingStore {
     const previousRun = this.runs.get(key);
     if (previousRun) previousRun.stopped = true;
     this.runs.set(key, run);
-    const buffers = new Map<string, AudioBuffer>();
+    const segments = new Map<string, StemSegment[]>();
+    const fetched = new Set<string>();
     try {
       const { id } = await call<{ id: string }>('/v1/jobs', {
         method: 'POST',
@@ -255,14 +266,24 @@ export class SingingStore {
         const job = await call<JobStatus>(`/v1/jobs/${id}`);
         let arrived = false;
         for (const [partId, part] of Object.entries(job.parts)) {
-          if (part.state !== 'done' || !part.url || buffers.has(partId)) continue;
-          const res = await fetch(singingServiceUrl() + part.url);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          buffers.set(partId, await ctx.decodeAudioData(await res.arrayBuffer()));
-          arrived = true;
+          const have = segments.get(partId) ?? [];
+          // A part finished before this page followed it comes whole; else its phrases as they come.
+          const wanted = !have.length && part.state === 'done' && part.url
+            ? [{ start: 0, url: part.url }]
+            : (part.segments ?? []).filter((s) => !fetched.has(s.url));
+          for (const s of wanted) {
+            const res = await fetch(singingServiceUrl() + s.url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            have.push({ start: s.start, buffer: await ctx.decodeAudioData(await res.arrayBuffer()) });
+            fetched.add(s.url);
+            arrived = true;
+          }
+          if (have.length) segments.set(partId, have);
         }
         if (run.stopped) return;
-        const stems = buffers.size ? { offsetSec: job.offsetSec, bpm: timeline.bpm, transpose, buffers: new Map(buffers) } : null;
+        const stems = segments.size
+          ? { offsetSec: job.offsetSec, bpm: timeline.bpm, transpose, segments: new Map([...segments].map(([id, list]) => [id, [...list]])) }
+          : null;
         // Cancelled elsewhere (another tab, or for a new piece): as if cancelled here.
         if (job.state === 'cancelled') return this.set(key, { status: 'cancelled', progress: 0, stems: null });
         if (job.state === 'failed') throw new Error(job.error || job.state);
