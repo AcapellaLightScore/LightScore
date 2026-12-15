@@ -42,7 +42,6 @@ hf auth whoami >/dev/null 2>&1 || hf auth login
 mkdir -p "$LOCAL/models/onnx" "$LOCAL/models/vocoder"
 hf buckets sync "$BUCKET/bass-v1/onnx" "$LOCAL/models/onnx"
 hf buckets sync "$BUCKET/vocoder-v1/vocoder" "$LOCAL/models/vocoder"
-python "$HERE/torch_acoustic.py" prepare     # the acoustic model for the Apple GPU (weights only)
 
 say "Test: one phrase"
 mkdir -p "$HERE/ausgabe"

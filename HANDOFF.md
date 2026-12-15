@@ -253,6 +253,15 @@ the CPU with seeded noise; excluded from model_id (cache keys unchanged). `rende
 them and falls back to the CPU per model. speed_test.sh patches and measures it; not yet run on the Mac; steps 10 4.5 s,
 awaiting the owner's ear (samples schritte-20/10 sent) before it becomes the default.
 
+### Owner's Mac, loaded workers (2026-12-15, `speed_test.sh --warm`, M5 Pro, 50 s of singing)
+- Vocoder on the GPU, rest on the CPU, two workers: 5.4 s (0.11 s per sung second); one worker 8.6 s;
+  CPU only 8.9 s; half the steps (10) 3.0 s. Loading a worker: about 2 s.
+- PyTorch acoustic on the GPU: 5.4 s, no gain -> `--acoustic` defaults to onnx again (auto/torch kept
+  as options); setup_mac.sh no longer fetches the checkpoint. CoreML (patched) runs but was slower
+  cold (14.8 s vs 8.7 s) and only partly placed on the Neural Engine: not pursued.
+- Cold runs (each render.py started anew) overstate loading: 8.7 s for the same two voices.
+- Open: steps 10 as the default, if it sounds the same (A/B samples sent to the owner).
+
 ### Acoustic model on the Apple GPU (2026-12-15)
 - `torch_acoustic.py`: the acoustic network from the training checkpoint (bucket bass-v1/checkpoints/
   bass_acoustic, step 100k) built like DiffSinger's exporter (DiffSingerAcousticONNX), run with

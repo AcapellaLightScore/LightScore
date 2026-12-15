@@ -246,9 +246,10 @@ def options(argv=None):
     ap.add_argument('--onnx', default='cpu', choices=['cpu', 'coreml'],
                     help='where the voice models run: coreml tries the Apple Neural Engine/GPU with the copies '
                          'coreml_patch.py makes (NAME.coreml.onnx); the CPU sings what it cannot')
-    ap.add_argument('--acoustic', default='auto', choices=['auto', 'onnx', 'torch'],
-                    help='the acoustic model: auto = PyTorch on the Apple GPU when there is one and '
-                         'torch_acoustic.py prepare has run, else the ONNX model; torch = PyTorch (GPU or CPU)')
+    ap.add_argument('--acoustic', default='onnx', choices=['auto', 'onnx', 'torch'],
+                    help='the acoustic model: onnx (default; measured on an M5 Pro with loaded workers, '
+                         'PyTorch on the GPU was no faster); auto = PyTorch on the Apple GPU when there is '
+                         'one and torch_acoustic.py prepare has run, else ONNX; torch = PyTorch (GPU or CPU)')
     ap.add_argument('--cache', default=os.path.expanduser('~/.cache/lightscore-voice'))
     ap.add_argument('--serve', action='store_true',
                     help='stay loaded and sing one score per request: JSON lines on stdin '
