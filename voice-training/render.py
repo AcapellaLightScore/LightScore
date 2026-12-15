@@ -336,6 +336,11 @@ class Singer:
         # Silence before a word's stop (zu Taube, fast dm dm): made on the spectrogram, after timing and pitch
         # (the closure's time comes from the vowel before it, so what precedes it keeps its length).
         ph_dur, quiet = stop_closures(seq, ph_dur, marks)
+        # The lead-in rest silent up to the first word: before a voiced stop (d, b, g) the voice hummed
+        # through it, 0.15 s nearly as loud as the singing -- heard where a phrase starts right after the
+        # one before ("down | day": a dull extra syllable after "down").
+        if seq and seq[0] == 'SP' and len(seq) > 1 and seq[1] != 'AP':
+            quiet = quiet + [(2, int(ph_dur[0]) - 1)]
         mel = self.acoustic.run(None, {
             'tokens': tokens, 'languages': languages, 'durations': ph_dur[None].astype(np.int64), 'f0': f0,
             'gender': np.zeros((1, n_frames), np.float32), 'velocity': np.ones((1, n_frames), np.float32),

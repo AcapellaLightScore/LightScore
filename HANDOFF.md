@@ -268,6 +268,10 @@ awaiting the owner's ear (samples schritte-20/10 sent) before it becomes the def
   after the word whose last note is the longest within the next few seconds, once a phrase has 8 s
   (the first: 4 s); after any word at 12 s. Evening Rise bass without its breaths: one cut, its
   envelope at the join like the whole render's (samples sent to the owner).
+- Owner heard a dull extra syllable after "down" at that cut: the phrase after it starts with a
+  voiced stop (day), and the voice hummed through the lead-in rest before it (0.15 s, -15 dB, all
+  below 400 Hz). render.py now keeps the lead-in rest silent up to the first word (not before a
+  breath). VERSION 2026.12.22.
 
 ### Acoustic model on the Apple GPU (2026-12-15)
 - `torch_acoustic.py`: the acoustic network from the training checkpoint (bucket bass-v1/checkpoints/
