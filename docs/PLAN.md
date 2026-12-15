@@ -3381,6 +3381,8 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    answers, replayed for free) note errors PDF 38 -> 9 (99.97 %), photos 108 -> 24 (99.91 %), 118 fixed,
    5 new; lyric errors down too; no piece below 99 %. About 2.7 ct and up to 74 s per escalated system
    (7 ct per PDF, 16 ct per photo piece on top). Open: Astra in comparison, fresh pieces, cost.
+   New errors looked at: Space Oddity T m33 is a notehead missing from the print (stem only); Chilly photo
+   B m94 a note both readings agreed on, now kept (escalate-v3, free replay: photos 108 -> 23).
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

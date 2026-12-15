@@ -126,3 +126,9 @@ def test_a_divided_voice_without_syllables_gets_them_from_the_other_voice():
         'B3/4"ma-" C4/4"ry" A3/4"and" & G3/4"ma-" A3/4"ry" A3/4"and"'
     assert escalate.keep_lyrics('A3/4"leave" A3/4"your"', 'A3/4 A3/4 & A3/4"leave" A3/4"your"') == \
         'A3/4"leave" A3/4"your" & A3/4"leave" A3/4"your"'
+
+
+def test_notes_both_readings_agreed_on_keep_their_pitch():
+    old, new = "G2/8 r/16 G2/16 E2/8 r/16 E2/16", "F2/8 r/16 G2/16 F2/8 r/16 E2/16"
+    assert escalate.lock_agreed(old, new, {0}) == ("G2/8 r/16 G2/16 F2/8 r/16 E2/16", 1)
+    assert escalate.lock_agreed(old, "F2/4 G2/16 E2/8 r/16 E2/16", {0}) == ("F2/4 G2/16 E2/8 r/16 E2/16", 0)  # other rhythm

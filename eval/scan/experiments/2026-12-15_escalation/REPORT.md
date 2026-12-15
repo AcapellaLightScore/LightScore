@@ -138,3 +138,25 @@ rules of v1 changed twice afterwards and were replayed on the stored answers (fr
    but Scarborough's divisi was real: photo note errors 24 -> 28.
 
 Both rules were found on this run's answers, so they are fitted to it; a run on other pieces checks them.
+
+### The new errors, looked at (escalate-v3)
+
+Of the 5 "new" errors, 3 are real; 2 in Chilly photo are bookkeeping: Sol divided S1 in m33, so the
+divided lines are numbered differently and the same errors count once as fixed and once as new.
+
+- **Space Oddity T1 m33 (PDF and photo): a notehead the print does not show.** Beat 2-3 is a half note
+  of which only the stem is printed (lyric "a", between two E4). The run read a rest (a missing note),
+  Sol wrote G4, at the top end of the stem; the GT has E4, from the context. One error fixed, one new;
+  no reading of the image can get it right.
+- **Chilly photo B m94: a note both readings agreed on.** The cell was marked because the two readings
+  differed on later notes; for the first note both had G2 (Gb2 in the key). The photo bends the bass
+  staff there, and Sol, re-reading the whole cell, wrote F2. Rule (escalate-v3): where old and new
+  cell have the same events, a note the first and the second reading gave the same pitch keeps it
+  (from the run's disputes; `ESCALATE_LOCK=0` switches it off). Replayed for free: Chilly photo 3 -> 2,
+  nothing lost; photos 108 -> 23 note errors.
+
+The thread cannot be asked again: calls go out with `store=False` (no sheet music stored at OpenAI), so
+nothing of the conversation or the model's reasoning stays there. Prompt, image and answer are stored
+here, so the conversation can be rebuilt and a question added (a new paid call; a model's account of
+its own reasoning is not reliable evidence). Asking the same system two or three times and taking only
+what the answers agree on would be a measurable variant.

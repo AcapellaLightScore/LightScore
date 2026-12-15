@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -25,7 +26,7 @@ from pathlib import Path
 
 from . import arbiter, scoretext
 
-ESCALATE_VERSION = "escalate-v2"  # v2: measure length from the other parts (not the old cell: Radio m11, m55), syllables kept where the model drops them (Scarborough T m45-48)
+ESCALATE_VERSION = "escalate-v3"  # v3: notes both readings agreed on keep their pitch (Chilly photo B m94); v2: measure length from the other parts (not the old cell: Radio m11, m55), syllables kept where the model drops them (Scarborough T m45-48)
 PROMPT_VERSION = "escalate-v1"  # part of the key of stored answers: change it only when the request changes
 
 USER = """{what} Parts (use exactly these ids, top to bottom): {parts}.
@@ -161,6 +162,44 @@ def load_job(workdir: Path) -> Job:
     return Job(piece, kind, workdir, final, json.loads((workdir / "log.json").read_text()), part_ids)
 
 
+def agreed_notes(job: Job) -> dict[tuple[int, str], set[int]]:
+    """(measure, part) -> indices of the events (notes and rests, in order) where the first reading
+    and the second reading (homr) gave the same pitches, from the run's disputes with the same
+    rhythm. Those notes are not in doubt even if their cell is marked."""
+    f = job.workdir / "homr" / "disputes.json"
+    out = {}
+    if not f.exists():
+        return out
+    for d in json.loads(f.read_text()):
+        if (d.get("extra") or {}).get("rhythm") not in (None, "same"):
+            continue
+        same = {i for i, (a, b) in enumerate(zip(d.get("llm") or [], d.get("homr") or [])) if a and a == b}
+        if same:
+            out[(d["measure"], d["part"])] = same
+    return out
+
+
+def _events(body: str) -> list:
+    return [m for m in scoretext._TOKEN.finditer(body) if m.group("body") and not m.group("body").startswith("g")]
+
+
+def lock_agreed(old: str, new: str, agreed: set[int]) -> tuple[str, int]:
+    """Put back the old pitch of every agreed note the new cell changed, where old and new have the
+    same events (same durations, one voice). Chilly photo B m94: both readings had G2 for the first
+    note, the stronger model wrote F2 on a staff the photo bent. Returns the cell and the number of
+    notes put back."""
+    eo, en = _events(old), _events(new)
+    if not agreed or len(_voices(old)) != 1 or len(_voices(new)) != 1 or len(eo) != len(en) or \
+            [m.group("dur") for m in eo] != [m.group("dur") for m in en]:
+        return new, 0
+    out, pos, n = [], 0, 0
+    for i, (a, b) in enumerate(zip(eo, en)):
+        if i in agreed and a.group("body") != b.group("body") and not b.group("body").startswith("r"):
+            out += [new[pos:b.start("body")], a.group("body")]
+            pos, n = b.end("body"), n + 1
+    return "".join(out) + new[pos:], n
+
+
 def marked_cells(job: Job, with_homr: bool = False) -> set[tuple[int, str]]:
     """(measure number, part id) of every cell the run marks as uncertain; with_homr adds the cells
     where the arbiter took the second reading on a normal image (vouched for in the marks)."""
@@ -246,7 +285,8 @@ def build_prompt(job: Job, s: System) -> str:
                        cells=_ranges(s.cells, job.part_ids), text="\n".join(lines))
 
 
-def apply(final: str, answer: str, cells: list[tuple[int, str]], part_ids: list[str]) -> tuple[str, list[dict], list[dict]]:
+def apply(final: str, answer: str, cells: list[tuple[int, str]], part_ids: list[str],
+          agreed: dict | None = None) -> tuple[str, list[dict], list[dict]]:
     """Take the marked cells from the answer into the final text. Returns the new text, the cells
     changed and the cells rejected (with the reason)."""
     new_lines = {mnum(ln): ln for ln in measure_lines(answer)}
@@ -270,6 +310,7 @@ def apply(final: str, answer: str, cells: list[tuple[int, str]], part_ids: list[
                 rejected.append({"measure": m, "part": p, "why": "not in the answer"})
                 continue
             new = keep_lyrics(parts.get(p, ""), theirs[p].strip())
+            new, kept = lock_agreed(parts.get(p, ""), new, (agreed or {}).get((m, p), set()))
             if new == parts.get(p, "").strip():
                 continue
             why = (cell_ok(new, {q: b for q, b in parts.items() if q != p}, parts[p], bar) if p in parts
@@ -278,7 +319,7 @@ def apply(final: str, answer: str, cells: list[tuple[int, str]], part_ids: list[
             if why:
                 rejected.append({"measure": m, "part": p, "why": why, "new": new})
                 continue
-            changed.append({"measure": m, "part": p, "old": parts[p], "new": new})
+            changed.append({"measure": m, "part": p, "old": parts[p], "new": new, **({"agreed_kept": kept} if kept else {})})
             parts[p] = new
         out.append(arbiter.join_line(head, parts, part_ids))
     return "\n".join(out) + ("\n" if final.endswith("\n") else ""), changed, rejected
@@ -349,10 +390,11 @@ def escalate_job(job: Job, outdir: Path, provider: str, model: str, effort: str 
     with ThreadPoolExecutor(max(1, parallel)) as ex:
         list(ex.map(lambda s: ask(job, s, outdir, provider, model, effort, call), sys_))
     text = job.final
+    agreed = agreed_notes(job) if os.environ.get("ESCALATE_LOCK", "1") != "0" else {}
     for s in sys_:
         if s.answer is None:
             continue
-        text, s.changed, s.rejected = apply(text, s.answer, s.cells, job.part_ids)
+        text, s.changed, s.rejected = apply(text, s.answer, s.cells, job.part_ids, agreed)
     xml = outdir / "escalated.musicxml"
     (outdir / "escalated.scoretext.txt").write_text(text)
     try:
