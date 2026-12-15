@@ -3358,6 +3358,13 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    The log now keeps the reading before the second channel (`first_text`), so the second channel can
    be replayed for free. Not checked by a run yet.
    Sandman moved to dev (owner, 2026-12-14), since v27 was made because of it.
+
+   **Overfitting check (2026-12-15, `eval/scan/experiments/2026-12-15_overfit`):** re-scored strictly
+   (free), the evaluation has no hidden leniency in the note score; ties and rests are outside it by
+   design, and counted they put Space Oddity, Mondlicht, Chilly and In the Bleak below 99 %. All reading
+   rules are listed there with the piece that triggered them. Replay gains have not held up in a full
+   run before (12-13: 99.6 % replayed vs 99.2 / 98.7 % run). Plan: a fresh held-back set, a full dev run
+   with v27, ablation per rule group, strict and lenient scores side by side.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.
