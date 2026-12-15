@@ -3365,6 +3365,10 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    rules are listed there with the piece that triggered them. Replay gains have not held up in a full
    run before (12-13: 99.6 % replayed vs 99.2 / 98.7 % run). Plan: a fresh held-back set, a full dev run
    with v27, ablation per rule group, strict and lenient scores side by side.
+   **Full dev run with v27 (`2026-12-15_v27-dev`, 5.36 $):** PDF 99.87 %, photos 99.61 % pooled without
+   In the Bleak (strict with ties and rests: 99.53 / 99.26 %); 16/16 PDF and 14/15 photos at or above 99 %
+   (Hymn photo 98.78 %). Confirms the replay level (same 16 photo jobs: 119 -> 109 errors). In the Bleak
+   photo unstable (95.7 -> 81.0 %). Median 57 s per PDF, 240 s per photo piece; 1.2 ct per system.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

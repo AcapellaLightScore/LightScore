@@ -90,3 +90,50 @@ That is a gap in coverage, not tuning. The set is small, though (six pieces, mos
    configuration run twice.
 4. **Report strict and lenient side by side** in every run summary: notes, notes + ties + rests,
    lyrics with and without copied text.
+
+## 4. Full dev run with v27 (`2026-12-15_v27-dev`, owner, direct OpenAI)
+
+33 jobs: 17 pieces as PDF, 16 as photos. Measured 5.36 $ (own price table), 1.2 ct per system.
+
+| | PDF | photo |
+|---|---|---|
+| note accuracy, pooled (without In the Bleak) | 99.87 % (38 / 28 806) | 99.61 % (108 / 27 554) |
+| pieces >= 99 % | 16 / 16 | 14 / 15 (Hymn 98.78 %) |
+| strict (ties + rests), pooled | 99.53 % | 99.26 % |
+| pieces >= 99 % strict | 14 / 16 | 11 / 15 |
+| errors outside marks | 7 | 15 |
+| In the Bleak | 98.10 % | 81.04 % (v26: 95.7 %) |
+
+**Replay vs. real run:** on the 16 photo jobs that step 3 also had, errors go from 119 (v22 run) to
+109, i.e. 99.59 -> 99.62 %. The step-3 replay claim, "all dev photos above 99 %", holds except Hymn.
+Hymn 99.46 -> 98.78 %: wrong lines in Soprano m65-72 this time, a slip of this run.
+
+Per piece:
+
+- **Better:** Chilly 98.51 -> 99.37 %.
+- **Worse:** Nachtigall 100 -> 99.77 %, Radio 99.82 -> 99.54 %, Scarborough 99.75 -> 99.55 %,
+  Walking 99.91 -> 99.81 %.
+
+These differences are within the run-to-run spread. In the Bleak's photo swings between 95.7 % and
+81.0 % from one run to the next: not stable.
+
+**Remaining errors:** mostly wrong lines (one step), not accidentals. Pitch errors that are only an
+accidental are 0-3 per piece, so v27's effect cannot be seen separately in this run. Errors in
+divided passages count twice, once in the extra line and once in the main line (Radio m55,
+Hymn m65); that makes the score stricter, not more lenient.
+
+**Duration** (`latency_s` excludes time the Mac slept; the two photo jobs during clamshell sleep,
+Love of my Life and Space Oddity, are left out; the run had 2 jobs in parallel):
+
+| | median per piece | slowest | per system, median / max |
+|---|---|---|---|
+| PDF | 57 s | 204 s (Scarborough, 28 systems) | 5.4 s / 7.5 s |
+| photo | 240 s | 525 s (Chilly, 24 systems) | 16.6 s / 30 s (Hymn) |
+
+**Cost per piece:** median 14-15 ct. More than 20 ct for long pieces: Scarborough 38-41 ct,
+Chilly 31-33 ct, Butterfly 21-23 ct (PDF and photo), and the photos of Radio and Mondlicht. Per
+system it is 1.2 ct, so the target of about 1.3 ct per system holds.
+
+**Verdict on overfitting:** the full run confirms the level the replays gave (photos 99.6 %, PDF
+99.9 %, without In the Bleak), so the rules are not just tuned to the stored readings. Whether they
+carry to new music is still open: that needs the fresh held-back set (section 3, point 1).
