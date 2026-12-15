@@ -338,14 +338,19 @@ class Singer:
         ph_dur, quiet = stop_closures(seq, ph_dur, marks)
         # The lead-in rest silent up to the first word: before a voiced stop (d, b, g) the voice hummed
         # through it, 0.15 s nearly as loud as the singing -- heard where a phrase starts right after the
-        # one before ("down | day": a dull extra syllable after "down").
-        if seq and seq[0] == 'SP' and len(seq) > 1 and seq[1] != 'AP':
-            quiet = quiet + [(2, int(ph_dur[0]) - 1)]
+        # one before ("down | day": a dull extra syllable after "down"). Made silent with the quietest
+        # the spectrogram gets, not the lead-in's own level: that is a faint buzz at about 1.6 kHz
+        # (-44 dB), heard as an electronic "zzz" once it lasted the whole lead-in.
+        lead = int(ph_dur[0]) - 1 if seq and seq[0] == 'SP' and len(seq) > 1 and seq[1] != 'AP' else 0
         mel = self.acoustic.run(None, {
             'tokens': tokens, 'languages': languages, 'durations': ph_dur[None].astype(np.int64), 'f0': f0,
             'gender': np.zeros((1, n_frames), np.float32), 'velocity': np.ones((1, n_frames), np.float32),
             'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64)})[0]
         mel[0] = silence(mel[0], quiet)
+        if lead > 0:
+            floor = mel[0].min(axis=0)
+            mel[0][:lead] = floor
+            mel[0][lead] = 0.5 * (mel[0][lead] + floor)
         wav = self.vocoder(mel, f0)
         return wav * gain_curve(loudness, len(wav)), seq, mel, f0, loudness
 

@@ -40,7 +40,7 @@ from urllib.parse import urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCAL = os.path.join(HERE, '.local')
 # Bump when the rendered audio for the same request changes (renderer or converter behaviour).
-VERSION = '2026.12.22'
+VERSION = '2026.12.23'
 OFFSET_SEC = 0.4          # render.py starts every voice with this much silence before beat 0
 MAX_BODY = 20 * 1024 * 1024
 VOICES = [{
