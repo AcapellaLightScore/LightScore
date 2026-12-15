@@ -3094,3 +3094,18 @@ Not part of the big PR. Plan and render service API: `docs/PLAN.md` on branch `s
 - Playback profile (x4, 20 s, medians of 3; Playwright launched with the installed Chromium):
   roll-dense 26.0 -> 26.1 fps, longest top-up 3.2 -> 4.4 ms; roll-dense-voice 26.6 -> 25.0 fps,
   longest top-up 22.7 -> 21.0 ms; audio stalls 0 -> 0. Within the shared host's noise.
+
+### Open (owner, 2026-12-15) — put back for later
+- **Words joined in imported lyrics.** Many files write a word's syllables as separate words (no
+  MusicXML `<syllabic>` begin/middle: "re gar ded as a com pli ca ted tool"), so the staff shows no
+  hyphens and the sung voices sing syllables, not words. To be joined at import (not in the singing
+  model), with an English (CMUdict) and German (MFA, CC BY 4.0) word list, only where a part has no
+  syllabic marks of its own.
+- **One normalized, app-optimized score format** (owner's idea): every import (MusicXML/.mxl/MIDI)
+  prepared once (word joins, language, percussion places, cleanup) and stored as the versioned native
+  score (`score_versions.native_score`, today used only for MIDI), the original file kept so pieces
+  can be prepared anew when the preparation improves. Watch: PDF export reads MusicXML directly
+  (`exportPdf.ts`); offline library, rehearsal timing and the singing service read the stored body.
+  Next step when picked up: a short design (what the format holds, migration of stored pieces, PDF).
+- Beatbox one-shots: the owner records them (reminder set for Thursday 2026-12-17); cut with
+  `scripts/beatbox-samples.mjs` into `public/samples/beatbox/`.
