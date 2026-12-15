@@ -40,7 +40,7 @@ def record_feeds(model_dir, score):
             return out
 
     argv = sys.argv
-    sys.argv = ['render.py', score, os.devnull, '--model', model_dir, '--vocoder', '-', '--diffsinger', '-']
+    sys.argv = ['render.py', score, os.devnull, '--model', model_dir, '--vocoder', '-', '--diffsinger', '-', '--acoustic', 'onnx']
     render.ort.InferenceSession = Recorder
     try:
         render.main()

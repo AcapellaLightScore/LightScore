@@ -328,22 +328,29 @@ class Jobs(unittest.TestCase):
         self.assertEqual(self.call('POST', '/v1/jobs', {'timeline': tl, 'title': 3})[0], 400)
 
 
-FAKE_RENDER = """import sys, time
-txt, wav = sys.argv[1], sys.argv[2]
-name = txt.rsplit('/', 1)[-1]
-with open(sys.argv[0] + '.log', 'a') as f:
-    f.write(f'{name} {time.time()}\\n')
-if name.startswith('bad'):
-    time.sleep(0.2)
-    sys.exit('boom: ' + name)
-time.sleep(4 if name.startswith('slow') else 1.5)
-open(wav, 'wb').write(b'RIFF')
+FAKE_RENDER = """import json, sys, time
+import numpy as np, soundfile as sf
+log = open(sys.argv[0] + '.log', 'a', buffering=1)
+print(json.dumps({'ready': True}), flush=True)
+for line in sys.stdin:
+    req = json.loads(line)
+    name = req['score'].rsplit('/', 1)[-1][:-4]
+    log.write(f'{name} {time.time()}\\n')
+    if name.startswith('bad'):
+        time.sleep(0.2)
+        print(json.dumps({'error': 'boom: ' + name}), flush=True)
+        continue
+    time.sleep(1.5 if name.startswith('slow') else 0.3)
+    sf.write(req['out'], np.full(44100, 0.1, np.float32), 44100, subtype='FLOAT')
+    print(json.dumps({'ok': True, 'seconds': 1.0}), flush=True)
 """
 
 
-class SideBySide(unittest.TestCase):
-    """Two voices of a piece at once (Apple-silicon Macs): both render, a failing voice stops the other
-    and names its error, cancelling stops both. render.py is a stand-in that sleeps: no models."""
+class Phrases(unittest.TestCase):
+    """Voices cut at their rests and sung phrase by phrase, in the order of the music, by workers that
+    stay loaded: the phrases are offered as they come, a failing phrase fails the piece, cancelling
+    stops after the phrases being sung, and asked again the phrases already sung are kept. render.py
+    is a stand-in that sleeps: no models."""
     def setUp(self):
         sys.path.insert(0, HERE)
         import render_service as rs
@@ -357,59 +364,78 @@ class SideBySide(unittest.TestCase):
         svc.a = type('A', (), {'model': 'm', 'vocoder': 'v', 'diffsinger': 'd'})()
         svc.cache, svc.model, svc.jobs, svc.queue = self.cache, 'test', {}, []
         svc.lock, svc.wake, svc.speed, svc.parallel = th.Lock(), th.Event(), 2.0, 2
+        svc.workers = [rs.Worker(svc, n) for n in range(2)]
         svc.glossary = rs.Glossary(os.path.join(self.cache, 'g.json'), os.path.join(self.cache, 'mine.json'))
         svc.g2p = type('G', (), {'known': staticmethod(lambda w, lang: False), 'language': staticmethod(lambda w, d: 'en')})()
         th.Thread(target=svc.worker, daemon=True).start()
         self.svc = svc
 
     def tearDown(self):
+        for w in self.svc.workers:
+            w.stop()
         self.rs.HERE = self.here
         shutil.rmtree(self.cache, ignore_errors=True)
         shutil.rmtree(self.fake, ignore_errors=True)
 
-    def piece(self, *ids):
-        bass = bass_timeline()['parts'][0]
-        return {'bpm': 80, 'parts': [dict(bass, id=i, name=i) for i in ids]}
+    @staticmethod
+    def piece(*ids, phrases=2):
+        """Parts with `phrases` phrases each: two notes, then two beats' rest (at 60 bpm)."""
+        notes = [{'start': 4.0 * k + j, 'dur': 1.0, 'midi': 48, 'lyric': 'la'} for k in range(phrases) for j in range(2)]
+        return {'bpm': 60, 'parts': [{'id': i, 'name': i, 'notes': notes} for i in ids]}
 
-    def until(self, job, states, limit=10):
+    def until(self, job, states, limit=20):
         end = time.time() + limit
         while job.state not in states and time.time() < end:
             time.sleep(0.05)
         return job.state
 
-    def starts(self):
-        with open(os.path.join(self.fake, 'render.py.log')) as f:
-            return {line.split()[0]: float(line.split()[1]) for line in f}
+    def log(self):
+        path = os.path.join(self.fake, 'render.py.log')
+        if not os.path.exists(path):
+            return []
+        with open(path) as f:
+            return [(line.split()[0], float(line.split()[1])) for line in f]
 
-    def test_two_voices_at_once(self):
-        job = self.svc.submit({'timeline': self.piece('a', 'b', 'c')})
-        self.assertEqual(self.until(job, ('done', 'failed'), 20), 'done', job.error)
-        st = self.starts()
-        self.assertLess(abs(st['a.txt'] - st['b.txt']), 1.4)            # side by side: one starts while the other sings
-        self.assertGreater(st['c.txt'] - min(st['a.txt'], st['b.txt']), 1.4)   # the third once one is free
-        self.assertEqual(job.done_parts, 3)
-        self.assertTrue(all(os.path.exists(self.svc.part_path(job.key, p)) for p in 'abc'))
+    def test_phrases_in_the_order_of_the_music(self):
+        job = self.svc.submit({'timeline': self.piece('a', 'b', phrases=2)})
+        self.assertEqual(self.until(job, ('done', 'failed')), 'done', job.error)
+        order = [name for name, _ in self.log()]
+        self.assertEqual(sorted(order[:2]), ['a-0', 'b-0'])          # the start of every voice first
+        self.assertEqual(sorted(order[2:]), ['a-1', 'b-1'])
+        st = dict(self.log())
+        self.assertLess(abs(st['a-0'] - st['b-0']), 0.25)            # two workers side by side
+        status = self.svc.status(job)
+        segs = status['parts']['a']['segments']
+        self.assertEqual([round(s['start'], 3) for s in sorted(segs, key=lambda s: s['start'])], [0.0, 4.0])
+        self.assertTrue(segs[0]['url'].startswith(f"/v1/jobs/{job.id}/parts/a/segments/"))
+        import soundfile as sf
+        whole, rate = sf.read(self.svc.part_path(job.key, 'a'))
+        self.assertAlmostEqual(len(whole) / rate, 6 + 0.8, places=2)  # the whole voice, with its silences
+        self.assertAlmostEqual(float(whole[int(4.5 * rate)]), 0.2, places=2)   # phrase 2 at 4 s, level x2
+        self.assertEqual(job.done_parts, 2)
+        self.assertEqual(job.progress(), 1.0)
 
-    def test_a_failing_voice_stops_the_other(self):
-        job = self.svc.submit({'timeline': self.piece('slow', 'bad')})
+    def test_a_failing_phrase_fails_the_piece(self):
+        job = self.svc.submit({'timeline': self.piece('slow', 'bad', phrases=3)})
         self.assertEqual(self.until(job, ('done', 'failed')), 'failed')
-        self.assertIn('boom: bad.txt', job.error)
-        self.assertLess(time.time() - self.starts()['slow.txt'], 3)     # slow (4 s) was stopped
-        self.assertFalse(os.path.exists(self.svc.part_path(job.key, 'slow')))
-        self.assertFalse(job.procs)
+        self.assertIn('boom: bad-0', job.error)
+        self.assertLessEqual(len(self.log()), 3)                     # no phrase begun after the failure
 
-    def test_cancel_stops_both(self):
-        job = self.svc.submit({'timeline': self.piece('slow1', 'slow2')})
-        end = time.time() + 5
-        while len(job.procs) < 2 and time.time() < end:
+    def test_cancel_then_ask_again_keeps_what_was_sung(self):
+        tl = self.piece('slow1', 'slow2', phrases=3)
+        job = self.svc.submit({'timeline': tl})
+        end = time.time() + 10
+        while len(self.log()) < 2 and time.time() < end:
             time.sleep(0.05)
-        self.assertEqual(len(job.procs), 2)
-        procs = list(job.procs)
         self.svc.cancel(job)
-        self.assertEqual(self.until(job, ('done', 'failed', 'cancelled')), 'cancelled')
-        for p in procs:
-            p.wait(3)
-        self.assertEqual(job.done_parts, 0)
+        self.assertEqual(job.state, 'cancelled')
+        time.sleep(2)                                                  # the phrases being sung finish
+        self.assertEqual(len(self.log()), 2)                          # and no others begin
+        again = self.svc.submit({'timeline': tl})
+        self.assertEqual(self.until(again, ('done', 'failed')), 'done', again.error)
+        names = [n for n, _ in self.log()]
+        self.assertEqual(len(names), 6)                               # 2 before, 4 now: none twice
+        self.assertEqual(len(set(names)), 6)
 
 
 class CoremlPatch(unittest.TestCase):

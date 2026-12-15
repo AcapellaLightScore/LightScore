@@ -20,6 +20,7 @@ import soundfile as sf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from g2p import G2P, VOCABLE, fetch_german_dict, words_of  # noqa: E402
 from phones import is_vowel  # noqa: E402
+from phrases import gain_curve  # noqa: E402
 
 RATE, HOP = 44100, 512
 PEAK = 0.9          # every rendered voice is scaled so that its loudest sample sits here
@@ -228,10 +229,10 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
     return seq, word_div, word_dur, notes, heads, loudness, held, marks
 
 
-def main():
+def options(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument('score')
-    ap.add_argument('out')
+    ap.add_argument('score', nargs='?')
+    ap.add_argument('out', nargs='?')
     ap.add_argument('--model', required=True, help='folder with acoustic/ and variance/ (ONNX export)')
     ap.add_argument('--vocoder', required=True)
     ap.add_argument('--diffsinger', required=True, help='a DiffSinger checkout (for the vocoder code)')
@@ -249,77 +250,139 @@ def main():
                     help='the acoustic model: auto = PyTorch on the Apple GPU when there is one and '
                          'torch_acoustic.py prepare has run, else the ONNX model; torch = PyTorch (GPU or CPU)')
     ap.add_argument('--cache', default=os.path.expanduser('~/.cache/lightscore-voice'))
-    a = ap.parse_args()
+    ap.add_argument('--serve', action='store_true',
+                    help='stay loaded and sing one score per request: JSON lines on stdin '
+                         '{"score", "out", "keyShift"}, answered on stdout {"ok", "seconds"} or {"error"}. '
+                         'OUT is the raw voice (32-bit float, not scaled); render_service.py uses this')
+    a = ap.parse_args(argv)
+    if not a.serve and not (a.score and a.out):
+        ap.error('SCORE and OUT are needed (or --serve)')
+    return a
 
+
+class Singer:
+    """The voice, loaded once: models, phone sets, dictionaries, vocoder. sing() renders one score."""
+    def __init__(self, a):
+        self.a = a
+        self.g2p = G2P(fetch_german_dict(a.cache))
+        var, aco = os.path.join(a.model, 'variance'), os.path.join(a.model, 'acoustic')
+        with open(os.path.join(var, 'bass_variance.phonemes.json')) as f:
+            self.ph_map = json.load(f)
+        with open(os.path.join(var, 'bass_variance.languages.json')) as f:
+            self.lang_map = json.load(f)
+        sess = lambda f: Session(f, a.onnx == 'coreml')  # noqa: E731
+        self.linguistic = sess(os.path.join(var, 'bass_variance.linguistic.onnx'))
+        self.dur = sess(os.path.join(var, 'bass_variance.dur.onnx'))
+        self.pitch = sess(os.path.join(var, 'bass_variance.pitch.onnx'))
+        self.acoustic = acoustic_model(a, aco, sess)
+        self._vocoder = None
+
+    @property
+    def vocoder(self):
+        if self._vocoder is None:                   # loaded at first use (coreml_patch.py never gets there)
+            self._vocoder = Vocoder(self.a.vocoder, self.a.diffsinger, self.a.device)
+        return self._vocoder
+
+    def sing(self, lang: str, items, key_shift: float = 0.0):
+        """(wav with its dynamics, not yet scaled; phones; mel; f0)."""
+        a, ph_map, lang_map = self.a, self.ph_map, self.lang_map
+        seq, word_div, word_dur, notes, heads, loudness, held, marks = build(lang, items, self.g2p, ph_map)
+        missing = [p for p in seq if p not in ph_map]
+        if missing:
+            raise ValueError(f'phones the voice never sang: {sorted(set(missing))}')
+        tokens = np.array([[ph_map[p] for p in seq]], np.int64)
+        # As in training: every phone carries its language, rests the phrase's language.
+        languages = np.array([[lang_map[p.split('/', 1)[0]] if '/' in p else lang_map[lang] for p in seq]], np.int64)
+        wd = np.array([word_div], np.int64)
+        wdur = np.array([word_dur], np.int64)
+        enc, mask = self.linguistic.run(None, {'tokens': tokens, 'languages': languages, 'word_div': wd, 'word_dur': wdur})
+        # Notes (a melisma has several per syllable); rests take the next sung note's pitch.
+        note_midi = [midi_of(n) + key_shift if n else None for n, _ in notes]
+        filled = list(note_midi)
+        for i in range(len(filled) - 2, -1, -1):
+            if filled[i] is None:
+                filled[i] = filled[i + 1]
+        for i in range(1, len(filled)):
+            if filled[i] is None:
+                filled[i] = filled[i - 1]
+        # Per phone: the first note of its syllable (rests take the next sung note).
+        head_midi = [midi_of(n) + key_shift if n else None for n in heads]
+        for i in range(len(head_midi) - 2, -1, -1):
+            if head_midi[i] is None:
+                head_midi[i] = head_midi[i + 1]
+        for i in range(1, len(head_midi)):
+            if head_midi[i] is None:
+                head_midi[i] = head_midi[i - 1]
+        ph_midi = np.array([[int(round(head_midi[g])) for g, n in enumerate(word_div) for _ in range(n)]], np.int64)
+        ph_dur = self.dur.run(None, {'encoder_out': enc, 'x_masks': mask, 'ph_midi': ph_midi, 'word_div': wd, 'word_dur': wdur})[0]
+        ph_dur = regulate(ph_dur[0], word_div, word_dur)
+        ph_dur = short_closures(ph_dur, seq, word_div, lang)
+        ph_dur = short_codas(ph_dur, seq, word_div, held)
+        ph_dur = held_hums(ph_dur, seq, word_div, marks.hums)
+        ph_dur = onset_room(ph_dur, seq, marks)
+        ph_dur = consonant_room(ph_dur, seq, marks)
+        n_frames = int(ph_dur.sum())
+        nm = np.array([[f for f in filled]], np.float32)
+        rest = np.array([[n is None for n in note_midi]], bool)
+        nd = np.array([[f for _, f in notes]], np.int64)
+        base = np.repeat(nm[0], nd[0])[None].astype(np.float32)
+        pitch = self.pitch.run(None, {
+            'encoder_out': enc, 'ph_dur': ph_dur[None].astype(np.int64), 'note_midi': nm, 'note_rest': rest, 'note_dur': nd,
+            'pitch': base, 'expr': np.full((1, n_frames), a.expr, np.float32), 'retake': np.ones((1, n_frames), bool),
+            'steps': np.array(a.steps, np.int64)})[0]
+        pitch[0] = quick_leaps(pitch[0], [(midi_of(n) + key_shift if n else None, f) for n, f in notes], ph_dur, seq, word_div)
+        f0 = (440.0 * 2 ** ((pitch - 69) / 12)).astype(np.float32)
+        # Silence before a word's stop (zu Taube, fast dm dm): made on the spectrogram, after timing and pitch
+        # (the closure's time comes from the vowel before it, so what precedes it keeps its length).
+        ph_dur, quiet = stop_closures(seq, ph_dur, marks)
+        mel = self.acoustic.run(None, {
+            'tokens': tokens, 'languages': languages, 'durations': ph_dur[None].astype(np.int64), 'f0': f0,
+            'gender': np.zeros((1, n_frames), np.float32), 'velocity': np.ones((1, n_frames), np.float32),
+            'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64)})[0]
+        mel[0] = silence(mel[0], quiet)
+        wav = self.vocoder(mel, f0)
+        return wav * gain_curve(loudness, len(wav)), seq, mel, f0, loudness
+
+
+def serve(a):
+    """Requests on stdin, answers on stdout; everything else printed (model loading, warnings) goes to
+    stderr, so the answers stay readable."""
+    answers = os.fdopen(os.dup(1), 'w', buffering=1)
+    os.dup2(2, 1)
+    sys.stdout = sys.stderr
+    singer = Singer(a)
+    singer.vocoder                                    # everything loaded before the first request
+    answers.write(json.dumps({'ready': True}) + '\n')
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        try:
+            req = json.loads(line)
+            lang, items = read_score(req['score'])
+            wav = singer.sing(lang, items, float(req.get('keyShift', 0)))[0]
+            sf.write(req['out'], wav.astype(np.float32), RATE, subtype='FLOAT')
+            answer = {'ok': True, 'seconds': round(len(wav) / RATE, 3)}
+        except Exception as e:  # noqa: BLE001  (the service reports it for this score)
+            answer = {'error': f'{type(e).__name__}: {e}'[-500:]}
+        answers.write(json.dumps(answer) + '\n')
+
+
+def main():
+    a = options()
+    if a.serve:
+        return serve(a)
     lang, items = read_score(a.score)
-    g2p = G2P(fetch_german_dict(a.cache))
-    var, aco = os.path.join(a.model, 'variance'), os.path.join(a.model, 'acoustic')
-    ph_map = json.load(open(os.path.join(var, 'bass_variance.phonemes.json')))
-    seq, word_div, word_dur, notes, heads, loudness, held, marks = build(lang, items, g2p, ph_map)
-    lang_map = json.load(open(os.path.join(var, 'bass_variance.languages.json')))
-    missing = [p for p in seq if p not in ph_map]
-    if missing:
-        raise SystemExit(f'phones the voice never sang: {sorted(set(missing))}')
-    tokens = np.array([[ph_map[p] for p in seq]], np.int64)
-    # As in training: every phone carries its language, rests the phrase's language.
-    languages = np.array([[lang_map[p.split('/', 1)[0]] if '/' in p else lang_map[lang] for p in seq]], np.int64)
-    wd = np.array([word_div], np.int64)
-    wdur = np.array([word_dur], np.int64)
-    sess = lambda f: Session(f, a.onnx == 'coreml')  # noqa: E731
-    enc, mask = sess(os.path.join(var, 'bass_variance.linguistic.onnx')).run(None, {'tokens': tokens, 'languages': languages, 'word_div': wd, 'word_dur': wdur})
-    # Notes (a melisma has several per syllable); rests take the next sung note's pitch.
-    note_midi = [midi_of(n) + a.key_shift if n else None for n, _ in notes]
-    filled = list(note_midi)
-    for i in range(len(filled) - 2, -1, -1):
-        if filled[i] is None:
-            filled[i] = filled[i + 1]
-    for i in range(1, len(filled)):
-        if filled[i] is None:
-            filled[i] = filled[i - 1]
-    # Per phone: the first note of its syllable (rests take the next sung note).
-    head_midi = [midi_of(n) + a.key_shift if n else None for n in heads]
-    for i in range(len(head_midi) - 2, -1, -1):
-        if head_midi[i] is None:
-            head_midi[i] = head_midi[i + 1]
-    for i in range(1, len(head_midi)):
-        if head_midi[i] is None:
-            head_midi[i] = head_midi[i - 1]
-    ph_midi = np.array([[int(round(head_midi[g])) for g, n in enumerate(word_div) for _ in range(n)]], np.int64)
-    ph_dur = sess(os.path.join(var, 'bass_variance.dur.onnx')).run(None, {'encoder_out': enc, 'x_masks': mask, 'ph_midi': ph_midi, 'word_div': wd, 'word_dur': wdur})[0]
-    ph_dur = regulate(ph_dur[0], word_div, word_dur)
-    ph_dur = short_closures(ph_dur, seq, word_div, lang)
-    ph_dur = short_codas(ph_dur, seq, word_div, held)
-    ph_dur = held_hums(ph_dur, seq, word_div, marks.hums)
-    ph_dur = onset_room(ph_dur, seq, marks)
-    ph_dur = consonant_room(ph_dur, seq, marks)
-    n_frames = int(ph_dur.sum())
-    nm = np.array([[f for f in filled]], np.float32)
-    rest = np.array([[n is None for n in note_midi]], bool)
-    nd = np.array([[f for _, f in notes]], np.int64)
-    base = np.repeat(nm[0], nd[0])[None].astype(np.float32)
-    pitch = sess(os.path.join(var, 'bass_variance.pitch.onnx')).run(None, {
-        'encoder_out': enc, 'ph_dur': ph_dur[None].astype(np.int64), 'note_midi': nm, 'note_rest': rest, 'note_dur': nd,
-        'pitch': base, 'expr': np.full((1, n_frames), a.expr, np.float32), 'retake': np.ones((1, n_frames), bool),
-        'steps': np.array(a.steps, np.int64)})[0]
-    pitch[0] = quick_leaps(pitch[0], [(midi_of(n) + a.key_shift if n else None, f) for n, f in notes], ph_dur, seq, word_div)
-    f0 = (440.0 * 2 ** ((pitch - 69) / 12)).astype(np.float32)
-    # Silence before a word's stop (zu Taube, fast dm dm): made on the spectrogram, after timing and pitch
-    # (the closure's time comes from the vowel before it, so what precedes it keeps its length).
-    ph_dur, quiet = stop_closures(seq, ph_dur, marks)
-    mel = acoustic_model(a, aco, sess).run(None, {
-        'tokens': tokens, 'languages': languages, 'durations': ph_dur[None].astype(np.int64), 'f0': f0,
-        'gender': np.zeros((1, n_frames), np.float32), 'velocity': np.ones((1, n_frames), np.float32),
-        'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64)})[0]
-    mel[0] = silence(mel[0], quiet)
-    wav = vocode(mel, f0, a.vocoder, a.diffsinger, a.device)
-    wav = wav * gain_curve(loudness, len(wav))
+    singer = Singer(a)
+    try:
+        wav, seq, mel, f0, loudness = singer.sing(lang, items, a.key_shift)
+    except ValueError as e:
+        raise SystemExit(str(e))
     # The loudest moment of every voice at the same level: quiet passages stay quiet only relative to it.
     sf.write(a.out, wav / max(1e-6, float(np.abs(wav).max())) * PEAK, RATE)
     if a.compare:
-        other = vocode(mel, f0, a.compare, a.diffsinger, a.device) * gain_curve(loudness, len(wav))
+        other = Vocoder(a.compare, a.diffsinger, a.device)(mel, f0) * gain_curve(loudness, len(wav))
         sf.write(os.path.splitext(a.out)[0] + '-compare.wav', other / max(1e-6, float(np.abs(other).max())) * PEAK, RATE)
     print(f'{a.out}: {len(wav) / RATE:.1f} s, phones: {" ".join(seq)}')
-
 
 STOPS = {'p', 't', 'k', 'b', 'd', 'g', 'ɡ'}
 
@@ -586,25 +649,6 @@ def quick_leaps(pitch: np.ndarray, notes, ph_dur, seq, word_div, leap: float = 7
     return out.astype(pitch.dtype)
 
 
-def gain_curve(points, n: int, smooth: float = 0.03) -> np.ndarray:
-    """Loudness points (seconds, dB, ramp) as a gain per sample: a step changes within 60 ms (no click),
-    a ramp runs from the point before. Before the first point: mf (0 dB)."""
-    if not points:
-        return np.ones(n)
-    xs, ys, level = [0.0], [0.0], 0.0
-    for t, db, ramp in sorted(points, key=lambda p: p[0]):
-        if ramp:
-            xs.append(max(xs[-1], t))
-            ys.append(db)
-        else:
-            t0 = max(xs[-1], t - smooth)
-            xs += [t0, t0 + 2 * smooth]
-            ys += [level, db]
-        level = db
-    curve = np.interp(np.arange(n) / RATE, xs, ys)
-    return 10 ** (curve / 20)
-
-
 class Fallback:
     """The acoustic model on the GPU (PyTorch); should that fail, the ONNX model on the CPU sings."""
     def __init__(self, first, second):
@@ -680,37 +724,50 @@ def regulate(pred: np.ndarray, word_div, word_dur) -> np.ndarray:
     return np.array(out, np.int64)
 
 
-def vocode(mel: np.ndarray, f0: np.ndarray, vocoder_dir: str, diffsinger_dir: str, device: str = 'cpu') -> np.ndarray:
-    import pathlib, types
-    os.environ.setdefault('PYTORCH_ENABLE_MPS_FALLBACK', '1')   # an operation the GPU lacks runs on the CPU
-    import torch
-    # DiffSinger's vocoder code imports lightning only for a log line; a stand-in keeps it light.
-    stub = types.ModuleType('lightning.pytorch.utilities.rank_zero')
-    stub.rank_zero_info = print
-    for name in ('lightning', 'lightning.pytorch', 'lightning.pytorch.utilities'):
-        sys.modules.setdefault(name, types.ModuleType(name))
-    sys.modules['lightning.pytorch.utilities.rank_zero'] = stub
-    sys.path.insert(0, diffsinger_dir)
-    from modules.nsf_hifigan.models import load_model  # noqa: E402
-    ckpt = next(pathlib.Path(vocoder_dir).rglob('model.ckpt'))
-    gen, _ = load_model(ckpt)
-    if device == 'auto':
-        device = 'mps' if getattr(torch.backends, 'mps', None) and torch.backends.mps.is_available() else 'cpu'
-    if device != 'cpu':
-        # The Apple GPU: several times faster than the CPU. Should it fail, the CPU sings it as before.
+class Vocoder:
+    """NSF-HiFiGAN, loaded once: spectrogram and f0 in, samples out."""
+    def __init__(self, vocoder_dir: str, diffsinger_dir: str, device: str = 'cpu'):
+        import pathlib, types
+        os.environ.setdefault('PYTORCH_ENABLE_MPS_FALLBACK', '1')   # an operation the GPU lacks runs on the CPU
+        import torch
+        self.torch = torch
+        # DiffSinger's vocoder code imports lightning only for a log line; a stand-in keeps it light
+        # (when lightning is installed, for the PyTorch acoustic model, the real one serves).
         try:
-            with torch.no_grad():
-                y = gen.to(device)(torch.from_numpy(mel).transpose(1, 2).to(device), torch.from_numpy(f0).to(device))
-            out = y.view(-1).float().cpu().numpy()
-            if np.isfinite(out).all():
-                return out
-            print('vocoder on the GPU gave no sound; again on the CPU', file=sys.stderr)
-        except Exception as e:  # noqa: BLE001
-            print(f'vocoder on the GPU failed ({e}); again on the CPU', file=sys.stderr)
-        gen = gen.to('cpu')
-    with torch.no_grad():
-        y = gen(torch.from_numpy(mel).transpose(1, 2), torch.from_numpy(f0))
-    return y.view(-1).numpy()
+            import lightning.pytorch.utilities.rank_zero  # noqa: F401
+        except ImportError:
+            stub = types.ModuleType('lightning.pytorch.utilities.rank_zero')
+            stub.rank_zero_info = print
+            for name in ('lightning', 'lightning.pytorch', 'lightning.pytorch.utilities'):
+                sys.modules.setdefault(name, types.ModuleType(name))
+            sys.modules['lightning.pytorch.utilities.rank_zero'] = stub
+        sys.path.insert(0, diffsinger_dir)
+        from modules.nsf_hifigan.models import load_model  # noqa: E402
+        ckpt = next(pathlib.Path(vocoder_dir).rglob('model.ckpt'))
+        self.gen, _ = load_model(ckpt)
+        if device == 'auto':
+            device = 'mps' if getattr(torch.backends, 'mps', None) and torch.backends.mps.is_available() else 'cpu'
+        self.device = device
+        if device != 'cpu':
+            self.gen = self.gen.to(device)
+
+    def __call__(self, mel: np.ndarray, f0: np.ndarray) -> np.ndarray:
+        torch = self.torch
+        if self.device != 'cpu':
+            # The Apple GPU: several times faster than the CPU. Should it fail, the CPU sings it as before.
+            try:
+                with torch.no_grad():
+                    y = self.gen(torch.from_numpy(mel).transpose(1, 2).to(self.device), torch.from_numpy(f0).to(self.device))
+                out = y.view(-1).float().cpu().numpy()
+                if np.isfinite(out).all():
+                    return out
+                print('vocoder on the GPU gave no sound; again on the CPU', file=sys.stderr)
+            except Exception as e:  # noqa: BLE001
+                print(f'vocoder on the GPU failed ({e}); again on the CPU', file=sys.stderr)
+            self.gen, self.device = self.gen.to('cpu'), 'cpu'
+        with torch.no_grad():
+            y = self.gen(torch.from_numpy(mel).transpose(1, 2), torch.from_numpy(f0))
+        return y.view(-1).numpy()
 
 if __name__ == '__main__':
     main()

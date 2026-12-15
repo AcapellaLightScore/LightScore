@@ -4,9 +4,10 @@ file per part. Same API the cloud service will offer later (docs/PLAN.md, "Singi
   python render_service.py [--port 8765] [--host 127.0.0.1] [--origin http://localhost:5173 ...]
 
 Started by ./serve.sh after ./setup_mac.sh. Binds to 127.0.0.1 only; answers CORS requests from
-localhost origins (and any --origin). One piece renders at a time, on an Apple-silicon Mac two of its
-voices side by side (one sings on the CPU while the other is voiced on the GPU: 2.2x as fast as before
-in ./speed_test.sh); finished parts are kept in a
+localhost origins (and any --origin). One piece renders at a time, phrase by phrase in the order of the
+music (phrases.py: each voice is cut at its rests), by render workers that stay loaded (render.py
+--serve); on an Apple-silicon Mac two workers side by side. Each phrase is offered as soon as it is
+sung (parts[id].segments), so the app can play the start while the rest renders; finished parts are kept in a
 cache (.local/cache), so asking again for the same piece and settings is answered at once. Asking
 while it is still being rendered (the app reloaded) gives the job already running, not a second one.
 
@@ -19,8 +20,11 @@ while it is still being rendered (the app reloaded) gives the job already runnin
     midi, lyric?, join?}]}]} -- preferred, it lines up exactly with the app's playback. score:
     MusicXML text, converted here (tempo and swing apply to it only).
   GET    /v1/jobs                         [{id, key, title, state, progress}]: queued and running, in turn
-  GET    /v1/jobs/{id}                    {state, progress, parts: {id: {name, state, url?}}, offsetSec, error?}
-  GET    /v1/jobs/{id}/parts/{partId}     audio/wav (44.1 kHz mono)
+  GET    /v1/jobs/{id}                    {state, progress, parts: {id: {name, state, url?, segments}}, offsetSec, error?}
+                                           segments: [{start, url}] the phrases sung so far; start: seconds into
+                                           the part's file (which has offsetSec before beat 0)
+  GET    /v1/jobs/{id}/parts/{partId}     audio/wav (44.1 kHz mono): the whole part, once done
+  GET    /v1/jobs/{id}/parts/{partId}/segments/{n}   audio/wav: one phrase
   DELETE /v1/jobs/{id}                    cancel
   GET    /v1/glossary                     {de: [{text, group, suggested, say, ok, word}], en: [...]}
   PUT    /v1/glossary                     {lang, text, say, ok, group?}   (decided by ear, kept in .local)
@@ -36,7 +40,7 @@ from urllib.parse import urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCAL = os.path.join(HERE, '.local')
 # Bump when the rendered audio for the same request changes (renderer or converter behaviour).
-VERSION = '2026.12.19'
+VERSION = '2026.12.20'
 OFFSET_SEC = 0.4          # render.py starts every voice with this much silence before beat 0
 MAX_BODY = 20 * 1024 * 1024
 VOICES = [{
@@ -235,16 +239,19 @@ class Job:
         self.cancelled = False
         self.halted = False          # another voice of it failed: the rest stop
         self.procs = set()           # the render processes running for it (several voices at once)
-        self.current = {}            # part id -> (start time, estimated seconds), the voices rendering now
+        self.current = {}            # (part id, phrase) -> (start time, estimated seconds, sung seconds): rendering now
         self.done_parts = 0
+        self.total_sec = 0.0         # sung seconds of all phrases to render, and of those done
+        self.done_sec = 0.0
 
     def progress(self) -> float:
-        total = len(self.parts) or 1
-        p = self.done_parts
+        if not self.total_sec:
+            return round(min(1.0, self.done_parts / (len(self.parts) or 1)), 3)
+        p = self.done_sec
         if self.state == 'running':
-            for start, est in list(self.current.values()):
-                p += min(0.95, (time.time() - start) / max(1.0, est))
-        return round(min(1.0, p / total), 3)
+            for start, est, sec in list(self.current.values()):
+                p += min(0.95, (time.time() - start) / max(0.5, est)) * sec
+        return round(min(1.0, p / self.total_sec), 3)
 
 
 class Service:
@@ -258,6 +265,10 @@ class Service:
         self.queue: list[Job] = []
         self.lock = threading.Lock()
         self.parallel = max(1, a.parallel or (2 if apple_silicon() else 1))
+        self.workers = [Worker(self, n) for n in range(self.parallel)]
+        # Loaded now (a few seconds each), so the first piece starts singing at once.
+        for w in self.workers:
+            threading.Thread(target=w.warm, daemon=True).start()
         self.wake = threading.Event()
         speed_file = os.path.join(self.cache, 'speed.json')
         # Render seconds per second of singing, learnt from finished parts (2.0 on a 4-core container).
@@ -374,7 +385,9 @@ class Service:
         out = {'id': job.id, 'key': job.key, 'state': job.state, 'progress': 1.0 if job.state == 'done' else job.progress(),
                'language': job.language, 'offsetSec': OFFSET_SEC, 'parts': {}}
         for pid, p in job.parts.items():
-            out['parts'][pid] = {'name': p['name'], 'state': p['state']}
+            out['parts'][pid] = {'name': p['name'], 'state': p['state'], 'segments': [
+                {'start': round(seg['start'], 6), 'url': f'/v1/jobs/{job.id}/parts/{pid}/segments/{seg["index"]}'}
+                for seg in list(p.get('segments', []))]}
             if p['state'] == 'done':
                 out['parts'][pid]['url'] = f'/v1/jobs/{job.id}/parts/{pid}'
         if job.error:
@@ -394,6 +407,9 @@ class Service:
 
     def part_path(self, key: str, pid: str) -> str:
         return os.path.join(self.cache, key, re.sub(r'[^A-Za-z0-9_-]', '_', pid) + '.wav')
+
+    def segment_path(self, key: str, pid: str, index: int) -> str:
+        return os.path.join(self.cache, key, 'segments', re.sub(r'[^A-Za-z0-9_-]', '_', pid) + f'-{int(index)}.wav')
 
     # --- rendering --------------------------------------------------------------------------------
     def worker(self):
@@ -433,62 +449,168 @@ class Service:
             raise RuntimeError(err.strip().splitlines()[-1] if err.strip() else f'exit {proc.returncode}')
 
     def render(self, job: Job):
+        """The job's voices phrase by phrase, in the order of the music, on the render workers; every
+        phrase is offered as soon as it is sung, every voice is kept once all its phrases are."""
+        from phrases import OFFSET_SEC as LEAD, RATE, Voice
         r = job.req
-        os.makedirs(os.path.join(self.cache, job.key), exist_ok=True)
+        os.makedirs(os.path.join(self.cache, job.key, 'segments'), exist_ok=True)
         todo = [pid for pid, part in job.parts.items() if part['state'] != 'done']
         with tempfile.TemporaryDirectory() as tmp:
             xml = os.path.join(tmp, 'score.musicxml')
             if r.get('score'):
                 with open(xml, 'w', encoding='utf-8') as f:
                     f.write(r['score'])
-            with ThreadPoolExecutor(self.at_once(len(todo))) as pool:
-                futures = [pool.submit(self.render_part, job, pid, tmp, xml) for pid in todo]
+            voices, tasks, remaining = {}, [], {}
+            for order, pid in enumerate(todo):
+                voice = voices[pid] = Voice(self.score_text(job, pid, tmp, xml))
+                part = job.parts[pid]
+                part['segments'] = []
+                remaining[pid] = 0
+                for k, ph in enumerate(voice.phrases):
+                    seg = self.segment_path(job.key, pid, k)
+                    if os.path.exists(seg):          # sung before (a cancelled or interrupted run): kept
+                        import soundfile as sf
+                        voice.add(k, sf.read(seg, dtype='float32')[0])
+                        part['segments'].append({'start': voice.start(k) / RATE, 'index': k})
+                        continue
+                    sec = ph['end'] - ph['start'] + 2 * LEAD
+                    tasks.append((ph['start'], order, pid, k, sec))
+                    remaining[pid] += 1
+                    job.total_sec += sec
+                if not remaining[pid]:
+                    self.finish_part(job, pid, voice)
+            tasks.sort()
+            lock = threading.Lock()
+
+            def sing(worker):
+                import soundfile as sf
+                while True:
+                    with lock:
+                        if job.cancelled or job.halted or not tasks:
+                            return
+                        _, _, pid, k, sec = tasks.pop(0)
+                    voice, part = voices[pid], job.parts[pid]
+                    part['state'] = 'running'
+                    score, out = os.path.join(tmp, f'{pid}-{k}.txt'), os.path.join(tmp, f'{pid}-{k}.wav')
+                    with open(score, 'w', encoding='utf-8') as f:
+                        f.write(voice.score(k))
+                    start = time.time()
+                    job.current[(pid, k)] = (start, sec * self.speed, sec)
+                    try:
+                        worker.sing(score, out, r['transpose'])
+                    finally:
+                        job.current.pop((pid, k), None)
+                    raw = sf.read(out, dtype='float32')[0]
+                    with lock:
+                        sung, at = voice.place(k, raw)
+                    path = self.segment_path(job.key, pid, k)
+                    sf.write(path + '.part', sung, RATE, format='WAV', subtype='PCM_16')
+                    os.replace(path + '.part', path)
+                    with lock:
+                        part['segments'].append({'start': at / RATE, 'index': k})
+                        self.speed = 0.7 * self.speed + 0.3 * (time.time() - start) / max(1.0, sec)
+                        with open(os.path.join(self.cache, 'speed.json'), 'w') as f:
+                            json.dump({'speed': round(self.speed, 3)}, f)
+                        job.done_sec += sec
+                        remaining[pid] -= 1
+                        last = remaining[pid] == 0
+                    if last:
+                        self.finish_part(job, pid, voice)
+
+            n = self.at_once(len(tasks))
+            with ThreadPoolExecutor(n) as pool:
+                futures = [pool.submit(sing, w) for w in self.workers[:n]]
                 done, _ = wait(futures, return_when=FIRST_EXCEPTION)
                 failed = next((f for f in futures if f in done and f.exception()), None)
                 if failed:
-                    # One voice failed: the others stop too, and the job reports that voice's error.
+                    # One phrase failed: the other workers stop after theirs, and the job reports the error.
                     job.halted = True
-                    for proc in list(job.procs):
-                        if proc.poll() is None:
-                            proc.terminate()
                     wait(futures)
                     raise failed.exception()
 
-    def render_part(self, job: Job, pid: str, tmp: str, xml: str):
+    def finish_part(self, job: Job, pid: str, voice):
+        import soundfile as sf
+        from phrases import RATE
+        path = self.part_path(job.key, pid)
+        sf.write(path + '.part', voice.whole(), RATE, format='WAV', subtype='PCM_16')
+        os.replace(path + '.part', path)
+        with self.lock:
+            job.parts[pid]['state'] = 'done'
+            job.done_parts += 1
+
+    def score_text(self, job: Job, pid: str, tmp: str, xml: str) -> str:
+        """The voice as a render.py score: from the app's timeline, or converted from MusicXML."""
         r = job.req
-        part = job.parts[pid]
-        if job.cancelled or job.halted:
-            return
-        part['state'] = 'running'
-        txt = os.path.join(tmp, f'{pid}.txt')
         if r.get('timeline') is not None:
             from timeline_score import timeline_lines
             tl = r['timeline']
-            lines = timeline_lines(next(p for p in tl['parts'] if p['id'] == pid), tl['bpm'], job.language)
-            with open(txt, 'w', encoding='utf-8') as f:
-                f.write('\n'.join(lines) + '\n')
-        else:
-            conv = [sys.executable, os.path.join(HERE, 'musicxml_score.py'), xml, pid, txt, '--lang', job.language,
-                    '--swing', str(r['swing'])] + (['--tempo', str(r['tempo'])] if r['tempo'] else [])
-            self.run(job, conv)
-        est = seconds_of(txt) * self.speed
-        start = time.time()
-        job.current[pid] = (start, est)
-        wav = os.path.join(tmp, f'{pid}.wav')
-        try:
-            self.run(job, [sys.executable, os.path.join(HERE, 'render.py'), txt, wav, '--model', self.a.model,
-                           '--vocoder', self.a.vocoder, '--diffsinger', self.a.diffsinger, '--key-shift', str(r['transpose'])])
-        finally:
-            job.current.pop(pid, None)
-        shutil.move(wav, self.part_path(job.key, pid))
-        took = time.time() - start
-        with self.lock:
-            self.speed = 0.7 * self.speed + 0.3 * took / max(1.0, seconds_of(txt))
-            with open(os.path.join(self.cache, 'speed.json'), 'w') as f:
-                json.dump({'speed': round(self.speed, 3)}, f)
-            part['state'] = 'done'
-            job.done_parts += 1
+            return '\n'.join(timeline_lines(next(p for p in tl['parts'] if p['id'] == pid), tl['bpm'], job.language)) + '\n'
+        txt = os.path.join(tmp, f'{pid}.txt')
+        conv = [sys.executable, os.path.join(HERE, 'musicxml_score.py'), xml, pid, txt, '--lang', job.language,
+                '--swing', str(r['swing'])] + (['--tempo', str(r['tempo'])] if r['tempo'] else [])
+        self.run(job, conv)
+        with open(txt, encoding='utf-8') as f:
+            return f.read()
 
+
+class Worker:
+    """A render.py --serve process: the voice stays loaded, one phrase after the other."""
+    def __init__(self, service: Service, n: int):
+        self.service, self.n = service, n
+        self.proc = None
+        self.lock = threading.Lock()
+        self.log = os.path.join(service.cache, f'worker-{n}.log')
+
+    def command(self):
+        a = self.service.a
+        return [sys.executable, os.path.join(HERE, 'render.py'), '--serve', '--model', a.model,
+                '--vocoder', a.vocoder, '--diffsinger', a.diffsinger]
+
+    def warm(self):
+        try:
+            with self.lock:
+                self.ensure()
+        except Exception as e:  # noqa: BLE001  (tried again, and reported, when a piece needs it)
+            print(f'render worker {self.n} did not start: {e}', file=sys.stderr)
+
+    def ensure(self):
+        if self.proc and self.proc.poll() is None:
+            return
+        log = open(self.log, 'w')
+        self.proc = subprocess.Popen(self.command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True)
+        log.close()
+        if not self.proc.stdout.readline():
+            self.proc = None
+            raise RuntimeError(f'render worker did not start: {self.tail()}')
+
+    def tail(self) -> str:
+        try:
+            with open(self.log, encoding='utf-8', errors='replace') as f:
+                lines = [l.strip() for l in f if l.strip()]
+            return lines[-1][-300:] if lines else 'no message'
+        except OSError:
+            return 'no log'
+
+    def sing(self, score: str, out: str, key_shift: float):
+        with self.lock:
+            self.ensure()
+            try:
+                self.proc.stdin.write(json.dumps({'score': score, 'out': out, 'keyShift': key_shift}) + '\n')
+                self.proc.stdin.flush()
+                line = self.proc.stdout.readline()
+            except (BrokenPipeError, OSError):
+                line = ''
+            if not line:
+                self.proc = None
+                raise RuntimeError(f'render worker stopped: {self.tail()}')
+            answer = json.loads(line)
+        if 'error' in answer:
+            raise RuntimeError(answer['error'])
+        return answer['seconds']
+
+    def stop(self):
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
 
 def handler(service: Service, origins: list[str]):
     local = re.compile(r'^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$')
@@ -552,15 +674,21 @@ def handler(service: Service, origins: list[str]):
             if m:
                 job = self.job_or_404(m.group(1))
                 return job and self.send_json(200, service.status(job))
-            m = re.fullmatch(r'/v1/jobs/([0-9a-f]+)/parts/([^/]+)', path)
+            m = re.fullmatch(r'/v1/jobs/([0-9a-f]+)/parts/([^/]+?)(?:/segments/(\d+))?', path)
             if m:
                 job = self.job_or_404(m.group(1))
                 if not job:
                     return
                 part = job.parts.get(m.group(2))
-                if not part or part['state'] != 'done':
+                if m.group(3) is not None:
+                    if not part or not any(seg['index'] == int(m.group(3)) for seg in list(part.get('segments', []))):
+                        return self.send_json(404, {'error': 'phrase not ready'})
+                    file = service.segment_path(job.key, m.group(2), int(m.group(3)))
+                elif not part or part['state'] != 'done':
                     return self.send_json(404, {'error': 'part not ready'})
-                with open(service.part_path(job.key, m.group(2)), 'rb') as f:
+                else:
+                    file = service.part_path(job.key, m.group(2))
+                with open(file, 'rb') as f:
                     data = f.read()
                 self.send_response(200)
                 self.cors()
