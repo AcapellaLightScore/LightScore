@@ -3369,6 +3369,11 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    In the Bleak (strict with ties and rests: 99.53 / 99.26 %); 16/16 PDF and 14/15 photos at or above 99 %
    (Hymn photo 98.78 %). Confirms the replay level (same 16 photo jobs: 119 -> 109 errors). In the Bleak
    photo unstable (95.7 -> 81.0 %). Median 57 s per PDF, 240 s per photo piece; 1.2 ct per system.
+   **Finding errors without a GT (2026-12-15, `eval/scan/experiments/2026-12-15_escalation`, free):** the
+   existing marks (cells the second reading does not confirm) cover 1.7 % of the notes on PDFs and 4.9 % on
+   photos and hold 82 % / 86 % of the note errors; systems with a mark hold 33/38 and 102/108. Complexity
+   known before reading (notes, bend) predicts errors barely better than chance. Proposal: a stronger
+   model (Astra or Sol) re-reads only the marked cells; tested on the stored v27 work folders (paid, owner).
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.
