@@ -248,7 +248,10 @@ def _stream_anthropic(client, model, system, content, effort, max_tokens) -> LLM
 def _complete_openai(model, system, images, prompt, effort, max_tokens) -> LLMResult:
     import openai
 
-    client = openai.OpenAI()
+    # a stream that stops sending must not hang the run: in run 2026-12-15_v27-dev two calls waited
+    # over 40 min with open connections and no data. 300 s without a byte ends the call (and the
+    # client's retries start it again); a whole call may take up to 30 min.
+    client = openai.OpenAI(timeout=openai.Timeout(1800, connect=30, read=300), max_retries=2)
     content: list[dict] = []
     for i, (mt, data) in enumerate(images, start=1):
         content.append({"type": "input_text", "text": f"Page {i}:"})
