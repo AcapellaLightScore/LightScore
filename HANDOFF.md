@@ -253,6 +253,18 @@ the CPU with seeded noise; excluded from model_id (cache keys unchanged). `rende
 them and falls back to the CPU per model. speed_test.sh patches and measures it; not yet run on the Mac; steps 10 4.5 s,
 awaiting the owner's ear (samples schritte-20/10 sent) before it becomes the default.
 
+### Acoustic model on the Apple GPU (2026-12-15)
+- `torch_acoustic.py`: the acoustic network from the training checkpoint (bucket bass-v1/checkpoints/
+  bass_acoustic, step 100k) built like DiffSinger's exporter (DiffSingerAcousticONNX), run with
+  PyTorch. Same noise in -> same spectrogram as bass_acoustic.onnx (max diff 6e-5; test
+  TorchAcousticParity replaces the ONNX RandomNormalLike by an input). `prepare` fetches the 550 MB
+  checkpoint and keeps the weights (.local/models/torch/acoustic/model.ckpt, 277 MB).
+- Needs lightning and librosa<0.10 in the venv (DiffSinger's utils import them); parselmouth/pyworld
+  are stubbed. setup_mac.sh installs and prepares; speed_test.sh does both if missing.
+- `render.py --acoustic auto` (default): PyTorch on MPS when prepared, else ONNX (on the CPU ONNX is
+  faster: 5.9 s against 11 s for schnell-de). A failure or non-finite output falls back to ONNX.
+- Not yet measured on the Mac; the pitch model (variance) is still ONNX on the CPU.
+
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,
    Python deps, hf download of bucket lightscore-stimme bass-v1/onnx + vocoder-v1/vocoder, DiffSinger

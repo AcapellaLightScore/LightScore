@@ -45,13 +45,18 @@ def main():
     print(f'Two voices, {sum(seconds(v) for v in VOICES):.0f} s of singing in all.\n', flush=True)
     with tempfile.TemporaryDirectory() as tmp:
         render(VOICES[0], os.path.join(tmp, 'warm.wav'), ['--device', 'cpu']).communicate()   # first run loads files from disk
-        trial('as before (CPU only, one after the other)', ['--device', 'cpu'], False, tmp)
-        trial('vocoder on the GPU', ['--device', 'auto'], False, tmp)
-        trial('vocoder on the GPU, two voices at once', ['--device', 'auto'], True, tmp)
+        trial('as before (CPU only, one after the other)', ['--device', 'cpu', '--acoustic', 'onnx'], False, tmp)
+        trial('vocoder on the GPU', ['--device', 'auto', '--acoustic', 'onnx'], False, tmp)
+        trial('vocoder on the GPU, two voices at once', ['--device', 'auto', '--acoustic', 'onnx'], True, tmp)
+        import torch_acoustic as ta
+        if ta.ready() and ta.gpu():
+            trial('+ acoustic model on the GPU (PyTorch)', ['--device', 'auto', '--acoustic', 'torch'], True, tmp)
+            trial('  the same, one voice after the other', ['--device', 'auto', '--acoustic', 'torch'], False, tmp)
         if subprocess.run([sys.executable, os.path.join(HERE, 'coreml_patch.py')]).returncode == 0:
-            trial('+ voice models on the Neural Engine (CoreML)', ['--device', 'auto', '--onnx', 'coreml'], True, tmp)
-            trial('  the same, one voice after the other', ['--device', 'auto', '--onnx', 'coreml'], False, tmp)
+            trial('+ voice models on the Neural Engine (CoreML)', ['--device', 'auto', '--acoustic', 'onnx', '--onnx', 'coreml'], True, tmp)
+            trial('  the same, one voice after the other', ['--device', 'auto', '--acoustic', 'onnx', '--onnx', 'coreml'], False, tmp)
         trial('+ half the diffusion steps (sound may change)', ['--device', 'auto', '--steps', '10'], True, tmp)
+        trial('  as before, CPU only, for comparison', ['--device', 'cpu', '--acoustic', 'onnx'], False, tmp)
     print('\nPlease send these lines to Claude.')
 
 

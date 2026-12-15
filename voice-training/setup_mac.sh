@@ -29,7 +29,7 @@ say "Python environment ($LOCAL/venv)"
 # shellcheck disable=SC1091
 source "$LOCAL/venv/bin/activate"
 pip install -q --upgrade pip
-pip install -q torch onnxruntime onnx soundfile "numpy<2" scipy matplotlib cmudict huggingface_hub
+pip install -q torch onnxruntime onnx soundfile "numpy<2" scipy matplotlib cmudict huggingface_hub lightning "librosa<0.10" pyyaml
 
 say "DiffSinger (vocoder code, pinned)"
 if [ ! -d "$LOCAL/DiffSinger" ]; then
@@ -42,6 +42,7 @@ hf auth whoami >/dev/null 2>&1 || hf auth login
 mkdir -p "$LOCAL/models/onnx" "$LOCAL/models/vocoder"
 hf buckets sync "$BUCKET/bass-v1/onnx" "$LOCAL/models/onnx"
 hf buckets sync "$BUCKET/vocoder-v1/vocoder" "$LOCAL/models/vocoder"
+python "$HERE/torch_acoustic.py" prepare     # the acoustic model for the Apple GPU (weights only)
 
 say "Test: one phrase"
 mkdir -p "$HERE/ausgabe"

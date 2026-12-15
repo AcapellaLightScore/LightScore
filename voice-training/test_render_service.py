@@ -445,6 +445,40 @@ class CoremlPatch(unittest.TestCase):
         shutil.rmtree(os.path.dirname(path))
 
 
+class TorchAcousticParity(unittest.TestCase):
+    """The acoustic model in PyTorch (for the Apple GPU) computes the ONNX model's spectrogram, given
+    the same noise. Needs the models and `torch_acoustic.py prepare`; skipped without them."""
+    def test_same_spectrogram(self):
+        local = os.path.join(HERE, '.local')
+        sys.path.insert(0, HERE)
+        try:
+            import numpy as np, onnx, onnxruntime as ort, torch
+            import torch_acoustic as ta
+        except ImportError as e:
+            self.skipTest(str(e))
+        folder = os.path.join(local, 'models', 'torch', 'acoustic')
+        if not ta.ready(folder) or not os.path.isdir(os.path.join(local, 'DiffSinger')):
+            self.skipTest('no prepared PyTorch model')
+        import coreml_patch as cp
+        feed = cp.record_feeds(os.path.join(local, 'models', 'onnx'), os.path.join(HERE, 'scores', 'schnell-de.txt'))['bass_acoustic.onnx']
+        model = onnx.load(os.path.join(local, 'models', 'onnx', 'acoustic', 'bass_acoustic.onnx'))
+        rn = next(n for n in model.graph.node if n.op_type == 'RandomNormalLike')   # the noise: an input instead
+        model.graph.node.remove(rn)
+        model.graph.input.append(onnx.helper.make_tensor_value_info(rn.output[0], onnx.TensorProto.FLOAT, None))
+        noise = np.random.RandomState(0).randn(1, 1, 128, feed['f0'].shape[1]).astype(np.float32)
+        ref = ort.InferenceSession(model.SerializeToString(), providers=['CPUExecutionProvider']).run(
+            None, dict(feed, **{rn.output[0]: noise}))[0]
+        mine = ta.TorchAcoustic(os.path.join(local, 'DiffSinger'), 'cpu', folder)
+        real = torch.randn
+        torch.randn = lambda *a, **k: torch.from_numpy(noise).to(k.get('device', 'cpu'))
+        try:
+            mel = mine.run(None, feed)[0]
+        finally:
+            torch.randn = real
+        self.assertEqual(mel.shape, ref.shape)
+        self.assertLess(float(np.abs(mel - ref).max()), 1e-3)
+
+
 class HumsAndScat(unittest.TestCase):
     """Hums, however they are written, are one held nasal (espeak spelt "mmmm" as "em em em em");
     "nga" and "ngga" give a voiced, soft g to try."""

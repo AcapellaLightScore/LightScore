@@ -245,6 +245,9 @@ def main():
     ap.add_argument('--onnx', default='cpu', choices=['cpu', 'coreml'],
                     help='where the voice models run: coreml tries the Apple Neural Engine/GPU with the copies '
                          'coreml_patch.py makes (NAME.coreml.onnx); the CPU sings what it cannot')
+    ap.add_argument('--acoustic', default='auto', choices=['auto', 'onnx', 'torch'],
+                    help='the acoustic model: auto = PyTorch on the Apple GPU when there is one and '
+                         'torch_acoustic.py prepare has run, else the ONNX model; torch = PyTorch (GPU or CPU)')
     ap.add_argument('--cache', default=os.path.expanduser('~/.cache/lightscore-voice'))
     a = ap.parse_args()
 
@@ -303,7 +306,7 @@ def main():
     # Silence before a word's stop (zu Taube, fast dm dm): made on the spectrogram, after timing and pitch
     # (the closure's time comes from the vowel before it, so what precedes it keeps its length).
     ph_dur, quiet = stop_closures(seq, ph_dur, marks)
-    mel = sess(os.path.join(aco, 'bass_acoustic.onnx')).run(None, {
+    mel = acoustic_model(a, aco, sess).run(None, {
         'tokens': tokens, 'languages': languages, 'durations': ph_dur[None].astype(np.int64), 'f0': f0,
         'gender': np.zeros((1, n_frames), np.float32), 'velocity': np.ones((1, n_frames), np.float32),
         'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64)})[0]
@@ -600,6 +603,42 @@ def gain_curve(points, n: int, smooth: float = 0.03) -> np.ndarray:
         level = db
     curve = np.interp(np.arange(n) / RATE, xs, ys)
     return 10 ** (curve / 20)
+
+
+class Fallback:
+    """The acoustic model on the GPU (PyTorch); should that fail, the ONNX model on the CPU sings."""
+    def __init__(self, first, second):
+        self.first, self.second = first, second
+
+    def run(self, names, feed):
+        try:
+            out = self.first.run(names, feed)
+            if np.isfinite(out[0]).all():
+                return out
+            print('acoustic model on the GPU gave no spectrogram; again with ONNX', file=sys.stderr)
+        except Exception as e:  # noqa: BLE001
+            print(f'acoustic model on the GPU failed ({str(e)[:200]}); again with ONNX', file=sys.stderr)
+        return self.second().run(names, feed)
+
+
+def acoustic_model(a, aco: str, sess):
+    onnx_model = lambda: sess(os.path.join(aco, 'bass_acoustic.onnx'))  # noqa: E731
+    if a.acoustic == 'onnx':
+        return onnx_model()
+    import torch_acoustic as ta
+    folder = os.path.join(os.path.dirname(os.path.abspath(a.model)), 'torch', 'acoustic')
+    if not ta.ready(folder):
+        if a.acoustic == 'torch':
+            raise SystemExit(f'no PyTorch acoustic model in {folder}: run torch_acoustic.py prepare')
+        return onnx_model()
+    device = ta.gpu()
+    if device is None and a.acoustic == 'auto':
+        return onnx_model()                        # on the CPU the ONNX model is faster
+    try:
+        return Fallback(ta.TorchAcoustic(a.diffsinger, device or 'cpu', folder), onnx_model)
+    except Exception as e:  # noqa: BLE001
+        print(f'PyTorch acoustic model not loaded ({str(e)[:200]}); ONNX instead', file=sys.stderr)
+        return onnx_model()
 
 
 class Session:
