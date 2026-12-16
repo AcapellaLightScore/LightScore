@@ -71,4 +71,22 @@ staff-line labels from the left edge, the note framed in red, all at the same he
 named by pitch and place ("C4, on the first ledger line below the staff" / "B3, just below the first
 ledger line below the staff"). A dispute's answer: the side with the larger product over its notes.
 Only runs since v20 (right labels); notes without a found filled notehead (half notes, crowded spots)
-are left out: 761 note questions from 254 disputes. Checked by eye on samples; not run yet.
+are left out: 761 note questions from 254 disputes (511 unique). Checked by eye on samples.
+
+## Result 2: one note per question (owner's run, 0.10 $)
+
+| | decision model | arbiter (Terra, measure crop) | always homr |
+|---|---|---|---|
+| per note (761) | 85.7 % | | |
+| per dispute (187 with every note asked) | **87.7 %** | 96.2 % (177/184) | 84.5 % |
+
+Smaller units lift the decision model from 70 % to 88 %, but it stays well below the arbiter. Its
+probabilities now mean more: above 0.995 it is right on 98.8 % (84 disputes), 0.97-0.995 90.5 %,
+below that about 70 %. As a second opinion it adds nothing on this set: the arbiter's 7 wrong
+verdicts are 3 distinct spots (repeated across runs); the decision model is right on 2 of them, but
+not confidently (0.99 and 0.62), and overriding the arbiter above 0.97 turns 4 right and 5 wrong
+(above 0.99: 1 override, wrong). Not followed further.
+
+What carries over: the per-note crop helped this model by 17 points. Whether it helps the arbiter
+itself (Terra, or a stronger model) is open; the stored disputes allow that comparison without a
+harness run.
