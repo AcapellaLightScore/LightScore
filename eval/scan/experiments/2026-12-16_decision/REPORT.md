@@ -4,8 +4,10 @@ Idea (owner): Gemini Decision 2 (`gemini-decision-2`, announced 2026-12-15) answ
 about an image with a probability per option, without writing text; $0.10 per million input tokens,
 no output cost, about 150 ms (Google's figures). Our arbiter asks exactly such a question: one staff,
 one measure, two readings (the LLM's and homr's) that differ in staff positions, "which one matches?".
-Not on OpenRouter (checked 2026-12-16, 473 models); needs a Google API key of a paid project (on the
-free tier Google may use the input to improve its products).
+On OpenRouter as `google/gemini-decision-2` (not in the chat model list: it answers with decisions,
+not text; endpoint `POST /api/v1/decisions`). The tool goes there by default, routed to Google Vertex
+only, without fallback and with `data_collection: "deny"`. A Google key (`--provider google`) must
+belong to a paid project: on the free tier Google may use the input to improve its products.
 
 ## The set (free): `build_set.py`
 
@@ -41,5 +43,5 @@ with probabilities that hold (e.g. above 0.97 nearly always right), so that unsu
 and escalated and sure ones need no Terra call. Expected cost for all 733 questions: well under 1 $.
 
     uv run python experiments/2026-12-16_decision/decide_eval.py ask <set> <answers dir> --dry-run
-    GEMINI_API_KEY=... uv run python experiments/2026-12-16_decision/decide_eval.py ask <set> <answers dir> --limit 20
+    OPENROUTER_API_KEY=... uv run python experiments/2026-12-16_decision/decide_eval.py ask <set> <answers dir> --limit 1
     uv run python experiments/2026-12-16_decision/decide_eval.py score <set> <answers dir>

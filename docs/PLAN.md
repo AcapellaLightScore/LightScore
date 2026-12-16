@@ -3386,7 +3386,7 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    **Decision model for the arbiter (2026-12-16, `eval/scan/experiments/2026-12-16_decision`):** a set of
    1,264 stored disputes labelled from the GT (733 different questions with crops); the arbiter (Terra)
    is right in 94.7 % of those it decides (95.8 % in the v27 run), always taking homr would give 83 %.
-   Tool to ask `gemini-decision-2` built and checked with a stub; waiting for a Google API key (Daniel).
+   Tool to ask `gemini-decision-2` built (via OpenRouter, Google Vertex only) and checked with a stub; not run.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.
