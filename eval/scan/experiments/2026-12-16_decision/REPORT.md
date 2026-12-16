@@ -91,7 +91,7 @@ What carries over: the per-note crop helped this model by 17 points. Whether it 
 itself (Terra, or a stronger model) is open; the stored disputes allow that comparison without a
 harness run.
 
-## Next: the arbiter itself, other model and/or per note (`arbiter_eval.py`, built, not run)
+## The arbiter itself, other model and/or per note (`arbiter_eval.py`)
 
 The owner's two questions together: does a stronger model help the arbiter, and do per-note crops
 help it as they helped the decision model? `arbiter_eval.py ask --mode measure|note --model
@@ -106,3 +106,31 @@ output tokens as in the harness. `score` compares every model/mode found with th
 The upside is bounded: since v20 the arbiter is wrong 7 times in 184 (3 distinct spots). A gain shows
 mainly as fewer "neither" and as the same accuracy with a cheaper crop; the run also shows how much
 Terra's verdicts vary from one ask to the next (measure mode against the stored verdict).
+
+### Result (owner's run, Terra and Sol, effort low, 2.04 $)
+
+On the 187 disputes with every note asked (runs since v20; repeated spots count each time):
+
+| | right | wrong | undecided | cost per question |
+|---|---|---|---|---|
+| stored harness verdict (Terra, measure) | 177 | 7 | 3 | |
+| Terra measure, asked again | 177 | 8 | 2 | 0.133 ct |
+| **Terra per note** | **175** | **0** | 12 | 0.088 ct per note |
+| Sol measure | 173 | 9 | 5 | 0.212 ct |
+| Sol per note | 166 | 2 | 19 | 0.136 ct per note |
+
+- Per note Terra is right on 736 of 761 notes, wrong on 5, says "neither" on 20; no dispute ends wrong
+  (a wrong note makes its dispute split, so undecided).
+- Sol at effort low is not better than Terra: it answers with 9 output tokens (no reasoning), Terra
+  with about 50. A stronger model is not what is missing here; Astra not run.
+- Terra measure asked twice differs on 8 of 275 disputes (4 better, 2 worse, 2 wrong both times):
+  that is the noise of one verdict.
+- Over all 359 disputes since v20 (the note crop needs a found filled notehead, so 172 have no note
+  questions): per note where possible, else the measure verdict: stored 340 right / 15 wrong / 4
+  undecided -> 350 / 8 / 1 with the stored measure verdicts, 352 / 3 / 4 with the asked-again ones.
+  Distinct wrong spots 9 -> 6.
+- Cost: a dispute has about 4 differing notes, so per note costs about 0.35 ct per dispute instead of
+  0.13 ct; for a photo piece (about 6 disputes) about 1.3 ct more. Time per question 5.6 s instead of 10 s.
+
+Proposal: the arbiter asks per note where it finds the notehead, else per measure as now; an undecided
+dispute stays marked as now (and goes to the escalation). Not built.
