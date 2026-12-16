@@ -27,13 +27,7 @@ import decide_notes as dn  # noqa: E402
 from scaneval import arbiter, llm, manifest  # noqa: E402
 
 SINCE = dn.SINCE
-NOTE_TEXT = ("The image shows a short piece of one staff ({clef}) from a choir score, enlarged. At the left, the "
-             "pitch of each of the five staff lines is written next to it (as sung); thin orange lines lie on the "
-             "staff lines. One note is framed in red. Two transcriptions differ on this note:\n"
-             "1: {one}\n2: {two}\n"
-             "Look at the framed notehead: does it sit on a line or in a space, and which one? Count ledger lines "
-             "carefully. Then decide which transcription matches the image. "
-             'Reply with JSON only: {{"choice": "1" | "2" | "neither"}}')
+NOTE_TEXT = arbiter.NOTE_PROMPT  # the harness's per-note question since arbiter-v2
 
 
 def dispute(r: dict) -> arbiter.Dispute:

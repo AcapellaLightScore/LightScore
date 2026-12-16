@@ -3389,8 +3389,9 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    `gemini-decision-2` via OpenRouter (owner, 0.11 $): 70.4 % right on whole measures vs. the arbiter 95.2 %,
    probabilities only trustworthy above 0.97 (rare). One question per note (owner's idea, 0.10 $): 87.7 % per dispute vs.
    arbiter 96.2 %; as a second opinion no gain. Dropped. `arbiter_eval.py` (owner, 2.04 $): Terra per note
-   0 wrong of 187 disputes (12 undecided) vs. 7 wrong per measure; Sol (low) not better. Proposal: per-note arbiter
-   where the notehead is found, else per measure (not built).
+   0 wrong of 187 disputes (12 undecided) vs. 7 wrong per measure; Sol (low) not better. Built as arbiter-v2 /
+   harness-v28 (per note where the notehead is found; split notes -> measure question; `ARBITER_NOTES=0` off).
+   Free replay on the stored disputes: 11 -> 3 wrong verdicts, 6 -> 4 undecided, arbiter cost +47 %.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

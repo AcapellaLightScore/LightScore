@@ -422,3 +422,95 @@ def test_dispute_on_a_voice_line_is_not_taken_unchecked():
     d = SimpleNamespace(verdict="nocrop", extra={"rhythm": "same", "voice_line": True})
     arbiter.take_unchecked([d])
     assert d.verdict == "nocrop"
+
+
+# ---------------------------------------------------------------- arbiter-v2: one question per note
+
+def _drawn_measure(heads: list[tuple[int, int]]) -> tuple[bytes, list[int]]:
+    """A treble staff with filled noteheads (x in the strip, diatonic number), cropped as the
+    harness crops a located measure: the guide lines labelled, a tick above every note."""
+    import cv2
+    import numpy as np
+    S = arbiter.S
+    mid = arbiter.ABOVE * S
+    strip = np.full((int(2 * arbiter.ABOVE * S), 640), 255, np.uint8)
+    for i in range(5):
+        y = int(mid + (i - 2) * S)
+        cv2.line(strip, (0, y), (639, y), 0, 1)
+    bottom = arbiter._num("E", 4)
+    for x, n in heads:
+        y = int(mid + 2 * S - (n - bottom) * S / 2)
+        cv2.ellipse(strip, (x, y), (int(0.65 * S), int(0.45 * S)), -20, 0, 360, 0, -1)
+    xs = [x for x, _ in heads]
+    return arbiter.crop_png(strip, [100, 540], 0, "treble", 0, True, marks=xs), xs
+
+
+def _dispute(llm_, homr_):
+    d = arbiter.Dispute("p1s1", 0, 5, "S", 0, 0, "treble", 0, ["4"] * len(llm_), llm_, homr_,
+                        [[None]] * len(llm_), 1)
+    d.extra["located"], d.extra["guides"] = "positions", True
+    return d
+
+
+def test_note_places_are_named_by_line_space_and_ledger_line():
+    b = arbiter._num("E", 4)
+    assert arbiter.place(b, b) == "on the first line from the bottom"
+    assert arbiter.place(b + 3, b) == "in the second space from the bottom"
+    assert arbiter.place(b - 2, b) == "on the first ledger line below the staff"
+    assert arbiter.place(b - 3, b) == "just below the first ledger line below the staff"
+    assert arbiter.place(b + 10, b) == "on the first ledger line above the staff"
+    assert arbiter.describe([b - 2], b) == "C4, on the first ledger line below the staff"
+    assert arbiter.describe([], b) == "a rest"
+
+
+def test_arbiter_asks_once_per_differing_note_and_needs_every_note_for_one_side():
+    from scaneval import llm
+    N = arbiter._num
+    printed = [N("E", 4), N("A", 4), N("C", 5)]
+    png, _ = _drawn_measure([(180, printed[0]), (320, printed[1]), (460, printed[2])])
+    d = _dispute([[N("E", 4)], [N("G", 4)], [N("B", 4)]], [[n] for n in printed])
+    qs = arbiter.note_questions(d, png)
+    assert [i for i, _, _ in qs] == [1, 2]  # the first note is the same in both readings
+    asked = []
+
+    def truthful(system, images, user):
+        asked.append(user)
+        if "Two transcriptions differ on this note" not in user:
+            return llm.LLMResult(text='{"choice": "neither"}', model="m")
+        one = user.split("\n1: ")[1].split("\n")[0]
+        right = arbiter._name(printed[1]) if "A4" in user else arbiter._name(printed[2])
+        return llm.LLMResult(text='{"choice": "%s"}' % ("1" if one.startswith(right) else "2"), model="m")
+    res = arbiter.decide(d, png, truthful)
+    assert d.verdict == "homr" and d.extra["asked"] == "notes" and len(res) == 2
+
+    def split(system, images, user):  # the notes disagree: the measure question decides
+        if "Two transcriptions differ on this note" not in user:
+            return llm.LLMResult(text='{"choice": "1"}', model="m")
+        return llm.LLMResult(text='{"choice": "%s"}' % ("1" if "A4" in user else "2"), model="m")
+    d2 = _dispute(d.llm, d.homr)
+    res = arbiter.decide(d2, png, split)
+    assert d2.extra["asked"] == "notes+measure" and len(res) == 3 and d2.verdict in ("llm", "homr")
+    assert d2.extra["note_votes"] and len(set(d2.extra["note_votes"].values())) == 2
+
+
+def test_arbiter_asks_per_measure_without_note_positions_or_when_switched_off(monkeypatch):
+    from scaneval import llm
+    N = arbiter._num
+    png, _ = _drawn_measure([(180, N("E", 4)), (320, N("A", 4))])
+    seen = []
+
+    def call(system, images, user):
+        seen.append(user)
+        return llm.LLMResult(text='{"choice": "1"}', model="m")
+    d = _dispute([[N("E", 4)], [N("G", 4)]], [[N("E", 4)], [N("A", 4)]])
+    d.extra["located"] = "barlines"
+    arbiter.decide(d, png, call)
+    assert d.extra["asked"] == "measure" and len(seen) == 1
+    monkeypatch.setenv("ARBITER_NOTES", "0")
+    d = _dispute([[N("E", 4)], [N("G", 4)]], [[N("E", 4)], [N("A", 4)]])
+    arbiter.decide(d, png, call)
+    assert d.extra["asked"] == "measure"
+    monkeypatch.delenv("ARBITER_NOTES")
+    d = _dispute([[N("E", 4)], [N("G", 4)]], [[N("E", 4)], [N("A", 4)]])
+    arbiter.decide(d, png, call)
+    assert d.extra["asked"] == "notes"

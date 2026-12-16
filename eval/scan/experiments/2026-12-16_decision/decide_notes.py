@@ -24,104 +24,13 @@ sys.path.insert(0, str(Path(__file__).parent))
 import decide_eval as de  # noqa: E402
 from scaneval import arbiter, manifest  # noqa: E402
 
-ORD = ["first", "second", "third", "fourth", "fifth", "sixth"]
-
-
-def ticks(img: np.ndarray) -> list[float]:
-    """x of the blue ticks at the top edge (arbiter.crop_png draws them in BGR (200, 0, 0))."""
-    top = img[:18]
-    cols = np.where(((top[:, :, 0] > 150) & (top[:, :, 1] < 80) & (top[:, :, 2] < 80)).any(axis=0))[0]
-    runs = []
-    for c in cols:
-        if runs and c - runs[-1][-1] <= 2:
-            runs[-1].append(c)
-        else:
-            runs.append([c])
-    return [sum(r) / len(r) for r in runs]
-
-
-def place(n: int, bottom: int) -> str:
-    """Where diatonic number n sits on a five-line staff whose bottom line is `bottom`."""
-    o = n - bottom
-    if 0 <= o <= 8:
-        return f"on the {ORD[o // 2]} line from the bottom" if o % 2 == 0 else f"in the {ORD[o // 2]} space from the bottom"
-    if o == -1:
-        return "in the space just below the bottom line"
-    if o == 9:
-        return "in the space just above the top line"
-    if o < 0:
-        k = -o
-        return f"on the {ORD[k // 2 - 1]} ledger line below the staff" if k % 2 == 0 else f"just below the {ORD[k // 2 - 1]} ledger line below the staff"
-    k = o - 8
-    return f"on the {ORD[k // 2 - 1]} ledger line above the staff" if k % 2 == 0 else f"just above the {ORD[k // 2 - 1]} ledger line above the staff"
-
-
-def describe(ns: list[int], bottom: int) -> str:
-    if not ns:
-        return "a rest"
-    return " and ".join(f"{arbiter._name(n)}, {place(n, bottom)}" for n in ns)
+# the crop helpers live in scaneval.arbiter since arbiter-v2 (the harness asks per note too)
+ticks, place, describe, orange_lines, head_x, note_crop = (arbiter.crop_ticks, arbiter.place, arbiter.describe,
+                                                           arbiter.guide_lines, arbiter.head_x, arbiter.note_crop)
 
 
 def bottom_line(d: dict) -> int:
-    return min(arbiter._num(s, o) for s, o in arbiter.line_pitches(d["clef"], d["octave"]))
-
-
-def orange_lines(img: np.ndarray) -> list[int]:
-    """y of the orange guide lines (arbiter.crop_png draws them in BGR (0, 140, 255))."""
-    m = (img[:, :, 2] > 200) & (np.abs(img[:, :, 1].astype(int) - 140) < 50) & (img[:, :, 0] < 90)
-    rows = np.where(m.sum(axis=1) > 0.3 * img.shape[1])[0]
-    out = []
-    for r in rows:
-        if out and r - out[-1][-1] <= 2:
-            out[-1].append(r)
-        else:
-            out.append([r])
-    return [int(sum(r) / len(r)) for r in out]
-
-
-def head_x(img: np.ndarray, x: float, reach: float) -> float | None:
-    """The centre of the filled notehead nearest to homr's x (within reach): staff lines, stems and
-    text thinned away by an opening about half a staff space wide; None if none is found (homr's x
-    lies at times on the stem, a notehead width off, so the tick alone does not frame the note)."""
-    ys = orange_lines(img)
-    sp = (ys[-1] - ys[0]) / 4 if len(ys) == 5 else None
-    if not sp:
-        return None
-    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    _, bw = cv2.threshold(g, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-    k = max(3, int(0.55 * sp))
-    bw = cv2.morphologyEx(bw, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
-    n, _, stats, cents = cv2.connectedComponentsWithStats(bw)
-    best = None
-    for j in range(1, n):
-        w, h = stats[j, 2], stats[j, 3]
-        cx, cy = cents[j]
-        if 0.7 * sp <= w <= 2.2 * sp and 0.5 * sp <= h <= 1.6 * sp and abs(cx - x) <= reach \
-                and ys[0] - 5 * sp <= cy <= ys[-1] + 5 * sp:
-            if best is None or abs(cx - x) < abs(best - x):
-                best = cx
-    return best
-
-
-def note_crop(img: np.ndarray, xs: list[float], i: int) -> bytes:
-    gaps0 = [abs(xs[i] - xs[j]) for j in (i - 1, i + 1) if 0 <= j < len(xs)]
-    x = head_x(img, xs[i], 0.5 * min(gaps0) if gaps0 else 60)
-    if x is None:  # no filled notehead found near homr's x (half notes, crowded spots): not asked
-        return None
-    gaps = [abs(x - xs[j]) for j in (i - 1, i + 1) if 0 <= j < len(xs)]
-    hw = int(max(70, 0.9 * min(gaps))) if gaps else 90
-    a, b = max(0, int(x - hw)), min(img.shape[1], int(x + hw))
-    win = img[:, a:b].copy()
-    cx = int(x - a)
-    fw = int(max(22, 0.35 * min(gaps))) if gaps else 30  # the frame: around the notehead found
-    cv2.rectangle(win, (max(0, cx - fw), 20), (min(win.shape[1] - 1, cx + fw), win.shape[0] - 2), (0, 0, 230), 2)
-    labels = img[:, :48]
-    gap = np.full((img.shape[0], 12, 3), 255, np.uint8)
-    out = np.hstack([labels, gap, win])
-    z = 700 / out.shape[0]  # crops come at different zooms: the same height for every question
-    out = cv2.resize(out, None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC)
-    ok, buf = cv2.imencode(".png", out)
-    return buf.tobytes()
+    return arbiter.bottom_line(d["clef"], d["octave"])
 
 
 SINCE = "2026-12-13_v20"  # older runs labelled treble8 staves an octave too low in their crops

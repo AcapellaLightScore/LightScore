@@ -17,11 +17,13 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import os
 import random
 import collections
 import re
 import statistics
 from dataclasses import dataclass, field
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 
 from . import llm
@@ -33,7 +35,7 @@ from . import staffwarp as sw
 from .homr import STEPS, Event, Staff  # noqa: F401
 from .scoretext import key_alter
 
-ARBITER_VERSION = "arbiter-v1"
+ARBITER_VERSION = "arbiter-v2"  # v2: one question per differing note where the notehead is found (experiments/2026-12-16_decision)
 S = sw.SPACE
 SYSTEM_VOTES = 3  # measures the arbiter looks at when a whole system is off by a constant
 ZOOM_SPACE = 60  # px per staff space in the arbiter crop
@@ -664,6 +666,148 @@ def crop_png(strip: np.ndarray, bounds: list[int], k: int, clef: str, octave: in
     return buf.tobytes()
 
 
+# ---------------------------------------------------------------- one question per note (arbiter-v2)
+#
+# experiments/2026-12-16_decision: on the stored disputes since v20, Terra asked once per differing
+# note on a narrow crop (the notehead framed, the staff-line labels beside it) decided no dispute
+# wrong (175 right, 12 undecided of 187), against 7 wrong asked per measure. A dispute is decided
+# per note where every differing note's head is found in the measure crop; else per measure, as
+# before. The note crops are cut from the measure crop itself (its ticks and guide lines), so they
+# are the same pixels the experiment asked about. ARBITER_NOTES=0 switches it off.
+
+_ORD = ["first", "second", "third", "fourth", "fifth", "sixth"]
+NOTE_PROMPT = ("The image shows a short piece of one staff ({clef}) from a choir score, enlarged. At the left, the "
+               "pitch of each of the five staff lines is written next to it (as sung); thin orange lines lie on the "
+               "staff lines. One note is framed in red. Two transcriptions differ on this note:\n"
+               "1: {one}\n2: {two}\n"
+               "Look at the framed notehead: does it sit on a line or in a space, and which one? Count ledger lines "
+               "carefully. Then decide which transcription matches the image. "
+               'Reply with JSON only: {{"choice": "1" | "2" | "neither"}}')
+
+
+def _runs(idx) -> list[list[int]]:
+    out: list[list[int]] = []
+    for c in idx:
+        if out and c - out[-1][-1] <= 2:
+            out[-1].append(c)
+        else:
+            out.append([c])
+    return out
+
+
+def crop_ticks(img: np.ndarray) -> list[float]:
+    """x of the blue ticks crop_png draws at the top edge (BGR (200, 0, 0); the crop is grey otherwise)."""
+    top = img[:18]
+    cols = np.where(((top[:, :, 0] > 150) & (top[:, :, 1] < 80) & (top[:, :, 2] < 80)).any(axis=0))[0]
+    return [sum(r) / len(r) for r in _runs(cols)]
+
+
+def guide_lines(img: np.ndarray) -> list[int]:
+    """y of the orange guide lines crop_png draws (BGR (0, 140, 255))."""
+    m = (img[:, :, 2] > 200) & (np.abs(img[:, :, 1].astype(int) - 140) < 50) & (img[:, :, 0] < 90)
+    rows = np.where(m.sum(axis=1) > 0.3 * img.shape[1])[0]
+    return [int(sum(r) / len(r)) for r in _runs(rows)]
+
+
+def place(n: int, bottom: int) -> str:
+    """Where diatonic number n sits on a five-line staff whose bottom line is `bottom`."""
+    o = n - bottom
+    if 0 <= o <= 8:
+        return f"on the {_ORD[o // 2]} line from the bottom" if o % 2 == 0 else f"in the {_ORD[o // 2]} space from the bottom"
+    if o == -1:
+        return "in the space just below the bottom line"
+    if o == 9:
+        return "in the space just above the top line"
+    if o < 0:
+        k = -o
+        return f"on the {_ORD[k // 2 - 1]} ledger line below the staff" if k % 2 == 0 else f"just below the {_ORD[k // 2 - 1]} ledger line below the staff"
+    k = o - 8
+    return f"on the {_ORD[k // 2 - 1]} ledger line above the staff" if k % 2 == 0 else f"just above the {_ORD[k // 2 - 1]} ledger line above the staff"
+
+
+def describe(ns: list[int], bottom: int) -> str:
+    if not ns:
+        return "a rest"
+    return " and ".join(f"{_name(n)}, {place(n, bottom)}" for n in ns)
+
+
+def bottom_line(clef: str, octave: int) -> int:
+    return min(_num(s_, o) for s_, o in line_pitches(clef, octave))
+
+
+def head_x(img: np.ndarray, x: float, reach: float) -> float | None:
+    """The centre of the filled notehead nearest to homr's x (within reach): staff lines, stems and
+    text thinned away by an opening about half a staff space wide; None if none is found (homr's x
+    lies at times on the stem, a notehead width off, so the tick alone does not frame the note)."""
+    ys = guide_lines(img)
+    sp = (ys[-1] - ys[0]) / 4 if len(ys) == 5 else None
+    if not sp:
+        return None
+    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    _, bw = cv2.threshold(g, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    k = max(3, int(0.55 * sp))
+    bw = cv2.morphologyEx(bw, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    n, _, stats, cents = cv2.connectedComponentsWithStats(bw)
+    best = None
+    for j in range(1, n):
+        w, h = stats[j, 2], stats[j, 3]
+        cx, cy = cents[j]
+        if 0.7 * sp <= w <= 2.2 * sp and 0.5 * sp <= h <= 1.6 * sp and abs(cx - x) <= reach \
+                and ys[0] - 5 * sp <= cy <= ys[-1] + 5 * sp:
+            if best is None or abs(cx - x) < abs(best - x):
+                best = cx
+    return best
+
+
+def note_crop(img: np.ndarray, xs: list[float], i: int) -> bytes | None:
+    """The i-th note of a measure crop: a window around its notehead, framed in red, with the
+    staff-line labels from the crop's left edge, scaled to 700 px high. None without a found head."""
+    gaps0 = [abs(xs[i] - xs[j]) for j in (i - 1, i + 1) if 0 <= j < len(xs)]
+    x = head_x(img, xs[i], 0.5 * min(gaps0) if gaps0 else 60)
+    if x is None:  # half notes, crowded spots
+        return None
+    gaps = [abs(x - xs[j]) for j in (i - 1, i + 1) if 0 <= j < len(xs)]
+    hw = int(max(70, 0.9 * min(gaps))) if gaps else 90
+    a, b = max(0, int(x - hw)), min(img.shape[1], int(x + hw))
+    win = img[:, a:b].copy()
+    cx = int(x - a)
+    fw = int(max(22, 0.35 * min(gaps))) if gaps else 30
+    cv2.rectangle(win, (max(0, cx - fw), 20), (min(win.shape[1] - 1, cx + fw), win.shape[0] - 2), (0, 0, 230), 2)
+    out = np.hstack([img[:, :48], np.full((img.shape[0], 12, 3), 255, np.uint8), win])
+    z = 700 / out.shape[0]  # crops come at different zooms: the same height for every question
+    out = cv2.resize(out, None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC)
+    ok, buf = cv2.imencode(".png", out)
+    return buf.tobytes()
+
+
+def note_questions(d: "Dispute", png: bytes, seed: str = "1") -> list[tuple[int, bytes, str]] | None:
+    """(event index, note crop, user prompt) for every note on which the readings differ, the
+    options in the same order as the measure question; None when the dispute is asked per measure
+    (no note positions, no guide lines, a note far off the staff, or a notehead not found)."""
+    if d.extra.get("located") != "positions" or not d.extra.get("guides", True) or not png:
+        return None
+    img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        return None
+    xs = crop_ticks(img)
+    diff = [i for i, (a, b) in enumerate(zip(d.llm, d.homr)) if sorted(a) != sorted(b)]
+    if len(xs) != len(d.durs) or not diff:
+        return None
+    bottom = bottom_line(d.clef, d.octave)
+    if any(not -8 <= n - bottom <= 16 for i in diff for n in d.llm[i] + d.homr[i]):
+        return None  # more than four ledger lines off: the staff frame does not fit (octave)
+    flip = random.Random(f"{seed}-{d.unit}-{d.measure}-{d.part}").random() < 0.5
+    out = []
+    for i in diff:
+        crop = note_crop(img, xs, i)
+        if crop is None:
+            return None
+        first, second = (d.homr[i], d.llm[i]) if flip else (d.llm[i], d.homr[i])
+        out.append((i, crop, NOTE_PROMPT.format(clef=_CLEF[d.clef], one=describe(first, bottom),
+                                                two=describe(second, bottom))))
+    return out
+
+
 # ---------------------------------------------------------------- the arbiter call
 
 SYSTEM = "You check sheet-music transcriptions against the image. Answer only with the requested JSON."
@@ -696,9 +840,45 @@ def prompt(d: Dispute, first: list[list[int]], second: list[list[int]]) -> str:
             'matches the image. Reply with JSON only: {"choice": "1" | "2" | "neither"}')
 
 
-def decide(d: Dispute, png: bytes, call, seed: str = "1") -> None:
-    """call(system, images, user) -> LLMResult; sets d.verdict"""
+def _choice(text: str) -> str:
+    m = re.search(r'"choice"\s*:\s*"?(1|2|neither)', text or "")
+    return m.group(1) if m else "neither"
+
+
+def decide(d: Dispute, png: bytes, call, seed: str = "1", notes: bool | None = None) -> list:
+    """call(system, images, user) -> LLMResult; sets d.verdict, returns the calls' results. Per note
+    where note_questions finds every differing note: a side wins when every note is answered for it
+    (d.extra["asked"] = "notes"); when the notes disagree, the measure question decides
+    ("notes+measure"); without note questions per measure only ("measure")."""
     flip = random.Random(f"{seed}-{d.unit}-{d.measure}-{d.part}").random() < 0.5
+    side = {"1": "homr" if flip else "llm", "2": "llm" if flip else "homr"}
+    if notes is None:
+        notes = os.environ.get("ARBITER_NOTES", "1") != "0"
+    qs = note_questions(d, png, seed) if notes else None
+    if qs:
+        def one(q):
+            return call(SYSTEM, [("image/png", q[1])], q[2])
+        try:
+            with ThreadPoolExecutor(min(4, len(qs))) as ex:
+                res = list(ex.map(one, qs))
+        except (llm.Stopped, llm.FatalLLMError):
+            raise
+        except Exception as e:  # noqa: BLE001 - one failed call: the cell stays as read, marked
+            d.verdict, d.raw = "neither", f"call failed: {e!r}"[:200]
+            return []
+        votes = [side.get(_choice(r.text), "neither") for r in res]
+        d.extra["note_votes"] = {str(q[0]): v for q, v in zip(qs, votes)}
+        if len(set(votes)) == 1 and votes[0] != "neither":
+            d.verdict, d.extra["asked"] = votes[0], "notes"
+            d.raw = " | ".join(r.text[:60] for r in res)[:200]
+            d.cost = sum(r.cost_usd for r in res)
+            return res
+        # the notes disagree or a note fits neither: asked per measure as well. On the stored set the
+        # measure question decided all 12 such disputes right; leaving them undecided only marked them.
+        more = decide(d, png, call, seed, notes=False)
+        d.extra["asked"] = "notes+measure"
+        d.cost += sum(r.cost_usd for r in res)
+        return res + more
     first, second = (d.homr, d.llm) if flip else (d.llm, d.homr)
     try:
         res = call(SYSTEM, [("image/png", png)], prompt(d, first, second))
@@ -706,12 +886,11 @@ def decide(d: Dispute, png: bytes, call, seed: str = "1") -> None:
         raise
     except Exception as e:  # one failed arbiter call: leave the cell as read, marked uncertain
         d.verdict, d.raw = "neither", f"call failed: {e!r}"[:200]
-        return None
-    m = re.search(r'"choice"\s*:\s*"?(1|2|neither)', res.text)
-    c = m.group(1) if m else "neither"
-    d.verdict = {"1": "homr" if flip else "llm", "2": "llm" if flip else "homr"}.get(c, "neither")
+        return []
+    d.verdict = side.get(_choice(res.text), "neither")
+    d.extra["asked"] = "measure"
     d.raw, d.cost = res.text[:200], res.cost_usd
-    return res
+    return [res]
 
 
 # ---------------------------------------------------------------- applying a verdict
@@ -1019,7 +1198,7 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
         (hdir / f"{d.unit}_m{d.measure}_{d.part}.png").write_bytes(jobs[-1][1])
     results = []
     with ThreadPoolExecutor(workers) as ex:
-        results = [r for r in ex.map(lambda j: decide(j[0], j[1], call), jobs) if r is not None]
+        results = [r for rs in ex.map(lambda j: decide(j[0], j[1], call), jobs) for r in rs]
     for (label, pid), ds in by_system.items():
         votes = collections.Counter(d.verdict for d in ds if not d.extra.get("follows_vote"))
         off = ds[0].extra["system_offset"]

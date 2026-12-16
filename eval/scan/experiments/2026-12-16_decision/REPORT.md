@@ -132,5 +132,17 @@ On the 187 disputes with every note asked (runs since v20; repeated spots count 
 - Cost: a dispute has about 4 differing notes, so per note costs about 0.35 ct per dispute instead of
   0.13 ct; for a photo piece (about 6 disputes) about 1.3 ct more. Time per question 5.6 s instead of 10 s.
 
-Proposal: the arbiter asks per note where it finds the notehead, else per measure as now; an undecided
-dispute stays marked as now (and goes to the escalation). Not built.
+### Built: arbiter-v2 / harness-v28
+
+`arbiter.decide` asks per note where `arbiter.note_questions` finds every differing notehead in the
+measure crop (the crop helpers moved from `decide_notes.py` into `scaneval/arbiter.py`; same pixels,
+same prompt, so the stored answers are hits). A side wins when every note is answered for it; when
+the notes disagree (or one fits neither), the measure question decides, as before; without note
+questions only the measure question. `ARBITER_NOTES=0` switches it off.
+
+Free replay of the harness's own `decide` on the 359 stored disputes since v20 with the answers of
+the owner's run (Terra, effort low): arbiter-v1 342 right / 11 wrong / 6 undecided, 359 calls,
+0.48 $; **arbiter-v2 352 / 3 / 4**, 686 calls, 0.70 $ (175 per note, 12 notes then measure, 172 per
+measure only). Asked per measure after split notes, all 12 came out right; leaving them undecided
+only marked them. The arbiter's share of a run's cost rises by about half (0.13 -> 0.19 ct per dispute
+on average, about 0.4 ct more per photo piece). Next measured in a real run (PDF test pieces).
