@@ -3383,6 +3383,10 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    (7 ct per PDF, 16 ct per photo piece on top). Open: Astra in comparison, fresh pieces, cost.
    New errors looked at: Space Oddity T m33 is a notehead missing from the print (stem only); Chilly photo
    B m94 a note both readings agreed on, now kept (escalate-v3, free replay: photos 108 -> 23).
+   **Decision model for the arbiter (2026-12-16, `eval/scan/experiments/2026-12-16_decision`):** a set of
+   1,264 stored disputes labelled from the GT (733 different questions with crops); the arbiter (Terra)
+   is right in 94.7 % of those it decides (95.8 % in the v27 run), always taking homr would give 83 %.
+   Tool to ask `gemini-decision-2` built and checked with a stub; waiting for a Google API key (Daniel).
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.
