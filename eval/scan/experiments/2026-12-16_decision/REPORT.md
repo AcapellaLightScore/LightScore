@@ -90,3 +90,19 @@ not confidently (0.99 and 0.62), and overriding the arbiter above 0.97 turns 4 r
 What carries over: the per-note crop helped this model by 17 points. Whether it helps the arbiter
 itself (Terra, or a stronger model) is open; the stored disputes allow that comparison without a
 harness run.
+
+## Next: the arbiter itself, other model and/or per note (`arbiter_eval.py`, built, not run)
+
+The owner's two questions together: does a stronger model help the arbiter, and do per-note crops
+help it as they helped the decision model? `arbiter_eval.py ask --mode measure|note --model
+provider:model` asks the stored disputes since v20 again: `measure` is the harness's own question
+(arbiter.prompt, same option order, stored crop), `note` one question per differing note on the
+decide_notes crop, same JSON answer; a dispute is decided when its notes agree. Effort low and 4000
+output tokens as in the harness. `score` compares every model/mode found with the stored verdict and
+"always homr" on the disputes all of them answered. Checked with stubs (an oracle scores 100 %,
+"always 1" 52 %, the stored verdict 96.2 % on the 187 disputes of the note set). 259 measure questions,
+511 note questions. Rough cost: Terra 0.4 $ + 0.5 $, Sol twice that, Astra eight times.
+
+The upside is bounded: since v20 the arbiter is wrong 7 times in 184 (3 distinct spots). A gain shows
+mainly as fewer "neither" and as the same accuracy with a cheaper crop; the run also shows how much
+Terra's verdicts vary from one ask to the next (measure mode against the stored verdict).

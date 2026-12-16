@@ -3388,7 +3388,8 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    is right in 94.7 % of those it decides (95.8 % in the v27 run), always taking homr would give 83 %.
    `gemini-decision-2` via OpenRouter (owner, 0.11 $): 70.4 % right on whole measures vs. the arbiter 95.2 %,
    probabilities only trustworthy above 0.97 (rare). One question per note (owner's idea, 0.10 $): 87.7 % per dispute vs.
-   arbiter 96.2 %; as a second opinion no gain. Dropped; open: per-note crops for the arbiter itself.
+   arbiter 96.2 %; as a second opinion no gain. Dropped. Next (built, not run): `arbiter_eval.py`, the arbiter
+   on the stored disputes with Terra/Sol/Astra, measure crop vs. per-note crop.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.
