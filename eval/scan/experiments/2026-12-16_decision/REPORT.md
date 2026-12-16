@@ -1,4 +1,4 @@
-# A decision model for the arbiter? (2026-12-16, set built free, model run pending)
+# A decision model for the arbiter? (2026-12-16)
 
 Idea (owner): Gemini Decision 2 (`gemini-decision-2`, announced 2026-12-15) answers a fixed question
 about an image with a probability per option, without writing text; $0.10 per million input tokens,
@@ -45,3 +45,30 @@ and escalated and sure ones need no Terra call. Expected cost for all 733 questi
     uv run python experiments/2026-12-16_decision/decide_eval.py ask <set> <answers dir> --dry-run
     OPENROUTER_API_KEY=... uv run python experiments/2026-12-16_decision/decide_eval.py ask <set> <answers dir> --limit 1
     uv run python experiments/2026-12-16_decision/decide_eval.py score <set> <answers dir>
+
+## Result 1: whole measures (owner's run via OpenRouter, 0.11 $)
+
+| | right | arbiter (Terra) on the same questions | always homr |
+|---|---|---|---|
+| all 733 questions | **70.4 %** | 95.2 % (of the 722 it decided) | 91.3 % |
+| PDF (70) / photo (663) | 78.6 % / 69.5 % | | |
+| runs since v20 (258) | 74.8 % | 97.3 % | |
+
+Calibration: stated 0.60-0.80 -> 63 % right, 0.80-0.90 -> 70 %, 0.90-0.97 -> 82 %, above 0.97 -> 100 %
+(but only 50 questions). Of the arbiter's 35 wrong verdicts it gets 19 right, of its 687 right ones
+it gets 197 wrong. 1,480 input tokens per question. As a replacement for the arbiter it is far off;
+only its answers above 0.97 could serve as a second opinion, and those are rare.
+
+The older runs' crops (before v20) labelled treble8 staves an octave too low; the readings in the
+question were right. That may cost the model (and did cost the arbiter then); since v20 it is 74.8 %.
+
+## Smaller units: one note per question (`decide_notes.py`, owner's idea)
+
+The measure question asks the model to match two sequences of 5 to 12 notes against the image. Most
+disputes are about one note (552 of 1,122) or a few. Per differing note: a narrow window around it
+(the filled notehead found near homr's x; homr's x lies at times on the stem, a notehead off), the
+staff-line labels from the left edge, the note framed in red, all at the same height; the two options
+named by pitch and place ("C4, on the first ledger line below the staff" / "B3, just below the first
+ledger line below the staff"). A dispute's answer: the side with the larger product over its notes.
+Only runs since v20 (right labels); notes without a found filled notehead (half notes, crowded spots)
+are left out: 761 note questions from 254 disputes. Checked by eye on samples; not run yet.

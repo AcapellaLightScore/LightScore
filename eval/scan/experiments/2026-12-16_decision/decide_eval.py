@@ -51,13 +51,14 @@ def key(r: dict) -> str:
     return hashlib.sha256(png + json.dumps([d["llm"], d["homr"], d["durs"], MODEL]).encode()).hexdigest()[:16]
 
 
-def body(r: dict, resolution: str, provider: str = "openrouter") -> dict:
+def body(r: dict, resolution: str, provider: str = "openrouter", detail: str | None = None) -> dict:
     text, criteria, _ = question(r)
     png = base64.b64encode((manifest.ROOT / r["crop"]).read_bytes()).decode()
     q = {"pick": {"type": "choice", "instructions": "Which transcription matches the image?", "criteria": criteria}}
     if provider == "openrouter":
         return {"model": OPENROUTER_MODEL, "provider": OPENROUTER_ROUTING, "questions": q,
-                "state": [text, {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{png}"}}]}
+                "state": [text, {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{png}",
+                                                                     **({"detail": detail} if detail else {})}}]}
     return {"model": MODEL,
             "input": [{"type": "text", "text": text},
                       {"type": "image", "data": png, "mime_type": "image/png", "resolution": resolution}],
@@ -97,7 +98,7 @@ def ask(a, send=post) -> None:
     def one(item):
         k, r = item
         try:
-            res = send(body(r, a.resolution, a.provider), api_key, a.provider)
+            res = send(body(r, a.resolution, a.provider, a.detail), api_key, a.provider)
         except Exception as e:  # noqa: BLE001 - one failed question is reported, the rest go on
             return f"{r['job'][:30]} m{r['measure']} {r['part']}: {e!r}"[:200]
         if not probs(res):  # an error, a refusal or another shape: shown, not stored (asked again next time)
@@ -176,6 +177,8 @@ def main(argv=None) -> None:
             s.add_argument("--resolution", default="high", choices=["low", "medium", "high", "ultra_high"])
             s.add_argument("--dry-run", action="store_true")
             s.add_argument("--provider", default="openrouter", choices=["openrouter", "google"])
+            s.add_argument("--detail", choices=["low", "high", "auto"],
+                           help="OpenRouter: image detail hint (OpenAI-style); whether Gemini honours it shows in the tokens")
     a = ap.parse_args(argv)
     (ask if a.cmd == "ask" else score)(a)
 
