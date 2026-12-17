@@ -131,3 +131,15 @@ two cymbals) become one hit.
 - Owner: a paid run of Daft Punk and Dance With Somebody with v32 (commands in the PLAN).
 - Later: homr as a check of rhythm and measure count for five-line percussion staves; a legend
   printed in the score (e.g. "B = kick") into the classification.
+
+## Paid run 2026-12-17_v32-perc (owner)
+
+| piece | percussion read | hit F1 | group F1 | class F1 | notes (voices) |
+|---|---|---|---|---|---|
+| Dance With Somebody, body (29 claps) | yes | 1.000 | 1.000 | 1.000 | 98.86 % (62 errors, as before) |
+| Dance With Somebody, VP (28 hits) | yes | 1.000 | 1.000 | 1.000 | |
+| Daft Punk, VP (1447 hits) | yes | 0.962 | 0.956 | 0.943 | 88.6 % (636 errors) |
+
+Both pieces' percussion staves were found by the overview and read in the job of their own; the
+classes come from place and notehead as in the round trip. Daft Punk's voices lost 555 notes to
+the alto's clef change (experiments/2026-12-17_clefs, harness-v33). Cost 0.58 $ and 0.65 $.

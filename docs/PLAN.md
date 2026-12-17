@@ -3432,9 +3432,18 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    and notehead give the GT instrument's class for 99.8 % of Daft Punk's 1447 hits). Scored softly
    (hit/group/class F1), out of note_accuracy. homr is no percussion reader (onsets 71 %, no cross heads).
    Daft Punk Medley added (dev); Dance's clap and VP back in its GT copy. Free round trip: Daft Punk class
-   F1 97.7 %, Dance 100 %. Open: name of the body track; paid run (owner):
-   `scaneval run --method "harness:openai:gpt-6.1-terra:none+aux=low+tight+crop=2576+warp+homr+structure"
-   --pieces daft-punk,dance-with-sb --inputs pdf --run-id 2026-12-17_v32-perc` (about 1.5-2 $).
+   F1 97.7 %, Dance 100 %. Body track name "Body Percussion" (owner). Paid run `2026-12-17_v32-perc`
+   (owner, 1.23 $): percussion found and read in both pieces; Dance body and VP hit/group/class F1 1.0,
+   Daft Punk VP 0.962 / 0.956 / 0.943. Voices: Dance 98.86 % as before, Daft Punk 88.6 % (555 octave
+   errors from the alto's clef change, next entry).
+
+   **harness-v33: clef changes inside a part** (`eval/scan/experiments/2026-12-17_clefs`): the overview
+   gives one clef per part; Daft Punk's alto changes to a treble clef with an 8 below for m25-m70. homr
+   reads every staff's clef per measure; where the overview says treble, homr treble8 and the part's
+   notes are exactly an octave above homr's, the measures move an octave down and the output gets the
+   clef change (`CLEFS: A@25=treble8`). One direction only (the other broke 7 photo readings). Free
+   replay: Daft Punk 636 -> 137 note errors; 53 other stored readings unchanged. Left: one system where
+   homr misreads the opening clef (m21-m24, now an octave low), m91. `HARNESS_SYSTEM_CLEFS=0` off.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

@@ -51,7 +51,7 @@ from .. import homr as homr_mod
 from .base import RunOutput, Runner
 from .llm_solo import SYSTEM as SOLO_SYSTEM
 
-HARNESS_VERSION = "harness-v32"  # v32: percussion staves listed by the overview and read in a job of their own (one call per system, PercText), written in the standard (scaneval.percussion: Vocal Percussion / Body Percussion), HARNESS_PERC=0 off; v31: homr's piano (a braced two-staff part under the voices) added to the output as part "Piano", HARNESS_PIANO=0 off; v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
+HARNESS_VERSION = "harness-v33"  # v33: a change to a treble clef with an 8 below inside a part, read from homr system by system (overview treble, homr treble8, the notes an octave above homr's): moved down, clef written; HARNESS_SYSTEM_CLEFS=0 off; v32: percussion staves listed by the overview and read in a job of their own (one call per system, PercText), written in the standard (scaneval.percussion: Vocal Percussion / Body Percussion), HARNESS_PERC=0 off; v31: homr's piano (a braced two-staff part under the voices) added to the output as part "Piano", HARNESS_PIANO=0 off; v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
 PREP_VERSION = "prep-v2"
 
 _ABS_ACC = scoretext.SPEC[scoretext.SPEC.index("            accidentals:"):scoretext.SPEC.index("  rest ")]
@@ -615,6 +615,125 @@ def _system_keys_from_second_reading(units: list, hdir: Path, start_key: int | N
             if k2:
                 cur = int(k2.group(1))
     return notes
+
+
+def _homr_clefs(path: Path) -> list[tuple[list, list]] | None:
+    """Per homr staff: the clef in effect in each measure ("G", "G-1", "F", ...) and each measure's
+    notes as staff steps (7 * octave + letter; homr writes them as they sound under its clef; a chord
+    by its first note, grace notes left out). Steps, not semitones: the ScoreText is written with the
+    printed accidentals only."""
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.parse(path).getroot()
+    except Exception:
+        return None
+    out = []
+    for p in root.findall("part"):
+        cur, clefs, pitches = None, [], []
+        for m in p.findall("measure"):
+            for c in m.iter("clef"):
+                cur = (c.findtext("sign") or "") + (c.findtext("clef-octave-change") or "")
+            clefs.append(cur)
+            ps = []
+            for n in m.findall("note"):
+                pt = n.find("pitch")
+                if pt is None or n.find("chord") is not None or n.find("grace") is not None:
+                    continue
+                ps.append(7 * int(pt.findtext("octave")) + "CDEFGAB".index(pt.findtext("step") or "C"))
+            pitches.append(ps)
+        out.append((clefs, pitches))
+    return out
+
+
+_PITCH_TOK = re.compile(r"([A-G])(##|bb|#|b|n)?(-?\d)")
+
+
+def _cell_steps(cell: str) -> list[int]:
+    """The first pitch of every note of a ScoreText cell as a staff step (7 * octave + letter);
+    lyrics skipped, rests and grace notes left out, chords by their first pitch."""
+    out = []
+    for seg in cell.split('"')[::2]:
+        for chunk in seg.split():
+            chunk = chunk.lstrip("!(~[")
+            if chunk.startswith("g"):
+                continue
+            m = _PITCH_TOK.match(chunk)
+            if m:
+                out.append(7 * int(m.group(3)) + "CDEFGAB".index(m.group(1)))
+    return out
+
+
+def _system_clefs_from_second_reading(units: list, hdir: Path, parts: list[dict], n_perc: int = 0,
+                                      share: float = 0.8, min_notes: int = 4) -> tuple[list[str], dict]:
+    """harness-v33: a clef change in a part, read from homr system by system. The overview gives one
+    clef per part for the whole piece; Daft Punk's alto changes to a treble clef with an 8 below at
+    m25 (back at m71), and those measures came out an octave high (555 octave errors). homr reads the
+    clef of every staff, also inside a system. Where the overview says treble and homr reads treble8,
+    and the part's notes there are homr's an octave higher (read as if under a plain treble clef),
+    the measures are moved an octave down and get a treble8 clef. One direction only: a plain treble
+    where the overview says treble8 is mostly a male voice whose 8 homr missed (photos); moving those
+    broke 7 of 61 stored readings, this direction changed none of them (experiments/2026-12-17_clefs).
+    Returns notes and the clef changes per part as [(measure label, clef)]. HARNESS_SYSTEM_CLEFS=0 off."""
+    changes: dict[str, list[tuple[str, str]]] = {}
+    if os.environ.get("HARNESS_SYSTEM_CLEFS", "1") == "0":
+        return [], changes
+    ids = [p["id"] for p in parts]
+    base = {p["id"]: str(p.get("clef", "")).strip().lower() for p in parts}
+    notes: list[str] = []
+    eff = dict(base)  # the clef in effect in the output so far
+    for u in units:
+        ml = _measure_lines(u.text)
+        if not ml:
+            continue
+        hc = _homr_clefs(hdir / f"{u.label}.musicxml")
+        cand: dict[str, list] = {}
+        if hc and len(hc) in (len(ids), len(ids) + n_perc):
+            for pi, pid in enumerate(ids):
+                if base[pid] != "treble":
+                    continue
+                # the part's staff: percussion staves may stand above or below the voices; the staff
+                # is the one whose notes are the part's (the same, or an octave lower under homr's 8)
+                for off in sorted({0, len(hc) - len(ids)}):
+                    clefs, pitches = hc[pi + off]
+                    if len(clefs) != len(ml):
+                        continue
+                    same, octave = 0, 0
+                    for li, ln in enumerate(ml):
+                        mine = _cell_steps(arbiter.split_line(ln)[1].get(pid, ""))
+                        if len(mine) == len(pitches[li]):
+                            d = [a - b for a, b in zip(mine, pitches[li])]
+                            if clefs[li] == "G-1":
+                                octave += sum(x == 7 for x in d)
+                                same -= sum(x != 7 for x in d)
+                            else:
+                                same += sum(x == 0 for x in d) - sum(x != 0 for x in d)
+                    if "G-1" in clefs and octave >= min_notes and same >= 0 or same > 0:
+                        n8 = sum(len(pitches[li]) for li in range(len(ml)) if clefs[li] == "G-1")
+                        if "G-1" in clefs and octave >= min_notes and octave >= share * n8:
+                            cand[pid] = clefs
+                        break
+        new_ml = []
+        for li, ln in enumerate(ml):
+            label = re.match(r"m(\S+)", ln).group(1)
+            if cand:
+                h, cells = arbiter.split_line(ln)
+                for pid in cand:
+                    if cand[pid][li] == "G-1" and pid in cells:
+                        cells[pid] = arbiter.shift_octave(cells[pid], -1)
+                ln = arbiter.join_line(h, cells, ids)
+            new_ml.append(ln)
+            for pid in ids:
+                want = "treble8" if pid in cand and cand[pid][li] == "G-1" else base[pid]
+                if want != eff[pid]:
+                    changes.setdefault(pid, []).append((label, want))
+                    eff[pid] = want
+        if cand:
+            u.text = "\n".join(new_ml)
+            for pid in cand:
+                ms = [re.match(r"m(\S+)", ml[li]).group(1) for li, c in enumerate(cand[pid]) if c == "G-1"]
+                notes.append(f"{u.label} {pid}: treble clef with an 8 below (second reading) in m{ms[0]}-m{ms[-1]}, "
+                             f"written an octave lower")
+    return notes, changes
 
 
 def _resolve_overlaps(units: list) -> list[str]:
@@ -1508,8 +1627,22 @@ class HarnessRunner(Runner):
                     raise
                 fix_notes.append(f"percussion job failed: {e!r}"[:300])
 
+        # a clef change inside a part, from the second reading (v33)
+        clef_changes: dict = {}
+        if second == "ok":
+            keep = [u.text for u in units]
+            try:  # a step that fails is skipped, not fatal: the paid calls are done
+                cn, clef_changes = _system_clefs_from_second_reading(units, workdir / "homr", parts,
+                                                                     len(ov.get("percussion") or []))
+                fix_notes += cn
+            except Exception as e:
+                for u, tx in zip(units, keep):
+                    u.text = tx
+                clef_changes = {}
+                fix_notes.append(f"_system_clefs_from_second_reading skipped: {e!r}"[:200])
         # the clefs of the overview go into the MusicXML (code only: no prompt sees this line)
         clefs = [(p["id"], str(p.get("clef", "")).strip().lower()) for p in parts]
+        clefs += [(f"{i}@{m}", c) for i, ch in clef_changes.items() for m, c in ch]
         clef_line = "\nCLEFS: " + "; ".join(f"{i}={c}" for i, c in clefs if c in scoretext.CLEFS) \
             if any(c in scoretext.CLEFS for _, c in clefs) else ""
         final = self._merge(head + clef_line, units, first_time)

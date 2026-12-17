@@ -10,7 +10,8 @@ GRAMMAR (also given to the model, see SPEC below)
 
 Written by code only, never asked of the model: an optional second header line
     CLEFS: S=treble; A=treble; T=treble8; B=bass
-with the clef of each part (treble, treble8 = treble sounding an octave lower, bass). The
+with the clef of each part (treble, treble8 = treble sounding an octave lower, bass); "A@25=treble8"
+changes A's clef from measure 25 on (display only, the pitches in the text stay what they are). The
 pitches stay sounding pitches either way; the clef goes into the MusicXML. Parts without an
 entry get the clef that suits their notes.
 
@@ -310,12 +311,17 @@ def parse(text: str, pitch_mode: str = "absolute") -> tuple[m21.stream.Score, Pa
             break
 
     clef_of: dict[str, str] = {}
+    clef_changes: dict[str, list[tuple[str, str]]] = {}  # "A@25=treble8": from measure 25 on
     for ln in lines:
         if ln.upper().startswith("CLEFS:"):
             for item in ln.split(":", 1)[1].split(";"):
                 if "=" in item:
                     pid, c = item.split("=", 1)
-                    clef_of[pid.strip()] = c.strip().lower()
+                    pid, at, num = pid.strip().partition("@")
+                    if at:
+                        clef_changes.setdefault(pid, []).append((num.strip(), c.strip().lower()))
+                    else:
+                        clef_of[pid] = c.strip().lower()
             break
 
     measure_lines = [ln for ln in lines if re.match(r"^m\d+", ln)]
@@ -420,6 +426,12 @@ def parse(text: str, pitch_mode: str = "absolute") -> tuple[m21.stream.Score, Pa
             first.insert(0, CLEFS[clef_of[pid]]())
         else:  # no clef given: the one that suits the notes
             first.insert(0, m21.clef.bestClef(part, allowTreble8vb=True, recurse=True))
+        for num, c in clef_changes.get(pid, []):
+            meas = next((m for m in part.getElementsByClass(m21.stream.Measure) if str(m.number) == num), None)
+            if meas is not None and c in CLEFS:
+                for old in list(meas.getElementsByClass(m21.clef.Clef)):
+                    meas.remove(old)
+                meas.insert(0, CLEFS[c]())
     return score, rep
 
 

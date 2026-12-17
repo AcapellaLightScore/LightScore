@@ -375,3 +375,71 @@ def test_percussion_staves_are_read_in_a_job_of_their_own(tmp_path, monkeypatch)
     asked.clear()
     path, error, extra = r.run({"id": "x"}, "pdf", tmp_path / "off")
     assert asked == [] and extra["percussion"] is None
+
+
+def _homr_xml(staves):
+    """A minimal homr MusicXML: staves = [[(clef or None, [(step, octave), ...]), ...per measure], ...]."""
+    parts = []
+    for i, measures in enumerate(staves):
+        ms = []
+        for j, (clef, notes) in enumerate(measures):
+            attr = ""
+            if clef:
+                sign, _, oc = clef.partition("-")
+                attr = (f"<attributes><clef><sign>{sign}</sign><line>2</line>"
+                        + (f"<clef-octave-change>-{oc}</clef-octave-change>" if oc else "") + "</clef></attributes>")
+            ns = "".join(f"<note><pitch><step>{s}</step><octave>{o}</octave></pitch><duration>1</duration></note>"
+                         for s, o in notes)
+            ms.append(f'<measure number="{j + 1}">{attr}{ns}</measure>')
+        parts.append(f'<part id="P{i}">{"".join(ms)}</part>')
+    return f"<score-partwise>{''.join(parts)}</score-partwise>"
+
+
+def test_a_clef_change_to_treble8_is_read_from_the_second_reading(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from scaneval.runners import harness
+    hdir = tmp_path / "homr"
+    hdir.mkdir()
+    # alto: plain treble in m1, a treble clef with an 8 below from m2 on; homr writes the notes as
+    # they sound (an octave below the written ones), the LLM read them as written
+    (hdir / "p1s1.musicxml").write_text(_homr_xml([
+        [("G", [("G", 4)] * 4), (None, [("A", 4)] * 4), (None, [("B", 4)] * 4)],
+        [("G", [("D", 4)] * 4), ("G-1", [("D", 4)] * 4), (None, [("E", 4)] * 4)],
+    ]))
+    (hdir / "p1s2.musicxml").write_text(_homr_xml([
+        [("G", [("G", 4)] * 4), (None, [("G", 4)] * 4)],
+        [("G-1", [("D", 4)] * 4), ("G", [("D", 4)] * 4)],
+    ]))
+    units = [SimpleNamespace(label="p1s1", text="\n".join([
+                 "m1 key=0 time=4/4 | S: G4/4 G4/4 G4/4 G4/4 | A: D4/4 D4/4 D4/4 D4/4",
+                 'm2 | S: A4/4 A4/4 A4/4 A4/4 | A: D5/4"la" D5/4 D5/4 D5/4',
+                 "m3 | S: B4/4 B4/4 B4/4 B4/4 | A: E5/4 E5/4 E5/4 E5/4"])),
+             SimpleNamespace(label="p1s2", text="\n".join([
+                 "m4 | S: G4/4 G4/4 G4/4 G4/4 | A: D5/4 D5/4 D5/4 D5/4",
+                 "m5 | S: G4/4 G4/4 G4/4 G4/4 | A: D4/4 D4/4 D4/4 D4/4"]))]
+    parts = [{"id": "S", "clef": "treble"}, {"id": "A", "clef": "treble"}]
+    notes, changes = harness._system_clefs_from_second_reading(units, hdir, parts)
+    assert 'A: D4/4"la" D4/4 D4/4 D4/4' in units[0].text and "A: E4/4 E4/4" in units[0].text
+    assert "A: D4/4 D4/4 D4/4 D4/4" in units[1].text.splitlines()[0]
+    assert units[1].text.splitlines()[1].endswith("A: D4/4 D4/4 D4/4 D4/4")
+    assert "S: A4/4" in units[0].text  # the soprano is untouched
+    assert changes == {"A": [("2", "treble8"), ("5", "treble")]}
+    assert len(notes) == 2
+    # the clef changes reach the MusicXML, the pitches stay as written in the text
+    from scaneval import scoretext
+    text = "PARTS: S=Soprano; A=Alto\nCLEFS: S=treble; A=treble; A@2=treble8; A@5=treble\n" + \
+        "\n".join(ln for u in units for ln in u.text.splitlines()) + "\n"
+    score, _ = scoretext.parse(text)
+    alto = score.parts[1]
+    kinds = [(m.number, type(c).__name__) for m in alto.getElementsByClass("Measure") for c in m.getElementsByClass("Clef")]
+    assert kinds == [(1, "TrebleClef"), (2, "Treble8vbClef"), (5, "TrebleClef")]
+    assert alto.measure(2).notes[0].pitch.nameWithOctave == "D4"
+    # the other direction is not taken: a treble8 part that homr reads as a plain treble stays
+    units2 = [SimpleNamespace(label="p1s2", text="m4 | S: G4/4 G4/4 G4/4 G4/4 | A: D4/4 D4/4 D4/4 D4/4\n"
+                                                 "m5 | S: G4/4 G4/4 G4/4 G4/4 | A: D4/4 D4/4 D4/4 D4/4")]
+    before = units2[0].text
+    assert harness._system_clefs_from_second_reading(units2, hdir, [{"id": "S", "clef": "treble"},
+                                                                    {"id": "A", "clef": "treble8"}]) == ([], {})
+    assert units2[0].text == before
+    monkeypatch.setenv("HARNESS_SYSTEM_CLEFS", "0")
+    assert harness._system_clefs_from_second_reading(units, hdir, parts) == ([], {})
