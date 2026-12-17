@@ -77,3 +77,24 @@ Lot Like Christmas and Feeling Good moved to dev (held-back rule).
   per-system key check does.
 - **Escalation** (dry run): 46 of 141 systems marked, 184 cells. Lot Like Christmas and Feeling Good
   are better rerun with v30 first.
+
+## Rerun with harness-v30 (owner, `2026-12-17_v30-rerun`, 20 ct)
+
+| piece | v29 | v30 | after the scoring fix below |
+|---|---|---|---|
+| Lot Like Christmas | 2.9 % (500 errors) | 96.3 % (19), lyrics 91.3 % | **99.2 % (4), lyrics 100 %** |
+| Feeling Good | 90.7 % (338) | **99.04 % (35)**, lyrics 99.1 % | unchanged |
+
+- **Lot Like Christmas:** the pickup was recognized (p1s1 starts at m0) and the pages kept their
+  order. The 15 remaining "missing" notes were a scoring artefact. The evaluation split the S/A
+  staff of the GT by the divisi convention, so the alto line took the soprano's notes where the
+  alto rests (m16, m17, m19). The reading's alto, with its real rests, then counted those notes as
+  missing.
+  - Fix: when one side has two voices on a staff and the other a line per voice (closed scores, the
+    In the Bleak path), each voice keeps its own rests (`divisi.split(own_rests=True)`).
+  - Rescored all stored runs (`rescore.py`): only Lot Like Christmas changes (19 → 4, lyrics 15 → 0;
+    v29 run 500 → 492). With the old split, In the Bleak and If Music give the same numbers.
+- **Feeling Good:** in this run Terra read the key change at m39 correctly. The v21 stabilizer set
+  it back to six sharps ("key=1 read, kept key=6"), because the system after the next starts in
+  another key again. The new system key check restored it from homr. The 35 errors left are mostly
+  in the solo line (m2, m18, m19, m29: small notes with tiny lyrics).

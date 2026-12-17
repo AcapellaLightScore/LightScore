@@ -533,10 +533,15 @@ def _evaluate_scores(gs, ps, split: bool) -> Result:
     ng, np_ = divisi.needs(gs), divisi.needs(ps)
     if len(gs.parts) != len(ps.parts):
         # one side writes two voices on one staff (In the Bleak: S/A and T/B), the other one line
-        # per voice: if both come to the same number of lines, the lines are matched directly
+        # per voice: if both come to the same number of lines, the lines are matched directly.
+        # The voices on such a staff are different singers: each keeps its own rests (Lot Like
+        # Christmas m17: the alto rests while the soprano sings; split as divisi, the alto line took
+        # the soprano's notes there and the reading's alto rests counted as 15 missing notes).
         gs2, lay_g = divisi.split(gs, ng)
         ps2, lay_p = divisi.split(ps, np_)
         if len(lay_g) == len(lay_p):
+            gs2, lay_g = divisi.split(gs, ng, own_rests=True)
+            ps2, lay_p = divisi.split(ps, np_, own_rests=True)
             gev, pev = events.extract(gs2), events.extract(ps2)
             line_pairs = match_parts(gev, pev)
             res = compare(gev, pev, line_pairs)

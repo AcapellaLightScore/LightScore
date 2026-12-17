@@ -79,3 +79,27 @@ def test_a_voice_written_in_two_pieces_is_one_voice():
     assert divisi.needs(s) == {0: 1}
     ev = events.extract(divisi.split(s)[0])
     assert _line(ev, "Soprano") == [[("A4", F(2)), ("A4", F(2))]] and _line(ev, "Soprano 1") == [[("C5", F(4))]]
+
+
+def test_closed_score_voices_keep_their_own_rests():
+    """S and A on one staff are different singers: where the alto rests, its line rests (own_rests),
+    instead of taking the soprano's notes as a divided voice would (the divisi convention)."""
+    import music21 as m21
+    from scaneval import divisi
+    m = m21.stream.Measure(number=1)
+    m.insert(0, m21.meter.TimeSignature("2/4"))
+    up, down = m21.stream.Voice(id="1"), m21.stream.Voice(id="2")
+    for p in ("C5", "D5"):
+        n = m21.note.Note(p, quarterLength=1); n.stemDirection = "up"; up.append(n)
+    a = m21.note.Note("A4", quarterLength=1); a.stemDirection = "down"
+    down.append(a); down.append(m21.note.Rest(quarterLength=1))
+    m.insert(0, up); m.insert(0, down)
+    part = m21.stream.Part([m]); part.partName = "Soprano Alto"
+    s = m21.stream.Score([part])
+
+    def lines(own):
+        out, lay = divisi.split(s, own_rests=own)
+        return {pn.partName: [("r" if e.isRest else e.nameWithOctave) for e in pn.recurse().notesAndRests] for pn in out.parts}
+    assert lines(False)["Soprano Alto"] == ["A4", "D5"]  # divisi: the lower line follows the upper in its rest
+    assert lines(True)["Soprano Alto"] == ["A4", "r"]    # closed score: the alto rests
+    assert lines(True)["Soprano Alto 1"] == ["C5", "D5"]

@@ -3415,7 +3415,9 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    never reorders PDF pages, a pickup in the first system starts at m0. Feeling Good 90.7 %: a key change
    read as the old key -> harness-v30 checks every system's key against homr (954 systems: 3 clear
    disagreements, homr right in all). Both pieces moved to dev. Open for the owner: Dance With Somebody's
-   intro solo lines (own parts or into their section?).
+   intro solo lines (own parts or into their section?). Rerun with v30 (owner, 20 ct): Lot Like Christmas
+   99.2 %, Feeling Good 99.04 %, after a scoring fix: in closed scores (S/A on one staff) each voice keeps
+   its own rests when matched against a line per voice (only Lot Like Christmas changes, 19 -> 4 errors).
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

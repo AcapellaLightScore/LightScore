@@ -123,11 +123,16 @@ def _pick(el, line: int):
     return n
 
 
-def _reduce(meas, line: int) -> None:
-    """Rewrite one measure (of a copied part) so that it holds only the notes of one line."""
+def _reduce(meas, line: int, own_rests: bool = False) -> None:
+    """Rewrite one measure (of a copied part) so that it holds only the notes of one line.
+    own_rests: the voices on the staff are different singers (a closed score, S/A on one staff): a
+    line keeps its own voice, rests included, and does not take over the other voice's notes."""
     voices = _voices(meas)
     active = _upper_first([v for v in voices if _pitched(v)])
-    if len(active) >= 2:
+    if len(active) >= 2 and own_rests:
+        own = active[-1] if line == 0 or (line == 2 and len(active) < 3) else active[0] if line == 1 else active[1]
+        chosen = [(o, e) for o, e in own if not isinstance(e, m21.note.Rest) or _visible(e)]
+    elif len(active) >= 2:
         own = active[-1] if line == 0 or (line == 2 and len(active) < 3) else active[0] if line == 1 else active[1]
         # In a measure with several voices a line rests only where no voice sings: where its own
         # voice has a rest (printed or not; ScoreText cannot tell the two apart, so the rule must
@@ -158,23 +163,23 @@ def _reduce(meas, line: int) -> None:
         meas.insert(o, e)
 
 
-def _line_of(part, line: int, name: str, pid: str):
+def _line_of(part, line: int, name: str, pid: str, own_rests: bool = False):
     q = copy.deepcopy(part)
     for sp in list(q.recurse().getElementsByClass(m21.spanner.Spanner)):  # slurs etc. would point at removed notes
         if isinstance(sp, m21.spanner.RepeatBracket):  # ending brackets span measures, which stay
             continue
         q.remove(sp, recurse=True)
     for meas in q.getElementsByClass(m21.stream.Measure):
-        _reduce(meas, line)
+        _reduce(meas, line, own_rests)
     q.partName, q.id = name, pid
     q.partAbbreviation = None
     return q
 
 
-def split(score: m21.stream.Score, extras: dict[int, int] | None = None):
+def split(score: m21.stream.Score, extras: dict[int, int] | None = None, own_rests: bool = False):
     """extras: number of extra lines per part index (default: what the part needs). A part can be
     given more lines than it needs (to match another reading of the same piece): they then repeat
-    the part. Parts with no extra line are passed on untouched."""
+    the part. Parts with no extra line are passed on untouched. own_rests: see _reduce."""
     extras = needs(score) if extras is None else extras
     out = m21.stream.Score()
     if score.metadata is not None:
@@ -187,6 +192,6 @@ def split(score: m21.stream.Score, extras: dict[int, int] | None = None):
             continue
         name = part.partName or str(part.id)
         for line in range(1, n + 1):
-            out.insert(0, _line_of(part, line, f"{name} {line}", f"{part.id}-div{line}")); layout.append((i, line))
-        out.insert(0, _line_of(part, 0, name, str(part.id))); layout.append((i, 0))
+            out.insert(0, _line_of(part, line, f"{name} {line}", f"{part.id}-div{line}", own_rests)); layout.append((i, line))
+        out.insert(0, _line_of(part, 0, name, str(part.id), own_rests)); layout.append((i, 0))
     return out, layout
