@@ -148,6 +148,38 @@ describe('a rendering sung phrase by phrase', () => {
   });
 });
 
+describe('where the listener is', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is sent with the job, and each jump while it is sung', async () => {
+    const sent: { path: string; body: Record<string, unknown> }[] = [];
+    let polls = 0;
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url).pathname;
+      if (init?.method === 'POST') sent.push({ path, body: JSON.parse(String(init.body)) });
+      if (path === '/v1/jobs' && init?.method === 'POST') return json({ id: 'j7', key: 'k', estimateSec: 5 }, 202);
+      if (path === '/v1/jobs/j7/listen') return json({ ok: true });
+      if (path === '/v1/jobs/j7') return json({ state: ++polls > 3 ? 'done' : 'running', progress: 0.5, offsetSec: 0.4, parts: {} });
+      return new Response(new ArrayBuffer(8));
+    }));
+    const ctx = { decodeAudioData: async () => ({ duration: 1 }) } as unknown as BaseAudioContext;
+    const store = new SingingStore(), timeline = timelineOf(score, 90);
+    const key = store.start(timeline, 0, ctx, 'Test', 30);                       // beat 30 at 90 bpm: 20 s
+    for (let i = 0; i < 20 && !sent.length; i++) await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(sent[0]).toMatchObject({ path: '/v1/jobs', body: { from: 20 } });
+    store.listen(key, timeline, 60);                                            // jumped to beat 60: 40 s
+    store.listen(key, timeline, 60);                                            // the same place: not sent again
+    await new Promise((r) => setTimeout(r, 20));
+    expect(sent.filter((s) => s.path === '/v1/jobs/j7/listen').map((s) => s.body.at)).toEqual([40]);
+    for (let i = 0; i < 80 && store.entry(key)?.status !== 'ready'; i++) await new Promise((r) => setTimeout(r, 50));
+    store.listen(key, timeline, 0);                                             // all sung: nothing to tell
+    await new Promise((r) => setTimeout(r, 20));
+    expect(sent.filter((s) => s.path === '/v1/jobs/j7/listen')).toHaveLength(1);
+  });
+});
+
 describe('stem gate', () => {
   const note = (startBeat: number, durationBeats: number, lyric?: string, lyricJoin?: boolean) =>
     ({ partId: 'X', midi: 60, startBeat, durationBeats, lyric, lyricJoin, measureNumber: 1 });

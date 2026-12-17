@@ -157,7 +157,7 @@ export class SingingStore {
   private quiet = new Set<string>();
   private looked = new Set<string>();
   /** The service's job behind each rendering this page follows; stopped once cancelled or replaced. */
-  private runs = new Map<string, { id?: string; stopped?: boolean }>();
+  private runs = new Map<string, { id?: string; stopped?: boolean; at?: number }>();
 
   onChange(listener: (key: string, entry: SingingEntry) => void) {
     this.listeners.add(listener);
@@ -190,21 +190,38 @@ export class SingingStore {
    * Starts rendering (unless it runs or is done); the voices are fetched as they finish. A piece the
    * service is rendering already (asked for before a reload) is followed, not started again.
    */
-  start(timeline: Timeline, transpose: number, ctx: BaseAudioContext, title = ''): string {
+  start(timeline: Timeline, transpose: number, ctx: BaseAudioContext, title = '', fromBeat = 0): string {
     const key = singingKey(timeline, transpose);
     const known = this.entries.get(key);
-    if (known && (known.status === 'rendering' || known.status === 'ready')) return key;
+    if (known && (known.status === 'rendering' || known.status === 'ready')) {
+      this.listen(key, timeline, fromBeat);
+      return key;
+    }
     if (known) this.quiet.delete(key);
     this.set(key, { status: 'rendering', progress: 0, stems: null });
-    void this.follow(key, timeline, transpose, ctx, title);
+    void this.follow(key, timeline, transpose, ctx, title, fromBeat);
     return key;
+  }
+
+  /**
+   * Where the listener is now (a jump, a Play from somewhere): while the piece is being sung, the
+   * service sings on from there once the phrases in hand are done, and the start after that.
+   */
+  listen(key: string, timeline: Timeline, beat: number) {
+    const run = this.runs.get(key);
+    if (!run || run.stopped || this.entries.get(key)?.status !== 'rendering' || !Number.isFinite(beat)) return;
+    const at = Math.max(0, beat) * 60 / timeline.bpm;
+    if (run.at !== undefined && Math.abs(run.at - at) < 0.05) return;
+    run.at = at;
+    if (run.id)
+      void call(`/v1/jobs/${run.id}/listen`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ at }) }).catch(() => undefined);
   }
 
   /**
    * Picks up, without asking, what the service has for this piece: a singing it has made (kept on
    * disk), quietly; or one it is still rendering, asked for before the page reloaded, followed again.
    */
-  async restore(timeline: Timeline, transpose: number, ctx: BaseAudioContext, title = '') {
+  async restore(timeline: Timeline, transpose: number, ctx: BaseAudioContext, title = '', fromBeat = 0) {
     const key = singingKey(timeline, transpose);
     if (this.entries.has(key) || this.looked.has(key)) return;
     this.looked.add(key);
@@ -213,7 +230,7 @@ export class SingingStore {
       const { cached, active } = await this.estimate(timeline, transpose);
       if (this.entries.has(key) || !(cached || active)) return;
       if (cached) this.quiet.add(key);
-      this.start(timeline, transpose, ctx, title);
+      this.start(timeline, transpose, ctx, title, fromBeat);
     } catch {
       // Nothing there: "Gesang" offers to generate it as before.
     }
@@ -247,8 +264,8 @@ export class SingingStore {
     for (const l of this.listeners) l(key, entry);
   }
 
-  private async follow(key: string, timeline: Timeline, transpose: number, ctx: BaseAudioContext, title: string) {
-    const run: { id?: string; stopped?: boolean } = {};
+  private async follow(key: string, timeline: Timeline, transpose: number, ctx: BaseAudioContext, title: string, fromBeat = 0) {
+    const run: { id?: string; stopped?: boolean; at?: number } = { at: Math.max(0, fromBeat) * 60 / timeline.bpm };
     const previousRun = this.runs.get(key);
     if (previousRun) previousRun.stopped = true;
     this.runs.set(key, run);
@@ -258,10 +275,14 @@ export class SingingStore {
       const { id } = await call<{ id: string }>('/v1/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ timeline, transpose, language: timeline.language, title }),
+        body: JSON.stringify({ timeline, transpose, language: timeline.language, title, from: run.at }),
       });
       run.id = id;
       if (run.stopped) return void this.stop(id);
+      // Moved while the job was being asked for: told now.
+      const asked = run.at;
+      if (asked !== Math.max(0, fromBeat) * 60 / timeline.bpm)
+        void call(`/v1/jobs/${id}/listen`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ at: asked }) }).catch(() => undefined);
       for (;;) {
         const job = await call<JobStatus>(`/v1/jobs/${id}`);
         let arrived = false;

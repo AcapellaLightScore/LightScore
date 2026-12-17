@@ -971,7 +971,7 @@ function updateSingingStems() {
   audioEngine.setStems(now ? singing.entry(now.key)?.stems ?? null : null);
   // Made before (another visit, or this tempo and key earlier): loaded from the service at once;
   // still being made (asked for before the page reloaded): followed again, so it can be cancelled.
-  if (now && !singing.entry(now.key)) void singing.restore(now.timeline, transpose, audioEngine.context, currentSong?.title);
+  if (now && !singing.entry(now.key)) void singing.restore(now.timeline, transpose, audioEngine.context, currentSong?.title, audioEngine.getCurrentBeat());
 }
 
 singing.onChange((key, entry) => {
@@ -1019,7 +1019,7 @@ async function chooseSung() {
     toast(t('singingFailed', { msg: errorText(err) }), 'error');
     return;
   }
-  singing.start(now.timeline, transpose, audioEngine.context, currentSong?.title);
+  singing.start(now.timeline, transpose, audioEngine.context, currentSong?.title, audioEngine.getCurrentBeat());
   selectSound('sung');
 }
 
@@ -2547,6 +2547,8 @@ function togglePlay() {
     // Starting tones, when switched on: before every Play, including a resume.
     const startTones = startTonesOn ? startingPitches(fromBeat) : [];
     const extraLeadMs = (countInBeats > 0 ? countInBeats * countInPulseBeats * (60_000 / bpm) : 0) + startTonesLeadSec(startTones.length, bpm) * 1000;
+    const sung = playbackSound === 'sung' ? currentSinging() : null;
+    if (sung) singing.listen(sung.key, sung.timeline, fromBeat);
     void publishPlayingAt(fromBeat, { countInBeats, countInPulseBeats, startTones }, extraLeadMs);
   }
 }
@@ -3085,6 +3087,9 @@ function seekToBeat(beat: number) {
   if(syncEnabled()){if(sharedReady && sharedState)sharedSeeks.seek(Math.max(0,Math.min(currentScore?.totalBeats??0,beat)),sharedState);return;}
   if (!audioEngine || !currentScore) return;
   const clamped = Math.max(0, Math.min(currentScore.totalBeats, beat));
+  // The voices still being sung: from here on first.
+  const sung = playbackSound === 'sung' ? currentSinging() : null;
+  if (sung) singing.listen(sung.key, sung.timeline, clamped);
   if (audioEngine.isPlaying()) {
     // See the BPM handler's comment: explicitly zeroed so a stale count-in never reattaches.
     void publishPlayingAt(clamped, { countInBeats: 0, countInPulseBeats: 1 });
