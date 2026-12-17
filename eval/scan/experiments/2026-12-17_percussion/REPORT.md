@@ -33,7 +33,8 @@ Pieces with percussion so far:
   Perc., ...).
 - **Body Percussion:** staves whose name says clap, stomp, snap or pat (also in German).
 
-The name "Body Percussion" is a proposal; see open questions.
+The name "Body Percussion" was chosen by the owner (2026-12-17); a "Clap" in the name would make the app
+draw every hit as a cross, a stomp too (`percussionByName`).
 
 **Sound classes:** place and notehead follow the app's places.
 
@@ -127,8 +128,6 @@ two cymbals) become one hit.
 
 ## Open
 
-- Owner: the name of the body track ("Body Percussion"?). A name with "Clap" in it makes the app draw
-  every hit of the part as a cross, a stomp too (`percussionByName`).
 - Owner: a paid run of Daft Punk and Dance With Somebody with v32 (commands in the PLAN).
 - Later: homr as a check of rhythm and measure count for five-line percussion staves; a legend
   printed in the score (e.g. "B = kick") into the classification.
