@@ -447,6 +447,7 @@ def test_a_clef_change_to_treble8_is_read_from_the_second_reading(tmp_path, monk
 
 def test_the_clef_question_keeps_homrs_8_only_where_the_crop_shows_it(tmp_path):
     import cv2
+    import pytest
     import numpy as np
     from types import SimpleNamespace
     from scaneval.runners import harness
@@ -486,3 +487,26 @@ def test_the_clef_question_keeps_homrs_8_only_where_the_crop_shows_it(tmp_path):
     assert "A: D4/4" in units[1].text and "A: D5" not in units[1].text  # the crop shows the 8
     assert changes == {"A": [("3", "treble8")]}
     assert any("not taken" in n for n in notes)
+
+    # a failed question (an API error, not a fatal one) keeps homr's reading and the step goes on
+    for u, n in zip(units, (1, 3)):
+        u.text = (f"m{n} key=0 time=4/4 | S: G4/4 G4/4 G4/4 G4/4 | A: D5/4 D5/4 D5/4 D5/4\n"
+                  f"m{n + 1} | S: A4/4 A4/4 A4/4 A4/4 | A: D5/4 D5/4 D5/4 D5/4")
+
+    def broken(system, images, user):
+        raise RuntimeError("spend limit")
+    calls = []
+    notes, changes = harness._system_clefs_from_second_reading(
+        units, hdir, [{"id": "S", "clef": "treble"}, {"id": "A", "clef": "treble"}], call=broken, calls=calls)
+    assert calls == [] and "A: D4/4" in units[0].text and "A: D4/4" in units[1].text
+    assert changes == {"A": [("1", "treble8")]}
+    assert sum("failed" in n for n in notes) == 2
+
+    def fatal(system, images, user):
+        raise harness.llm.FatalLLMError("bad key")
+    for u, n in zip(units, (1, 3)):
+        u.text = (f"m{n} key=0 time=4/4 | S: G4/4 G4/4 G4/4 G4/4 | A: D5/4 D5/4 D5/4 D5/4\n"
+                  f"m{n + 1} | S: A4/4 A4/4 A4/4 A4/4 | A: D5/4 D5/4 D5/4 D5/4")
+    with pytest.raises(harness.llm.FatalLLMError):
+        harness._system_clefs_from_second_reading(
+            units, hdir, [{"id": "S", "clef": "treble"}, {"id": "A", "clef": "treble"}], call=fatal, calls=[])

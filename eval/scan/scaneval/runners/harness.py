@@ -722,8 +722,14 @@ _WHERE = {True: "the start of the staff (bracket, clef, key signature)",
 
 
 def _ask_clef(call, png: bytes, start: bool) -> tuple[str | None, object]:
-    """The clef the model sees on the crop ("treble8", "treble", ...); None if unreadable."""
-    res = call(CLEF_SYSTEM, [("image/png", png)], CLEF_PROMPT.format(where=_WHERE[start]))
+    """The clef the model sees on the crop ("treble8", "treble", ...); None if unreadable or if the
+    question failed (then res is None too: homr's reading stays, the rest of the step goes on)."""
+    try:
+        res = call(CLEF_SYSTEM, [("image/png", png)], CLEF_PROMPT.format(where=_WHERE[start]))
+    except (llm.FatalLLMError, llm.Stopped):
+        raise
+    except Exception:
+        return None, None
     m = re.search(r'"clef"\s*:\s*"([a-z0-9]+)"', getattr(res, "text", "") or "")
     return (m.group(1) if m else None), res
 
@@ -741,8 +747,10 @@ def _confirm_clefs(call, calls, hdir: Path, label: str, staff: int, clefs: list,
         if png is None:
             continue
         seen, res = _ask_clef(call, png, li == 0)
-        if calls is not None:
+        if calls is not None and res is not None:
             calls.append(res)
+        if res is None:
+            notes.append(f"{label}: the clef question for staff {staff + 1} failed: homr's treble8 kept")
         if seen in ("treble", "other", "treble8va", "none"):
             j = li
             while j < len(out) and clefs[j] == "G-1":
