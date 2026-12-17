@@ -3418,6 +3418,11 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    intro solo lines (own parts or into their section?). Rerun with v30 (owner, 20 ct): Lot Like Christmas
    99.2 %, Feeling Good 99.04 %, after a scoring fix: in closed scores (S/A on one staff) each voice keeps
    its own rests when matched against a line per voice (only Lot Like Christmas changes, 19 -> 4 errors).
+   **harness-v31: piano from homr** (`eval/scan/experiments/2026-12-17_piano`): homr groups a braced staff
+   pair into a part "Piano"; where at least half the systems have one, it is added to the output (grand
+   staff, aligned with the voices, unfolded with them, no syllables). Free replay: The Rose piano 100 %
+   note F1, Brahms 99.3 %; no piano added on any of 63 other readings. Dance With Somebody's intro lines
+   merged into Tenor 1/Bass in the GT copy (owner): 97.6 -> 98.86 %. Next for piano: the app showing it.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

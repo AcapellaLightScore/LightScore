@@ -64,3 +64,66 @@ def test_a_wrong_piano_measure_is_not_plausible(tmp_path):
     off = [PNO[0], ["D3+F#3+A3", "D3+F#3+A3", "E3+G#3+B3", "E3+G#3+B3"]]
     r = evaluate.evaluate_files(gt, _write(tmp_path, "p", [_part("Soprano", SOP), _part("Piano", off)]))
     assert r.piano["plausible"] == 0.5
+
+
+def _voice_score(repeat: bool = False) -> str:
+    bar = '<barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>' if repeat else ""
+    ms = "".join(
+        f'<measure number="{n}">' + ('<attributes><divisions>1</divisions><key><fifths>0</fifths></key>'
+                                      '<time><beats>2</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>' if n == 1 else "")
+        + f'<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>half</type>'
+          f'<lyric number="1"><syllabic>single</syllabic><text>la{n}</text></lyric></note>' + (bar if n == 2 else "") + "</measure>"
+        for n in (1, 2, 3))
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="4.0"><part-list><score-part id="S">'
+            '<part-name>Soprano</part-name></score-part></part-list><part id="S">' + ms + "</part></score-partwise>")
+
+
+def _homr_system(n_measures: int, piano: bool = True) -> str:
+    def meas(i, staves):
+        a = ('<attributes><divisions>2</divisions><staves>2</staves><part-symbol>brace</part-symbol><clef number="1"><sign>G</sign>'
+             '<line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>' if staves and i == 0 else "")
+        notes = ('<note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><staff>1</staff></note>'
+                 '<backup><duration>4</duration></backup><note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration>'
+                 '<voice>5</voice><staff>2</staff></note>') if staves else \
+                '<note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice></note>'
+        return f'<measure number="{i + 1}"><print new-system="yes"/>{a}{notes}</measure>'
+    parts = '<part id="P1">' + "".join(meas(i, False) for i in range(n_measures)) + "</part>"
+    if piano:
+        parts += '<part id="P2">' + "".join(meas(i, True) for i in range(n_measures)) + "</part>"
+    return '<score-partwise><part-list/>' + parts + "</score-partwise>"
+
+
+def test_homrs_piano_is_added_measure_by_measure():
+    import xml.etree.ElementTree as ET
+    from scaneval import piano
+    # system 1: m1-2 with piano; system 2: m3, homr found an extra barline (2 measures): left out
+    text, rep = piano.add_from_homr(_voice_score(), [(["1", "2"], _homr_system(2)), (["3"], _homr_system(2))])
+    assert rep["added"] and rep["measures_read"] == 2 and rep["count_mismatch"] == ["3"]
+    root = ET.fromstring(text)
+    pp = root.find("part[@id='P-piano']")
+    assert root.find("part-list/score-part[@id='P-piano']/part-name").text == "Piano"
+    assert [m.get("number") for m in pp.findall("measure")] == ["1", "2", "3"]
+    assert pp.find("measure/attributes/staves").text == "2" and pp.find("measure/attributes/time/beats").text == "2"
+    assert not pp.findall(".//print")
+    m3 = pp.findall("measure")[2]
+    assert [n.find("rest").get("measure") for n in m3.findall("note")] == ["yes", "yes"]
+    assert m3.find("note/duration").text == "4"  # 2/4 at homr's divisions 2
+
+
+def test_no_piano_leaves_the_score_alone():
+    from scaneval import piano
+    src = _voice_score()
+    # one system of three with a braced pair (a stray brace): below half, nothing added
+    text, rep = piano.add_from_homr(src, [(["1"], _homr_system(1, False)), (["2"], _homr_system(1)), (["3"], _homr_system(1, False))])
+    assert text == src and not rep["added"]
+
+
+def test_sung_version_unfolds_the_piano_and_gives_it_no_text():
+    import xml.etree.ElementTree as ET
+    from scaneval import piano, sung
+    text, _ = piano.add_from_homr(_voice_score(repeat=True), [(["1", "2", "3"], _homr_system(3))])
+    out, rep = sung.sing(text)
+    root = ET.fromstring(out)
+    s, p = root.find("part[@id='S']"), root.find("part[@id='P-piano']")
+    assert len(s.findall("measure")) == len(p.findall("measure")) == 5  # 1 2 1 2 3
+    assert not p.findall(".//lyric") and s.findall(".//lyric")

@@ -51,7 +51,7 @@ from .. import homr as homr_mod
 from .base import RunOutput, Runner
 from .llm_solo import SYSTEM as SOLO_SYSTEM
 
-HARNESS_VERSION = "harness-v30"  # v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
+HARNESS_VERSION = "harness-v31"  # v31: homr's piano (a braced two-staff part under the voices) added to the output as part "Piano", HARNESS_PIANO=0 off; v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
 PREP_VERSION = "prep-v2"
 
 _ABS_ACC = scoretext.SPEC[scoretext.SPEC.index("            accidentals:"):scoretext.SPEC.index("  rest ")]
@@ -1498,6 +1498,24 @@ class HarnessRunner(Runner):
                 split_extra = [int(need.get(i, 0)) for i in range(len(names))]
         except Exception as e:
             fix_notes.append(f"split of divided voices failed: {e!r}"[:200])
+        piano_report = None
+        if self.homr and os.environ.get("HARNESS_PIANO", "1") != "0":
+            try:  # the piano as homr read it (Terra reads the sung parts only)
+                from .. import piano
+                systems = []
+                for u in units:
+                    labels = [re.match(r"m(\S+)", ln).group(1) for ln in u.text.splitlines() if re.match(r"m\d", ln)]
+                    hx = workdir / "homr" / f"{u.label}.musicxml"
+                    systems.append((labels, hx.read_text() if hx.exists() else None))
+                for f in (out, workdir / "prediction.split.musicxml"):
+                    if f.exists() and (f == out or split_names):
+                        text, piano_report = piano.add_from_homr(f.read_text(), systems)
+                        f.write_text(text)
+                if piano_report and piano_report["added"]:
+                    fix_notes.append(f"piano from the second reading: {piano_report['measures_read']} of "
+                                     f"{piano_report['measures']} measures")
+            except Exception as e:
+                fix_notes.append(f"piano from the second reading failed: {e!r}"[:200])
         sung_report = None
         try:  # the same as sung: a syllable on every sung note, slurs and extender lines over melismas
             from .. import sung
@@ -1513,7 +1531,7 @@ class HarnessRunner(Runner):
                  "units_warped": n_warped, "units_flagged": n_flagged, "units_repaired": sum(u.repaired for u in units),
                  "problems_left": sum(len(u.problems) for u in units), "prep_notes": prep_notes,
                  "fixes": fix_notes, "units_not_normal": sum(1 for u in units if u.normal and not u.normal["ok"]),
-                 "uncertain": uncertain, "uncertain_spots": spots, "sung": sung_report,
+                 "uncertain": uncertain, "uncertain_spots": spots, "sung": sung_report, "piano": piano_report,
                  **({"arbiter": arbiter.summary(disputes)} if self.homr else {})}
         return self._out(out, calls, t0, extra=extra)
 

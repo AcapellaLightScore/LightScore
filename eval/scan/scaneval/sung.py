@@ -548,6 +548,13 @@ def sing(xml_text: str, unfold: bool = True) -> tuple[str, Report]:
         from . import unfold as _unfold
 
         rep.unfolded = _unfold.unfold(root).to_json()
+    # piano parts get no syllables (and lend none): taken out while the rules run, put back after
+    from .piano import _NAME as _piano_name
+
+    pnames = {sp.get("id") for sp in root.iter("score-part") if _piano_name.search(sp.findtext("part-name") or "")}
+    piano_parts = [p for p in root.findall("part") if p.get("id") in pnames]
+    for p in piano_parts:
+        root.remove(p)
     st = _State(root)
     sung = [e for e in st.ev if e.sung]
     rep.sung_notes = len(sung)
@@ -562,6 +569,8 @@ def sing(xml_text: str, unfold: bool = True) -> tuple[str, Report]:
                 rep.unresolved += len(idx)
                 rep.unresolved_at += [(st.names[line[0]], st.parts[line[0]].findall("measure")[L[i].measure].get("number"))
                                       for i in idx]
+    for p in piano_parts:
+        root.append(p)
     head = xml_text[: xml_text.find("<score-partwise")] if "<score-partwise" in xml_text else '<?xml version="1.0" encoding="UTF-8"?>\n'
     return head + ET.tostring(root, encoding="unicode"), rep
 
