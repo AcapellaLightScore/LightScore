@@ -51,7 +51,7 @@ from .. import homr as homr_mod
 from .base import RunOutput, Runner
 from .llm_solo import SYSTEM as SOLO_SYSTEM
 
-HARNESS_VERSION = "harness-v31"  # v31: homr's piano (a braced two-staff part under the voices) added to the output as part "Piano", HARNESS_PIANO=0 off; v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
+HARNESS_VERSION = "harness-v32"  # v32: percussion staves listed by the overview and read in a job of their own (one call per system, PercText), written in the standard (scaneval.percussion: Vocal Percussion / Body Percussion), HARNESS_PERC=0 off; v31: homr's piano (a braced two-staff part under the voices) added to the output as part "Piano", HARNESS_PIANO=0 off; v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
 PREP_VERSION = "prep-v2"
 
 _ABS_ACC = scoretext.SPEC[scoretext.SPEC.index("            accidentals:"):scoretext.SPEC.index("  rest ")]
@@ -100,14 +100,18 @@ assert SYSTEM_STRUCTURE != SYSTEM and "ending=" in SYSTEM_STRUCTURE
 
 OVERVIEW_SYSTEM = """You look at all pages of a choral score and describe it as JSON. Return only JSON:
 {"parts": [{"id": "S", "name": "Soprano", "clef": "treble"}, ...],
- "key_fifths": -4, "time": "3/8"}
+ "key_fifths": -4, "time": "3/8", "percussion": []}
 parts: one part per staff label, top to bottom, short ids (e.g. S1, S2, A, T, B1, B2). Split a staff
 into two parts ONLY if its label names two different voices (e.g. "S A" or "T B" on one staff).
 A voice that temporarily divides (divisi, two notes on its own staff) stays ONE part.
 clef: the clef that part's staff has through the piece: "treble", "bass", or "treble8" for a treble clef
 that sounds an octave lower (a small 8 under the clef, or a male voice such as tenor, lead or
 baritone written in treble clef).
-Ignore piano reductions. key_fifths/time: at the very beginning."""
+Ignore piano reductions. key_fifths/time: at the very beginning.
+percussion: staves that are not sung notes but percussion (a percussion clef of two thick vertical
+bars, a one-line staff, cross noteheads; labels such as VP, Vocal Percussion, Beatbox, Drums, Perc.,
+Hand Clap, Clap, Stomp, Snap) are NOT parts. List them here, top to bottom, with short ids and their
+label: [{"id": "VP", "name": "Vocal Percussion"}, {"id": "CL", "name": "Hand Clap"}]; [] if none."""
 
 LOCATE_USER = """This image shows one or more pages of sheet music (e.g. two pages side by side).
 Locate every page and every system on it (a system = the group of staves sung together, joined by a
@@ -1458,6 +1462,52 @@ class HarnessRunner(Runner):
             finally:
                 homr_pool.shutdown(wait=False)
 
+        # percussion: a job of its own per system (scaneval.percussion), read where it sits, meant in code
+        perc_staves = [p for p in (ov.get("percussion") or []) if isinstance(p, dict) and p.get("id")]
+        perc_tracks, perc_report = [], None
+        if perc_staves and os.environ.get("HARNESS_PERC", "1") != "0":
+            from .. import percussion
+            try:
+                pids = [str(p["id"]).strip() for p in perc_staves]
+                staves_txt = "; ".join(f"{p['id']}={p.get('name', p['id'])}" for p in perc_staves)
+                jobs, cur_time = [], first_time
+                for u in units:
+                    ml = _measure_lines(u.text)
+                    labels = [re.match(r"m(\S+)", ln).group(1) for ln in ml]
+                    t = re.search(r"\btime=(\S+)", ml[0].split("|")[0]) if ml else None
+                    jobs.append((u, labels, t.group(1) if t else cur_time))
+                    for ln in ml:
+                        tt = re.search(r"\btime=(\S+)", ln.split("|")[0])
+                        cur_time = tt.group(1) if tt else cur_time
+
+                def perc_job(job):
+                    u, labels, t = job
+                    if not labels:
+                        return u, labels, None
+                    user = percussion.PERC_USER.format(first=labels[0], last=labels[-1], n=len(labels),
+                                                       time=t or "as printed", staves=staves_txt)
+                    return u, labels, self._call(percussion.PERC_SYSTEM, [u.image], user, max_tokens=32000,
+                                                 stage="percussion")
+                with ThreadPoolExecutor(self.workers) as ex:
+                    done = list(ex.map(perc_job, jobs))
+                merged: dict[str, dict] = {i: {} for i in pids}
+                for u, labels, res in done:
+                    if res is None:
+                        continue
+                    calls.append(res)
+                    (workdir / f"{u.label}.perc.txt").write_text(res.text)
+                    parsed = percussion.parse_text(res.text, pids)
+                    for i in pids:
+                        merged[i].update({lab: v for lab, v in parsed[i].items() if lab in labels})
+                perc_tracks = [(str(p.get("name") or p["id"]), "body" if percussion.is_body(str(p.get("name") or p["id"])) else "vp",
+                                merged[str(p["id"]).strip()]) for p in perc_staves]
+            except llm.FatalLLMError:
+                raise
+            except Exception as e:
+                if isinstance(e, Stopped) and e.cancelled:
+                    raise
+                fix_notes.append(f"percussion job failed: {e!r}"[:300])
+
         # the clefs of the overview go into the MusicXML (code only: no prompt sees this line)
         clefs = [(p["id"], str(p.get("clef", "")).strip().lower()) for p in parts]
         clef_line = "\nCLEFS: " + "; ".join(f"{i}={c}" for i, c in clefs if c in scoretext.CLEFS) \
@@ -1498,6 +1548,17 @@ class HarnessRunner(Runner):
                 split_extra = [int(need.get(i, 0)) for i in range(len(names))]
         except Exception as e:
             fix_notes.append(f"split of divided voices failed: {e!r}"[:200])
+        if perc_tracks:
+            try:
+                from .. import percussion
+                for f in (out, workdir / "prediction.split.musicxml"):
+                    if f.exists() and (f == out or split_names):
+                        text, perc_report = percussion.add_parts(f.read_text(), perc_tracks)
+                        f.write_text(text)
+                if perc_report:
+                    fix_notes.append(f"percussion: {perc_report['parts']}, {perc_report['hits']} hits")
+            except Exception as e:
+                fix_notes.append(f"percussion parts failed: {e!r}"[:200])
         piano_report = None
         if self.homr and os.environ.get("HARNESS_PIANO", "1") != "0":
             try:  # the piano as homr read it (Terra reads the sung parts only)
@@ -1531,7 +1592,8 @@ class HarnessRunner(Runner):
                  "units_warped": n_warped, "units_flagged": n_flagged, "units_repaired": sum(u.repaired for u in units),
                  "problems_left": sum(len(u.problems) for u in units), "prep_notes": prep_notes,
                  "fixes": fix_notes, "units_not_normal": sum(1 for u in units if u.normal and not u.normal["ok"]),
-                 "uncertain": uncertain, "uncertain_spots": spots, "sung": sung_report, "piano": piano_report,
+                 "uncertain": uncertain, "uncertain_spots": spots, "sung": sung_report, "piano": piano_report, "percussion": perc_report,
+                 "percussion_staves": perc_staves,
                  **({"arbiter": arbiter.summary(disputes)} if self.homr else {})}
         return self._out(out, calls, t0, extra=extra)
 

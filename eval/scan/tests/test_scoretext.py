@@ -2,6 +2,7 @@ from fractions import Fraction
 
 import pytest
 
+from scaneval import percussion
 from scaneval import evaluate, events, manifest, scoretext
 
 
@@ -49,7 +50,9 @@ def test_gt_roundtrip_written_accidentals(pid, tmp_path):
     gt = manifest.ROOT / "benchmark" / "gt" / f"{pid}.musicxml"
     if not gt.exists():  # the scores are not in the repository, see eval/scan/README.md
         pytest.skip("ground truth not available (set SCANEVAL_DATA)")
-    txt = scoretext.from_score(events.parse(gt), pitch_mode="written")
+    score = events.parse(gt)
+    percussion.split(score)  # ScoreText holds pitches only; percussion is scored on its own
+    txt = scoretext.from_score(score, pitch_mode="written")
     rep = scoretext.to_musicxml(txt, tmp_path / "rt.musicxml", pitch_mode="written")
     assert not rep.bad_tokens
     s = evaluate.evaluate_files(gt, tmp_path / "rt.musicxml").summary()
@@ -130,7 +133,9 @@ def test_gt_roundtrip_writes_the_clefs(tmp_path):
     gt = manifest.ROOT / "benchmark" / "gt" / "love-of-my-life.musicxml"
     if not gt.exists():
         pytest.skip("ground truth not available (set SCANEVAL_DATA)")
-    txt = scoretext.from_score(events.parse(gt), pitch_mode="written")
+    score = events.parse(gt)
+    percussion.split(score)  # ScoreText holds pitches only; percussion is scored on its own
+    txt = scoretext.from_score(score, pitch_mode="written")
     assert txt.splitlines()[1] == "CLEFS: P1=treble8; P2=treble8; P3=bass; P4=bass"
 
 

@@ -99,6 +99,8 @@ def test_ground_truth_structure_round_trip(pid, tmp_path):
     if not gt.exists():
         pytest.skip("no data ($SCANEVAL_DATA)")
     s = events.parse(gt)
+    from scaneval import percussion
+    percussion.split(s)  # ScoreText holds pitches only
     _, rep, s2 = _roundtrip(tmp_path, scoretext.from_score(s, structure=True))
     assert structure.bars(s2) == structure.bars(s)
     v1, v2 = structure.verses(s), structure.verses(s2)

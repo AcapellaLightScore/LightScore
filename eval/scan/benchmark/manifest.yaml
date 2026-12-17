@@ -602,9 +602,27 @@ pieces:
   warnings: []
   split: test
   gt_status: unchecked
-  notes: added 2026-12-17 (PDF only); TTBB + solo; hand clap and vocal percussion staves (no pitches) removed from the normalized GT copy
-    until percussion is read (the original keeps them; owner wants them read later); the intro's two sung lines (Single Tenor / Single
-    Bass, named Piano in the original) merged into Tenor 1 (m2-7) and Bass (m4-7), owner 2026-12-17
+  notes: added 2026-12-17 (PDF only); TTBB + solo; hand clap and vocal percussion staves kept (since 2026-12-17 scored softly on their
+    own, scaneval.percussion, out of note_accuracy); the intro's two sung lines (Single Tenor / Single Bass, named Piano in the original)
+    merged into Tenor 1 (m2-7) and Bass (m4-7), owner 2026-12-17
+- id: daft-punk
+  title: Daft Punk Medley
+  complexity: schwer
+  source_dir: schwer/Daft Punk
+  inputs:
+    pdf: schwer/Daft Punk/Daft Punk Medley (Pentatonix) Full Arrangement SATB (2).pdf
+    scan: null
+    photos: null
+    pdf_pages: 17
+  ground_truth:
+    original: schwer/Daft Punk/Daft Punk Medley (Pentatonix) Full Arrangement SATB (2).mxl
+    normalized: benchmark/gt/daft-punk.musicxml
+  warnings: []
+  split: dev
+  gt_status: unchecked
+  notes: 'added 2026-12-17 (PDF only, owner); SATB + vocal percussion on a five-line drum-kit staff (12 kit sounds, MuseScore instruments,
+    no legend). Dev from the start: the percussion standard (scaneval.percussion) was set up with its GT. GT copy: 13 microtonal alters
+    (MuseScore tuning, 0.05 to 1.2) rounded to whole semitones (music21 cannot read them)'
 conventions:
   photos: Photo/scan sets may use a different page layout than the clean PDF (rendered from the same XML); they always cover
     the whole piece.

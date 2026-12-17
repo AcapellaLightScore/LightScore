@@ -3423,6 +3423,18 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    staff, aligned with the voices, unfolded with them, no syllables). Free replay: The Rose piano 100 %
    note F1, Brahms 99.3 %; no piano added on any of 63 other readings. Dance With Somebody's intro lines
    merged into Tenor 1/Bass in the GT copy (owner): 97.6 -> 98.86 %. Next for piano: the app showing it.
+   **harness-v32: percussion** (`eval/scan/experiments/2026-12-17_percussion`, owner's request): at most two
+   tracks, Vocal Percussion (every percussion staff) and Body Percussion (clap/stomp/snap/pat by name);
+   every hit gets a sound class (kick, snare, rim, hi-hats, toms, ride, crash; stomp, pat, clap, snap) at
+   the app's places (src/percussion.ts) with its GM instrument and an SBN beatbox syllable as a hint. The
+   overview lists percussion staves apart from the parts; a job of its own per system reads them in
+   PercText (place as on a treble staff + x for cross heads + duration); code decides the meaning (place
+   and notehead give the GT instrument's class for 99.8 % of Daft Punk's 1447 hits). Scored softly
+   (hit/group/class F1), out of note_accuracy. homr is no percussion reader (onsets 71 %, no cross heads).
+   Daft Punk Medley added (dev); Dance's clap and VP back in its GT copy. Free round trip: Daft Punk class
+   F1 97.7 %, Dance 100 %. Open: name of the body track; paid run (owner):
+   `scaneval run --method "harness:openai:gpt-6.1-terra:none+aux=low+tight+crop=2576+warp+homr+structure"
+   --pieces daft-punk,dance-with-sb --inputs pdf --run-id 2026-12-17_v32-perc` (about 1.5-2 $).
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

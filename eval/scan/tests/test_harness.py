@@ -341,3 +341,37 @@ def test_two_staff_systems_pass_homr_measure_lengths_to_the_repair():
     hint = _lengths_hint(lens["p1s2"])
     assert "?, 4, 4, 4, 3" in hint and "own measure" in hint
     assert _lengths_hint([F(4)] * 4) == "" and _lengths_hint(None) == ""
+
+
+def test_percussion_staves_are_read_in_a_job_of_their_own(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from PIL import Image
+    from scaneval.runners import harness as H
+    r = H.HarnessRunner.from_method("harness:openai:gpt-6.1-terra:none+aux=low")
+    page = Image.new("L", (1000, 1400), 255)
+    monkeypatch.setattr(r, "prepare_pages", lambda piece, kind: ([page], [[]], []))
+    monkeypatch.setattr(r, "_overview", lambda pages: ({"parts": [{"id": "S"}], "time": "2/4",
+                                                        "percussion": [{"id": "VP", "name": "VP"}, {"id": "CL", "name": "Hand Clap"}]}, None))
+    monkeypatch.setattr(r, "_locate", lambda p: ([{"left": 0.0, "right": 1.0, "systems": [{"top": 0.1, "bottom": 0.4, "first": 1, "staves": 3}]}], None))
+
+    def fake_transcribe(u, user):
+        u.text = "m1 time=2/4 | S: C5/2\nm2 | S: D5/2"
+    asked = []
+
+    def fake_call(system, images, user, **kw):
+        asked.append((kw.get("stage"), user))
+        return SimpleNamespace(text="```perc\nm1 | VP: F4/4 C5/4 | CL: r/4 B4x/4\nm2 | VP: F4/2 | CL: R\n```", meta={})
+    monkeypatch.setattr(r, "_transcribe", fake_transcribe)
+    monkeypatch.setattr(r, "_call", fake_call)
+    monkeypatch.setattr(r, "_out", lambda path, calls, t0, error=None, extra=None: (path, error, extra))
+    path, error, extra = r.run({"id": "x"}, "pdf", tmp_path)
+    assert error is None and [s for s, _ in asked] == ["percussion"]
+    assert "measure 1 and ends at measure 2" in asked[0][1] and "VP=VP; CL=Hand Clap" in asked[0][1]
+    assert extra["percussion"]["parts"] == ["Vocal Percussion", "Body Percussion"]
+    from scaneval import percussion as P
+    tr = P.tracks(path.read_text())
+    assert [h.cls for h in tr["vp"][0][0]] == ["kick", "snare"] and [h.cls for h in tr["body"][0][0]] == ["clap"]
+    monkeypatch.setenv("HARNESS_PERC", "0")
+    asked.clear()
+    path, error, extra = r.run({"id": "x"}, "pdf", tmp_path / "off")
+    assert asked == [] and extra["percussion"] is None
