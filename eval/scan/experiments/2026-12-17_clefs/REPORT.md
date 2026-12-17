@@ -65,6 +65,16 @@ Free replay with right answers given by a stub (treble for p3s2, treble8 for the
 636 -> 116 errors (octave 555 -> 36), changes A@25 treble8, A@71 treble, as in the GT. A second
 paid check of Terra on the new crops: the owner's command above.
 
+### Second paid check (owner, 2026-12-17, 13 questions, 0.0069 $)
+
+All 13 answers right: treble for p3s2, treble8 for p4s1-p9s1. Daft Punk 636 -> 116 note errors
+(octave 555 -> 36), changes A@25 treble8 and A@71 treble as in the GT, the same as with the stub's
+right answers. Without the question (homr alone) 137.
+
+Time: single answers took 10-25 minutes (the process ran about an hour for 13 small questions). The
+OpenAI stream stayed open without an answer until the call's 30-minute cap. A short time limit for
+such small questions is still to be built.
+
 ## Left
 
 - m91: homr reads that clef as treble with an 8 above; not taken. The gap crop at m91 shows no
