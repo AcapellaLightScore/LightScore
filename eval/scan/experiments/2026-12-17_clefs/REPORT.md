@@ -48,6 +48,23 @@ yet asked for real: the owner's command below. Free without `--ask`: 636 -> 137 
 
 Expected with right answers: m21-m24 back to a plain treble, about 40 fewer errors.
 
+### First paid check (owner, 2026-12-17, 13 questions, 0.0074 $)
+
+Terra answered treble for p3s2 (right) but also for p5s2, p6s1 and p6s2 (wrong): 636 -> 240 errors,
+worse than without the question (137). The crops showed why: the crop was placed by the median
+height of homr's notes, and in p5s1-p6s2 the alto sings high above its lines, so the crop was shifted
+up and cut off the small 8 below the clef. Terra answered what it was shown.
+
+Fix: `clef_crop` takes the staff's lines from the image (`preprocess.find_staves`, by place when the
+count matches homr's staves, else the staff nearest to the notes) and crops 3.5 spaces above and below
+them, at most halfway to the neighbouring staves; the notes' heights only as fallback. All eight
+system-start crops p3s2-p7s1 now show the whole clef (p3s2 without an 8, the others with it).
+Test: `test_the_clef_crop_follows_the_staff_lines_not_the_notes` (fails on the old crop).
+
+Free replay with right answers given by a stub (treble for p3s2, treble8 for the other 12):
+636 -> 116 errors (octave 555 -> 36), changes A@25 treble8, A@71 treble, as in the GT. A second
+paid check of Terra on the new crops: the owner's command above.
+
 ## Left
 
 - m91: homr reads that clef as treble with an 8 above; not taken. The gap crop at m91 shows no

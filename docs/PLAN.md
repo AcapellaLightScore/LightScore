@@ -3444,8 +3444,11 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    clef change (`CLEFS: A@25=treble8`). One direction only (the other broke 7 photo readings). Free
    replay: Daft Punk 636 -> 137 note errors; 53 other stored readings unchanged. Where homr's 8 begins,
    the arbiter is asked on a crop of the clef (one question per system start or change, < 1 ct per
-   piece); homr took the courtesy clef of system p3s2 for its opening clef (m21-m24). Paid check
-   (owner): `replay_v33.py 2026-12-17_v32-perc daft-punk --ask`. Left: m91. `HARNESS_SYSTEM_CLEFS=0` off.
+   piece); homr took the courtesy clef of system p3s2 for its opening clef (m21-m24). First paid
+   check: 240 errors, the crop placed by the notes' heights cut off the 8 where the alto sings high;
+   the crop now follows the staff lines (`find_staves`). With right answers (stub) 636 -> 116, clef
+   change at m25 as in the GT. Second paid check (owner): `replay_v33.py 2026-12-17_v32-perc
+   daft-punk --ask`. Left: m91. `HARNESS_SYSTEM_CLEFS=0` off.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

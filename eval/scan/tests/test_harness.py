@@ -510,3 +510,26 @@ def test_the_clef_question_keeps_homrs_8_only_where_the_crop_shows_it(tmp_path):
     with pytest.raises(harness.llm.FatalLLMError):
         harness._system_clefs_from_second_reading(
             units, hdir, [{"id": "S", "clef": "treble"}, {"id": "A", "clef": "treble"}], call=fatal, calls=[])
+
+
+def test_the_clef_crop_follows_the_staff_lines_not_the_notes(tmp_path):
+    """Daft Punk p5s1-p6s2: the alto sings high above its lines; a crop placed by the notes' heights
+    cut off the small 8 below the clef."""
+    import cv2
+    import numpy as np
+    from scaneval.runners import harness
+    img = np.full((600, 900), 255, np.uint8)
+    for top in (100, 380):  # two staves, space 12
+        for i in range(5):
+            cv2.line(img, (20, top + 12 * i), (880, top + 12 * i), 0, 2)
+    cv2.rectangle(img, (60, 380 + 48 + 22), (70, 380 + 48 + 34), 0, -1)  # the "8" below staff 2
+    path = tmp_path / "s.jpg"
+    cv2.imwrite(str(path), img)
+    positions = [[[(200, 124), (300, 124)]], [[(200, 330), (300, 335)]]]  # staff 2's notes far above it
+    png = harness.clef_crop(path, positions, 1, 0)
+    crop = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_GRAYSCALE)
+    z = crop.shape[0] / 360
+    lines = [y for y in range(crop.shape[0]) if (crop[y] < 128).mean() > 0.8]
+    assert len(lines) >= 5  # all five lines in the crop
+    assert (crop[int(max(lines) + 5):, :] < 128).any()  # and the 8 below them
+    assert z == 1

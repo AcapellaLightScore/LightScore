@@ -680,18 +680,42 @@ def _homr_measure_positions(path: Path) -> list[list[list[tuple[float, float]]]]
 def clef_crop(image: Path, positions: list, staff: int, li: int) -> bytes | None:
     """The place where a clef of staff `staff` stands before measure `li`: the start of the staff
     (brace, clef, key signature) for li == 0, else the gap between the last note of measure li-1 and
-    the first of measure li. Height: halfway to the neighbouring staves. Enlarged, as a PNG."""
+    the first of measure li. Height: the staff's lines found in the image and 3.5 spaces above and
+    below (room for a small 8), at most halfway to the neighbouring staves; without lines, halfway to
+    the neighbouring staves by the notes' heights. Enlarged, as a PNG.
+    The notes alone do not place the staff: in Daft Punk p5s1-p6s2 the alto sings high above its lines
+    and the crop cut off the 8 below the clef (2026-12-17)."""
     import numpy as np
+    from ..preprocess import find_staves
     img = cv2.imread(str(image), cv2.IMREAD_GRAYSCALE)
     if img is None or staff >= len(positions) or li >= len(positions[staff]) or not positions[staff][li]:
         return None
     centers = [float(np.median([y for m in st for _, y in m])) if any(st) else None for st in positions]
     c = centers[staff]
-    gaps = [abs(c - o) for i, o in enumerate(centers) if o is not None and i != staff]
-    gap = min(gaps) if gaps else img.shape[0] / 4
-    up = next((c - o for o in reversed(centers[:staff]) if o is not None), gap)
-    down = next((o - c for o in centers[staff + 1:] if o is not None), gap)
-    y0, y1 = int(max(0, c - 0.5 * up)), int(min(img.shape[0], c + 0.5 * down))
+    try:
+        found = find_staves(img)
+    except Exception:
+        found = []
+    k = None
+    if len(found) == len(positions):  # one staff per homr staff: take it by its place
+        k = staff
+    elif found:  # else the staff nearest to the notes, if no other is as near
+        dist = sorted((abs((f.top + f.bottom) / 2 - c), i) for i, f in enumerate(found))
+        if len(dist) == 1 or dist[1][0] > 2 * dist[0][0] + 2 * found[dist[0][1]].space:
+            k = dist[0][1]
+    if k is not None:
+        st = found[k]
+        mids = [(a.bottom + b.top) / 2 for a, b in zip(found, found[1:])]
+        lo = mids[k - 1] if k > 0 else 0
+        hi = mids[k] if k < len(mids) else img.shape[0]
+        y0 = int(max(0, lo, st.top - 3.5 * st.space))
+        y1 = int(min(img.shape[0], hi, st.bottom + 3.5 * st.space))
+    else:
+        gaps = [abs(c - o) for i, o in enumerate(centers) if o is not None and i != staff]
+        gap = min(gaps) if gaps else img.shape[0] / 4
+        up = next((c - o for o in reversed(centers[:staff]) if o is not None), gap)
+        down = next((o - c for o in centers[staff + 1:] if o is not None), gap)
+        y0, y1 = int(max(0, c - 0.5 * up)), int(min(img.shape[0], c + 0.5 * down))
     first = min(x for x, _ in positions[staff][li])
     if li == 0:
         x0, x1 = 0, first
