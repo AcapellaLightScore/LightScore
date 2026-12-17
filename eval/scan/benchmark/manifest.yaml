@@ -469,6 +469,138 @@ pieces:
   gt_status: verified
   notes: moved to dev 2026-12-14 after the held-back run (owner); another engraving of the same setting in the photo; m4/m8/m12
     written as 3 beats + 1-beat pickup, one measure (owner 2026-12-14); verse numbers in the GT lyric text
+- id: down-to-the-river
+  title: Down to the river
+  complexity: leicht
+  source_dir: leicht/Down to the river
+  inputs:
+    pdf: leicht/Down to the river/Down to the River to Pray.pdf
+    scan: null
+    photos: null
+    pdf_pages: 1
+  ground_truth:
+    original: leicht/Down to the river/Down to the River to Pray SATB.musicxml
+    normalized: benchmark/gt/down-to-the-river.musicxml
+  warnings: []
+  split: test
+  gt_status: unchecked
+  notes: added 2026-12-17 (PDF only); closed score SA/TB, two voices per staff; verses 2-3 printed as text below the music, not in the
+    GT
+- id: lot-like-christmas
+  title: Lot like Christmas
+  complexity: leicht
+  source_dir: leicht/Lot like Christmas
+  inputs:
+    pdf: leicht/Lot like Christmas/It's Beginning to Look a Lot Like Christmas (SATB A Cappella) _ Christmas Caroling.pdf
+    scan: null
+    photos: null
+    pdf_pages: 5
+  ground_truth:
+    original: leicht/Lot like Christmas/It's Beginning to Look a Lot Like Christmas (SATB A Cappella) _ Christmas Caroling.mxl
+    normalized: benchmark/gt/lot-like-christmas.musicxml
+  warnings: []
+  split: test
+  gt_status: unchecked
+  notes: added 2026-12-17 (PDF only); closed score SA/TB, chord symbols, segno
+- id: let-it-snow
+  title: Let it snow
+  complexity: mittel
+  source_dir: mittel/Let it snow
+  inputs:
+    pdf: mittel/Let it snow/Let it snow.pdf
+    scan: null
+    photos: null
+    pdf_pages: 3
+  ground_truth:
+    original: mittel/Let it snow/Let it snow.musicxml
+    normalized: benchmark/gt/let-it-snow.musicxml
+  warnings: []
+  split: test
+  gt_status: unchecked
+  notes: added 2026-12-17 (PDF only); closed score SA/TB, repeat with 1st/2nd endings
+- id: brahms
+  title: Brahms
+  complexity: schwer
+  source_dir: schwer/Brahms
+  inputs:
+    pdf: schwer/Brahms/_How Lovely Is Thy Dwelling Place_ from Brahms Requiem (SATB with piano).pdf
+    scan: null
+    photos: null
+    pdf_pages: 18
+  ground_truth:
+    original: schwer/Brahms/_How Lovely Is Thy Dwelling Place_ from Brahms Requiem (SATB with piano).mxl
+    normalized: benchmark/gt/brahms.musicxml
+  warnings: []
+  split: test
+  gt_status: unchecked
+  notes: 'added 2026-12-17 (PDF only); SATB with piano: the piano part is removed from the normalized GT copy (the harness ignores piano
+    reductions)'
+- id: the-rose
+  title: The rose
+  complexity: schwer
+  source_dir: schwer/The rose
+  inputs:
+    pdf: schwer/The rose/The Rose SATB.pdf
+    scan: null
+    photos: null
+    pdf_pages: 5
+  ground_truth:
+    original: schwer/The rose/The Rose SATB.mxl
+    normalized: benchmark/gt/the-rose.musicxml
+  warnings: []
+  split: test
+  gt_status: unchecked
+  notes: 'added 2026-12-17 (PDF only); SATB with piano: piano and an empty Mezzosoprano part removed from the normalized GT copy'
+- id: feeling-good
+  title: Feeling good
+  complexity: schwer
+  source_dir: schwer/Feeling good
+  inputs:
+    pdf: schwer/Feeling good/Feeling good acapella- Michael Buble, for mixed choir(SATB).pdf
+    scan: null
+    photos: null
+    pdf_pages: 4
+  ground_truth:
+    original: schwer/Feeling good/Feeling good acapella- Michael Buble, for mixed choir(SATB).mxl
+    normalized: benchmark/gt/feeling-good.musicxml
+  warnings: []
+  split: test
+  gt_status: unchecked
+  notes: added 2026-12-17 (PDF only); solo + SATB, small print
+- id: overjoyed
+  title: Overjoyed
+  complexity: schwer
+  source_dir: schwer/Overjoyed
+  inputs:
+    pdf: schwer/Overjoyed/overjoyed-by-stevie-wonder-for-ssaattbb-acapella-and-soloist_ohne-wasserzeichen.pdf
+    scan: null
+    photos: null
+    pdf_pages: 8
+  ground_truth:
+    original: schwer/Overjoyed/overjoyed-by-stevie-wonder-for-ssaattbb-acapella-and-soloist.mxl
+    normalized: benchmark/gt/overjoyed.musicxml
+  warnings: []
+  split: test
+  gt_status: unchecked
+  notes: added 2026-12-17 (PDF only); SSAATTBB + solo on 5 staves; the PDF read is a copy without the download line at the top of each
+    page (it holds an e-mail address), the original is unchanged
+- id: dance-with-sb
+  title: Dance with sb
+  complexity: schwer
+  source_dir: schwer/Dance with sb
+  inputs:
+    pdf: schwer/Dance with sb/I Wanna Dance With Somebody - Whitney Houston (TTBB).pdf
+    scan: null
+    photos: null
+    pdf_pages: 15
+  ground_truth:
+    original: schwer/Dance with sb/I Wanna Dance With Somebody - Whitney Houston (TTBB).musicxml
+    normalized: benchmark/gt/dance-with-sb.musicxml
+  warnings: []
+  split: test
+  gt_status: unchecked
+  notes: added 2026-12-17 (PDF only); TTBB + solo; hand clap and vocal percussion staves (no pitches) removed from the normalized GT
+    copy; the intro's single tenor/bass lines are named Piano in the GT
 conventions:
   photos: Photo/scan sets may use a different page layout than the clean PDF (rendered from the same XML); they always cover
     the whole piece.
