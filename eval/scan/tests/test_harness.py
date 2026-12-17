@@ -211,6 +211,42 @@ def test_page_order_stays_when_one_system_has_a_measure_too_many():
     assert [u.page for u in out] == [1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]
 
 
+def test_pdf_pages_keep_their_order_and_a_pickup_starts_at_measure_0():
+    from scaneval.runners.harness import _renumber, _reorder_units
+    def unit(page, k, first, n):
+        u = _u(page, k, "\n".join(f"m{first + i} | S: C4/1" for i in range(n)))
+        u.first = first
+        return u
+    def lot_like_christmas():  # pickup + 2 measures, then 2 per system; pages 4-5 one per system
+        return [unit(1, 0, 1, 3), unit(1, 1, 3, 2), unit(1, 2, 5, 2), unit(2, 0, 7, 2), unit(2, 1, 9, 2),
+                unit(2, 2, 11, 2), unit(3, 0, 13, 2), unit(3, 1, 15, 2), unit(4, 0, 17, 1), unit(4, 1, 18, 1),
+                unit(4, 2, 19, 1), unit(5, 0, 20, 1), unit(5, 1, 21, 2)]
+    out, notes = _reorder_units(lot_like_christmas())
+    assert [u.page for u in out][0] == 4  # as photos the pickup made pages 4, 5 fit better (harness-v29)
+    out, notes = _reorder_units(lot_like_christmas(), fixed=True)
+    assert [u.page for u in out] == sorted(u.page for u in out) and "pickup" in notes[0]
+    _renumber(out)
+    assert [int(u.text.split()[0][1:]) for u in out][:4] == [0, 3, 5, 7]
+    # without a pickup nothing moves
+    out, notes = _reorder_units([unit(1, 0, 1, 2), unit(1, 1, 3, 2)], fixed=True)
+    assert out[0].first == 1 and not notes
+
+
+def test_system_keys_are_checked_against_the_second_reading(tmp_path, monkeypatch):
+    from scaneval.runners.harness import _system_keys_from_second_reading
+    # Feeling Good m39: a change to one sharp read as six; homr has one sharp on all five staves
+    us = [_u(1, 0, "m37 key=6 time=12/8 | S: E4/1"), _u(1, 1, "m39 key=6 | S: E4/1\nm40 | S: E4/1"),
+          _u(2, 0, "m41 | S: E4/1")]
+    for u, keys in zip(us, ([6] * 5, [1] * 5, [6, 6, 1, 6, 1])):
+        (tmp_path / f"{u.label}.homr.log").write_text("Writing XML [[" + ", newline, ".join(
+            f"clef_G2, keySignature_{k}, note_1 E4 _ _ _ upper" for k in keys) + "]]")
+    notes = _system_keys_from_second_reading(us, tmp_path, 6)
+    assert us[0].text.startswith("m37 key=6") and us[1].text.startswith("m39 key=1 |") and len(notes) == 1
+    assert us[2].text.startswith("m41 |")  # homr has 6 on only 3 of 5 staves (60 %): left as read
+    monkeypatch.setenv("ARBITER_SYSTEM_KEYS", "0")
+    assert _system_keys_from_second_reading([_u(1, 0, "m1 key=0 | S: E4/1")], tmp_path, 0) == []
+
+
 def test_clef_of_each_part_goes_into_every_system_prompt():
     from scaneval.runners.harness import _clef_hint
     assert "octave BELOW" in _clef_hint({"id": "T", "clef": "treble8"}) and "bass clef" in _clef_hint({"id": "B", "clef": "Bass"})

@@ -499,10 +499,11 @@ pieces:
     original: leicht/Lot like Christmas/It's Beginning to Look a Lot Like Christmas (SATB A Cappella) _ Christmas Caroling.mxl
     normalized: benchmark/gt/lot-like-christmas.musicxml
   warnings: []
-  split: test
+  split: dev
   gt_status: unchecked
   notes: 'added 2026-12-17 (PDF only); closed score SA/TB, chord symbols, segno; GT copy: the last syllable, typed as the text ''be-''
-    (single), made ''be'' (begin): it goes on after the D.S.'
+    (single), made ''be'' (begin): it goes on after the D.S. Moved to dev 2026-12-17 after its held-back run: harness-v30 (PDF page order,
+    pickup) changed because of it.'
 - id: let-it-snow
   title: Let it snow
   complexity: mittel
@@ -565,9 +566,10 @@ pieces:
     original: schwer/Feeling good/Feeling good acapella- Michael Buble, for mixed choir(SATB).mxl
     normalized: benchmark/gt/feeling-good.musicxml
   warnings: []
-  split: test
+  split: dev
   gt_status: unchecked
-  notes: added 2026-12-17 (PDF only); solo + SATB, small print
+  notes: 'added 2026-12-17 (PDF only); solo + SATB, small print Moved to dev 2026-12-17 after its held-back run: harness-v30 (key of every
+    system checked against homr) changed because of it.'
 - id: overjoyed
   title: Overjoyed
   complexity: schwer

@@ -3409,6 +3409,13 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    for unpitched notes, its own scoring and more pieces with percussion (only Dance With Somebody so far);
    until then the clap/VP staves stay out of that GT copy. Next: the v29 run on the new pieces shows how
    locate/overview handle piano staves and changing staff sets; then piano read by homr into the output.
+   **v29 run on the new PDFs (owner, 1.67 $, `eval/scan/experiments/2026-12-17_newpdf`):** six of eight at
+   97.6-100 % (Brahms and The Rose 100 %, piano ignored, locate and homr include the piano staves).
+   Lot Like Christmas 2.9 %: PDF pages reordered because a pickup broke the count check -> harness-v30
+   never reorders PDF pages, a pickup in the first system starts at m0. Feeling Good 90.7 %: a key change
+   read as the old key -> harness-v30 checks every system's key against homr (954 systems: 3 clear
+   disagreements, homr right in all). Both pieces moved to dev. Open for the owner: Dance With Somebody's
+   intro solo lines (own parts or into their section?).
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

@@ -35,6 +35,7 @@ from __future__ import annotations
 import collections
 import io
 import json
+import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -50,7 +51,7 @@ from .. import homr as homr_mod
 from .base import RunOutput, Runner
 from .llm_solo import SYSTEM as SOLO_SYSTEM
 
-HARNESS_VERSION = "harness-v29"  # v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
+HARNESS_VERSION = "harness-v30"  # v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
 PREP_VERSION = "prep-v2"
 
 _ABS_ACC = scoretext.SPEC[scoretext.SPEC.index("            accidentals:"):scoretext.SPEC.index("  rest ")]
@@ -363,19 +364,24 @@ def _order_sheets(sheets: list) -> tuple[list, list[str]]:
     return [sheets[i] for i in order], [f"pages reordered by their first measure number: photo order {[i + 1 for i in order]}"]
 
 
-def _reorder_units(units: list) -> tuple[list, list[str]]:
+def _reorder_units(units: list, fixed: bool = False) -> tuple[list, list[str]]:
     """Page order checked against what was transcribed. The located first-measure numbers alone
     are not safe (Crucifixus: one page's numbers were read as 34 and 39 instead of 14 and 19, and
     sorting by them put the pages in a wrong order again). With the transcriptions there is a
     second witness: the number of measures in every system. Among all orders of the sheets the
     one is taken in which most systems start where the previous one ends, and where the counted
     position agrees with the located number. Located numbers that contradict the chosen order are
-    dropped (the unit is then numbered on from its predecessor); expected last measures are set."""
+    dropped (the unit is then numbered on from its predecessor); expected last measures are set.
+
+    fixed (harness-v30): the pages of a PDF are in the file's order; they are never reordered (Lot
+    Like Christmas: a pickup made page 1 fit worse than pages 4 and 5, read as [4, 5, 2, 3, 1],
+    500 of 515 notes wrong). A first system with one measure more than the next located number
+    allows starts with a pickup: it begins one measure earlier (measure 0)."""
     import itertools
     pages = sorted({u.page for u in units})
     count = {id(u): len(_measure_lines(u.text)) for u in units}
     notes = []
-    if 1 < len(pages) <= 7 and all(u.index >= 0 for u in units):
+    if not fixed and 1 < len(pages) <= 7 and all(u.index >= 0 for u in units):
         by_page = {p: [u for u in units if u.page == p] for p in pages}
         anchor = min([u.first for u in units if u.first is not None], default=1)
 
@@ -393,6 +399,15 @@ def _reorder_units(units: list) -> tuple[list, list[str]]:
         if best != tuple(pages) and score(best) >= score(tuple(pages)) + 2:
             notes.append(f"pages put in the order {list(best)} (measure counts and located numbers agree best)")
             units = [u for p in best for u in by_page[p]]
+    # a pickup: the first system holds one measure more than the next system's number allows
+    if len(units) > 1 and units[0].first is not None and units[1].first is not None \
+            and units[0].first + count[id(units[0])] == units[1].first + 1 and units[0].first >= 1:
+        notes.append(f"{units[0].label}: one measure more than located before {units[1].label}: "
+                     f"a pickup, numbered from m{units[0].first - 1}")
+        units[0].first -= 1
+        ml = _measure_lines(units[0].text)
+        if ml and _num(ml[0]) != units[0].first:  # read from the located number: the pickup became m1
+            units[0].text = _shift_to(units[0].text, units[0].first)
     # located numbers that contradict the order: going back, or jumping ahead of numbers that follow
     pos = None
     for i, u in enumerate(units):
@@ -552,6 +567,50 @@ def _key_from_second_reading(units: list, hdir: Path, start_key: int | None, sha
                 lines[i] = _KEY.sub(f"key={key}", head, count=1) + sep + rest
         u.text = "\n".join(lines)
     return [f"opening key {start_key} replaced by {key}: the second reading has it on {n} of {sum(seen.values())} staves"], key
+
+
+def _system_keys_from_second_reading(units: list, hdir: Path, start_key: int | None, share: float = 0.7,
+                                     min_staves: int = 2) -> list[str]:
+    """harness-v30: the key signature at the start of every system checked against the second reader.
+    homr reads the key signature of every staff; where a clear majority of a system's staves (at
+    least `share` of at least `min_staves`) has another key than the LLM's reading has in effect at
+    the system's first measure, homr's key is written there. Measured on 954 systems of four runs
+    (experiments/2026-12-17_newpdf/system_keys.py): a clear majority differed 3 times, homr right
+    every time (Feeling Good m1, m39, m45: 6 sharps for 1, 338 wrong notes); weaker majorities
+    differed twice, the LLM right both times (not touched). Pitches are written as printed, so the
+    key corrects the notes. ARBITER_SYSTEM_KEYS=0 switches it off."""
+    if os.environ.get("ARBITER_SYSTEM_KEYS", "1") == "0":
+        return []
+    notes, cur = [], start_key
+    for u in units:
+        ml = _measure_lines(u.text)
+        if not ml:
+            continue
+        m = _KEY.search(ml[0].split("|")[0])
+        mine = int(m.group(1)) if m else cur
+        log = hdir / f"{u.label}.homr.log"
+        seen: collections.Counter = collections.Counter()
+        if log.exists():
+            t = log.read_text()
+            i = t.find("Writing XML [[")
+            for staff in (t[i:].split("newline") if i >= 0 else []):
+                k = re.search(r"keySignature_(-?\d+)", staff)
+                if k:
+                    seen[int(k.group(1))] += 1
+        if seen and mine is not None:
+            key, n = seen.most_common(1)[0]
+            total = sum(seen.values())
+            if key != mine and total >= min_staves and n >= share * total:
+                head, sep, rest = ml[0].partition("|")
+                head = _KEY.sub(f"key={key}", head, count=1) if m else f"{head.rstrip()} key={key} "
+                ml[0] = head + sep + rest
+                u.text = "\n".join(ml)
+                notes.append(f"{u.label}: key={mine} read, the second reading has key={key} on {n} of {total} staves: taken")
+        for ln in _measure_lines(u.text):  # the key in effect after this unit
+            k2 = _KEY.search(ln.split("|")[0])
+            if k2:
+                cur = int(k2.group(1))
+    return notes
 
 
 def _resolve_overlaps(units: list) -> list[str]:
@@ -1283,7 +1342,7 @@ class HarnessRunner(Runner):
         with ThreadPoolExecutor(self.workers) as ex:
             list(ex.map(read_one, units))
         start_key = ov.get("key_fifths") if isinstance(ov.get("key_fifths"), int) else None
-        units, reorder_note = _reorder_units(units)
+        units, reorder_note = _reorder_units(units, fixed=kind == "pdf")
         want_count: dict[str, int] = {}
         want_len: dict[str, list] = {}
         first_texts: dict[str, str] = {}
@@ -1377,7 +1436,7 @@ class HarnessRunner(Runner):
                 if not second_units[0]:
                     raise RuntimeError("the second reader read no system")
                 kn, start_key = _key_from_second_reading(units, workdir / "homr", start_key)
-                fix_notes += kn
+                fix_notes += kn + _system_keys_from_second_reading(units, workdir / "homr", start_key)
                 before = [u.text for u in units]
                 first_texts.update({u.label: u.text for u in units})  # for free replays of the second channel
                 status = {}
