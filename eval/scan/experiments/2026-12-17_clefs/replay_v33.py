@@ -1,6 +1,8 @@
 """Free: harness-v33's clef step (_system_clefs_from_second_reading) as the harness runs it, on the
 stored final readings of a run; scored without the second channel next to the same build without it.
-Usage: uv run python experiments/2026-12-17_clefs/replay_v33.py <run> [piece ...]"""
+Free without --ask: homr's clefs alone. With --ask (paid, owner; a few tenths of a cent per piece)
+the clef question on a crop, as the harness asks it (Terra, effort low); answers printed.
+Usage: uv run python experiments/2026-12-17_clefs/replay_v33.py <run> [piece ...] [--ask]"""
 import json, re, sys, tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,7 +10,19 @@ from types import SimpleNamespace
 from scaneval import evaluate, manifest, scoretext
 from scaneval.runners import harness
 
+ask = "--ask" in sys.argv
+sys.argv = [a for a in sys.argv if a != "--ask"]
 run = sys.argv[1]
+calls: list = []
+
+
+def call(system, images, user):
+    from scaneval import llm
+    res = llm.complete("openai", "gpt-6.1-terra", system, images, user, effort="low", max_tokens=4000)
+    print(f"   clef question -> {res.text.strip()[:80]}", flush=True)
+    return res
+
+
 tmp = Path(tempfile.mkdtemp(prefix="replay_v33_"))
 for W in sorted((manifest.ROOT / "runs" / run / "work").glob("*__*__*")):
     pid, kind = W.name.split("__")[:2]
@@ -31,7 +45,10 @@ for W in sorted((manifest.ROOT / "runs" / run / "work").glob("*__*__*")):
     units = [SimpleNamespace(label=u["unit"], text=u["text"]) for u in L["units"]]
     _, before = build(units, {}, "before")
     notes, changes = harness._system_clefs_from_second_reading(units, W / "homr", ov.get("parts") or [],
-                                                               len(ov.get("percussion") or []))
+                                                               len(ov.get("percussion") or []),
+                                                               call=call if ask else None, calls=calls)
     x, after = build(units, changes, "v33")
     print(f"{pid:20} {kind:5} note errors {before.note_errors} -> {after.note_errors} (of {after.gt_notes}) "
-          f"octave {before.octave} -> {after.octave} | changes {changes} | {x}", flush=True)
+          f"octave {before.octave} -> {after.octave} | changes {changes} | {[n for n in notes if 'crop' in n]} | {x}", flush=True)
+if ask:
+    print(f"{len(calls)} clef questions, {sum(getattr(c, 'cost_usd', 0) for c in calls):.4f} $")

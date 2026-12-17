@@ -3442,8 +3442,10 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    reads every staff's clef per measure; where the overview says treble, homr treble8 and the part's
    notes are exactly an octave above homr's, the measures move an octave down and the output gets the
    clef change (`CLEFS: A@25=treble8`). One direction only (the other broke 7 photo readings). Free
-   replay: Daft Punk 636 -> 137 note errors; 53 other stored readings unchanged. Left: one system where
-   homr misreads the opening clef (m21-m24, now an octave low), m91. `HARNESS_SYSTEM_CLEFS=0` off.
+   replay: Daft Punk 636 -> 137 note errors; 53 other stored readings unchanged. Where homr's 8 begins,
+   the arbiter is asked on a crop of the clef (one question per system start or change, < 1 ct per
+   piece); homr took the courtesy clef of system p3s2 for its opening clef (m21-m24). Paid check
+   (owner): `replay_v33.py 2026-12-17_v32-perc daft-punk --ask`. Left: m91. `HARNESS_SYSTEM_CLEFS=0` off.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

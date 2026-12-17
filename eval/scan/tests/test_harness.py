@@ -443,3 +443,46 @@ def test_a_clef_change_to_treble8_is_read_from_the_second_reading(tmp_path, monk
     assert units2[0].text == before
     monkeypatch.setenv("HARNESS_SYSTEM_CLEFS", "0")
     assert harness._system_clefs_from_second_reading(units, hdir, parts) == ([], {})
+
+
+def test_the_clef_question_keeps_homrs_8_only_where_the_crop_shows_it(tmp_path):
+    import cv2
+    import numpy as np
+    from types import SimpleNamespace
+    from scaneval.runners import harness
+    hdir = tmp_path / "homr"
+    hdir.mkdir()
+    xml = _homr_xml([
+        [("G", [("G", 4)] * 4), (None, [("A", 4)] * 4)],
+        [("G-1", [("D", 4)] * 4), (None, [("D", 4)] * 4)],
+    ])
+    # positions as homr writes them: staff 1 around y=100, staff 2 around y=300, notes from x=200 on
+    parts = xml.split("<part ")
+    out = [parts[0]]
+    for i, part in enumerate(parts[1:]):
+        k = [0]
+
+        def pos(m, i=i):
+            k[0] += 1
+            return f"<!-- imgpos: {150 + 60 * k[0]}, {100 + 200 * i} --><note>"
+        out.append(__import__("re").sub(r"<note>", pos, part))
+    for lab in ("p1s1", "p1s2"):
+        (hdir / f"{lab}.musicxml").write_text("<part ".join(out))
+        cv2.imwrite(str(hdir / f"{lab}.jpg"), np.full((400, 800), 255, np.uint8))
+    units = [SimpleNamespace(label=l, text=f"m{n} key=0 time=4/4 | S: G4/4 G4/4 G4/4 G4/4 | A: D5/4 D5/4 D5/4 D5/4\n"
+                                         f"m{n + 1} | S: A4/4 A4/4 A4/4 A4/4 | A: D5/4 D5/4 D5/4 D5/4")
+             for l, n in (("p1s1", 1), ("p1s2", 3))]
+    answers = {"p1s1": '{"clef": "treble"}', "p1s2": '{"clef": "treble8"}'}
+    asked, calls = [], []
+
+    def call(system, images, user):
+        assert images[0][0] == "image/png" and "start of the staff" in user
+        asked.append(images[0][1])
+        return SimpleNamespace(text=answers["p1s1" if len(asked) == 1 else "p1s2"], cost_usd=0.001)
+    notes, changes = harness._system_clefs_from_second_reading(
+        units, hdir, [{"id": "S", "clef": "treble"}, {"id": "A", "clef": "treble"}], call=call, calls=calls)
+    assert len(asked) == 2 and len(calls) == 2
+    assert "A: D5/4" in units[0].text  # the crop shows no 8: homr's clef not taken
+    assert "A: D4/4" in units[1].text and "A: D5" not in units[1].text  # the crop shows the 8
+    assert changes == {"A": [("3", "treble8")]}
+    assert any("not taken" in n for n in notes)

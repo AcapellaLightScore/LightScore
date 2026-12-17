@@ -32,10 +32,23 @@ The other direction (overview treble8, homr plain treble: move up) was tried in 
 and broke 7 photo readings (Everybody Wants to Be a Cat +549, We Will Rock You +100, ...): on photos
 homr often misses the small 8 of a tenor clef. Not built.
 
+## Clef question (added to v33)
+
+Where a run of homr's treble8 measures begins (a system start or a change inside a system), the
+arbiter model (Terra, effort low) gets a crop of that place (`clef_crop`: the staff's start with
+bracket, clef and key signature, or the gap between two measures; height halfway to the neighbouring
+staves, from homr's note positions) and is asked which clef it sees. The run is taken only if the
+answer is treble8; a crop that cannot be made or an unreadable answer keeps homr's reading.
+Daft Punk: about 15 questions (one per system from p3s2 to p9s1), well under 1 ct.
+
+The crops of p3s2 (plain treble, homr: treble8) and p4s1 (treble with an 8) are clear by eye. Not
+yet asked for real: the owner's command below. Free without `--ask`: 636 -> 137 as above.
+
+    uv run python experiments/2026-12-17_clefs/replay_v33.py 2026-12-17_v32-perc daft-punk --ask
+
+Expected with right answers: m21-m24 back to a plain treble, about 40 fewer errors.
+
 ## Left
 
-- m21-m24 (system p3s2): homr reads the alto's opening clef as treble8, but it is a plain treble;
-  the 8 belongs to the courtesy clef at the end of that system. Those 4 measures are now an octave
-  low (the replay's 137 errors include them). A clef question to the arbiter (a crop of the staff's
-  start: is there an 8 under the clef?) would settle such cases; not built.
-- m91: homr reads that clef as treble with an 8 above; not taken.
+- m91: homr reads that clef as treble with an 8 above; not taken. The gap crop at m91 shows no
+  clef (the change stands elsewhere in homr's measure split).
