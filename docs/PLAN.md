@@ -3392,6 +3392,14 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    0 wrong of 187 disputes (12 undecided) vs. 7 wrong per measure; Sol (low) not better. Built as arbiter-v2 /
    harness-v28 (per note where the notehead is found; split notes -> measure question; `ARBITER_NOTES=0` off).
    Free replay on the stored disputes: 11 -> 3 wrong verdicts, 6 -> 4 undecided, arbiter cost +47 %.
+   **Third reader, accidentals, grace notes (2026-12-17):** copisteria (Apache-2.0, no lyrics) reads
+   worse than homr (cells right: PDF 92.8 vs. 97.1 %, photo 89.6 vs. 95.0 %) and is no tie-breaker
+   (`eval/scan/experiments/2026-12-17_copisteria`). harness-v29 marks a cell where Terra wrote a grace
+   note homr does not have (replay on 3 runs: only Hymn photo m94, the misreading; `ARBITER_GRACE=0` off).
+   Accidental disputes built but off (`ARBITER_SIGNS=1`): homr's log gives sounding alterations without
+   naturals; on v27 dev 127 such disputes, homr right in about 5 notes, all-homr +123 errors, so no gain
+   to expect (`eval/scan/experiments/2026-12-17_accidentals`). Mondlicht m60: the low C2 is the owner's
+   own addition to the score copy, not in the GT (not a reading error).
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

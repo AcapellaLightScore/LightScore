@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 
 from scaneval import arbiter, homr
@@ -514,3 +515,69 @@ def test_arbiter_asks_per_measure_without_note_positions_or_when_switched_off(mo
     d = _dispute([[N("E", 4)], [N("G", 4)]], [[N("E", 4)], [N("A", 4)]])
     arbiter.decide(d, png, call)
     assert d.extra["asked"] == "notes"
+
+
+def test_homr_counts_grace_notes_per_measure():
+    staff = homr.parse_staff(["clef_G2", "note_8G E4 b _ _ upper", "note_4 F4 _ _ _ upper", "barline", "note_2 G4 _ _ _ upper",
+                              "chord", "note_2 B4 _ _ _ upper", "barline", "note_16G G4 _ _ _ upper", "chord",
+                              "note_16G B4 _ _ _ upper", "note_1 C5 _ _ _ upper"])
+    assert [len(m) for m in staff.measures] == [1, 1, 1]
+    assert staff.graces == [1, 0, 1]  # a grace chord counts once
+
+
+def test_grace_note_the_second_reading_lacks_marks_the_cell(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    log = ("Writing XML [[clef_G2 _ _ _ _ upper, note_2 D4 _ _ _ upper, note_2 E4 _ _ _ upper, barline . . . . ., "
+           "note_8G F4 _ _ _ upper, note_1 D4 _ _ _ upper, barline . . . . .]]\nFinished")
+    staves = homr.parse_log(log)
+    assert staves and staves[0].graces == [0, 1]
+    text = "m1 key=0 time=4/4 | S: D4/2 E4/2\nm2 | S: gF4/8 gG4/8 D4/1"
+
+    def run():
+        u = SimpleNamespace(label="p1s1", index=0, staves=1, text=text, first=1, last=2, normal={}, image=("image/jpeg", b""))
+        status = {}
+        arbiter.second_channel([u], ["S"], tmp_path, 0, lambda *a: None, homr_results={"p1s1": staves}, status=status)
+        return status
+    status = run()
+    assert status[("p1s1", 0, 0)] == "confirmed"
+    assert status[("p1s1", 1, 0)] == "grace"  # two grace notes read, homr has one
+    monkeypatch.setenv("ARBITER_GRACE", "0")
+    assert run()[("p1s1", 1, 0)] == "confirmed"
+
+
+def test_sign_differences_read_homr_alterations_as_sounding():
+    # key 0: the LLM wrote Ab then A natural; homr's log gives the sounding alteration, None = natural
+    steps = [[arbiter._num("A", 4)], [arbiter._num("A", 4)], [arbiter._num("B", 4)]]
+    mine = [[-1], [0], [None]]
+    assert arbiter.sign_differences(steps, mine, [[-1], [None], [None]], 0) == ([], mine)
+    ev, implied = arbiter.sign_differences(steps, mine, [[-1], [-1], [None]], 0)
+    assert ev == [1] and implied[1] == [None]  # homr hears Ab: the natural would not be there
+    # key of one flat: homr repeats the key's flat on every B; a B natural in homr is None
+    assert arbiter.sign_differences(steps, [[None], [None], [None]], [[None], [None], [-1]], -1) == ([], [[None], [None], [None]])
+    ev, implied = arbiter.sign_differences(steps, [[None], [None], [None]], [[None], [None], [None]], -1)
+    assert ev == [2] and implied[2] == [0]
+
+
+def test_sign_cell_rewrite_and_switch(tmp_path, monkeypatch):
+    cell = arbiter.parse_cell('Ab4/4 An4/4 [F4 B4]/2')
+    assert arbiter.cell_signs(cell) == [[-1], [0], [None, None]]
+    assert arbiter.resign_cell(cell, [1, 2], [[-1], [None], [None, -1]]) == 'Ab4/4 A4/4 [F4 Bb4]/2'
+    from types import SimpleNamespace
+    log = ("Writing XML [[clef_G2 _ _ _ _ upper, note_4 A4 b _ _ upper, note_4 A4 b _ _ upper, note_2 C5 _ _ _ upper, "
+           "barline . . . . .]]\nFinished")
+    staves = homr.parse_log(log)
+
+    def run():
+        png = cv2.imencode(".png", np.full((40, 40), 255, np.uint8))[1].tobytes()
+        u = SimpleNamespace(label="p1s1", index=0, staves=1, text="m1 key=0 time=4/4 | S: Ab4/4 An4/4 C5/2", first=1, last=1,
+                            normal={}, image=("image/png", png))
+        status = {}
+        ds, _ = arbiter.second_channel([u], ["S"], tmp_path, 0, lambda *a: None, homr_results={"p1s1": staves}, status=status)
+        return ds, status
+    ds, status = run()
+    assert ds == [] and status[("p1s1", 0, 0)] == "confirmed"  # off by default
+    monkeypatch.setenv("ARBITER_SIGNS", "1")
+    monkeypatch.setattr(arbiter, "system_geometry", lambda *a: None)  # staves not traced: no crop
+    ds, status = run()
+    assert len(ds) == 1 and ds[0].extra["signs"]["events"] == [1]
+    assert status[("p1s1", 0, 0)] == "sign"  # no crop here: undecided, marked, nothing changed

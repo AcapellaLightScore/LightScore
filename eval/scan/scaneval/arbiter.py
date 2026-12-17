@@ -808,6 +808,122 @@ def note_questions(d: "Dispute", png: bytes, seed: str = "1") -> list[tuple[int,
     return out
 
 
+# ---------------------------------------------------------------- accidentals (sign disputes, off by default)
+
+_SIGN = {"#": 1, "##": 2, "b": -1, "bb": -2, "n": 0}
+_SIGN_NAME = {None: "no accidental", 1: "a sharp sign", 2: "a double-sharp sign", -1: "a flat sign",
+              -2: "a double-flat sign", 0: "a natural sign"}
+
+
+def cell_signs(cell: "Cell") -> list[list[int | None]]:
+    """Per event, the accidental the LLM printed in front of each note (None = none), chord notes
+    low to high, exactly as written (a sign the key already gives is kept: it may cancel an earlier one)."""
+    out = []
+    for ti, rest, _, ps in cell.events:
+        if rest:
+            out.append([])
+            continue
+        notes = []
+        for h in _TOK.match(cell.tokens[ti]).group(1).strip("[]").split():
+            m = _P.match(h)
+            notes.append((_num(m.group(1).upper(), int(m.group(3))), _SIGN.get(m.group(2) or "")))
+        out.append([a for _, a in sorted(notes, key=lambda x: x[0])])
+    return out
+
+
+def sounding(steps: list[list[int]], signs: list[list[int | None]], key: int) -> list[list[int]]:
+    """The alteration each note sounds with: its own sign, else the last sign on that staff position
+    earlier in the measure, else the key signature."""
+    carry: dict[int, int] = {}
+    out = []
+    for ns, al in zip(steps, signs):
+        ev = []
+        for n, a in zip(ns, al):
+            if a is not None:
+                carry[n] = a
+            ev.append(carry.get(n, key_alter(key, STEPS[n % 7])))
+        out.append(ev)
+    return out
+
+
+def sign_differences(steps: list[list[int]], mine: list[list[int | None]], theirs: list[list[int | None]],
+                     key: int) -> tuple[list[int], list[list[int | None]]]:
+    """Events where the second reading sounds another alteration than the LLM's reading, and the
+    accidentals the second reading implies there (None = none printed; elsewhere the LLM's).
+    theirs: homr's alteration per note as its log gives it, which is the SOUNDING one (key and
+    earlier signs applied) and has no naturals: None means natural (all dev logs, 2026-12-17: 0
+    naturals in 45,000 notes, a key's flat repeated on every note)."""
+    base = sounding(steps, mine, key)
+    printed = [list(al) for al in mine]
+    events = []
+    for i, (x, al) in enumerate(zip(base, theirs)):
+        y = [0 if a is None else a for a in al]
+        if len(x) != len(y) or x == y:
+            continue
+        for j, (a, b) in enumerate(zip(x, y)):
+            if a != b:
+                bare = mine[:i] + [mine[i][:j] + [None] + mine[i][j + 1:]] + mine[i + 1:]
+                printed[i][j] = None if sounding(steps, bare, key)[i][j] == b else b
+        events.append(i)
+    return events, printed
+
+
+def resign_cell(cell: "Cell", events: list[int], signs: list[list[int | None]]) -> str:
+    """The cell with the given events' accidentals replaced (staff positions and the rest kept)."""
+    toks = list(cell.tokens)
+    for i in events:
+        ti, _, _, ps = cell.events[i]
+        m = _TOK.match(toks[ti])
+        heads = sorted(m.group(1).strip("[]").split(), key=lambda h: _num(_P.match(h).group(1).upper(), int(_P.match(h).group(3))))
+        new = []
+        for h, a in zip(heads, signs[i]):
+            q = _P.match(h)
+            new.append(f"{q.group(1)}{'' if a is None else {1: '#', 2: '##', -1: 'b', -2: 'bb', 0: 'n'}[a]}{q.group(3)}")
+        head = new[0] if len(new) == 1 and not m.group(1).startswith("[") else "[" + " ".join(new) + "]"
+        toks[ti] = f"{head}/{m.group(2)}{m.group(3)}"
+    return " ".join(toks)
+
+
+SIGN_PROMPT = ("The image shows a short piece of one staff ({clef}) from a choir score, enlarged. At the left, the "
+               "pitch of each of the five staff lines is written next to it (as sung). One note is framed in red; "
+               "the note in question sits {where}. Two transcriptions agree on where it sits but differ on the "
+               "accidental printed directly in front of it (to its left, at the same height):\n"
+               "1: {one}\n2: {two}\n"
+               "Look closely just left of that notehead. A sign further left in the measure or in the key "
+               "signature does not count. Which transcription matches the image? "
+               'Reply with JSON only: {{"choice": "1" | "2" | "neither"}}')
+
+
+def sign_questions(d: "Dispute", png: bytes, seed: str = "1") -> list[tuple[int, bytes, str]] | None:
+    """(event index, note crop, user prompt) for every note of a sign dispute; None if a note cannot
+    be framed (then the dispute stays undecided and the cell as read)."""
+    if d.extra.get("located") != "positions" or not d.extra.get("guides", True) or not png:
+        return None
+    img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        return None
+    xs = crop_ticks(img)
+    sg = d.extra["signs"]
+    if len(xs) != len(d.durs):
+        return None
+    bottom = bottom_line(d.clef, d.octave)
+    flip = random.Random(f"{seed}-{d.unit}-{d.measure}-{d.part}").random() < 0.5
+    out = []
+    for i in sg["events"]:
+        crop = note_crop(img, xs, i)
+        if crop is None or any(not -8 <= n - bottom <= 16 for n in d.llm[i]):
+            return None
+        js = [j for j, (a, b) in enumerate(zip(sg["mine"][i], sg["theirs"][i])) if a != b]
+        if len(js) != 1:
+            return None  # two notes of one chord differ: which sign belongs to which head is not asked
+        j = js[0]
+        one, two = _SIGN_NAME[sg["mine"][i][j]], _SIGN_NAME[sg["theirs"][i][j]]
+        if flip:
+            one, two = two, one
+        out.append((i, crop, SIGN_PROMPT.format(clef=_CLEF[d.clef], where=place(d.llm[i][j], bottom), one=one, two=two)))
+    return out
+
+
 # ---------------------------------------------------------------- the arbiter call
 
 SYSTEM = "You check sheet-music transcriptions against the image. Answer only with the requested JSON."
@@ -852,6 +968,8 @@ def decide(d: Dispute, png: bytes, call, seed: str = "1", notes: bool | None = N
     ("notes+measure"); without note questions per measure only ("measure")."""
     flip = random.Random(f"{seed}-{d.unit}-{d.measure}-{d.part}").random() < 0.5
     side = {"1": "homr" if flip else "llm", "2": "llm" if flip else "homr"}
+    if d.extra.get("signs"):
+        return _decide_signs(d, png, call, seed, side)
     if notes is None:
         notes = os.environ.get("ARBITER_NOTES", "1") != "0"
     qs = note_questions(d, png, seed) if notes else None
@@ -891,6 +1009,30 @@ def decide(d: Dispute, png: bytes, call, seed: str = "1", notes: bool | None = N
     d.extra["asked"] = "measure"
     d.raw, d.cost = res.text[:200], res.cost_usd
     return [res]
+
+
+def _decide_signs(d: Dispute, png: bytes, call, seed: str, side: dict) -> list:
+    """A sign dispute: one question per note; a side wins when every note is answered for it,
+    otherwise nothing changes (no measure fallback: the measure question is about staff positions)."""
+    qs = sign_questions(d, png, seed)
+    d.extra["asked"] = "signs"
+    if not qs:
+        d.verdict = "neither"
+        return []
+    try:
+        with ThreadPoolExecutor(min(4, len(qs))) as ex:
+            res = list(ex.map(lambda q: call(SYSTEM, [("image/png", q[1])], q[2]), qs))
+    except (llm.Stopped, llm.FatalLLMError):
+        raise
+    except Exception as e:  # noqa: BLE001
+        d.verdict, d.raw = "neither", f"call failed: {e!r}"[:200]
+        return []
+    votes = [side.get(_choice(r.text), "neither") for r in res]
+    d.extra["note_votes"] = {str(q[0]): v for q, v in zip(qs, votes)}
+    d.verdict = votes[0] if len(set(votes)) == 1 else "neither"
+    d.raw = " | ".join(r.text[:60] for r in res)[:200]
+    d.cost = sum(r.cost_usd for r in res)
+    return res
 
 
 # ---------------------------------------------------------------- applying a verdict
@@ -966,7 +1108,7 @@ def take_unchecked(disputes: list[Dispute]) -> None:
     of a two-voice staff (v25): where homr read one note of two, both lines got it, so one of them
     is wrong for certain (In the Bleak photo, m6 S and A, replay)."""
     for d in disputes:
-        if d.extra.get("voice_line"):
+        if d.extra.get("voice_line") or d.extra.get("signs"):
             continue
         if d.verdict == "nocrop" and d.extra.get("rhythm") == "same" and "system_offset" not in d.extra:
             d.verdict = "homr"
@@ -1016,6 +1158,7 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
     two_voices: list[tuple] = []  # cells with a second voice (" & "): compared as a bag of pitches below
     divided: list[tuple] = []  # cells with a chord or a second voice: checked afresh at the end if unconfirmed
     homr_meas: dict[tuple, list] = {}  # homr's notes of a cell, where its barlines are its own
+    homr_graces: dict[tuple, int] = {}  # homr's grace notes in a cell, where known
     pairs: dict[str, list[int]] = {p: [] for p in part_ids}
     for u in units:
         lines = [ln for ln in u.text.splitlines() if re.match(r"m\d", ln)]
@@ -1051,6 +1194,8 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
                 meas = staves[w].measures[li]
                 if not regrouped & {(u.label, w)}:
                     homr_meas[(u.label, li, pi)] = meas
+                    if len(staves[w].graces) == len(staves[w].measures):
+                        homr_graces[(u.label, li, pi)] = staves[w].graces[li]
                 if cell is None and voices_pitches(c.get(pid, "")) is not None:
                     two_voices.append((u.label, li, pi, pid, voices_pitches(c.get(pid, "")), meas))
                 if cell is None or not same_shape(cell, meas):
@@ -1133,6 +1278,38 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
         if llm_ == hom:
             if status is not None:
                 status[(u.label, li, pi)] = "confirmed" if same_rhythm(cell, meas) else "rhythm"
+                # A grace note the second reading does not have: on the dev runs every such grace
+                # note was a misreading (a speck, Hymn photo m94), every grace note homr also had was
+                # printed (experiments/2026-12-17_accidentals). The cell stays as read but is marked,
+                # so the escalation looks at it. ARBITER_GRACE=0 switches it off.
+                mine = sum(t.startswith("g") for t in cell.tokens)
+                theirs = homr_graces.get((u.label, li, pi))
+                if (mine and theirs is not None and mine > theirs and status[(u.label, li, pi)] == "confirmed"
+                        and os.environ.get("ARBITER_GRACE", "1") != "0"):
+                    status[(u.label, li, pi)] = "grace"
+            # Sign disputes (built 2026-12-17, OFF unless ARBITER_SIGNS=1): same staff positions,
+            # another sounding alteration. The arbiter compares staff positions only, so such cells
+            # count as confirmed (Chilly photo m63: homr had the naturals right, the LLM not). Free
+            # replay on the v27 dev run: 127 such disputes, homr right in only ~5 notes; taking homr
+            # in all of them +123 errors, so even a 96 % arbiter loses more than it wins
+            # (experiments/2026-12-17_accidentals). Not after a clef fix (homr's signs sit on other
+            # letters then) and not in a system-wide offset.
+            if fix or (u.label, pid) in slip_off or os.environ.get("ARBITER_SIGNS", "0") != "1" or not same_rhythm(cell, meas):
+                continue
+            mine_s = cell_signs(cell)
+            theirs_s = [[a for _, _, a in sorted(e.pitches, key=lambda p: _num(p[0], p[1]))] for e in meas]
+            ev, implied = sign_differences(llm_, mine_s, theirs_s, k if k is not None else 0)
+            if not ev:
+                continue
+            line = [ln for ln in u.text.splitlines() if re.match(r"m\d", ln)][li]
+            st_ = used[u.label][w]
+            disputes.append(Dispute(u.label, li, int(re.match(r"m(\d+)", line).group(1)), pid, pi,
+                                    w if st_.phys is None else st_.phys, used[u.label][w].clef, shift[pid],
+                                    [e_[2] for e_ in cell.events], llm_, hom, theirs_s, nm,
+                                    extra={"key": k, "staves": nst if st_.phys_n is None else st_.phys_n,
+                                           **({"voice_line": True} if st_.phys is not None else {}),
+                                           "rhythm": "same", "signs": {"events": ev, "mine": mine_s, "theirs": implied},
+                                           **_positions(used[u.label][w], li)}))
             continue
         diffs = [abs(x - y) for a_, b_ in zip(llm_, hom) for x, y in zip(a_, b_)]
         if (u.label, w) in regrouped and diffs and sum(x == 0 for x in diffs) < 0.5 * len(diffs):
@@ -1230,6 +1407,9 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
             if d.extra.get("system_status"):
                 status[(d.unit, d.line, d.part_index)] = d.extra["system_status"]
                 continue
+            if d.extra.get("signs"):  # positions confirmed; the sign decided for the LLM keeps the cell vouched for
+                status[(d.unit, d.line, d.part_index)] = {"llm": "confirmed", "homr": "homr"}.get(d.verdict, "sign")
+                continue
             status[(d.unit, d.line, d.part_index)] = d.verdict + ("~" if d.extra.get("rhythm") == "differs" and d.verdict in ("homr", "llm") else "")
     # apply
     for d in disputes:
@@ -1239,6 +1419,11 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
         lines = u.text.splitlines()
         idx = [i for i, ln in enumerate(lines) if re.match(r"m\d", ln)][d.line]
         head, parts = split_line(lines[idx])
+        if d.extra.get("signs"):
+            parts[d.part] = resign_cell(parse_cell(parts[d.part]), d.extra["signs"]["events"], d.extra["signs"]["theirs"])
+            lines[idx] = join_line(head, parts, list(parts))
+            u.text = "\n".join(lines)
+            continue
         # Accidentals: homr often gives none where signs are printed (Hymn p2s2: 130 notes, not one
         # natural, in a passage full of them), while the LLM sees the signs even when it puts the
         # note head a step off. So a sign the LLM printed is kept on the same note, unless homr

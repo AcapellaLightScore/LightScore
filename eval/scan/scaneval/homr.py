@@ -15,7 +15,7 @@ import os
 import re
 import shutil
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,6 +55,7 @@ class Staff:
     measures: list[list[Event]]
     phys: int | None = None  # for a voice line cut out of a staff (arbiter.split_voice_staves): its staff
     phys_n: int | None = None  # and the number of staves in the image
+    graces: list[int] = field(default_factory=list)  # grace notes per measure (empty: not known, e.g. regrouped)
 
 
 def parse_tokens(log: str) -> list[list[str]]:
@@ -78,6 +79,7 @@ def parse_tokens(log: str) -> list[list[str]]:
 def parse_staff(tokens: list[str], clef: str = "treble") -> Staff:
     """clef: in effect from the staff above (homr writes a clef token only where it changes)"""
     measures, cur, chord = [], [], False
+    graces, g = [], 0
     for x in tokens:
         f = x.split()
         if f[0].startswith("clef_"):
@@ -86,7 +88,8 @@ def parse_staff(tokens: list[str], clef: str = "treble") -> Staff:
         if _BAR.match(f[0]):
             if cur:
                 measures.append(cur)
-            cur = []
+                graces.append(g)
+            cur, g = [], 0
             continue
         if f[0] == "chord":
             chord = True
@@ -94,7 +97,8 @@ def parse_staff(tokens: list[str], clef: str = "treble") -> Staff:
         m = _EV.match(f[0])
         if not m:
             continue
-        if m.group(4):  # grace note: takes no time, we do not compare it
+        if m.group(4):  # grace note: takes no time, not compared note by note; counted per measure
+            g += not chord
             chord = False
             continue
         dur = _TRIPLET.get(m.group(2), m.group(2)) + m.group(3)  # the log counts triplets as 12ths, 24ths, ...
@@ -109,7 +113,8 @@ def parse_staff(tokens: list[str], clef: str = "treble") -> Staff:
         chord = False
     if cur:
         measures.append(cur)
-    return Staff(clef, measures)
+        graces.append(g)
+    return Staff(clef, measures, graces=graces)
 
 
 def read(image: Path, timeout: int = 300) -> list[Staff] | None:
