@@ -163,3 +163,26 @@ def test_openrouter_adapter_uses_reported_cost(monkeypatch):
 def test_dropped_openai_stream_is_transient():
     assert llm._transient(RuntimeError("Didn't receive a `response.completed` event."))
     assert not llm._transient(RuntimeError("something else"))
+
+
+def test_a_spent_openai_key_stops_the_run(monkeypatch):
+    import openai
+
+    class Broken:
+        def __enter__(self):  # as the SDK raises it mid-stream (no status code)
+            e = openai.APIError.__new__(openai.APIError)
+            Exception.__init__(e, "Your API key has reached its configured spend limit.")
+            raise e
+
+        def __exit__(self, *a):
+            return False
+
+    class FakeClient:
+        def __init__(self, *a, **k):
+            self.responses = NS(stream=lambda **kw: Broken())
+
+    monkeypatch.setattr(openai, "OpenAI", FakeClient)
+    monkeypatch.setattr(llm.time, "sleep", lambda s: pytest.fail("a spent key must not be retried"))
+    with pytest.raises(llm.FatalLLMError, match="budget"):
+        llm.complete("openai", "gpt-6.1-terra", "s", [], "p")
+    assert not llm._out_of_budget(RuntimeError("overloaded, try again"))

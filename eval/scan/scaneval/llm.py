@@ -177,6 +177,14 @@ def complete(provider: str, model: str, system: str, images: list[tuple[str, byt
     raise AssertionError("unreachable")
 
 
+def _out_of_budget(e: Exception) -> bool:
+    """A key's spend limit or the account's quota is reached (seen 2026-12-17 as a stream error
+    without a status code, which _transient would otherwise retry)."""
+    msg = str(e).lower()
+    return (getattr(e, "code", None) == "insufficient_quota" or "spend limit" in msg
+            or "insufficient_quota" in msg or "exceeded your current quota" in msg)
+
+
 def _transient(e: Exception) -> bool:
     name = type(e).__name__
     if name in ("RateLimitError", "InternalServerError", "APIConnectionError", "APITimeoutError",
@@ -273,6 +281,10 @@ def _complete_openai(model, system, images, prompt, effort, max_tokens) -> LLMRe
             resp = stream.get_final_response()
     except (openai.AuthenticationError, openai.PermissionDeniedError, openai.NotFoundError) as e:
         raise FatalLLMError(str(e)) from e
+    except openai.APIError as e:
+        if _out_of_budget(e):  # every further call fails the same way: stop the run, do not retry
+            raise FatalLLMError(f"OpenAI budget exhausted (key spend limit or quota): {e}") from e
+        raise
 
     u = resp.usage
     total_in = u.input_tokens if u else 0
