@@ -501,7 +501,8 @@ pieces:
   warnings: []
   split: test
   gt_status: unchecked
-  notes: added 2026-12-17 (PDF only); closed score SA/TB, chord symbols, segno
+  notes: 'added 2026-12-17 (PDF only); closed score SA/TB, chord symbols, segno; GT copy: the last syllable, typed as the text ''be-''
+    (single), made ''be'' (begin): it goes on after the D.S.'
 - id: let-it-snow
   title: Let it snow
   complexity: mittel
@@ -533,8 +534,7 @@ pieces:
   warnings: []
   split: test
   gt_status: unchecked
-  notes: 'added 2026-12-17 (PDF only); SATB with piano: the piano part is removed from the normalized GT copy (the harness ignores piano
-    reductions)'
+  notes: 'added 2026-12-17 (PDF only); SATB with piano: the piano is kept in the GT but not in the note scoring, scored softly (scaneval.piano)'
 - id: the-rose
   title: The rose
   complexity: schwer
@@ -550,7 +550,8 @@ pieces:
   warnings: []
   split: test
   gt_status: unchecked
-  notes: 'added 2026-12-17 (PDF only); SATB with piano: piano and an empty Mezzosoprano part removed from the normalized GT copy'
+  notes: added 2026-12-17 (PDF only); SATB with piano (kept, scored softly by scaneval.piano); an empty Mezzosoprano part removed from
+    the normalized GT copy
 - id: feeling-good
   title: Feeling good
   complexity: schwer
@@ -599,8 +600,9 @@ pieces:
   warnings: []
   split: test
   gt_status: unchecked
-  notes: added 2026-12-17 (PDF only); TTBB + solo; hand clap and vocal percussion staves (no pitches) removed from the normalized GT
-    copy; the intro's single tenor/bass lines are named Piano in the GT
+  notes: added 2026-12-17 (PDF only); TTBB + solo; hand clap and vocal percussion staves (no pitches) removed from the normalized GT copy
+    until percussion is read (the original keeps them); the intro's two sung lines, named Piano in the original, renamed Single Tenor
+    / Single Bass
 conventions:
   photos: Photo/scan sets may use a different page layout than the clean PDF (rendered from the same XML); they always cover
     the whole piece.

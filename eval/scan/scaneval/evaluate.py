@@ -99,6 +99,8 @@ class Result:
     # set by evaluate_files: verses beyond the first, repeat signs / endings / jump marks, order of
     # performance (structure_metrics)
     structure: dict | None = None
+    # set by evaluate_files when the GT has a piano part (scaneval.piano.soft); not in note_accuracy
+    piano: dict | None = None
 
     def summary(self) -> dict:
         c = self.counts
@@ -117,6 +119,7 @@ class Result:
             "counts": asdict(c),
             **({k: self.structure[k] for k in ("verse_accuracy", "structure_accuracy", "order_accuracy")}
                | {"structure_counts": self.structure["counts"]} if self.structure else {}),
+            **({"piano": self.piano} if self.piano else {}),
         }
 
 
@@ -510,10 +513,22 @@ def evaluate_files(gt_path: str | Path, pred_path: str | Path, split: bool = Tru
     are matched first; a matched pair gets as many extra lines as either side needs, so a divided
     spot one side missed costs the notes of that spot, not a whole line. split=False is the
     comparison as it was before 2026-12-12 (chords and second voices inside the part)."""
-    if not split:
-        return compare(events.extract(gt_path), events.extract(pred_path))
-    from . import divisi
+    from . import piano
     gs, ps = events.parse(gt_path), events.parse(pred_path)
+    # piano parts are not voices: kept out of the note scoring, scored softly (scaneval.piano)
+    gp, pp = piano.split(gs), piano.split(ps)
+    res = _evaluate_scores(gs, ps, split)
+    try:
+        res.piano = piano.soft(gp, pp, res.alignment.get(0, (None, []))[1])
+    except Exception as e:  # noqa: BLE001 - never let the extra numbers break the comparison
+        res.piano = {"error": repr(e)}
+    return res
+
+
+def _evaluate_scores(gs, ps, split: bool) -> Result:
+    if not split:
+        return compare(events.extract(gs), events.extract(ps))
+    from . import divisi
     pairs = match_parts(events.extract(gs), events.extract(ps))
     ng, np_ = divisi.needs(gs), divisi.needs(ps)
     if len(gs.parts) != len(ps.parts):

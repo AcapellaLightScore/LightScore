@@ -3400,6 +3400,15 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    naturals; on v27 dev 127 such disputes, homr right in about 5 notes, all-homr +123 errors, so no gain
    to expect (`eval/scan/experiments/2026-12-17_accidentals`). Mondlicht m60: the low C2 is the owner's
    own addition to the score copy, not in the GT (not a reading error).
+   **New PDF test pieces, piano, percussion (2026-12-17):** eight PDF-only test pieces (closed SA/TB
+   scores, solo lines, staves that come and go, SATB with piano, TTBB with clap/VP). Owner's decisions:
+   piano (rehearsal reduction or real accompaniment, same treatment) is to be read, by homr only (free),
+   kept out of the note scoring and scored softly (`scaneval.piano`: coverage, plausible measures by pitch
+   classes, note F1 by pitch class and onset; built). Percussion is wanted (LightScore can play it):
+   idea to cut the whole percussion line out and send it as a job of its own; needs a ScoreText notation
+   for unpitched notes, its own scoring and more pieces with percussion (only Dance With Somebody so far);
+   until then the clap/VP staves stay out of that GT copy. Next: the v29 run on the new pieces shows how
+   locate/overview handle piano staves and changing staff sets; then piano read by homr into the output.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.
