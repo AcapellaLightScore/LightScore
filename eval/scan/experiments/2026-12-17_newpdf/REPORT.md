@@ -98,3 +98,17 @@ Lot Like Christmas and Feeling Good moved to dev (held-back rule).
   it back to six sharps ("key=1 read, kept key=6"), because the system after the next starts in
   another key again. The new system key check restored it from homr. The 35 errors left are mostly
   in the solo line (m2, m18, m19, m29: small notes with tiny lyrics).
+
+## Dance With Somebody: intro lines (owner, 2026-12-17)
+
+The owner decided that the intro's upper staff is a tenor and the lower one a bass, as the score
+says at the start of each phrase. In the GT copy they are now merged into Tenor 1 (m2–7) and Bass
+(m4–7). Tenor 1 was chosen because "Single Tenor" names no tenor line; the reading also put it there
+in the first system. Rescored v29: **97.6 % → 98.86 %** (128 → 62 errors), measures 100 %.
+
+Of the remaining errors:
+- 48 (24 missing, 24 extra) are m5–7: in the second system the reading put the single tenor into
+  Tenor 2, not Tenor 1. Which tenor sings it is not printed.
+- 30 are tie errors.
+
+Clap and VP (vocal percussion) are to be read later as percussion lines (owner).

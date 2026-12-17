@@ -603,8 +603,8 @@ pieces:
   split: test
   gt_status: unchecked
   notes: added 2026-12-17 (PDF only); TTBB + solo; hand clap and vocal percussion staves (no pitches) removed from the normalized GT copy
-    until percussion is read (the original keeps them); the intro's two sung lines, named Piano in the original, renamed Single Tenor
-    / Single Bass
+    until percussion is read (the original keeps them; owner wants them read later); the intro's two sung lines (Single Tenor / Single
+    Bass, named Piano in the original) merged into Tenor 1 (m2-7) and Bass (m4-7), owner 2026-12-17
 conventions:
   photos: Photo/scan sets may use a different page layout than the clean PDF (rendered from the same XML); they always cover
     the whole piece.
