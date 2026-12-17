@@ -437,6 +437,49 @@ class Phrases(unittest.TestCase):
         self.assertEqual(len(names), 6)                               # 2 before, 4 now: none twice
         self.assertEqual(len(set(names)), 6)
 
+    def test_from_where_the_listener_is(self):
+        # Phrase k of each voice is at 4k s; the listener jumped to 9 s (inside phrase 2).
+        job = self.svc.submit({'timeline': self.piece('a', 'b', phrases=4), 'from': 9})
+        self.assertEqual(self.until(job, ('done', 'failed')), 'done', job.error)
+        order = [name for name, _ in self.log()]
+        self.assertEqual(sorted(order[:2]), ['a-2', 'b-2'])
+        self.assertEqual(sorted(order[2:4]), ['a-3', 'b-3'])
+        self.assertEqual(sorted(order[4:6]), ['a-0', 'b-0'])          # then the start, in order
+
+    def test_listen_over_http(self):
+        import threading as th
+        from http.server import ThreadingHTTPServer
+        server = ThreadingHTTPServer(('127.0.0.1', 0), self.rs.handler(self.svc, []))
+        th.Thread(target=server.serve_forever, daemon=True).start()
+        base = f'http://127.0.0.1:{server.server_address[1]}'
+
+        def post(path, body):
+            req = urllib.request.Request(base + path, json.dumps(body).encode(), {'Content-Type': 'application/json'})
+            try:
+                with urllib.request.urlopen(req) as r:
+                    return r.status, json.loads(r.read())
+            except urllib.error.HTTPError as e:
+                return e.code, json.loads(e.read())
+        try:
+            code, body = post('/v1/jobs', {'timeline': self.piece('slow1', phrases=3), 'from': 4.5})
+            self.assertEqual(code, 202)
+            job = self.svc.jobs[body['id']]
+            self.assertEqual(job.at, 4.5)
+            self.assertEqual(post(f'/v1/jobs/{job.id}/listen', {'at': 8.25}), (200, {'ok': True, 'at': 8.25}))
+            self.assertEqual(job.at, 8.25)
+            self.assertEqual(post('/v1/jobs/000000000000/listen', {'at': 1})[0], 404)
+            self.svc.cancel(job)
+        finally:
+            server.shutdown()
+
+    def test_next_task(self):
+        tasks = [(0, 0, 'a', 0, 1, 2), (0, 1, 'b', 0, 1, 2), (4, 0, 'a', 1, 1, 6), (8, 0, 'a', 2, 1, 10)]
+        self.assertEqual(self.rs.next_task(tasks, 0), 0)
+        self.assertEqual(self.rs.next_task(tasks, 5), 2)              # the phrase being heard
+        self.assertEqual(self.rs.next_task(tasks, 6.5), 3)
+        self.assertEqual(self.rs.next_task(tasks, 99), 0)             # past the end: from the start
+        self.assertEqual([self.rs.listen_at(v) for v in (3, '2.5', -1, 'x', None, float('nan'))], [3, 2.5, 0, 0, 0, 0])
+
 
 class PhraseCuts(unittest.TestCase):
     """A voice that doesn't rest is still sung in short phrases: cut at its breaths, else after a word

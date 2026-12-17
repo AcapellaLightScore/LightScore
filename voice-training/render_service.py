@@ -14,7 +14,7 @@ while it is still being rendered (the app reloaded) gives the job already runnin
   GET    /v1/health                       {ok, version, model}
   GET    /v1/voices                       [{id, name, lowMidi, highMidi, languages, licence}]
   POST   /v1/jobs                         {timeline | score, parts?, voice?, language?, tempo?, transpose?, swing?,
-                                           title?, dryRun?} -> 202 {id, key, estimateSec}
+                                           title?, from?, dryRun?} (from: as /listen's at) -> 202 {id, key, estimateSec}
                                            (dryRun: 200 {key, estimateSec, cached, active: id of the job rendering it, or null})
     timeline: the app's own notes (timeline_score.py): {bpm, parts: [{id, name, notes: [{start, dur,
     midi, lyric?, join?}]}]} -- preferred, it lines up exactly with the app's playback. score:
@@ -26,6 +26,8 @@ while it is still being rendered (the app reloaded) gives the job already runnin
   GET    /v1/jobs/{id}/parts/{partId}     audio/wav (44.1 kHz mono): the whole part, once done
   GET    /v1/jobs/{id}/parts/{partId}/segments/{n}   audio/wav: one phrase
   DELETE /v1/jobs/{id}                    cancel
+  POST   /v1/jobs/{id}/listen             {at}: where the listener is (seconds of music from beat 0): the phrases
+                                           from there on are sung first, those before it after them
   GET    /v1/glossary                     {de: [{text, group, suggested, say, ok, word}], en: [...]}
   PUT    /v1/glossary                     {lang, text, say, ok, group?}   (decided by ear, kept in .local)
   GET    /lab                             the listening lab: try spellings of a cappella syllables
@@ -226,6 +228,21 @@ def seconds_of(score_txt: str) -> float:
     return beats * 60 / bpm + 2 * OFFSET_SEC
 
 
+def listen_at(value) -> float:
+    """Seconds of music where the listener is (POST /v1/jobs from, /listen at); 0 if not a number."""
+    try:
+        at = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return at if 0 < at < 1e6 else 0.0
+
+
+def next_task(tasks, at: float) -> int:
+    """Which phrase to sing next: the first (in the music's order) still to come from where the listener
+    is -- one that has started there included --, and once those are sung, the first of those before."""
+    return min(range(len(tasks)), key=lambda i: (tasks[i][5] <= at, tasks[i][0], tasks[i][1]))
+
+
 class Job:
     def __init__(self, key, req, parts, language, title=''):
         self.id = uuid.uuid4().hex[:12]
@@ -238,6 +255,7 @@ class Job:
         self.error = None
         self.cancelled = False
         self.halted = False          # another voice of it failed: the rest stop
+        self.at = 0.0                # where the listener is (seconds of music): sung from there first
         self.procs = set()           # the render processes running for it (several voices at once)
         self.current = {}            # (part id, phrase) -> (start time, estimated seconds, sung seconds): rendering now
         self.done_parts = 0
@@ -336,11 +354,14 @@ class Service:
                 job.done_parts += 1
         if req.get('dryRun'):
             return job
+        at = listen_at(req.get('from', 0))
         with self.lock:
             # Already being rendered (asked again after the app reloaded): that job, not a second one.
             running = self.active(key)
             if running:
+                running.at = at
                 return running
+            job.at = at
             self.jobs[job.id] = job
             if job.done_parts == len(job.parts):
                 job.state = 'done'
@@ -474,7 +495,7 @@ class Service:
                         part['segments'].append({'start': voice.start(k) / RATE, 'index': k})
                         continue
                     sec = ph['end'] - ph['start'] + 2 * LEAD
-                    tasks.append((ph['start'], order, pid, k, sec))
+                    tasks.append((ph['start'], order, pid, k, sec, ph['end']))
                     remaining[pid] += 1
                     job.total_sec += sec
                 if not remaining[pid]:
@@ -488,7 +509,7 @@ class Service:
                     with lock:
                         if job.cancelled or job.halted or not tasks:
                             return
-                        _, _, pid, k, sec = tasks.pop(0)
+                        _, _, pid, k, sec, _ = tasks.pop(next_task(tasks, job.at))
                     voice, part = voices[pid], job.parts[pid]
                     part['state'] = 'running'
                     score, out = os.path.join(tmp, f'{pid}-{k}.txt'), os.path.join(tmp, f'{pid}-{k}.wav')
@@ -701,6 +722,17 @@ def handler(service: Service, origins: list[str]):
             self.send_json(404, {'error': 'not found'})
 
         def do_POST(self):
+            m = re.fullmatch(r'/v1/jobs/([0-9a-f]+)/listen', urlparse(self.path).path)
+            if m:
+                job = self.job_or_404(m.group(1))
+                if not job:
+                    return
+                try:
+                    body = json.loads(self.rfile.read(min(4096, int(self.headers.get('Content-Length') or 0))) or b'{}')
+                    job.at = listen_at(body.get('at', 0) if isinstance(body, dict) else 0)
+                except (ValueError, json.JSONDecodeError):
+                    return self.send_json(400, {'error': 'at: seconds'})
+                return self.send_json(200, {'ok': True, 'at': job.at})
             if urlparse(self.path).path != '/v1/jobs':
                 return self.send_json(404, {'error': 'not found'})
             n = int(self.headers.get('Content-Length') or 0)

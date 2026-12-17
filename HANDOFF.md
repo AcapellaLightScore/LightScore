@@ -274,6 +274,10 @@ awaiting the owner's ear (samples schritte-20/10 sent) before it becomes the def
   breath). First made silent with the lead-in's own level: that is a faint buzz (-44 dB, ~1.6 kHz),
   heard as an electronic "zzz" at the start once it lasted the whole lead-in. Now the spectrogram's
   quietest value per bin: -80 dB. VERSION 2026.12.23.
+- Sung from where the listener is (owner, 2026-12-17): POST /v1/jobs takes `from` and
+  POST /v1/jobs/{id}/listen {at} (seconds of music) moves it; each worker picks the next phrase still
+  to come from there (`next_task`), the phrases in hand finish first, the earlier ones come last. The
+  app sends it with the job and on every jump or Play while the piece is being sung (gesang).
 
 ### Acoustic model on the Apple GPU (2026-12-15)
 - `torch_acoustic.py`: the acoustic network from the training checkpoint (bucket bass-v1/checkpoints/
