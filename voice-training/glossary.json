@@ -1217,6 +1217,141 @@
    "say": "ngga",
    "group": "Weiches g",
    "ok": true
+  },
+  {
+   "text": "tsm",
+   "say": "zümm",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "tsmm",
+   "say": "zümm",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "tzm",
+   "say": "zümm",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "zm",
+   "say": "zümm",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "tsch-m",
+   "say": "tschümm",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "tschm",
+   "say": "tschümm",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "tsk",
+   "say": "zick",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "tk",
+   "say": "tik",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "tks",
+   "say": "tiks",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "kt",
+   "say": "kit",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "ks",
+   "say": "kis",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "kts",
+   "say": "kits",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "ksch",
+   "say": "kesch",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "kch",
+   "say": "kech",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "chk",
+   "say": "chik",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "psch",
+   "say": "pesch",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "pscht",
+   "say": "püscht",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "pff",
+   "say": "püff",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "pft",
+   "say": "püft",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "pss",
+   "say": "püss",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "tschk",
+   "say": "tschik",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "tschik",
+   "say": "tschik",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "dsch",
+   "say": "dschü",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "bdm",
+   "say": "bedümm",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "bts",
+   "say": "bütts",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "dts",
+   "say": "dütts",
+   "group": "Perkussiv"
+  },
+  {
+   "text": "ktsch",
+   "say": "kitsch",
+   "group": "Perkussiv"
   }
  ],
  "en": [
