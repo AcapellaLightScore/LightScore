@@ -1,4 +1,4 @@
-# Small models as arbiter and clef judge (prepared 2026-12-18, not run yet)
+# Small models as arbiter and clef judge (2026-12-18, run by the owner)
 
 ## Why
 
@@ -53,3 +53,36 @@ In `~/LightScore-scan/eval/scan`:
 
 Checked free (2026-12-18): both model ids exist (preflight), `--dry-run` lists 511 note and 259
 measure questions still to ask per model (the rest are duplicates of stored crops).
+
+## Result (owner's run 2026-12-18, 0.46 $ for both models)
+
+Arbiter, on the 187 disputes every model answered (right / wrong / undecided; undecided leaves the
+cell as read, marked):
+
+| model, mode | right | wrong | undecided | cost per question | seconds |
+|---|---|---|---|---|---|
+| Terra, note (harness) | 175 | **0** | 12 | 0.088 ct | 5.6 |
+| Terra, measure | 177 | 8 | 2 | 0.133 ct | 10.2 |
+| Sol, note | 166 | 2 | 19 | 0.136 ct | 5.5 |
+| Haiku 5.5, note | 151 | 6 | 30 | 0.027 ct | 4.2 |
+| Haiku 5.5, measure | 154 | 21 | 12 | 0.051 ct | 7.0 |
+| Luna, note | 139 | 17 | 31 | 0.021 ct | 3.9 |
+| Luna, measure | 160 | 21 | 6 | 0.030 ct | 5.7 |
+| always homr | 158 | 29 | 0 | - | - |
+
+Clef question (13 Daft Punk crops): Luna 13/13 right, 0.08 ct in all, 0.4-1.6 s each; Haiku 13/13,
+0.12 ct, 1.4-2.1 s each; Terra 13/13, 0.69 ct (with the hangs of 2026-12-17).
+
+Reading:
+- As arbiter neither small model replaces Terra: a wrong verdict writes an error into a cell that may
+  have been right, and Terra has none per note against 6 (Haiku) and 17 (Luna). Luna per note is
+  barely better than always taking homr. The saving would be about 0.07 ct per question, a few cents
+  per piece.
+- They are not much faster either: they write longer answers (300-800 output tokens against Terra's
+  50), so their seconds per question are close to Terra's. Terra's 5.6 s on average also shows that
+  the hangs of 2026-12-17 were rare stalls, not slowness.
+- The clef question is easy for all three. 13 crops from one piece are too few to switch it alone.
+
+Decision proposed: Terra stays the arbiter and asks the clef question; the time limit covers the
+hangs. Haiku (another provider, 6 wrong per note) is the candidate if a fallback for OpenAI stalls is
+ever wanted: not built.
