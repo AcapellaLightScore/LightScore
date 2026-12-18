@@ -76,7 +76,13 @@ OpenAI stream stayed open without an answer until the call's 30-minute cap. A sh
 such small questions: built 2026-12-18 (120 s per attempt, asked again; see
 experiments/2026-12-18_small-models).
 
-## Left
+## Left: m91 (looked at 2026-12-18, closed)
 
-- m91: homr reads that clef as treble with an 8 above; not taken. The gap crop at m91 shows no
-  clef (the change stands elsewhere in homr's measure split).
+The alto's treble clef with an 8 stands in the middle of m91 (after "O-ur work is", before "nev-er
+ov-er"), and a plain treble clef at the end of the measure takes it back for m92. homr reads the
+system from m91 on as a treble clef with an 8 above (G1), which is wrong and not taken (one direction
+only). Terra read the measure right: D4 E4 B3 B3 A3 D4 before the clef as written, B3 A3 B2 B2 after it
+an octave lower, exactly the GT's pitches; m88-m93 have no note error. What is missing is only the
+display: ScoreText writes clef changes per measure (`A@91=treble8`), not in the middle of one, so the
+output shows the last four notes in a plain treble clef with ledger lines below. They sound right.
+Not built: one measure in one piece, no note error.
