@@ -3452,7 +3452,7 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    answer, not thinking): arbiter and clef questions are now given up after 120 s per attempt and
    asked again (`llm.complete(time_limit=)`, `HARNESS_ARBITER_TIME_LIMIT`). Smaller models (Luna,
    Haiku via OpenRouter) tested as arbiter (`experiments/2026-12-18_small-models`): per note Terra 0
-   wrong verdicts of 187, Haiku 6, Luna 17; clef question 13/13 for all. Terra stays.
+   wrong verdicts of 187, Haiku 6, Luna 17; clef question 13/13 for all. Terra stays (owner, 12-18).
    Left: m91. `HARNESS_SYSTEM_CLEFS=0` off.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate

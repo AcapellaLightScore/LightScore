@@ -83,6 +83,6 @@ Reading:
   the hangs of 2026-12-17 were rare stalls, not slowness.
 - The clef question is easy for all three. 13 crops from one piece are too few to switch it alone.
 
-Decision proposed: Terra stays the arbiter and asks the clef question; the time limit covers the
+Decision (owner, 2026-12-18): Terra stays the arbiter and asks the clef question; the time limit covers the
 hangs. Haiku (another provider, 6 wrong per note) is the candidate if a fallback for OpenAI stalls is
 ever wanted: not built.
