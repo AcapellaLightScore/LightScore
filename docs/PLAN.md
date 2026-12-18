@@ -3459,6 +3459,9 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    0.96-0.95, 139 s. In p9s1 Terra wrote also the two plain-treble measures after the change an octave
    high and the rule dropped the system. **harness-v34:** such measures move down with the change
    (free replay 154 -> 112; 54 other readings unchanged).
+   Grace notes now move with an octave shift (to the octave nearer their main note; v32-perc replay
+   636 -> 102). Remaining errors sorted in `eval/scan/experiments/2026-12-18_daft-rest`: falls in the
+   bass written out as notes in the GT (about 40) and two GT doubts (B m9-m12, A m13-m14) for the owner.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

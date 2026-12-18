@@ -498,10 +498,35 @@ def octave_slips(found, part_ids, shift, min_notes: int = 6, share: float = 0.8)
 
 
 def shift_octave(body: str, k: int) -> str:
-    """A ScoreText cell with every pitch moved by k octaves (lyrics in quotes untouched)."""
+    """A ScoreText cell with every pitch moved by k octaves (lyrics in quotes untouched). A grace note
+    (gD4) goes to the octave nearest the note it leads to (the next main note, else the last one):
+    readings write it sometimes with its main notes and sometimes already right. Until 2026-12-18 the
+    letter g hid grace notes from the shift, and Daft Punk's alto kept 6 of them an octave high after
+    the v33 clef shift; moving them always made another reading's right ones wrong."""
     segs = body.split('"')
+    pat = re.compile(r"(?<![A-Za-z])(g?)([A-Ga-g])((?:##|bb|#|b|n)?)(-?\d)")
+    letters = "CDEFGAB"
+    toks = []  # (seg, start, end, grace, letter, acc, octave) of every pitch outside quotes
     for i in range(0, len(segs), 2):
-        segs[i] = re.sub(r"(?<![A-Za-z])([A-Ga-g](?:##|bb|#|b|n)?)(-?\d)", lambda m: f"{m.group(1)}{int(m.group(2)) + k}", segs[i])
+        for m in pat.finditer(segs[i]):
+            toks.append([i, m.start(), m.end(), bool(m.group(1)), m.group(2), m.group(3), int(m.group(4))])
+    for t in toks:
+        if not t[3]:
+            t[6] += k
+    step = lambda t: 7 * t[6] + letters.index(t[4].upper())
+    for j, t in enumerate(toks):
+        if t[3]:
+            main = next((u for u in toks[j + 1:] if not u[3]), None) or next(
+                (u for u in reversed(toks[:j]) if not u[3]), None)
+            if main is None:
+                t[6] += k
+            else:  # as written or moved with the cell: whichever is nearer its main note
+                moved = [*t[:6], t[6] + k]
+                if abs(step(main) - step(moved)) < abs(step(main) - step(t)):
+                    t[6] += k
+    for t in sorted(toks, key=lambda t: (t[0], -t[1])):
+        i, a, b = t[0], t[1], t[2]
+        segs[i] = segs[i][:a] + ("g" if t[3] else "") + t[4] + t[5] + str(t[6]) + segs[i][b:]
     return '"'.join(segs)
 
 

@@ -581,3 +581,8 @@ def test_sign_cell_rewrite_and_switch(tmp_path, monkeypatch):
     ds, status = run()
     assert len(ds) == 1 and ds[0].extra["signs"]["events"] == [1]
     assert status[("p1s1", 0, 0)] == "sign"  # no crop here: undecided, marked, nothing changed
+
+
+def test_an_octave_shift_moves_grace_notes_too():
+    from scaneval import arbiter
+    assert arbiter.shift_octave('B4/8 gD5/8 E5/8"Eg5" F#5/4~ r/4', -1) == 'B3/8 gD4/8 E4/8"Eg5" F#4/4~ r/4'
