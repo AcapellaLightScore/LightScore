@@ -729,26 +729,30 @@ class RenderGroups(unittest.TestCase):
         out, spans = r.stop_closures(seq, dur, marks)
         start = np.concatenate([[0], np.cumsum(dur)])
         gap, voiced = int(round(0.03 / r.FRAME)), int(round(0.025 / r.FRAME))
-        self.assertEqual([sp[:2] for sp in spans],
-                         [(start[3] - gap, start[3] + 2),                       # zu Tau: before the t and its first half
-                          (start[5] - voiced, start[5]),                        # a d: just before it
-                          (start[8] - voiced, start[8]),                        # fast dm dm: between m and d
-                          (start[12] - gap, start[12] + 2)])                    # Labor, klettert
-        self.assertEqual([sp[2] for sp in spans], [None] * 4)                    # silent (no --voiced-dip)
+        self.assertEqual(spans, [(start[3] - gap, start[3] + 2, None),          # zu Tau: before the t and its first half
+                                 (start[12] - gap, start[12] + 2, None)])       # Labor, klettert
+        # Before a d (da ba, dm dm): left as sung, its time still from the sound before.
+        r.VOICED_DIP_DB = 6.0
+        try:
+            _, dipped = r.stop_closures(seq, dur, marks)
+        finally:
+            r.VOICED_DIP_DB = None
+        self.assertEqual([sp[:2] for sp in dipped if sp[2]], [(start[5] - voiced, start[5]), (start[8] - voiced, start[8])])
         self.assertEqual(out.sum(), dur.sum())
         self.assertEqual((out[7], out[6]), (10 + voiced, 9 - voiced))           # the m keeps its length, the u gives
         self.assertEqual((out[11], out[10]), (6 + gap, 30 - gap))               # and the r of Labor too
         # Inside a word (Au-to) and at its end (geht): none (choppy, and a final t came out as a snap).
-        _, inside = r.stop_closures(['SP', 'de/aw', 'de/t', 'de/oː', 'de/ɡ', 'de/eː', 'de/t', 'SP'],
+        _, inside = r.stop_closures(['SP', 'de/aw', 'de/t', 'de/oː', 'de/k', 'de/eː', 'de/t', 'SP'],
                                     np.array([30, 20, 5, 20, 5, 30, 5, 30]), self.marks({4}))
-        self.assertEqual(len(inside), 1)                                         # only the g of geht
+        self.assertEqual(len(inside), 1)                                         # only the word's k
         mel = np.full((int(dur.sum()), 4), 5.0)
         mel[2:12] = -9.0                                                         # the lead-in rest
         quiet = r.silence(mel, spans)
         self.assertTrue((quiet[spans[0][0]:spans[0][1]] == -9.0).all())
         self.assertTrue((quiet[spans[0][0] - 2] == 5.0).all())                  # around it, as sung
-        dipped = r.silence(mel, [(spans[1][0], spans[1][1], 6.0)])              # --voiced-dip 6: 6 dB quieter
-        self.assertTrue(np.allclose(dipped[spans[1][0]:spans[1][1]], 5.0 - 6 / 20 * np.log(10)))
+        d = [sp for sp in dipped if sp[2]][0]
+        soft = r.silence(mel, [d])                                               # --voiced-dip 6: 6 dB quieter
+        self.assertTrue(np.allclose(soft[d[0]:d[1]], 5.0 - 6 / 20 * np.log(10)))
 
     def test_readings_as_sung(self):
         g = self.g

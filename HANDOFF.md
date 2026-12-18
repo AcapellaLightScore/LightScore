@@ -278,6 +278,9 @@ awaiting the owner's ear (samples schritte-20/10 sent) before it becomes the def
   POST /v1/jobs/{id}/listen {at} (seconds of music) moves it; each worker picks the next phrase still
   to come from there (`next_task`), the phrases in hand finish first, the earlier ones come last. The
   app sends it with the job and on every jump or Play while the piece is being sung (gesang).
+- Voiced stops (b, d, g) at a word's start are no longer silenced before (owner chose by ear,
+  Carol of the Bells "da ba da ba": the 60 ms hole before every syllable sounded chopped). Voiceless
+  t, k, p keep their silence (zu Taube). `--voiced-dip DB` dips them instead. VERSION 2026.12.24.
 
 ### Acoustic model on the Apple GPU (2026-12-15)
 - `torch_acoustic.py`: the acoustic network from the training checkpoint (bucket bass-v1/checkpoints/

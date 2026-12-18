@@ -239,7 +239,7 @@ def options(argv=None):
     ap.add_argument('--key-shift', type=float, default=0.0, help='semitones (sung pitch moves, timbre stays)')
     ap.add_argument('--compare', help='a second vocoder: the same singing is also written with it, as OUT-compare.wav')
     ap.add_argument('--voiced-dip', type=float, default=None,
-                    help='dB the voice dips before a voiced stop that starts a word (default: silent)')
+                    help='dB the voice dips before a voiced stop that starts a word (default: none)')
     ap.add_argument('--steps', type=int, default=10)   # half of the trained 20: as good by measure (HANDOFF), twice as fast
     ap.add_argument('--depth', type=float, default=0.6)
     ap.add_argument('--expr', type=float, default=1.0, help='pitch expressiveness 0-1: lower = steadier notes, less drift')
@@ -547,8 +547,9 @@ def held_hums(ph_dur: np.ndarray, seq, word_div, hums, vowel_max: float = 0.25) 
     return out
 
 
-# Before a voiced stop (da ba, dm dm) the spectrogram is only made this much quieter, not silent: a voice
-# goes on humming through a b or d. None: silent, as before a voiceless one.
+# Before a voiced stop (da ba, dm dm) the spectrogram is left as sung (None), or made this much quieter.
+# Silent, as before a voiceless one, it was heard as chopped in fast scat (Carol of the Bells: da ba da
+# ba, a hole of 60 ms before every syllable); the owner chose none by ear (2026-12-18).
 VOICED_DIP_DB = None
 
 
@@ -592,7 +593,7 @@ def stop_closures(seq, ph_dur: np.ndarray, marks, before: float = 0.03, voiced: 
                 gap += take
             out[i - 1] += gap
         stop = 0 if is_voiced else int(out[i]) // 2
-        if gap + stop > 0:
+        if gap + stop > 0 and not (is_voiced and VOICED_DIP_DB is None):
             spans.append((t(i) - gap, t(i) + stop, VOICED_DIP_DB if is_voiced else None))
     return out, spans
 
