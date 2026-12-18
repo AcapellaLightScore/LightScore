@@ -76,6 +76,28 @@ OpenAI stream stayed open without an answer until the call's 30-minute cap. A sh
 such small questions: built 2026-12-18 (120 s per attempt, asked again; see
 experiments/2026-12-18_small-models).
 
+## Paid run 2026-12-18_v33-daft (owner, 0.65 $, 139 s)
+
+Daft Punk 97.24 % notes (154 errors of 5578; v32: 88.6 %, 636), lyrics 97.2 %. Vocal percussion
+hit/group/class F1 0.963 / 0.959 / 0.948 (v32: 0.962 / 0.956 / 0.943). No hang: 139 s for the piece.
+The clef step moved the alto down in p4s1-p8s2 (m25-m68) and the clef question kept p3s2 plain
+(no note there). CLEFS: A@25=treble8, A@69=treble.
+
+Why not 116: in this reading Terra wrote all of system p9s1 an octave high, also m71-m72 where the
+plain treble is back (homr: plain treble there, an octave lower, right by the GT). The rule counted
+those two measures against the change and dropped the whole system, so m69-m72 stayed an octave high
+(about 30 errors with the split lines).
+
+**harness-v34:** plain-treble measures of the same system that the part wrote an octave above homr
+count for the change when most of the system's plain-treble notes are an octave high (share 0.8),
+and move down with it (no clef written there). Only when homr's treble8 stays after the clef question.
+Test: `test_measures_after_the_clef_change_follow_when_the_part_wrote_them_an_octave_high_too`
+(fails on v33).
+
+Free replays: this run 154 -> 112 with right clef answers given by a stub (octave 72 -> 30); v32-perc
+636 -> 116 as before; the other 54 stored readings unchanged (v27-dev 33, heldout 10, v29-newpdf 8,
+v30-rerun 2, Dance 1).
+
 ## Left: m91 (looked at 2026-12-18, closed)
 
 The alto's treble clef with an 8 stands in the middle of m91 (after "O-ur work is", before "nev-er

@@ -3455,6 +3455,10 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    wrong verdicts of 187, Haiku 6, Luna 17; clef question 13/13 for all. Terra stays (owner, 12-18).
    m91 (a clef change in the middle of the measure) has no note error, only the display lacks the
    clef: closed. `HARNESS_SYSTEM_CLEFS=0` off.
+   **Paid run 2026-12-18_v33-daft** (owner): Daft Punk 97.24 % (154 errors; v32 88.6 %), percussion F1
+   0.96-0.95, 139 s. In p9s1 Terra wrote also the two plain-treble measures after the change an octave
+   high and the rule dropped the system. **harness-v34:** such measures move down with the change
+   (free replay 154 -> 112; 54 other readings unchanged).
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

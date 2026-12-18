@@ -533,3 +533,39 @@ def test_the_clef_crop_follows_the_staff_lines_not_the_notes(tmp_path):
     assert len(lines) >= 5  # all five lines in the crop
     assert (crop[int(max(lines) + 5):, :] < 128).any()  # and the 8 below them
     assert z == 1
+
+
+def test_measures_after_the_clef_change_follow_when_the_part_wrote_them_an_octave_high_too(tmp_path):
+    """2026-12-18 run, Daft Punk p9s1: homr's alto has a treble8 clef in m69-m70 and a plain treble
+    from m71; the reading wrote all four measures an octave high (m71-m72 too). Before, the plain-
+    treble measures counted against the change and nothing was moved."""
+    from types import SimpleNamespace
+    from scaneval.runners import harness
+    hdir = tmp_path / "homr"
+    hdir.mkdir()
+    (hdir / "p1s1.musicxml").write_text(_homr_xml([
+        [("G", [("G", 4)] * 4), (None, [("A", 4)] * 4), ("G", [("B", 4)] * 4), (None, [("C", 5)] * 4)],
+        [("G-1", [("D", 4)] * 4), (None, [("E", 4)] * 4), ("G", [("C", 4)] * 4), (None, [("D", 4)] * 4)],
+    ]))
+    text = "\n".join([
+        "m1 key=0 time=4/4 | S: G4/4 G4/4 G4/4 G4/4 | A: D5/4 D5/4 D5/4 D5/4",
+        "m2 | S: A4/4 A4/4 A4/4 A4/4 | A: E5/4 E5/4 E5/4 E5/4",
+        "m3 | S: B4/4 B4/4 B4/4 B4/4 | A: C5/4 C5/4 C5/4 C5/4",
+        "m4 | S: C5/4 C5/4 C5/4 C5/4 | A: D5/4 D5/4 D5/4 D5/4"])
+    parts = [{"id": "S", "clef": "treble"}, {"id": "A", "clef": "treble"}]
+    u = SimpleNamespace(label="p1s1", text=text)
+    notes, changes = harness._system_clefs_from_second_reading([u], hdir, parts)
+    lines = u.text.splitlines()
+    assert [ln.split("| A: ")[1].split()[0] for ln in lines] == ["D4/4", "E4/4", "C4/4", "D4/4"]
+    assert changes == {"A": [("1", "treble8"), ("3", "treble")]}  # the 8 only where homr reads it
+    assert any("after the clef change in m3-m4" in n for n in notes)
+    # a plain-treble measure the part wrote as homr reads it stays: only the treble8 measures move
+    text2 = text.replace("m3 | S: B4/4 B4/4 B4/4 B4/4 | A: C5/4 C5/4 C5/4 C5/4",
+                         "m3 | S: B4/4 B4/4 B4/4 B4/4 | A: C4/4 C4/4 C4/4 C4/4").replace(
+                         "A: D5/4 D5/4 D5/4 D5/4\n", "A: D5/4 D5/4 D5/4 D5/4\n", 1)
+    text2 = text2.replace("m4 | S: C5/4 C5/4 C5/4 C5/4 | A: D5/4 D5/4 D5/4 D5/4",
+                          "m4 | S: C5/4 C5/4 C5/4 C5/4 | A: D4/4 D4/4 D4/4 D4/4")
+    u2 = SimpleNamespace(label="p1s1", text=text2)
+    notes, changes = harness._system_clefs_from_second_reading([u2], hdir, parts)
+    assert [ln.split("| A: ")[1].split()[0] for ln in u2.text.splitlines()] == ["D4/4", "E4/4", "C4/4", "D4/4"]
+    assert not any("after the clef change" in n for n in notes)
