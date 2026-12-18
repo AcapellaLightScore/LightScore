@@ -1221,137 +1221,164 @@
   {
    "text": "tsm",
    "say": "zümm",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "tsmm",
    "say": "zümm",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "tzm",
    "say": "zümm",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "zm",
    "say": "zümm",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "tsch-m",
    "say": "tschümm",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "tschm",
    "say": "tschümm",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "tsk",
-   "say": "zick",
-   "group": "Perkussiv"
+   "say": "tisk",
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "tk",
    "say": "tik",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "tks",
    "say": "tiks",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "kt",
    "say": "kit",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "ks",
-   "say": "kis",
-   "group": "Perkussiv"
+   "say": "kiss",
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "kts",
    "say": "kits",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "ksch",
-   "say": "kesch",
-   "group": "Perkussiv"
+   "say": "küsch",
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "kch",
    "say": "kech",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "chk",
    "say": "chik",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "psch",
    "say": "pesch",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "pscht",
    "say": "püscht",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "pff",
    "say": "püff",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "pft",
    "say": "püft",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "pss",
    "say": "püss",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "tschk",
    "say": "tschik",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "tschik",
    "say": "tschik",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "dsch",
    "say": "dschü",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "bdm",
    "say": "bedümm",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "bts",
    "say": "bütts",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "dts",
    "say": "dütts",
-   "group": "Perkussiv"
+   "group": "Perkussiv",
+   "ok": true
   },
   {
    "text": "ktsch",
-   "say": "kitsch",
-   "group": "Perkussiv"
+   "say": "kisch",
+   "group": "Perkussiv",
+   "ok": true
   }
  ],
  "en": [
@@ -2306,8 +2333,7 @@
   {
    "text": "doo-wop",
    "say": "doo-wop",
-   "group": "Doo-wop & phrases",
-   "ok": true
+   "group": "Doo-wop & phrases"
   },
   {
    "text": "doo-doo",
