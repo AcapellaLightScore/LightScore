@@ -160,3 +160,36 @@ nothing of the conversation or the model's reasoning stays there. Prompt, image 
 here, so the conversation can be rebuilt and a question added (a new paid call; a model's account of
 its own reasoning is not reliable evidence). Asking the same system two or three times and taking only
 what the answers agree on would be a measurable variant.
+
+## Fresh pieces: the new PDF test pieces (owner, 2026-12-18, `gpt-6.2-sol` high, escalate-v3, 1.30 $)
+
+Every marked cell of the newest reading of each piece escalated (Brahms, Down to the River, Let It
+Snow, Overjoyed, The Rose from 2026-12-17_v29-newpdf; Feeling Good, Lot Like Christmas from
+2026-12-17_v30-rerun; Daft Punk from 2026-12-18_v34-daft; Dance With Somebody from 2026-12-17_v32-perc).
+No rule was changed for these pieces.
+
+| piece | systems | errors before -> after | fixed / new | cost |
+|---|---|---|---|---|
+| Brahms | 13 of 36 | 0 -> 0 | 0 / 0 | 24.0 ct |
+| Down to the River | 4 of 4 | 0 -> 0 | 0 / 0 | 6.4 ct |
+| Let It Snow | 3 of 8 | 2 -> 0 | 2 / 0 | 5.9 ct |
+| Overjoyed | 4 of 23 | 14 -> 6 | 10 / 2 | 15.9 ct |
+| The Rose | 1 of 12 | 0 -> 0 | 0 / 0 | 1.7 ct |
+| Feeling Good | 10 of 13 | 35 -> 6 | 29 / 0 | 29.0 ct |
+| Lot Like Christmas | 11 of 13 | 4 -> 1 | 3 / 0 | 18.5 ct |
+| Daft Punk | 7 of 34 | 24 -> 28 | 4 / 8 | 19.2 ct |
+| Dance With Somebody | 4 of 32 | 62 -> 60 | 2 / 0 | 9.2 ct |
+| **all** | **57** | **141 -> 101** | **50 / 10** | **1.30 $** |
+
+Without Dance With Somebody (its errors are the intro-line convention, not misreadings): 79 -> 41.
+About 14 ct per PDF piece on top, twice the dev run's 7 ct; slowest system 58.5 s.
+
+- **Feeling Good** carries most of the gain (35 -> 6).
+- **The pieces without errors** (Brahms, Down to the River, The Rose): 18 systems, 32 ct, nothing broken.
+  The marks there cost money for nothing; cheaper marks would pay off most on such pieces.
+- **New errors, Daft Punk A m91** (4 per line): the measure where a treble8 clef starts in the middle
+  (see 2026-12-17_clefs, m91). Sol wrote the notes after it an octave higher; the old reading was right.
+  The same kind of cell, A m71 (plain treble again after treble8), Sol fixed. The request does not say
+  which clef is in force where; an octave-only change of a run of notes is suspect.
+- **New errors, Overjoyed Solo m62:** the note tied over from m61 became E-flat and lost its tie; the
+  same cell's three misread grace notes were fixed.

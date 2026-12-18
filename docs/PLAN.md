@@ -3381,6 +3381,10 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    answers, replayed for free) note errors PDF 38 -> 9 (99.97 %), photos 108 -> 24 (99.91 %), 118 fixed,
    5 new; lyric errors down too; no piece below 99 %. About 2.7 ct and up to 74 s per escalated system
    (7 ct per PDF, 16 ct per photo piece on top). Open: Astra in comparison, fresh pieces, cost.
+   **Fresh pieces (2026-12-18, owner, 1.30 $):** the 9 new PDF pieces, every marked cell: errors 141 -> 101
+   (50 fixed, 10 new; without Dance With Somebody's convention errors 79 -> 41), Feeling Good 35 -> 6, pieces
+   without errors unchanged; about 14 ct per PDF piece. New errors: Daft Punk A m91 (Sol ignores the clef
+   change inside the measure, octave up) and Overjoyed Solo m62 (tied note became E-flat).
    New errors looked at: Space Oddity T m33 is a notehead missing from the print (stem only); Chilly photo
    B m94 a note both readings agreed on, now kept (escalate-v3, free replay: photos 108 -> 23).
    **Decision model for the arbiter (2026-12-16, `eval/scan/experiments/2026-12-16_decision`):** a set of
