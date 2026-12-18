@@ -73,7 +73,8 @@ right answers. Without the question (homr alone) 137.
 
 Time: single answers took 10-25 minutes (the process ran about an hour for 13 small questions). The
 OpenAI stream stayed open without an answer until the call's 30-minute cap. A short time limit for
-such small questions is still to be built.
+such small questions: built 2026-12-18 (120 s per attempt, asked again; see
+experiments/2026-12-18_small-models).
 
 ## Left
 

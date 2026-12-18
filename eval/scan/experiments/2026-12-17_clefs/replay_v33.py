@@ -1,8 +1,11 @@
 """Free: harness-v33's clef step (_system_clefs_from_second_reading) as the harness runs it, on the
 stored final readings of a run; scored without the second channel next to the same build without it.
 Free without --ask: homr's clefs alone. With --ask (paid, owner; a few tenths of a cent per piece)
-the clef question on a crop, as the harness asks it (Terra, effort low); answers printed.
-Usage: uv run python experiments/2026-12-17_clefs/replay_v33.py <run> [piece ...] [--ask]"""
+the clef question on a crop, as the harness asks it (Terra, effort low); answers printed, with the
+seconds each took. --model provider:model asks another model (e.g. openai:gpt-6-luna,
+openrouter:anthropic/claude-haiku-5.5); --effort sets its effort (default low).
+Usage: uv run python experiments/2026-12-17_clefs/replay_v33.py <run> [piece ...] [--ask]
+       [--model provider:model] [--effort low]"""
 import json, re, sys, tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,6 +13,20 @@ from types import SimpleNamespace
 from scaneval import evaluate, manifest, scoretext
 from scaneval.runners import harness
 
+import time
+
+
+def _opt(name: str, default: str) -> str:
+    if name in sys.argv:
+        i = sys.argv.index(name)
+        val = sys.argv[i + 1]
+        del sys.argv[i:i + 2]
+        return val
+    return default
+
+
+MODEL = _opt("--model", "openai:gpt-6.1-terra")
+EFFORT = _opt("--effort", "low")
 ask = "--ask" in sys.argv
 sys.argv = [a for a in sys.argv if a != "--ask"]
 run = sys.argv[1]
@@ -18,8 +35,11 @@ calls: list = []
 
 def call(system, images, user):
     from scaneval import llm
-    res = llm.complete("openai", "gpt-6.1-terra", system, images, user, effort="low", max_tokens=4000)
-    print(f"   clef question -> {res.text.strip()[:80]}", flush=True)
+    provider, model = MODEL.split(":", 1)
+    t = time.monotonic()
+    res = llm.complete(provider, model, system, images, user, effort=EFFORT, max_tokens=4000,
+                       time_limit=harness.ARBITER_TIME_LIMIT, retries=2)
+    print(f"   clef question -> {res.text.strip()[:80]}  ({time.monotonic() - t:.1f} s)", flush=True)
     return res
 
 

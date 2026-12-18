@@ -51,7 +51,7 @@ from .. import homr as homr_mod
 from .base import RunOutput, Runner
 from .llm_solo import SYSTEM as SOLO_SYSTEM
 
-HARNESS_VERSION = "harness-v33"  # v33: a change to a treble clef with an 8 below inside a part, read from homr system by system (overview treble, homr treble8, the notes an octave above homr's): moved down, clef written; where homr's 8 begins the arbiter is asked on a crop of the clef; HARNESS_SYSTEM_CLEFS=0 off; v32: percussion staves listed by the overview and read in a job of their own (one call per system, PercText), written in the standard (scaneval.percussion: Vocal Percussion / Body Percussion), HARNESS_PERC=0 off; v31: homr's piano (a braced two-staff part under the voices) added to the output as part "Piano", HARNESS_PIANO=0 off; v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
+HARNESS_VERSION = "harness-v33"  # v33: a change to a treble clef with an 8 below inside a part, read from homr system by system (overview treble, homr treble8, the notes an octave above homr's): moved down, clef written; where homr's 8 begins the arbiter is asked on a crop of the clef; HARNESS_SYSTEM_CLEFS=0 off; arbiter and clef questions given up after 120 s per attempt and asked again (HARNESS_ARBITER_TIME_LIMIT); v32: percussion staves listed by the overview and read in a job of their own (one call per system, PercText), written in the standard (scaneval.percussion: Vocal Percussion / Body Percussion), HARNESS_PERC=0 off; v31: homr's piano (a braced two-staff part under the voices) added to the output as part "Piano", HARNESS_PIANO=0 off; v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
 PREP_VERSION = "prep-v2"
 
 _ABS_ACC = scoretext.SPEC[scoretext.SPEC.index("            accidentals:"):scoretext.SPEC.index("  rest ")]
@@ -735,6 +735,9 @@ def clef_crop(image: Path, positions: list, staff: int, li: int) -> bytes | None
     return buf.tobytes() if ok else None
 
 
+# harness-v33: seconds per attempt of an arbiter or clef question (2026-12-17: some hung 10-25 min)
+ARBITER_TIME_LIMIT = float(os.environ.get("HARNESS_ARBITER_TIME_LIMIT", "120"))
+
 CLEF_SYSTEM = "You read music notation from images precisely. Reply with JSON only."
 CLEF_PROMPT = ("The image is a small piece of one staff of a choir score, enlarged: {where}. Look at the clef in it. "
                "Is it a treble clef with a small 8 below it (the part sounds an octave lower), a treble clef "
@@ -1187,10 +1190,11 @@ class HarnessRunner(Runner):
             except Exception:  # a broken progress display must not cost the paid run
                 pass
 
-    def _call(self, system, images, user, effort=None, max_tokens=128000, stage="transcribe") -> llm.LLMResult:
+    def _call(self, system, images, user, effort=None, max_tokens=128000, stage="transcribe",
+              time_limit: float | None = None, retries: int = 4) -> llm.LLMResult:
         self._check_stop()
         res = llm.complete(self.provider, self.model, system, images, user, effort=effort or self.effort,
-                           max_tokens=max_tokens)
+                           max_tokens=max_tokens, time_limit=time_limit, retries=retries)
         res.meta["stage"] = stage
         if self._ledger is not None:
             self._ledger.append(res)
@@ -1679,8 +1683,9 @@ class HarnessRunner(Runner):
         second, second_units = "off", None
         self._tick("check")
         if f_homr is not None:
-            def arb_call(system, images, user):
-                return self._call(system, images, user, effort="low", max_tokens=4000, stage="arbiter")
+            def arb_call(system, images, user):  # small questions: seconds; a hung one is asked again
+                return self._call(system, images, user, effort="low", max_tokens=4000, stage="arbiter",
+                                  time_limit=ARBITER_TIME_LIMIT, retries=2)
 
             before = [u.text for u in units]
             try:  # the second channel is optional: a failure there must not lose the paid transcription

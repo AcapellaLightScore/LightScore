@@ -78,7 +78,7 @@ def choice(text: str) -> str:
 
 def cmd_ask(a, complete=llm.complete) -> None:
     provider, model = a.model.split(":", 1)
-    out = Path(a.answers) / f"{model}-{a.effort}" / a.mode
+    out = Path(a.answers) / f"{model.replace('/', '__')}-{a.effort}" / a.mode  # openrouter ids have a slash
     qs = (measure_questions if a.mode == "measure" else note_questions)(a.set)
     todo, seen = [], set()
     for q in qs:
@@ -97,7 +97,7 @@ def cmd_ask(a, complete=llm.complete) -> None:
         t = time.time()
         try:
             res = complete(provider, model, q["system"], [("image/png", q["png"])], q["user"], effort=a.effort,
-                           max_tokens=a.max_tokens)
+                           max_tokens=a.max_tokens, time_limit=120, retries=2)
         except Exception as e:  # noqa: BLE001
             return f"{q['r']['piece']} m{q['r']['measure']} {q['r']['part']}: {e!r}"[:200], 0.0
         (out / f"{k}.json").write_text(json.dumps({
@@ -116,6 +116,7 @@ def cmd_ask(a, complete=llm.complete) -> None:
 def verdicts(a, model_dir: Path, mode: str) -> tuple[dict, dict]:
     """rid(row) -> verdict ("llm"/"homr"/"neither") for every dispute fully answered; plus totals."""
     model, effort = model_dir.name.rsplit("-", 1)
+    model = model.replace("__", "/")
     qs = (measure_questions if mode == "measure" else note_questions)(a.set)
     by, tot = {}, {"cost": 0.0, "in": 0, "out": 0, "sec": 0.0, "n": 0}
     counted = set()

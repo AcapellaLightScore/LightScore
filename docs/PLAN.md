@@ -3448,8 +3448,11 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    check: 240 errors, the crop placed by the notes' heights cut off the 8 where the alto sings high;
    the crop now follows the staff lines (`find_staves`). With right answers (stub) 636 -> 116, clef
    change at m25 as in the GT. Second paid check (owner, 0.7 ct): all 13 answers right, Daft Punk
-   636 -> 116 (octave 555 -> 36). Some answers hung 10-25 min: a short time limit for small questions
-   is still to be built. Left: m91. `HARNESS_SYSTEM_CLEFS=0` off.
+   636 -> 116 (octave 555 -> 36). Some answers hung 10-25 min (an OpenAI stream open without an
+   answer, not thinking): arbiter and clef questions are now given up after 120 s per attempt and
+   asked again (`llm.complete(time_limit=)`, `HARNESS_ARBITER_TIME_LIMIT`). Smaller models (Luna,
+   Haiku via OpenRouter) as arbiter: prepared, owner to run (`experiments/2026-12-18_small-models`).
+   Left: m91. `HARNESS_SYSTEM_CLEFS=0` off.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.

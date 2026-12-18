@@ -186,3 +186,38 @@ def test_a_spent_openai_key_stops_the_run(monkeypatch):
     with pytest.raises(llm.FatalLLMError, match="budget"):
         llm.complete("openai", "gpt-6.1-terra", "s", [], "p")
     assert not llm._out_of_budget(RuntimeError("overloaded, try again"))
+
+
+def test_a_hung_call_is_given_up_after_the_time_limit_and_asked_again(monkeypatch):
+    import threading
+    release = threading.Event()
+    calls = {"n": 0}
+
+    def sometimes_hangs(*a):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            release.wait(5)  # the stream that never answers
+            return llm.LLMResult(text="late", model="m")
+        return llm.LLMResult(text="ok", model="m")
+    monkeypatch.setattr(llm, "_complete_openai", sometimes_hangs)
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    t = __import__("time").monotonic()
+    res = llm.complete("openai", "gpt-6.1-terra", "s", [], "p", time_limit=0.2)
+    release.set()
+    assert res.text == "ok" and calls["n"] == 2 and __import__("time").monotonic() - t < 2
+
+
+def test_the_time_limit_passes_errors_and_gives_up_after_the_retries(monkeypatch):
+    import threading
+    hang = threading.Event()
+    monkeypatch.setattr(llm, "_complete_openai", lambda *a: hang.wait(5))
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    with pytest.raises(llm.CallTimeout):
+        llm.complete("openai", "gpt-6.1-terra", "s", [], "p", time_limit=0.05, retries=1)
+    hang.set()
+
+    def fatal(*a):
+        raise llm.FatalLLMError("bad key")
+    monkeypatch.setattr(llm, "_complete_openai", fatal)
+    with pytest.raises(llm.FatalLLMError):
+        llm.complete("openai", "gpt-6.1-terra", "s", [], "p", time_limit=1)

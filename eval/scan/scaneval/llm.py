@@ -155,8 +155,40 @@ class LLMResult:
     meta: dict = field(default_factory=dict)
 
 
+class CallTimeout(RuntimeError):
+    """One attempt ran past complete()'s time_limit (transient: retried like a dropped stream)."""
+
+
+def _within(fn, args: tuple, seconds: float):
+    """fn(*args), given up after `seconds` of wall-clock time. The attempt runs in a daemon thread:
+    one that hangs is left behind (it ends at the provider's own timeout or with the process) and
+    never holds up the exit. Seen 2026-12-17: small clef questions to Terra whose stream stayed open
+    10-25 minutes with no answer, which the per-read timeout does not catch."""
+    import queue
+    import threading
+    box: queue.Queue = queue.Queue(maxsize=1)
+
+    def run():
+        try:
+            box.put((True, fn(*args)))
+        except BaseException as e:  # noqa: BLE001 - handed to the caller as it is
+            box.put((False, e))
+    threading.Thread(target=run, daemon=True, name="llm-call").start()
+    try:
+        ok, val = box.get(timeout=seconds)
+    except queue.Empty:
+        raise CallTimeout(f"no answer within {seconds:.0f} s") from None
+    if ok:
+        return val
+    raise val
+
+
 def complete(provider: str, model: str, system: str, images: list[tuple[str, bytes]], prompt: str,
-             effort: str = "high", max_tokens: int = 128000, retries: int = 4) -> LLMResult:
+             effort: str = "high", max_tokens: int = 128000, retries: int = 4,
+             time_limit: float | None = None) -> LLMResult:
+    """time_limit: seconds of wall-clock time per attempt (None: only the providers' own timeouts);
+    an attempt past it is abandoned and asked again, like a dropped stream. For small questions
+    (arbiter, clef) whose answer takes seconds."""
     fn = {"anthropic": _complete_anthropic, "openai": _complete_openai, "gemini": _complete_gemini,
           "openrouter": _complete_openrouter}.get(provider)
     if fn is None:
@@ -164,9 +196,10 @@ def complete(provider: str, model: str, system: str, images: list[tuple[str, byt
     # Transient server errors (overload, 5xx, rate limits, dropped streams) are retried with
     # backoff; the SDKs do not retry errors that arrive in the middle of a stream.
     delay = 5.0
+    args = (model, system, images, prompt, effort, max_tokens)
     for attempt in range(retries + 1):
         try:
-            return fn(model, system, images, prompt, effort, max_tokens)
+            return _within(fn, args, time_limit) if time_limit else fn(*args)
         except FatalLLMError:
             raise
         except Exception as e:  # noqa: BLE001 - classified below
@@ -194,6 +227,8 @@ def _transient(e: Exception) -> bool:
         status = getattr(e, "status_code", None)
         msg = str(e).lower()
         return status is None or status >= 500 or status == 429 or "overloaded" in msg or "try again" in msg
+    if isinstance(e, CallTimeout):
+        return True
     # OpenAI SDK: the stream ended without its final event (connection dropped mid-answer)
     if isinstance(e, RuntimeError) and "response.completed" in str(e):
         return True
