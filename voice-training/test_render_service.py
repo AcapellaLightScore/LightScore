@@ -729,10 +729,12 @@ class RenderGroups(unittest.TestCase):
         out, spans = r.stop_closures(seq, dur, marks)
         start = np.concatenate([[0], np.cumsum(dur)])
         gap, voiced = int(round(0.03 / r.FRAME)), int(round(0.025 / r.FRAME))
-        self.assertEqual(spans, [(start[3] - gap, start[3] + 2),               # zu Tau: before the t and its first half
-                                 (start[5] - voiced, start[5]),                 # a d: just before it
-                                 (start[8] - voiced, start[8]),                 # fast dm dm: between m and d
-                                 (start[12] - gap, start[12] + 2)])             # Labor, klettert
+        self.assertEqual([sp[:2] for sp in spans],
+                         [(start[3] - gap, start[3] + 2),                       # zu Tau: before the t and its first half
+                          (start[5] - voiced, start[5]),                        # a d: just before it
+                          (start[8] - voiced, start[8]),                        # fast dm dm: between m and d
+                          (start[12] - gap, start[12] + 2)])                    # Labor, klettert
+        self.assertEqual([sp[2] for sp in spans], [None] * 4)                    # silent (no --voiced-dip)
         self.assertEqual(out.sum(), dur.sum())
         self.assertEqual((out[7], out[6]), (10 + voiced, 9 - voiced))           # the m keeps its length, the u gives
         self.assertEqual((out[11], out[10]), (6 + gap, 30 - gap))               # and the r of Labor too
@@ -745,6 +747,8 @@ class RenderGroups(unittest.TestCase):
         quiet = r.silence(mel, spans)
         self.assertTrue((quiet[spans[0][0]:spans[0][1]] == -9.0).all())
         self.assertTrue((quiet[spans[0][0] - 2] == 5.0).all())                  # around it, as sung
+        dipped = r.silence(mel, [(spans[1][0], spans[1][1], 6.0)])              # --voiced-dip 6: 6 dB quieter
+        self.assertTrue(np.allclose(dipped[spans[1][0]:spans[1][1]], 5.0 - 6 / 20 * np.log(10)))
 
     def test_readings_as_sung(self):
         g = self.g

@@ -238,6 +238,8 @@ def options(argv=None):
     ap.add_argument('--diffsinger', required=True, help='a DiffSinger checkout (for the vocoder code)')
     ap.add_argument('--key-shift', type=float, default=0.0, help='semitones (sung pitch moves, timbre stays)')
     ap.add_argument('--compare', help='a second vocoder: the same singing is also written with it, as OUT-compare.wav')
+    ap.add_argument('--voiced-dip', type=float, default=None,
+                    help='dB the voice dips before a voiced stop that starts a word (default: silent)')
     ap.add_argument('--steps', type=int, default=10)   # half of the trained 20: as good by measure (HANDOFF), twice as fast
     ap.add_argument('--depth', type=float, default=0.6)
     ap.add_argument('--expr', type=float, default=1.0, help='pitch expressiveness 0-1: lower = steadier notes, less drift')
@@ -265,6 +267,8 @@ class Singer:
     """The voice, loaded once: models, phone sets, dictionaries, vocoder. sing() renders one score."""
     def __init__(self, a):
         self.a = a
+        global VOICED_DIP_DB
+        VOICED_DIP_DB = getattr(a, 'voiced_dip', None)
         self.g2p = G2P(fetch_german_dict(a.cache))
         var, aco = os.path.join(a.model, 'variance'), os.path.join(a.model, 'acoustic')
         with open(os.path.join(var, 'bass_variance.phonemes.json')) as f:
@@ -543,6 +547,11 @@ def held_hums(ph_dur: np.ndarray, seq, word_div, hums, vowel_max: float = 0.25) 
     return out
 
 
+# Before a voiced stop (da ba, dm dm) the spectrogram is only made this much quieter, not silent: a voice
+# goes on humming through a b or d. None: silent, as before a voiceless one.
+VOICED_DIP_DB = None
+
+
 def stop_closures(seq, ph_dur: np.ndarray, marks, before: float = 0.03, voiced: float = 0.025):
     """Silence (as frame spans) just before a stop that starts a word after a sung sound; for t, k, p
     through the first half of the stop too, as a closure sounds. Returns the durations (changed) and
@@ -584,22 +593,24 @@ def stop_closures(seq, ph_dur: np.ndarray, marks, before: float = 0.03, voiced: 
             out[i - 1] += gap
         stop = 0 if is_voiced else int(out[i]) // 2
         if gap + stop > 0:
-            spans.append((t(i) - gap, t(i) + stop))
+            spans.append((t(i) - gap, t(i) + stop, VOICED_DIP_DB if is_voiced else None))
     return out, spans
 
 
 def silence(mel: np.ndarray, spans) -> np.ndarray:
     """mel (frames x bins, the acoustic model's log mel) with the given frame spans replaced by the
-    silence the voice sings at the very start (the lead-in rest), the edges blended over a frame."""
+    silence the voice sings at the very start (the lead-in rest), the edges blended over a frame. A span
+    (a, b, dB) is only made that much quieter (never below that silence)."""
     if not spans:
         return mel
     out = mel.copy()
     quiet = np.median(mel[2:12], axis=0)
-    for a, b in spans:
+    for span in spans:
+        a, b, db = (span + (None,))[:3]
         a, b = max(0, a), min(len(out), b)
         if b <= a:
             continue
-        out[a:b] = quiet
+        out[a:b] = quiet if db is None else np.maximum(quiet, mel[a:b] - db / 20 * np.log(10))
         if a > 0:
             out[a - 1] = 0.5 * (mel[a - 1] + quiet)
         if b < len(out):
