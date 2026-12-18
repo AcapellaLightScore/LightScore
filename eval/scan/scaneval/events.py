@@ -105,10 +105,40 @@ def _lyric(n) -> str:
     return norm_lyric(first.text)
 
 
+def _unprinted(n) -> bool:
+    """A note the page does not show: notehead "none" or print-object="no". Daft Punk's GT (the only
+    one, 84 notes) carries such notes for playback: the written-out falls under a printed note with a
+    fall sign, octave doublings in the bass (m9-m12) and a lower alto line under the printed one
+    (m13-m14). A reading of the page cannot see them, so they are not compared (2026-12-18)."""
+    return getattr(n, "notehead", "normal") is None or bool(n.style.hideObjectOnPrint)
+
+
+def drop_unprinted(s: m21.stream.Stream) -> int:
+    """Removes the notes the page does not show (_unprinted), also single pitches of a chord, before
+    anything reads the score (events, divisi lines, piano). Returns how many were removed."""
+    n_removed = 0
+    for el in list(s.recurse().notes):
+        if isinstance(el, m21.chord.Chord) and not _unprinted(el):
+            for p in [p for p in el.notes if _unprinted(p)]:
+                el.remove(p)
+                n_removed += 1
+            if len(el.notes):
+                continue
+        elif not _unprinted(el):
+            continue
+        else:
+            n_removed += len(el.notes) if isinstance(el, m21.chord.Chord) else 1
+        site = el.activeSite
+        if site is not None:
+            site.remove(el)
+    return n_removed
+
+
 def parse(path: str | Path) -> m21.stream.Score:
     s = m21.converter.parse(str(path), forceSource=True)
     if isinstance(s, m21.stream.Opus):
         s = s.scores[0]
+    drop_unprinted(s)
     return s
 
 

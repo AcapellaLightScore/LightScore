@@ -223,3 +223,28 @@ def test_two_voices_per_staff_against_one_part_per_voice_are_matched_line_by_lin
     score([[sop], [alt]]).write("musicxml", pred)
     r = evaluate.evaluate_files(gt, pred)
     assert r.counts.gt_notes == 8 and r.counts.note_errors == 0
+
+
+def test_notes_the_page_does_not_show_are_not_compared(tmp_path):
+    """Daft Punk's GT carries playback notes with notehead none: written-out falls, bass octave
+    doublings, a lower alto line in a chord. A reading of the page cannot see them (2026-12-18)."""
+    from scaneval import evaluate
+
+    def score(extra_chord: str, extra_voice: str) -> str:
+        return f"""<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Alto</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>
+<clef><sign>G</sign><line>2</line></clef></attributes>
+{extra_chord}<note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>half</type></note>
+<note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>half</type></note>
+<backup><duration>4</duration></backup>{extra_voice}</measure></part></score-partwise>"""
+    hidden_chord = ('<note><pitch><step>B</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice>'
+                    '<type size="cue">half</type><notehead>none</notehead></note>')  # the printed D4 is its <chord/>
+    gt_xml = score(hidden_chord, '<note><pitch><step>D</step><octave>3</octave></pitch><duration>4</duration>'
+                                 '<voice>2</voice><type size="cue">whole</type><notehead>none</notehead></note>')
+    gt_xml = gt_xml.replace('<note><pitch><step>D</step><octave>4</octave>', '<note><chord/><pitch><step>D</step><octave>4</octave>', 1)
+    pred_xml = score("", "")
+    (tmp_path / "gt.musicxml").write_text(gt_xml)
+    (tmp_path / "pred.musicxml").write_text(pred_xml)
+    r = evaluate.evaluate_files(tmp_path / "gt.musicxml", tmp_path / "pred.musicxml")
+    assert r.counts.gt_notes == 2 and r.counts.note_errors == 0
