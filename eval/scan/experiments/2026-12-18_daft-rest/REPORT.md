@@ -46,3 +46,6 @@ small slips about 16. A v34 reading should be at about 40-50 errors (99.0-99.2 %
 Owner's decision on falls (2026-12-18): in the app a fall is a sign on its note, not written-out
 notes; that is how the GT prints it. Writing the sign into the output (`<falloff/>`) is not built yet;
 it is not scored.
+
+Owner's decision (2026-12-18): what is printed counts. Bass m9-m12 is E2/G2 as printed; the hidden
+E1/G1 (Kontra E/G) under it are not part of the truth, so the evaluation stays as changed above.
