@@ -49,3 +49,14 @@ it is not scored.
 
 Owner's decision (2026-12-18): what is printed counts. Bass m9-m12 is E2/G2 as printed; the hidden
 E1/G1 (Kontra E/G) under it are not part of the truth, so the evaluation stays as changed above.
+
+## Paid run 2026-12-18_v34-daft (owner, 0.65 $)
+
+Daft Punk **99.51 % notes (24 errors of 4893)**, lyrics 98.2 %; vocal percussion hit/group/class F1
+0.961 / 0.957 / 0.954. Clef changes A@25 treble8 and A@71 treble as in the GT; p3s2 kept plain by the
+clef question; p4s1-p9s1 moved down.
+
+Left (25 on the main lines): bass m131 9 (quarter with a fall read as dotted, rest of the measure
+shifted); alto m71 3 (the C#4 tied over from m70, under the plain treble again, written an octave
+high like before the shift: a tied note could follow the note it is tied from); ties lost about 12
+(S m58, m104-105; T m99-100, m114-115; B m95, m100-101; A m72-73); single slips.

@@ -3464,6 +3464,7 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    bass and two "GT doubts" turned out to be 84 unprinted playback notes in the GT (notehead none);
    the evaluation now removes notes the page does not show (`events.drop_unprinted`). Daft Punk v33 run
    rescored: 98.45 % (76 errors). Falls: a sign on the note (owner); `<falloff/>` in the output not built.
+   **Paid run 2026-12-18_v34-daft:** Daft Punk 99.51 % (24 errors), percussion F1 0.96/0.96/0.95.
 4. **Engine boundary in the worker, switched off.** A job-level interface next to
    `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
    process and reads `result.json`; chosen by an environment variable, default unchanged.
