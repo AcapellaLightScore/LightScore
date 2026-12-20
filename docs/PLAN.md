@@ -3388,6 +3388,11 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    **Gemini Helium against Terra (2026-12-20, owner, 4.14 $, `eval/scan/experiments/2026-12-20_helium`):** first pages
    of 10 development pieces through the whole harness: Helium 76.7 % notes, Terra (stored runs) 98.1 %; 41 ct per
    page, most of it arbiter questions. Terra stays.
+   **Our reading drawn over the page (2026-12-20, free, `eval/scan/experiments/2026-12-20_overlay`):** our notes
+   placed on the original photo or PDF, black where they lie on a printed head, red where not. Works as a
+   picture on both (95.7 % of the right notes black on PDFs, 87.7 % on photos). No use as an automatic check so
+   far: all 71 errors on a wrong line or space lie in measures already marked. Idea for the app's review:
+   show marked measures this way on the user's own page. Not built.
    New errors looked at: Space Oddity T m33 is a notehead missing from the print (stem only); Chilly photo
    B m94 a note both readings agreed on, now kept (escalate-v3, free replay: photos 108 -> 23).
    **Decision model for the arbiter (2026-12-16, `eval/scan/experiments/2026-12-16_decision`):** a set of
