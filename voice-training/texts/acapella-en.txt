@@ -61,3 +61,63 @@ doo-ba doo-ba doo-ba doo | ba-da ba-da ba-da bom
 ditty ditty dum | biddy biddy bom
 butter butter bop | better better bop
 datta datta dittee | datta datta dat
+#
+# Rhythm
+# With a metronome (click in the headphones). One word or syllable per count, "·" is one count of rest
+# (silent, no breath), "|" is a breath. Unless noted: 4/4, eighths, two bars per line. Sing each line
+# at three tempos: slow (70), medium (100), fast (130). Short and crisp, rests held exactly: the voice
+# should learn when a note stops.
+#
+# Counting (quarters, then eighths)
+one two three four | one two three four
+one and two and three and four and | one and two and three and four and
+#
+# Quarters with rests (stops)
+doo · doo · | doo doo doo ·
+bom · · bom | bom · · ·
+dum · dum dum · dum · · | dum · dum dum · dum · ·
+#
+# Offbeat (on the "and")
+· tiss · tiss · tiss · tiss | · bop · bop · bop · bop
+boots tiss boots tiss boots tiss boots tiss | · cats · cats · cats · cats
+#
+# Syncopation (3 + 3 + 2)
+bom · · bom · · bom · | bom · · bom · · bom ·
+doo · · doo · · bop bop | doo · · doo · · bop bop
+#
+# Triplets
+ba-da-ba ba-da-ba ba-da-ba bom | ba-da-ba ba-da-ba bom ·
+shoo-bee-doo shoo-bee-doo shoo-bee-doo wah | shoo-bee-doo shoo-bee-doo wah ·
+#
+# Swing and shuffle (long-short)
+doo-ba doo-ba doo-ba doo | doo-ba doo-ba doo ·
+dum ditty dum ditty dum ditty dum | dum ditty dum ·
+oom-pa oom-pa oom-pa oom | oom-pa oom-pa oom ·
+#
+# Sixteenths
+datta-datta datta-datta dat · dat · | datta-datta datta-datta dat · · ·
+diggy-diggy diggy-diggy dap · dap · | diggy-diggy dap · dap ·
+#
+# Short against long (staccato, then legato)
+dat dat dat dat | daa daa daa daa
+bop · bop · bop · bop · | boo boo boo boo
+#
+# Grooves with rests
+boots · cats · boots boots cats · | boots · cats · boots boots cats ·
+bom · · bom · · cats · | · bom bom · cats · tiss ·
+bom tiss · bom cats · tiss · | bom tiss · bom cats · · ·
+#
+# Breaks and fills
+ba-da ba-da bom · · cats · · | ba-da ba-da bom · · · · ·
+diggy diggy diggy bom · | tiggy tiggy tiggy cats ·
+#
+# Three time (3/4, then 6/8)
+oom pa pa | oom pa pa | oom pa pa | oom · ·
+doo ba-da doo ba-da | doo ba-da doo ·
+#
+# Odd meters (5/4 as 3 + 2, 7/8 as 2 + 2 + 3)
+doo ba ba doo ba | doo ba ba doo ba
+doo ba doo ba doo ba ba | doo ba doo ba doo ba ba
+#
+# Speed up (same line: 80, then 100, 120, 140)
+boots and cats and boots and cats | boots and cats and boots and cats

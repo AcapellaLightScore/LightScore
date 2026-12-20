@@ -17,7 +17,7 @@ dong dong ding dong | ding dong ding dong
 dang dang dung dung | dang dung dang dung
 bong bang bong bang | bong bong bang bang
 dab dab dab dab | doob doob doob doob
-duub duub duub | dib dib dib dib
+duhb duhb duhb | dib dib dib dib
 dob dob dob dob | daak daak dok dok
 dub dub dub-dub | tum tum tum-tum
 gum gum gum | jum jum jum | bomp bomp bomp
@@ -31,16 +31,16 @@ hang | hang hang | hang
 ämmm nn ämmm nn | hang ämmm
 #
 # Vokale, lang und kurz, und ihre Übergänge
-aah | ohh | uu | eh | ih
+aah | ohh | uh | eh | ih
 üh | öh | äh | ei | au | eu
-aah ohh uu ohh aah | eh ih eh aah
-uu-aah uu-aah uu-aah | ohh-ih ohh-ih
+aah ohh uh ohh aah | eh ih eh aah
+uh-aah uh-aah uh-aah | ohh-ih ohh-ih
 ei au eu ei | au ei eu au
 aah-ohh aah-ohh | ih-aah ih-aah
 #
 # Silben
 duh duh duh duh | dü dü dü-dü
-da da da da | dä dä de de
+da da da da | dä dä deh deh
 di di di di | do do du du
 ba ba ba ba | bä be bi bo bu
 pa pa pa-pa | pam pom pum pam
@@ -63,7 +63,7 @@ hoh hah hu hi | hei jei jau juh
 wo we wi wo | dau-dau dau-dau
 #
 # Weiches g
-ga ge gi go gu | gam gum gang gong gung
+ga geh gi go gu | gam gum gang gong gung
 nga nga ngga ngga | ga-ga gu-gu
 #
 # Perkussiv
@@ -88,3 +88,77 @@ di-gi di-gi dap | di-gi di-gi dap
 ba-da ba-da ba-da bomm | ba-da ba-da bomm
 du-bi du-bi du-bi du | du-bi du-bi du
 la-la la-la la-la laa | na-na na-na naa
+#
+# Rhythmus
+# Mit Metronom (Klick im Kopfhörer). Ein Wort oder eine Silbe pro Zählzeit, "·" ist eine Zählzeit
+# Pause (still, nicht atmen), "|" ist Atmen. Wo nichts anderes steht: 4/4, Achtel, je Zeile 2 Takte.
+# Jede Zeile in drei Tempi: langsam (70), mittel (100), schnell (130). Kurz und knackig singen,
+# die Pausen genau halten: die Stimme soll lernen, wann ein Ton aufhört.
+#
+# Zählen (Viertel, dann Achtel)
+eins zwei drei vier | eins zwei drei vier
+eins und zwei und drei und vier und | eins und zwei und drei und vier und
+#
+# Viertel mit Pausen (Stopps)
+düm · düm · | düm düm düm ·
+bomm · · bomm | bomm · · ·
+da · da · da da · · | da · da · da da · ·
+dumm · dumm dumm · dumm · · | dumm · dumm dumm · dumm · ·
+#
+# Offbeat (auf das "und")
+· tiss · tiss · tiss · tiss | · tiss · tiss · tiss · tiss
+düm tiss düm tiss düm tiss düm tiss | · dap · dap · dap · dap
+· ba · ba · ba · bomm | · ba · ba · ba · bomm
+#
+# Synkopen (3 + 3 + 2)
+düm · · düm · · düm · | düm · · düm · · düm ·
+bomm · · bomm · · küsch · | bomm · · bomm · · küsch ·
+da · · da · · da da | da · · da · · da da
+#
+# Clave (3-2 und 2-3)
+düm · · düm · · düm · | · · düm · düm · · ·
+· · tok · tok · · · | tok · · tok · · tok ·
+#
+# Triolen (drei Silben pro Zählzeit)
+ba-da-ba ba-da-ba ba-da-ba bomm | ba-da-ba ba-da-ba bomm ·
+di-gi-dap di-gi-dap di-gi-dap dap | di-gi-dap di-gi-dap dap ·
+dü-dü-dü dü-dü-dü düm · | dü-dü-dü dü-dü-dü düm ·
+#
+# Swing und Shuffle (lang-kurz)
+dü-ba dü-ba dü-ba düm | dü-ba dü-ba düm ·
+du-bi du-bi du-bi daa | du-bi du-bi daa ·
+bomm-ba bomm-ba bomm-ba bomm | tiss-ka tiss-ka tiss ·
+#
+# Sechzehntel (vier Silben pro Zählzeit)
+di-gi-di-gi di-gi-di-gi dap · dap · | di-gi-di-gi di-gi-di-gi dap · · ·
+ti-ki-ti-ki ti-ki-ti-ki tiss · tiss · | ti-ki-ti-ki tiss · tiss ·
+ba-da-ba-da bomm · ba-da-ba-da bomm · | ba-da-ba-da ba-da-ba-da bomm · · ·
+#
+# Kurz gegen lang (staccato, dann legato)
+dat dat dat dat | daa daa daa daa
+dit · dit · dit · dit · | di di di di
+bomm bomm bomm · | boom boom boom ·
+#
+# Grooves mit Pausen
+bümm · tiss küsch · bümm tiss küsch | bümm · tiss küsch · bümm tiss küsch
+bümm · · bümm · · küsch · | · bümm bümm · küsch · tik ·
+düm tiss · düm küsch · tiss · | düm tiss · düm küsch · · ·
+· · küsch · · · küsch · | bomm · · · bomm · küsch ·
+bomm tik tik bomm küsch tik bomm tik | bomm tik tik bomm küsch · · ·
+#
+# Breaks und Fills
+ba-da ba-da bümm · · küsch · · | ba-da ba-da bümm · · · · ·
+tak-ka tak-ka tak-ka bomm · | ti-ki ti-ki ti-ki küsch ·
+düm düm düm · · · küsch · | düm düm düm · · · · ·
+#
+# Dreiertakt (3/4, dann 6/8)
+bomm tiss tiss | bomm tiss tiss | bomm tiss tiss | bomm · ·
+düm ba-da düm ba-da | düm ba-da düm ·
+#
+# Ungerade Takte (5/4 als 3 + 2, 7/8 als 2 + 2 + 3)
+düm ba ba düm ba | düm ba ba düm ba
+düm ba düm ba düm ba ba | düm ba düm ba düm ba ba
+#
+# Tempo steigern (gleiche Zeile: 80, dann 100, 120, 140)
+bümm tiss küsch tiss | bümm tiss küsch tiss
+da ba da ba dam · | da ba da ba dam ·
