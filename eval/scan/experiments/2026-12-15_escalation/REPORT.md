@@ -193,3 +193,14 @@ About 14 ct per PDF piece on top, twice the dev run's 7 ct; slowest system 58.5 
   which clef is in force where; an octave-only change of a run of notes is suspect.
 - **New errors, Overjoyed Solo m62:** the note tied over from m61 became E-flat and lost its tie; the
   same cell's three misread grace notes were fixed.
+
+## Octave-only changes and homr (2026-12-20, free, stored answers)
+
+Idea: take a change that only moves notes by octaves only if homr confirms it. In all stored escalations there
+are three such cells: I Sing You Sing photo S2 m60 (2 errors fixed, homr agrees), Daft Punk A m71 (4 fixed;
+homr agrees once its treble8 clef is counted) and Daft Punk A m91 (8 new errors; homr has the same staff
+positions but reads the clef with the 8 above instead of below, so its pitches fit neither reading). The rule
+would decide all three correctly, the last one only thanks to a misreading by homr. homr's clef has to be
+counted: compared by staff position alone, homr would confirm the wrong change in m91. Three cells are no proof.
+If homr is wrong, the rule as a rule only loses a fix; it lets an error in only where homr errs the same way.
+Not built.
