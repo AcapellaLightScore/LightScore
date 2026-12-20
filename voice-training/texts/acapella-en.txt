@@ -1,0 +1,63 @@
+# A cappella syllables for the recording sessions, read the English way (General American). Own
+# material (no song lyrics). Written as they are sung (the lab's spellings), so the words the voice
+# learns are the ones the renderer gives it. Syllables of one word are joined by "-", words by spaces;
+# "|" is a breath. Sing each line in time, at three heights: low (bass), middle, high.
+#
+# Bass
+dum dum dum dum | dum ba-dum ba-dum
+doom doom doom | dome dome dome
+bum bum bum bum | boom boom boom
+bom bom bom-bom | bomb bomb bomp bomp
+dun dun dun-dun | done done done
+bun bun bun | tum tum tum | jum jum gum
+ding dong ding-dong | dang dung dang dung
+bong bang bong bang | bong bong bang
+dap dop dup | dab dib dub | dob dob
+dat dit dot doot | dat dat dit dit
+#
+# Hum
+hmm | hmm hmm | hmm
+#
+# Vowels and their glides
+ah | oh | oo | uh | ee
+ay | aye | ow | oi | oy | yo
+ah oh oo oh ah | ee ay ee ah
+oo-ah oo-ah | oh-ee oh-ee | ah-oo ah-oo
+#
+# Syllables
+doo doo doo doo | doh doh dah dah
+dee dee dih dih | doo-doo doo-doo
+bah bah bap bap | bop bop bow bow
+bee bee boo boo | pah pah pom pum
+wah wah wop wop | wo wo woo woo
+sha sha shoo shoo | shee shee shi shi
+laa laa lee lee | loo loo laa
+nah nah nae nae | no no noo noo | nee nee
+ya ya yah yah | yäh yäh ye ye | yoo yoo
+ti ti tee tee | tah tah too too
+zoo zoo zhoo zhoo | jen jen jin jing
+bing bing jing jing | dweet dweet dwee dwa
+doodl doodl diddl diddl | didl didl
+tiss tiss tic tic | k k paf paf
+#
+# Doo-wop and phrases
+doo-wop doo-wop | doo-be-doo doo-be-doo
+doo-bee-doo-bee-doo | shoo-bee shoo-bee-doo
+shoo-wop shoo-wop | sh-boom sh-boom
+sha-la-la sha-la-la | sha-na-na sha-na-na
+bom-bom bom-bom | dum-dum dun-dun
+ba-da ba-dum | ba-da-bah ba-ba
+da-da dah-dah | bah-dah bah-dah
+ding-dong ding-dong | ding-a-ling ding-a-ling
+oo-wah ooh-wah | ah-ooh wah-oo
+wop-bop bop-bop | bee-bop be-bop
+dit-dit doot-doot | dat-dat dat-dat
+la-la na-na | yäh-yäh oh-oh
+whoa woah | ooh-ooh | rama-lama
+#
+# Grooves and fast lines
+boots and cats and boots and cats | boots and cats and boots
+doo-ba doo-ba doo-ba doo | ba-da ba-da ba-da bom
+ditty ditty dum | biddy biddy bom
+butter butter bop | better better bop
+datta datta dittee | datta datta dat

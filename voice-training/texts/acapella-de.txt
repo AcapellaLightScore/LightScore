@@ -1,0 +1,90 @@
+# A cappella syllables for the recording sessions, read the German way. Own material (no song lyrics).
+# Written as they are sung (the lab's spellings: düm, not dm; zümm, not tsm; tiss, not ts), so the
+# words the voice learns are the ones the renderer gives it. Syllables of one word are joined by "-",
+# words by spaces; "|" is a breath. Sing each line in time, in one breath where there is no "|",
+# at three heights: low (bass), middle, high (tenor / falsetto). Quiet and loud lines both welcome.
+#
+# Bass
+düm düm düm düm | düm düm düm düm
+düm ba-düm ba-düm | düm ba-düm ba-düm
+dum dum dum-dum dum | dumm dumm dumm dumm
+bomm bomm bomm bomm | bomm ba-domm ba-domm
+bümm bümm bümm | bümm ba-bümm ba-bümm
+dünn dünn dünn dünn | dünn ba-dünn ba-dünn
+bün bün bün bün | bunn bunn bunn bunn
+domm domm doem doem | domm doem domm doem
+dong dong ding dong | ding dong ding dong
+dang dang dung dung | dang dung dang dung
+bong bang bong bang | bong bong bang bang
+dab dab dab dab | doob doob doob doob
+duub duub duub | dib dib dib dib
+dob dob dob dob | daak daak dok dok
+dub dub dub-dub | tum tum tum-tum
+gum gum gum | jum jum jum | bomp bomp bomp
+dun dun dun dun | dumm dumm bomm bomm
+düm düm dünn dünn | bümm bümm bomm bomm
+#
+# Summen
+ämmm | ämmm ämmm | ämmm
+nn | nn nn | nn
+hang | hang hang | hang
+ämmm nn ämmm nn | hang ämmm
+#
+# Vokale, lang und kurz, und ihre Übergänge
+aah | ohh | uu | eh | ih
+üh | öh | äh | ei | au | eu
+aah ohh uu ohh aah | eh ih eh aah
+uu-aah uu-aah uu-aah | ohh-ih ohh-ih
+ei au eu ei | au ei eu au
+aah-ohh aah-ohh | ih-aah ih-aah
+#
+# Silben
+duh duh duh duh | dü dü dü-dü
+da da da da | dä dä de de
+di di di di | do do du du
+ba ba ba ba | bä be bi bo bu
+pa pa pa-pa | pam pom pum pam
+dam dam dei dei | dau dau dei dau
+wa wa wau wau | wuh wuh wu wu
+ja ja jo jo | ju ju ja jo
+la la la-la | laa lu li lo
+na na na-na | no nu ni na
+scha scha schu schu | schi schi schu-bi-du
+tasch tasch tiss tiss | ke ke püff püff
+didl didl didel | dil dil dudel dudel
+dubi dubi dubidu | du-bi-du du-bi-du
+dap-dap dap-dap | di-dap di-dap du-wap
+ra ra rahp rahp | ram ram ra ram
+#
+# Doppelvokale und Varianten
+bai bei baj | dui doi deu
+buh muh mu mo | mi ma me ma
+hoh hah hu hi | hei jei jau juh
+wo we wi wo | dau-dau dau-dau
+#
+# Weiches g
+ga ge gi go gu | gam gum gang gong gung
+nga nga ngga ngga | ga-ga gu-gu
+#
+# Perkussiv
+zümm zümm zümm zümm | tschümm tschümm
+tiss tiss tiss tiss | tisk tisk tik tik
+tiks tiks kit kit | kiss kiss kits kits
+küsch küsch küsch | kech kech chik chik
+pesch pesch püscht | püff püff püft püss
+tschik tschik tschik | dschü dschü dschü
+bedümm bedümm | bütts bütts dütts dütts | kisch kisch
+#
+# Grooves (as a beat: bass, hi-hat, snare)
+bümm tiss küsch tiss | bümm bümm küsch tiss
+düm tiss pesch tiss | düm düm pesch tiss
+bomm tik zümm tik | bomm bomm zümm tik
+bümm tschik küsch tschik | bümm tschik küsch
+#
+# Schnell (Achtel und Sechzehntel)
+da ba da ba dam | da ba da ba dam
+dü-dü dü-dü düm | dü-dü dü-dü düm
+di-gi di-gi dap | di-gi di-gi dap
+ba-da ba-da ba-da bomm | ba-da ba-da bomm
+du-bi du-bi du-bi du | du-bi du-bi du
+la-la la-la la-la laa | na-na na-na naa
