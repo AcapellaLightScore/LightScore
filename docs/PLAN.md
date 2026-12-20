@@ -3385,6 +3385,8 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    (50 fixed, 10 new; without Dance With Somebody's convention errors 79 -> 41), Feeling Good 35 -> 6, pieces
    without errors unchanged; about 14 ct per PDF piece. New errors: Daft Punk A m91 (Sol ignores the clef
    change inside the measure, octave up) and Overjoyed Solo m62 (tied note became E-flat).
+   **Gemini Helium against Terra (prepared 2026-12-20, `eval/scan/experiments/2026-12-20_helium`):** first pages of
+   10 development pieces through the whole harness; paid run by the owner, not done yet.
    New errors looked at: Space Oddity T m33 is a notehead missing from the print (stem only); Chilly photo
    B m94 a note both readings agreed on, now kept (escalate-v3, free replay: photos 108 -> 23).
    **Decision model for the arbiter (2026-12-16, `eval/scan/experiments/2026-12-16_decision`):** a set of

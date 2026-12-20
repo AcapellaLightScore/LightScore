@@ -33,6 +33,7 @@ PRICES = {
     "gemini-4-neon": (3.00, 15.00, 0.15),
     "gemini-4-carbon": (4.00, 20.00, 0.20),
     "gemini-4-hydrogen": (1.50, 7.50, 0.075),
+    "gemini-helium": (1.50, 7.50, 0.075),  # released 2026-12-18; read on OpenRouter 2026-12-20
 }
 # OpenAI bills prompts above 272K input tokens at long-context rates.
 OPENAI_LONG_CONTEXT = 272_000
