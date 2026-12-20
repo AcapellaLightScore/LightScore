@@ -1,0 +1,50 @@
+# Rhythmische deutsche Zeilen für die Aufnahmen. Eigene Texte (keine Songtexte), gereimt und im Takt.
+# Silben mit "-", Wörter mit Leerzeichen, "|" ist Atmen. Mit Metronom singen, jede Strophe in zwei
+# Tempi (mittel und schnell), die betonten Silben auf die Zählzeit. Kurze Wörter kurz, Pausen genau.
+#
+# Marsch (4/4, betont – unbetont: EINS und ZWEI und)
+Schritt für Schritt und Tritt für Tritt, | al-le Stim-men kom-men mit.
+Trom-mel schlägt, das Horn, es ruft, | Takt und Tem-po in der Luft.
+Links und rechts und vor und los, | klein be-gon-nen, jetzt ist's groß.
+Ham-mer, Am-boss, Ei-sen, Glut, | schla-gen, schmie-den, al-les gut.
+#
+# Walzer (3/4, EINS zwei drei)
+Dre-hen und schwe-ben und lei-se ver-ge-hen, | Krei-se im Saal und wir blei-ben nicht ste-hen.
+Ge-gen den Wind und hin-ab an den Fluss, | wei-ter und wei-ter bis spät zum Schluss.
+Mon-de und Ster-ne und schla-fen-de Gas-sen, | tan-zen und tan-zen und nicht mehr los-las-sen.
+#
+# Swing (lang – kurz, die Achtel ungleich)
+Komm her-ein und nimm dir Zeit, | heu-te ist der Weg nicht weit.
+Fin-ger schnip-pen, Fü-ße wip-pen, | lä-chelnd sum-men, nicht ver-stum-men.
+Spät am A-bend in der Bar | spielt die Band, und al-les klar.
+#
+# Kurze Wörter, harte Stopps
+Tick, tack, Uhr, | Takt, Puls, Spur.
+Poch, poch, Tür auf, | rein, raus, Trep-pe rauf.
+Stopp. Hör zu. | Jetzt. Und du.
+Kalt, nass, Wind, Schnee, | heiß, Tee, Sofa, Kaffee.
+#
+# Schnell gesprochen (Sechzehntel, wie ein Rap: viele Silben pro Schlag)
+Ich zäh-le die Zei-ten, die Zei-len, die Sai-ten, | ich lau-fe durch Gas-sen und kann es nicht las-sen.
+Wir sin-gen und brin-gen den Klang in die Rin-gen, | die Stim-men ge-lin-gen, wenn al-le mit-schwin-gen.
+Ge-sang-ver-ein, Ge-sang-ver-ein, | heu-te Pro-be, mor-gen fein.
+Zwi-schen Zwie-beln, Zwetsch-gen, Zim-mer-zwerg, | zwit-schert zwei-mal zwan-zig auf dem Berg.
+Fi-scher Fritz fischt fri-sche Fi-sche | auf dem Fluss am Fi-scher-ti-sche.
+#
+# Ruf und Antwort (Vorsänger | alle)
+Wer singt heut? | Wir sin-gen heut!
+Wie laut? | So laut!
+Wo-hin geht der Weg? | Ge-ra-de-aus, ge-ra-de-aus!
+Hörst du den Takt? | Ja, wir hö-ren den Takt!
+#
+# Synkopen (Betonung zwischen den Schlägen)
+Da-zwi-schen, da-ne-ben, da-hin-ter, da-vor, | ein Schlag kommt zu früh und der nächs-te ins Ohr.
+Nicht auf die Eins, son-dern kurz da-nach, | so bleibt der Groo-ve und die Mu-sik wach.
+#
+# Dreier gegen Zweier (6/8, zwei Gruppen zu drei)
+Wan-dern und wan-dern, die Fel-der ent-lang, | Wäl-der und Fel-der und Vo-gel-ge-sang.
+Ru-dern und ru-dern hin-ü-ber zum Strand, | Wel-len und Wel-len und war-mer Sand.
+#
+# Tempo steigern (gleiche Zeile langsam, dann schneller und schneller)
+Ei-ne Tas-se, ei-ne Kan-ne, ei-ne Pfan-ne, ei-ne Wan-ne.
+Klei-ne Kat-zen krat-zen Kis-sen, | Kis-sen krat-zen klei-ne Kat-zen.
