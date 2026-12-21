@@ -1,0 +1,41 @@
+# Session Sing.wav again, transcript by Gemini (word times, language per word, breaths marked):
+# sing_transkription.json / sing_abschnitte.json (not in the repo; on the HF dataset Emanorick93/Bass).
+# Split with --keep-breaths. Left out: 3443.7-3457.5 (Circle of Life intro, other language).
+# start	end	lang	name
+0.09	105.84	de	01-bam-ba-da-bam-tem-tam-dum
+105.65	143.91	en	02-carol-of-the-bells
+143.87	200.00	de	03-rhythmischer-bass-staccato-scat
+200.38	275.63	en	04-dum-bam-ba-da
+275.43	333.99	en	05-when-we-will-always-get-old-when
+335.68	447.10	en	06-love-of-my-life
+449.35	593.39	de	07-mach-das-radio-an
+594.40	772.33	de	08-erlkoenig
+775.27	952.19	de	09-enten-haben-keine-ohren
+960.03	1060.10	en	10-space-oddity
+1061.57	1128.04	de	11-ja-ba-ba-da-ba-ba-bam-da-ba-da
+1128.05	1258.02	en	12-the-castle-is-lit-with-candles-a
+1261.75	1425.10	en	13-fairytale-of-new-york
+1425.96	1569.19	en	14-falling-slowly
+1570.87	1653.10	de	15-probier-s-mal-mit-gemuetlichkeit
+1653.98	1729.74	en	16-the-bare-necessities
+1732.18	1966.49	en	17-the-sound-of-silence
+1968.94	2146.02	en	18-hallelujah
+2148.73	2349.54	en	19-everybody-knows
+2351.13	2454.10	en	20-ev-rybody-wants-to-be-a-cat
+2455.51	2580.04	de	21-katzen-brauchen-furchtbar-viel-m
+2582.26	2746.35	en	22-memory
+2747.41	2894.10	de	23-erinnerung
+2896.16	3068.09	de	24-deutsche-bahn
+3069.46	3310.74	de	25-man-haelt-das-glueck-im-leben-ma
+3311.39	3443.76	en	26-more-than-words
+3457.40	3489.64	en	27-circle-of-life
+3491.01	3664.59	de	28-ausgedehnte-scat-vokalisen-impro
+3665.28	3817.20	en	29-velvet-and-satin-fear-is-the-sil
+3821.27	4247.10	en	30-evening-falls-across-the-quiet-v
+4248.23	4357.65	de	31-leise-faellt-der-regen-im-herbst
+4359.83	4556.60	en	32-speak-low
+4559.31	4693.79	de	33-du-bist-pleite-ich-bin-broke-die
+4696.34	4791.31	de	34-heute-ist-ein-guter-tag-um-gluec
+4794.47	4942.77	en	35-hakuna-matata
+4946.03	5433.10	de	36-aliens-unter-uns
+5435.04	5759.32	de	37-abschluss-bass-scat-falsett
