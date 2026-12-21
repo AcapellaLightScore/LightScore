@@ -335,7 +335,7 @@ print(json.dumps({'ready': True}), flush=True)
 for line in sys.stdin:
     req = json.loads(line)
     name = req['score'].rsplit('/', 1)[-1][:-4]
-    log.write(f'{name} {time.time()}\\n')
+    log.write(f'{name} {time.time()} {req["speaker"]}\\n')
     if name.startswith('bad'):
         time.sleep(0.2)
         print(json.dumps({'error': 'boom: ' + name}), flush=True)
@@ -409,7 +409,7 @@ class Phrases(unittest.TestCase):
         self.assertEqual([round(s['start'], 3) for s in sorted(segs, key=lambda s: s['start'])], [0.0, 4.0])
         self.assertTrue(segs[0]['url'].startswith(f"/v1/jobs/{job.id}/parts/a/segments/"))
         import soundfile as sf
-        whole, rate = sf.read(self.svc.part_path(job.key, 'a'))
+        whole, rate = sf.read(self.svc.part_path(job.part_keys['a'], 'a'))
         self.assertAlmostEqual(len(whole) / rate, 6 + 0.8, places=2)  # the whole voice, with its silences
         self.assertAlmostEqual(float(whole[int(4.5 * rate)]), 0.2, places=2)   # phrase 2 at 4 s, level x2
         self.assertEqual(job.done_parts, 2)
@@ -436,6 +436,38 @@ class Phrases(unittest.TestCase):
         names = [n for n, _ in self.log()]
         self.assertEqual(len(names), 6)                               # 2 before, 4 now: none twice
         self.assertEqual(len(set(names)), 6)
+
+    def test_a_voice_for_each_part(self):
+        self.svc.voices = self.rs.VOICES
+        tl = self.piece('low', 'mid', 'high', phrases=1)
+        for part, midi in zip(tl['parts'], (43, 57, 70)):
+            part['notes'] = [{**n, 'midi': midi} for n in part['notes']]
+        job = self.svc.submit({'timeline': tl})
+        self.assertEqual(self.until(job, ('done', 'failed')), 'done', job.error)
+        # By range: the bass line, the tenor line, and a high line beyond what Matteo recorded.
+        self.assertEqual({p: s['voice'] for p, s in self.svc.status(job)['parts'].items()},
+                         {'low': 'frederick', 'mid': 'matteo', 'high': 'frederick'})
+        with open(os.path.join(self.fake, 'render.py.log')) as f:
+            self.assertEqual({line.split()[0]: line.split()[2] for line in f}, {'low-0': 'bass', 'mid-0': 'matteo', 'high-0': 'bass'})
+        # Another voice for one part: only that part is sung again.
+        other = self.svc.submit({'timeline': tl, 'voices': {'low': 'matteo'}})
+        self.assertNotEqual(other.key, job.key)
+        self.assertEqual(self.until(other, ('done', 'failed')), 'done', other.error)
+        self.assertEqual([n for n, _ in self.log()][3:], ['low-0'])
+        # One voice for all; an unknown one is refused.
+        self.assertEqual({v['id'] for v in self.svc.submit({'timeline': tl, 'voice': 'matteo', 'dryRun': True}).voices.values()}, {'matteo'})
+        for bad in ({'voice': 'jonas'}, {'voices': {'low': 'jonas'}}, {'voices': ['matteo']}, {'voice': ['matteo']}):
+            with self.assertRaises(ValueError):
+                self.svc.submit({'timeline': tl, **bad})
+
+    def test_voices_of_a_model(self):
+        aco = os.path.join(self.cache, 'm', 'acoustic')
+        os.makedirs(aco)
+        self.assertEqual([(v['id'], v['speaker']) for v in self.rs.voices_in(os.path.join(self.cache, 'm'))], [('frederick', None)])
+        for name in ('bass', 'matteo'):
+            open(os.path.join(aco, f'voices_acoustic.{name}.emb'), 'w').close()
+        self.assertEqual([(v['id'], v['speaker']) for v in self.rs.voices_in(os.path.join(self.cache, 'm'))],
+                         [('frederick', 'bass'), ('matteo', 'matteo')])
 
     def test_from_where_the_listener_is(self):
         # Phrase k of each voice is at 4k s; the listener jumped to 9 s (inside phrase 2).

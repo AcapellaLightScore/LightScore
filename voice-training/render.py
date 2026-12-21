@@ -12,7 +12,7 @@ syllables than notes repeats its last note. Several notes on one syllable (a mel
 with '~', their beats too: 'rise  D3~B2  1~2'. 'rest BEATS' is a pause, 'breath BEATS' a breath.
 Notes as C3, F#2, Bb2 (cents allowed: E2+20).
 """
-import argparse, json, os, re, sys
+import argparse, glob, json, os, re, sys
 import numpy as np
 import onnxruntime as ort
 import soundfile as sf
@@ -229,6 +229,20 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
     return seq, word_div, word_dur, notes, heads, loudness, held, marks
 
 
+def model_file(folder: str, ending: str) -> str:
+    """The one file of an export with this ending; its first name is the training run's (bass_acoustic,
+    voices_acoustic)."""
+    found = [f for f in glob.glob(os.path.join(glob.escape(folder), '*' + ending)) if not f.endswith('.coreml.onnx')]
+    if len(found) != 1:
+        raise SystemExit(f'{folder}: one *{ending} expected, found {len(found)}')
+    return found[0]
+
+
+def speakers_of(folder: str) -> dict[str, str]:
+    """The singers of an exported model: name -> embedding file (RUN.NAME.emb). Empty for a model of one voice."""
+    return {os.path.basename(f).split('.')[-2]: f for f in sorted(glob.glob(os.path.join(glob.escape(folder), '*.emb')))}
+
+
 def options(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('score', nargs='?')
@@ -237,6 +251,7 @@ def options(argv=None):
     ap.add_argument('--vocoder', required=True)
     ap.add_argument('--diffsinger', required=True, help='a DiffSinger checkout (for the vocoder code)')
     ap.add_argument('--key-shift', type=float, default=0.0, help='semitones (sung pitch moves, timbre stays)')
+    ap.add_argument('--speaker', help='who sings, in a model of several voices (default: its first)')
     ap.add_argument('--compare', help='a second vocoder: the same singing is also written with it, as OUT-compare.wav')
     ap.add_argument('--voiced-dip', type=float, default=None,
                     help='dB the voice dips before a voiced stop that starts a word (default: none)')
@@ -255,7 +270,7 @@ def options(argv=None):
     ap.add_argument('--cache', default=os.path.expanduser('~/.cache/lightscore-voice'))
     ap.add_argument('--serve', action='store_true',
                     help='stay loaded and sing one score per request: JSON lines on stdin '
-                         '{"score", "out", "keyShift"}, answered on stdout {"ok", "seconds"} or {"error"}. '
+                         '{"score", "out", "keyShift", "speaker"}, answered on stdout {"ok", "seconds"} or {"error"}. '
                          'OUT is the raw voice (32-bit float, not scaled); render_service.py uses this')
     a = ap.parse_args(argv)
     if not a.serve and not (a.score and a.out):
@@ -271,16 +286,33 @@ class Singer:
         VOICED_DIP_DB = getattr(a, 'voiced_dip', None)
         self.g2p = G2P(fetch_german_dict(a.cache))
         var, aco = os.path.join(a.model, 'variance'), os.path.join(a.model, 'acoustic')
-        with open(os.path.join(var, 'bass_variance.phonemes.json')) as f:
+        with open(model_file(var, '.phonemes.json')) as f:
             self.ph_map = json.load(f)
-        with open(os.path.join(var, 'bass_variance.languages.json')) as f:
+        with open(model_file(var, '.languages.json')) as f:
             self.lang_map = json.load(f)
         sess = lambda f: Session(f, a.onnx == 'coreml')  # noqa: E731
-        self.linguistic = sess(os.path.join(var, 'bass_variance.linguistic.onnx'))
-        self.dur = sess(os.path.join(var, 'bass_variance.dur.onnx'))
-        self.pitch = sess(os.path.join(var, 'bass_variance.pitch.onnx'))
+        self.linguistic = sess(model_file(var, '.linguistic.onnx'))
+        self.dur = sess(model_file(var, '.dur.onnx'))
+        self.pitch = sess(model_file(var, '.pitch.onnx'))
         self.acoustic = acoustic_model(a, aco, sess)
         self._vocoder = None
+        # Per singer the embedding of each model (they were trained apart, so each has its own).
+        load = lambda folder: {n: np.fromfile(f, np.float32) for n, f in speakers_of(folder).items()}  # noqa: E731
+        self.speakers = {'variance': load(var), 'acoustic': load(aco)}
+        if set(self.speakers['variance']) != set(self.speakers['acoustic']):
+            raise SystemExit(f'{a.model}: acoustic and variance know different singers')
+
+    def singer_input(self, model: str, speaker: str | None, length: int) -> dict:
+        """The model's input saying who sings (none in a model of one voice), over `length` phones or frames."""
+        known = self.speakers[model]
+        if not known:
+            if speaker:
+                raise ValueError(f'speaker {speaker}: this model has one voice only')
+            return {}
+        speaker = speaker or next(iter(known))
+        if speaker not in known:
+            raise ValueError(f'speaker {speaker}: unknown (there are {", ".join(known)})')
+        return {'spk_embed': np.tile(known[speaker], (1, length, 1))}
 
     @property
     def vocoder(self):
@@ -288,7 +320,7 @@ class Singer:
             self._vocoder = Vocoder(self.a.vocoder, self.a.diffsinger, self.a.device)
         return self._vocoder
 
-    def sing(self, lang: str, items, key_shift: float = 0.0):
+    def sing(self, lang: str, items, key_shift: float = 0.0, speaker: str | None = None):
         """(wav with its dynamics, not yet scaled; phones; mel; f0)."""
         a, ph_map, lang_map = self.a, self.ph_map, self.lang_map
         seq, word_div, word_dur, notes, heads, loudness, held, marks = build(lang, items, self.g2p, ph_map)
@@ -319,7 +351,8 @@ class Singer:
             if head_midi[i] is None:
                 head_midi[i] = head_midi[i - 1]
         ph_midi = np.array([[int(round(head_midi[g])) for g, n in enumerate(word_div) for _ in range(n)]], np.int64)
-        ph_dur = self.dur.run(None, {'encoder_out': enc, 'x_masks': mask, 'ph_midi': ph_midi, 'word_div': wd, 'word_dur': wdur})[0]
+        ph_dur = self.dur.run(None, {'encoder_out': enc, 'x_masks': mask, 'ph_midi': ph_midi, 'word_div': wd, 'word_dur': wdur,
+                                 **self.singer_input('variance', speaker, len(seq))})[0]
         ph_dur = regulate(ph_dur[0], word_div, word_dur)
         ph_dur = short_closures(ph_dur, seq, word_div, lang)
         ph_dur = short_codas(ph_dur, seq, word_div, held)
@@ -334,7 +367,7 @@ class Singer:
         pitch = self.pitch.run(None, {
             'encoder_out': enc, 'ph_dur': ph_dur[None].astype(np.int64), 'note_midi': nm, 'note_rest': rest, 'note_dur': nd,
             'pitch': base, 'expr': np.full((1, n_frames), a.expr, np.float32), 'retake': np.ones((1, n_frames), bool),
-            'steps': np.array(a.steps, np.int64)})[0]
+            'steps': np.array(a.steps, np.int64), **self.singer_input('variance', speaker, n_frames)})[0]
         pitch[0] = quick_leaps(pitch[0], [(midi_of(n) + key_shift if n else None, f) for n, f in notes], ph_dur, seq, word_div)
         f0 = (440.0 * 2 ** ((pitch - 69) / 12)).astype(np.float32)
         # Silence before a word's stop (zu Taube, fast dm dm): made on the spectrogram, after timing and pitch
@@ -349,7 +382,8 @@ class Singer:
         mel = self.acoustic.run(None, {
             'tokens': tokens, 'languages': languages, 'durations': ph_dur[None].astype(np.int64), 'f0': f0,
             'gender': np.zeros((1, n_frames), np.float32), 'velocity': np.ones((1, n_frames), np.float32),
-            'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64)})[0]
+            'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64),
+            **self.singer_input('acoustic', speaker, n_frames)})[0]
         mel[0] = silence(mel[0], quiet)
         if lead > 0:
             floor = mel[0].min(axis=0)
@@ -374,7 +408,7 @@ def serve(a):
         try:
             req = json.loads(line)
             lang, items = read_score(req['score'])
-            wav = singer.sing(lang, items, float(req.get('keyShift', 0)))[0]
+            wav = singer.sing(lang, items, float(req.get('keyShift', 0)), req.get('speaker'))[0]
             sf.write(req['out'], wav.astype(np.float32), RATE, subtype='FLOAT')
             answer = {'ok': True, 'seconds': round(len(wav) / RATE, 3)}
         except Exception as e:  # noqa: BLE001  (the service reports it for this score)
@@ -389,7 +423,7 @@ def main():
     lang, items = read_score(a.score)
     singer = Singer(a)
     try:
-        wav, seq, mel, f0, loudness = singer.sing(lang, items, a.key_shift)
+        wav, seq, mel, f0, loudness = singer.sing(lang, items, a.key_shift, a.speaker)
     except ValueError as e:
         raise SystemExit(str(e))
     # The loudest moment of every voice at the same level: quiet passages stay quiet only relative to it.
@@ -689,8 +723,12 @@ class Fallback:
 
 
 def acoustic_model(a, aco: str, sess):
-    onnx_model = lambda: sess(os.path.join(aco, 'bass_acoustic.onnx'))  # noqa: E731
+    onnx_model = lambda: sess(model_file(aco, '.onnx'))  # noqa: E731
     if a.acoustic == 'onnx':
+        return onnx_model()
+    if speakers_of(aco):                           # torch_acoustic.py knows the one-voice model only
+        if a.acoustic == 'torch':
+            raise SystemExit('--acoustic torch: not for a model of several voices')
         return onnx_model()
     import torch_acoustic as ta
     folder = os.path.join(os.path.dirname(os.path.abspath(a.model)), 'torch', 'acoustic')
