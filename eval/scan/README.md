@@ -101,11 +101,14 @@ uv run scaneval inspect                             # ground-truth report
 # paid, owner only:
 uv run scaneval run --method "harness:openai:gpt-6.1-terra:none+aux=low+tight+crop=2576+warp+homr+structure" \
     --pieces nachtigall --inputs photo --run-id my-run
+# the same with the marked systems re-read by gpt-6.2-sol (harness-v35): append +escalate to the method
 uv run scaneval recognize --photos page1.jpg page2.jpg --out jobs/4711
 uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol --limit 1   # one system first
 uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol
 # free: which systems and cells a stronger model would re-read (experiments/2026-12-15_escalation)
 uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol --dry-run
+# free: the harness step +escalate replayed on the stored answers of these runs (no model call)
+PYTHONPATH=. uv run python experiments/2026-12-15_escalation/replay_step.py 2026-12-15_v27-dev 2026-12-17_v29-newpdf
 ```
 
 ## The headline number

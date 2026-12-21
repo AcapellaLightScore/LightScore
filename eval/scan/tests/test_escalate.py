@@ -132,3 +132,108 @@ def test_notes_both_readings_agreed_on_keep_their_pitch():
     old, new = "G2/8 r/16 G2/16 E2/8 r/16 E2/16", "F2/8 r/16 G2/16 F2/8 r/16 E2/16"
     assert escalate.lock_agreed(old, new, {0}) == ("G2/8 r/16 G2/16 F2/8 r/16 E2/16", 1)
     assert escalate.lock_agreed(old, "F2/4 G2/16 E2/8 r/16 E2/16", {0}) == ("F2/4 G2/16 E2/8 r/16 E2/16", 0)  # other rhythm
+
+
+# ---- harness step (+escalate, harness-v35), stub model only
+
+
+def _stub(answer=ANSWER, calls=None):
+    def call(provider, model, system, images, prompt, effort="high"):
+        if calls is not None:
+            calls.append((provider, model, effort))
+        return SimpleNamespace(text=answer, cost_usd=0.02, input_tokens=1, output_tokens=1, meta={})
+    return call
+
+
+def test_run_step_escalates_in_the_work_folder_and_stores_answers(tmp_path):
+    job = _job(tmp_path, [{"first": 1, "last": 3, "part": 0}])
+    calls = []
+    text, rep = escalate.run_step(job.workdir, "stub", "strong", "high", _stub(calls=calls))
+    assert calls == [("stub", "strong", "high")]
+    assert "S: C5/4 D5/4 F5/2 | A: A4/2" in text and rep["cells"] == 3 and rep["cells_changed"] == 2
+    assert rep["cost_paid_usd"] == 0.02 and (job.workdir / "escalate" / "changes.json").exists()
+    text2, rep2 = escalate.run_step(job.workdir, "stub", "strong", "high", _stub(calls=calls))
+    assert text2 == text and len(calls) == 1 and rep2["cost_paid_usd"] == 0  # same folder: stored answer
+
+
+def test_run_step_with_nothing_marked_calls_nothing(tmp_path):
+    job = _job(tmp_path, [])
+
+    def never(*a, **k):
+        raise AssertionError("nothing marked: no call")
+
+    text, rep = escalate.run_step(job.workdir, "stub", "strong", "high", never)
+    assert text == FINAL and rep["systems"] == 0 and rep["cost_usd"] == 0
+    assert not (job.workdir / "escalate").exists()
+
+
+def test_run_step_loads_a_folder_named_by_the_app(tmp_path):
+    job = _job(tmp_path, [{"first": 1, "last": 1, "part": 0}])
+    app_dir = job.workdir.rename(tmp_path / "job-1")
+    text, rep = escalate.run_step(app_dir, "stub", "strong", "high", _stub())
+    assert rep["cells_changed"] == 1 and "F5/2 | A: A4/2" in text
+
+
+def test_harness_option_escalate():
+    from scaneval.runners.harness import HarnessRunner, escalate_setting
+
+    assert escalate_setting(None, "openai") is None
+    assert escalate_setting("1", "openai") == ("openai", "gpt-6.2-sol", "high")
+    assert escalate_setting("1", "openrouter") == ("openrouter", "openai/gpt-6.2-sol", "high")
+    assert escalate_setting("openai:gpt-6.2-astra:medium", "openai") == ("openai", "gpt-6.2-astra", "medium")
+    assert escalate_setting("openrouter:openai/gpt-6.2-sol:free", "openai") == ("openrouter", "openai/gpt-6.2-sol:free", "high")
+    r = HarnessRunner.from_method("harness:openai:gpt-6.1-terra:none+aux=low+escalate")
+    assert r.escalate == ("openai", "gpt-6.2-sol", "high") and r.config()["escalate"].startswith("escalate-v3:")
+    assert "escalate" not in HarnessRunner.from_method("harness:openai:gpt-6.1-terra:none+aux=low").config()
+
+
+def _runner(monkeypatch, answer=ANSWER, fail=None):
+    from scaneval import llm
+    from scaneval.runners.harness import HarnessRunner
+
+    r = HarnessRunner.from_method("harness:openai:gpt-6.1-terra:none+escalate")
+    r._ledger, r._cancel, r._deadline = [], None, None
+
+    def complete(provider, model, system, images, prompt, **kw):
+        if fail:
+            raise fail
+        return SimpleNamespace(text=answer, cost_usd=0.02, input_tokens=1, output_tokens=1, meta={})
+    monkeypatch.setattr(llm, "complete", complete)
+    return r
+
+
+def test_harness_step_writes_the_escalated_reading_and_logs_it(tmp_path, monkeypatch):
+    job = _job(tmp_path, [{"first": 1, "last": 3, "part": 0}])
+    r = _runner(monkeypatch)
+    notes = []
+    text, rep = r._escalate(job.workdir, FINAL, notes)
+    assert "F5/2 | A: A4/2" in text and (job.workdir / "scoretext.txt").read_text() == text
+    assert (job.workdir / "scoretext.before_escalation.txt").read_text() == FINAL
+    assert json.loads((job.workdir / "log.json").read_text())["escalation"]["cells_changed"] == 2
+    assert [c.meta["stage"] for c in r._ledger] == ["escalate"] and "2 of 3" in notes[0]
+
+
+def test_harness_step_keeps_the_reading_when_the_model_fails(tmp_path, monkeypatch):
+    job = _job(tmp_path, [{"first": 1, "last": 3, "part": 0}])
+    r = _runner(monkeypatch, fail=RuntimeError("no network in tests"))
+    text, rep = r._escalate(job.workdir, FINAL, [])
+    assert text == FINAL and rep["failed"] and not (job.workdir / "scoretext.before_escalation.txt").exists()
+
+
+def test_harness_step_stops_on_cancel_and_keeps_the_reading_at_the_deadline(tmp_path, monkeypatch):
+    import threading
+    import time
+
+    import pytest
+
+    from scaneval import llm
+
+    job = _job(tmp_path, [{"first": 1, "last": 3, "part": 0}])
+    r = _runner(monkeypatch)
+    r._deadline = time.perf_counter() - 1
+    text, rep = r._escalate(job.workdir, FINAL, [])
+    assert text == FINAL and rep["failed"] and not r._ledger
+    r._deadline, r._cancel = None, threading.Event()
+    r._cancel.set()
+    with pytest.raises(llm.Stopped):
+        r._escalate(job.workdir, FINAL, [])

@@ -3521,6 +3521,17 @@ owner.
   rules, the output is written from the escalated text. Log per cell old/new/rejected, `cost_by_stage.escalate`,
   `HARNESS_ESCALATE=1` on. Check: with stored answers fed through a stub, the integrated step reproduces
   38 -> 9, 108 -> 23 and 141 -> 101 exactly. Tests with a stub model only.
+  **Done 2026-12-21 (`harness-v35`).** Switched on by the method option `+escalate` (default
+  `gpt-6.2-sol`, effort high, or `+escalate=<provider>:<model>:<effort>`) rather than an env variable, so the
+  method name of a run says whether it escalated; `recognize()` does not set it yet (E6). After the marks and
+  the system images are written, `escalate.run_step` asks about the marked systems in parallel and applies the
+  escalate-v3 rules; the output files are written from the escalated text. Kept in the work folder:
+  `scoretext.before_escalation.txt`, answers and `changes.json` under `escalate/`, the report under
+  `"escalation"` in `log.json` and the run's extra, calls under `cost_by_stage.escalate`. A failed or late
+  system keeps its reading; a cancel stops the run. Marks are left as they were (E2). Free check: all 36 stored
+  escalations (5 runs) replayed through the new step with a model stub that refuses every call: text identical
+  to the stored escalated text in 36 of 36, 0 calls; dev PDF 38 -> 9, dev photo 108 -> 23 (the 3 photo jobs
+  without marks unchanged), new PDF pieces 141 -> 101.
 - **E2. What stays marked (free).** Today every escalated cell would stay marked. Measure on the stored answers
   the error rate of escalated cells that the stronger model left unchanged, changed, or had rejected. Result:
   which of them the app still shows as uncertain (fewer marks = less to check by hand).

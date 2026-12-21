@@ -1,8 +1,8 @@
 """Escalation: a stronger model re-reads only the cells (measure x part) a run marks as uncertain.
 
-Experiment, eval only (experiments/2026-12-15_escalation). It works on the work folders of a stored
-harness run: the system images (<unit>.jpg), log.json (units, marks, cell status) and scoretext.txt
-are all there, so testing a stronger model needs no new full run.
+Measured in experiments/2026-12-15_escalation. It works on the work folder of a harness run: the
+system images (<unit>.jpg), log.json (units, marks, cell status) and scoretext.txt are all there,
+so testing a stronger model needs no new full run.
 
 Per marked system, the model gets the system image, the run's reading of that system and the list
 of uncertain cells, and answers with the whole system. Only the marked cells are taken from the
@@ -10,8 +10,11 @@ answer; every other cell stays as it was. A new cell is taken only if each of it
 fills the measure (or it is a bar rest); otherwise the old one stays ("rejected").
 
 Answers are stored per system under the output folder, keyed by model and prompt, so a second run
-of the same command pays nothing for systems already answered. Nothing here is called by the
-harness or the app."""
+of the same command pays nothing for systems already answered.
+
+Two ways in: `scaneval escalate` on stored runs (escalate_job, scored against the GT), and the
+harness step behind the option +escalate (harness-v35, `run_step`), which escalates a reading as
+it is made, before the output files are written. Both take the same cells by the same rules."""
 from __future__ import annotations
 
 import hashlib
@@ -155,7 +158,8 @@ class Job:
 
 
 def load_job(workdir: Path) -> Job:
-    piece, kind = workdir.name.split("__")[:2]
+    piece, _, rest = workdir.name.partition("__")  # <piece>__<input>__<method> in runs; any name in the app
+    kind = rest.split("__")[0]
     final = (workdir / "scoretext.txt").read_text()
     head = final.splitlines()[0]
     part_ids = [p.split("=")[0].strip() for p in head[len("PARTS:"):].split(";")]
@@ -367,6 +371,63 @@ def _errors(gt: Path, xml: Path):
     return r, note, lyric
 
 
+def escalated_text(job: Job, sys_: list[System], outdir: Path, provider: str, model: str, effort: str, call,
+                   parallel: int = 4) -> str:
+    """Ask the model about every system in sys_ (stored answers are used again) and take the marked
+    cells from the answers by the rules of apply(). Fills each System's answer, changed, rejected."""
+    with ThreadPoolExecutor(max(1, parallel)) as ex:
+        list(ex.map(lambda s: ask(job, s, outdir, provider, model, effort, call), sys_))
+    text = job.final
+    agreed = agreed_notes(job) if os.environ.get("ESCALATE_LOCK", "1") != "0" else {}
+    for s in sys_:
+        if s.answer is None:
+            continue
+        text, s.changed, s.rejected = apply(text, s.answer, s.cells, job.part_ids, agreed)
+    return text
+
+
+def summary(sys_: list[System]) -> dict:
+    return {"cost_usd": round(sum(s.cost_usd for s in sys_), 4),
+            "cost_paid_usd": round(sum(s.cost_usd for s in sys_ if not s.cached), 4),
+            "seconds_max": round(max((s.seconds for s in sys_), default=0.0), 1),
+            "seconds_sum": round(sum(s.seconds for s in sys_), 1),
+            "failed": [f"{s.unit['unit']}: {s.error}" for s in sys_ if s.error],
+            "cells_changed": sum(len(s.changed) for s in sys_),
+            "cells_rejected": sum(len(s.rejected) for s in sys_)}
+
+
+def changes(sys_: list[System]) -> list[dict]:
+    return [{"unit": s.unit["unit"], "cells": s.cells, "changed": s.changed, "rejected": s.rejected,
+             "error": s.error, "cached": s.cached} for s in sys_]
+
+
+def run_step(workdir: Path, provider: str, model: str, effort: str, call, parallel: int = 8) -> tuple[str, dict]:
+    """The harness step (+escalate): escalate the reading the harness has just written to workdir
+    (scoretext.txt, log.json, the system images, homr/disputes.json). Answers are kept under
+    workdir/escalate, so the same job run again into the same folder pays nothing for them.
+    Returns the escalated text and a report for the log; the text is the reading unchanged when
+    nothing is marked or the escalated text would not parse. call(provider, model, system, images,
+    user, effort=...) -> LLMResult; a call that raises leaves its system as it was."""
+    job = load_job(workdir)
+    sys_ = systems(job, marked_cells(job))
+    sys_.sort(key=lambda s: -len(s.cells))
+    rep = {"version": ESCALATE_VERSION, "model": f"{provider}:{model}", "effort": effort,
+           "systems": len(sys_), "cells": sum(len(s.cells) for s in sys_),
+           "systems_total": len(job.log.get("units", []))}
+    if not sys_:
+        return job.final, {**rep, **summary(sys_)}
+    outdir = workdir / "escalate"
+    outdir.mkdir(exist_ok=True)
+    text = escalated_text(job, sys_, outdir, provider, model, effort, call, parallel)
+    try:
+        scoretext.parse(text, "written")
+    except Exception as e:  # noqa: BLE001 - the escalation broke the text: keep the reading as it was
+        rep["parse_error"] = repr(e)[:300]
+        text = job.final
+    (outdir / "changes.json").write_text(json.dumps(changes(sys_), ensure_ascii=False, indent=1))
+    return text, {**rep, **summary(sys_)}
+
+
 def escalate_job(job: Job, outdir: Path, provider: str, model: str, effort: str = "high", call=None,
                  with_homr: bool = False, max_systems: int | None = None, parallel: int = 4,
                  gt: Path | None = None, dry_run: bool = False) -> dict:
@@ -387,14 +448,7 @@ def escalate_job(job: Job, outdir: Path, provider: str, model: str, effort: str 
             s.prompt = build_prompt(job, s)
         row["prompt_chars"] = sum(len(s.prompt) for s in sys_)
         return row
-    with ThreadPoolExecutor(max(1, parallel)) as ex:
-        list(ex.map(lambda s: ask(job, s, outdir, provider, model, effort, call), sys_))
-    text = job.final
-    agreed = agreed_notes(job) if os.environ.get("ESCALATE_LOCK", "1") != "0" else {}
-    for s in sys_:
-        if s.answer is None:
-            continue
-        text, s.changed, s.rejected = apply(text, s.answer, s.cells, job.part_ids, agreed)
+    text = escalated_text(job, sys_, outdir, provider, model, effort, call, parallel)
     xml = outdir / "escalated.musicxml"
     (outdir / "escalated.scoretext.txt").write_text(text)
     try:
@@ -403,16 +457,8 @@ def escalate_job(job: Job, outdir: Path, provider: str, model: str, effort: str 
         row["parse_error"] = repr(e)[:300]
         text = job.final
         scoretext.to_musicxml(text, xml, pitch_mode="written")
-    row.update({"cost_usd": round(sum(s.cost_usd for s in sys_), 4),
-                "cost_paid_usd": round(sum(s.cost_usd for s in sys_ if not s.cached), 4),
-                "seconds_max": round(max((s.seconds for s in sys_), default=0.0), 1),
-                "seconds_sum": round(sum(s.seconds for s in sys_), 1),
-                "failed": [f"{s.unit['unit']}: {s.error}" for s in sys_ if s.error],
-                "cells_changed": sum(len(s.changed) for s in sys_),
-                "cells_rejected": sum(len(s.rejected) for s in sys_)})
-    (outdir / "changes.json").write_text(json.dumps(
-        [{"unit": s.unit["unit"], "cells": s.cells, "changed": s.changed, "rejected": s.rejected,
-          "error": s.error, "cached": s.cached} for s in sys_], ensure_ascii=False, indent=1))
+    row.update(summary(sys_))
+    (outdir / "changes.json").write_text(json.dumps(changes(sys_), ensure_ascii=False, indent=1))
     if gt is not None:
         before_xml = outdir / "run.musicxml"
         scoretext.to_musicxml(job.final, before_xml, pitch_mode="written")
