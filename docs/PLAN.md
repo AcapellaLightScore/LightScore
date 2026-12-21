@@ -3498,6 +3498,48 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
 9. **Later:** ask for a new photo of a system that stays unsure; report missing pages from gaps
    in the measure numbers.
 
+### Escalation in the pipeline (plan, 2026-12-21)
+
+Today `scaneval escalate` runs only on stored runs: a stronger model (`gpt-6.2-sol`, effort high) re-reads the
+systems with marked cells, and only those cells may change (escalate-v3: measure must stay full, syllables kept,
+notes both readings agreed on keep their pitch). Measured so far (`eval/scan/experiments/2026-12-15_escalation`):
+
+| | errors before -> after | new errors | extra cost per piece | slowest system |
+|---|---|---|---|---|
+| dev pieces, PDF (16) | 38 -> 9 | 1 | 7 ct (1.6-38.5) | 49 s |
+| dev pieces, photo (15) | 108 -> 23 | 4 | 16 ct (1.9-52.2) | 74 s |
+| new PDF pieces (9) | 141 -> 101 (79 -> 41 without Dance) | 10 | 14 ct (1.7-29.0) | 59 s |
+
+The rules were partly fitted to the dev answers, and escalation has never run on a held-back piece. On photos it
+roughly doubles the cost of a piece (reading 6-44 ct), so the 20 ct target is missed on long photo pieces.
+
+Steps, each with its number. E1-E4 are free (stored answers, stub models in tests); E5 is paid and started by the
+owner.
+
+- **E1. Built in, switched off by default (free).** A step after the marks and before the output files
+  (`harness-v35`): the marked systems go to the stronger model in parallel, the answers pass the escalate-v3
+  rules, the output is written from the escalated text. Log per cell old/new/rejected, `cost_by_stage.escalate`,
+  `HARNESS_ESCALATE=1` on. Check: with stored answers fed through a stub, the integrated step reproduces
+  38 -> 9, 108 -> 23 and 141 -> 101 exactly. Tests with a stub model only.
+- **E2. What stays marked (free).** Today every escalated cell would stay marked. Measure on the stored answers
+  the error rate of escalated cells that the stronger model left unchanged, changed, or had rejected. Result:
+  which of them the app still shows as uncertain (fewer marks = less to check by hand).
+- **E3. Cost cap (free).** Replay budgets on the stored answers: the 1, 2, 3 systems with most marked cells per
+  piece, a cap in cents per piece, only systems with at least k marked cells. Result: errors fixed against cents,
+  per piece; the owner picks the default (20 ct target per piece including the reading).
+- **E4. Octave-only changes (free).** Take them only where homr, its clef counted, confirms them (three stored
+  cases, all decided right, one by luck; see the report). Built only if E1's replay stays unchanged elsewhere.
+- **E5. Held-back pieces (paid, owner).** Wie kann es sein and Words (photos and PDF), If Music and Come Again
+  (PDF), with `harness-v35` and the chosen cap: note accuracy, strict score, ct per system, duration per piece.
+  Last cost of these 6 jobs without escalation 1.33 $; with escalation estimated 2-2.5 $. The harness is frozen
+  at the commit of the run. Result: escalation on by default for the app, or not.
+- **E6. Into `recognize()` (free).** Option `escalate` (off / on with cap), escalated cells in the result,
+  cost per stage. Cancel and deadline: escalation is the first thing dropped when time runs out; the reading
+  before it is kept and `complete` stays true.
+
+Open for the owner: the default cap (E3); whether a stronger second model is acceptable for production
+(cost and provenance), see the questions for Daniel.
+
 ### Open questions
 
 For the owner:
@@ -3525,6 +3567,10 @@ For the owner:
   prices in the code)?
 
 For Daniel:
+
+- Escalation (planned, steps E1-E6): a second, stronger model (`gpt-6.2-sol`) re-reads the marked systems.
+  That is up to 15-20 more calls per job, up to about 75 s more, and on photos about twice the cost of a piece
+  unless capped. Acceptable, and should the cap live in the app or in the engine?
 
 - Is Python in the transcription worker acceptable beyond the inspection sandbox? The pipeline
   needs OpenCV, music21 and homr (about 430 MB of models, CPU only), and it runs 4–15 minutes per
