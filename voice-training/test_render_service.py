@@ -460,6 +460,22 @@ class Phrases(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.svc.submit({'timeline': tl, **bad})
 
+    def test_a_style_for_the_piece_and_for_a_part(self):
+        tl = self.piece('a', 'b', phrases=1)
+        job = self.svc.submit({'timeline': tl, 'style': {'tone': -0.5}, 'styles': {'b': {'tone': 0, 'expression': -1}}})
+        self.assertEqual(job.styles, {'a': {'tone': -0.5}, 'b': {'expression': -1.0}})
+        self.assertEqual(self.until(job, ('done', 'failed')), 'done', job.error)
+        plain = self.svc.submit({'timeline': tl, 'dryRun': True})
+        self.assertEqual(plain.done_parts, 0)                         # another style: another recording
+        same = self.svc.submit({'timeline': tl, 'styles': {'a': {'tone': -0.5, 'consonants': 0}}, 'dryRun': True})
+        self.assertEqual(same.part_keys['a'], job.part_keys['a'])     # neutral values do not count
+        # The one-voice model never learnt breath; values beyond 1 and unknown names are refused.
+        for bad in ({'style': {'breath': 0.5}}, {'style': {'tone': 2}}, {'styles': {'a': {'hall': 1}}}, {'style': 'soft'}, {'styles': [1]}):
+            with self.assertRaises(ValueError):
+                self.svc.submit({'timeline': tl, **bad})
+        self.svc.styles = list(self.rs.Service.styles) + ['breath']
+        self.assertEqual(self.svc.submit({'timeline': tl, 'style': {'breath': 0.5}, 'dryRun': True}).styles['a'], {'breath': 0.5})
+
     def test_voices_of_a_model(self):
         aco = os.path.join(self.cache, 'm', 'acoustic')
         os.makedirs(aco)

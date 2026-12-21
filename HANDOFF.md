@@ -99,14 +99,22 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   Start (GPU money, owner's go only): `python launch_job.py <job dir> voices-v1 --go`; outputs land in
   hf://buckets/Emanorick93/lightscore-stimme/voices-v1. After it: speaker support in render.py /
   render_service (pick the speaker .emb), then a listening test.
-- Started on the owner's word (2026-12-21): HF job 6b298115b24e6835cb5e1f35, about 17 h.
+- voices-v1 was started (job 6b298115b24e6835cb5e1f35) and stopped after ~25 min on the owner's word: no
+  controls for breathiness, voicing, tension. Never use its output folder.
+- **voices-v2 (running since 2026-12-21 20:20 UTC, job 6b2989d0b24e6835cb5e2b7b)**: the same data, built with
+  `--vr .local/vr-model` (harmonic-noise separator hnsep_240512 from yxlllc/vocal-remover; config + model.pt
+  in the job folder): use_/predict_ breathiness, voicing, tension. Smoke-tested on 48 segments: binarize, train,
+  export (adds NAME.variance.onnx). Outputs: lightscore-stimme/voices-v2.
+- Styles in the renderer: render.py `--style JSON`, service `style` (piece) and `styles` {partId: ...}, each value
+  -1..1: breath, power, tension (voices-v2 only), tone, consonants, expression (every model). The ranges in
+  CURVES are a first guess: tune by ear with the trained model. No mixing of voices (owner: keep them original).
 - Several voices in the renderer (2026-12-21): render.py takes any run's file names and `--speaker`
   (spk_embed for dur, pitch, acoustic; one-voice models unchanged). render_service: voices = the
   model's speakers (VOICES: frederick = bass, matteo); POST /v1/jobs `voices` {partId: id} or `voice`;
   without either the voice whose recorded range suits the part's notes. Each part has its own cache
   key: a change in one part renders only that part. Checked with the smoke-test model (shapes, not
   sound). --acoustic torch: one-voice models only.
-  To do: sound with the trained model; setup_mac.sh/serve.sh still fetch bass-v1 (switch to voices-v1 once
+  To do: sound with the trained model; setup_mac.sh/serve.sh still fetch bass-v1 (switch to voices-v2 once
   the owner has listened); the app has no menu yet to choose who sings a part; the vocoder was
   fine-tuned on the bass alone (compare with the stock one for matteo).
 

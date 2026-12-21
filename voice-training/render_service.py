@@ -12,13 +12,16 @@ cache (.local/cache), so asking again for the same piece and settings is answere
 while it is still being rendered (the app reloaded) gives the job already running, not a second one.
 
   GET    /v1/health                       {ok, version, model}
-  GET    /v1/voices                       [{id, name, lowMidi, highMidi, languages, licence}]: the voices the model has
-  POST   /v1/jobs                         {timeline | score, parts?, voice?, voices?, language?, tempo?, transpose?, swing?,
+  GET    /v1/voices                       [{id, name, lowMidi, highMidi, languages, licence, styles}]: the voices the model has
+  POST   /v1/jobs                         {timeline | score, parts?, voice?, voices?, style?, styles?, language?, tempo?, transpose?, swing?,
                                            title?, from?, dryRun?} (from: as /listen's at) -> 202 {id, key, estimateSec}
                                            (dryRun: 200 {key, estimateSec, cached, active: id of the job rendering it, or null, voices})
     voices: {partId: voice id}, who sings which part; voice: one for all others. A part without either
     gets the voice its notes suit best. Each part is cached by itself: another voice (or another note)
     in one part renders only that part again.
+    style: how all parts are coloured, styles: {partId: style} on top of it, value by value. A style has
+    any of breath, power, tension, tone, consonants, expression, each -1..1 (render.py's STYLES; a voice's
+    `styles` are those the model can do; the first three it must have been trained with).
     timeline: the app's own notes (timeline_score.py): {bpm, parts: [{id, name, notes: [{start, dur,
     midi, lyric?, join?}]}]} -- preferred, it lines up exactly with the app's playback. score:
     MusicXML text, converted here (tempo and swing apply to it only).
@@ -289,13 +292,14 @@ def next_task(tasks, at: float) -> int:
 
 
 class Job:
-    def __init__(self, key, req, parts, language, title='', voices=None, part_keys=None):
+    def __init__(self, key, req, parts, language, title='', voices=None, part_keys=None, styles=None):
         self.id = uuid.uuid4().hex[:12]
         self.key = key
         self.title = title           # the piece's name, only to show which one is rendering
         self.req = req
         self.language = language
         self.voices = voices or {}         # part id -> who sings it (a VOICES entry)
+        self.styles = styles or {}         # part id -> how it is coloured
         self.part_keys = part_keys or {}   # part id -> its own cache key
         self.parts = {pid: {'name': name, 'state': 'queued'} for pid, name in parts}
         self.state = 'queued'
@@ -321,10 +325,13 @@ class Job:
 
 class Service:
     voices = VOICES[:1]
+    styles = ['tone', 'consonants', 'expression']
 
     def __init__(self, a):
         self.a = a
         self.voices = voices_in(a.model)
+        from render import styles_of
+        self.styles = styles_of(a.model)
         if not self.voices:
             raise SystemExit(f'{a.model}: none of its singers is in VOICES')
         self.cache = a.cache
@@ -367,6 +374,14 @@ class Service:
         chosen = req.get('voices') or {}
         if not isinstance(chosen, dict):
             raise ValueError('voices: {part id: voice id}')
+        from render import check_style
+        base, own = check_style(req.get('style')), req.get('styles') or {}
+        if not isinstance(own, dict):
+            raise ValueError('styles: {part id: style}')
+        for style in (base, *own.values()):
+            lacking = set(check_style(style)) - set(self.styles)
+            if lacking:
+                raise ValueError(f'style: this model has no {", ".join(sorted(lacking))}')
         for v in [req.get('voice'), *chosen.values()]:
             if v is not None and (not isinstance(v, str) or v not in by_id):
                 raise ValueError(f'voice: unknown (there are {", ".join(by_id)})')
@@ -403,18 +418,20 @@ class Service:
             notes = {p['id']: [(n['midi'], n['dur']) for n in p['notes']] for p in timeline['parts']}
         else:
             sources, notes = {pid: score for pid, _ in parts}, score_notes(score)
-        voices, part_keys = {}, {}
+        voices, styles, part_keys = {}, {}, {}
         for pid, _ in parts:
             named = chosen.get(pid) or req.get('voice')
             voices[pid] = by_id[named] if named else suits([(m + transpose, d) for m, d in notes[pid]], self.voices)
-            part_keys[pid] = hashlib.sha256(json.dumps([sources[pid], settings, voices[pid]['id'], VERSION, self.model],
+            # Over the piece's style the part's own values, a 0 included (this voice as it is).
+            styles[pid] = check_style({**base, **(own.get(pid) or {})})
+            part_keys[pid] = hashlib.sha256(json.dumps([sources[pid], settings, voices[pid]['id'], styles[pid], VERSION, self.model],
                                                        sort_keys=True).encode()).hexdigest()[:20]
         key = hashlib.sha256(json.dumps(sorted(part_keys.items())).encode()).hexdigest()[:20]
         title = req.get('title') or ''
         if not isinstance(title, str):
             raise ValueError('title: text')
         job = Job(key, settings | {'score': score, 'timeline': timeline}, parts, language, title.strip()[:120],
-                  voices, part_keys)
+                  voices, part_keys, styles)
         for pid in job.parts:
             if os.path.exists(self.part_path(part_keys[pid], pid)):
                 job.parts[pid]['state'] = 'done'
@@ -586,7 +603,8 @@ class Service:
                     start = time.time()
                     job.current[(pid, k)] = (start, sec * self.speed, sec)
                     try:
-                        worker.sing(score, out, r['transpose'], job.voices[pid]['speaker'])
+                        worker.sing(score, out, r['transpose'], job.voices[pid]['speaker'],
+                                    job.styles[pid])
                     finally:
                         job.current.pop((pid, k), None)
                     raw = sf.read(out, dtype='float32')[0]
@@ -680,11 +698,12 @@ class Worker:
         except OSError:
             return 'no log'
 
-    def sing(self, score: str, out: str, key_shift: float, speaker: str | None = None):
+    def sing(self, score: str, out: str, key_shift: float, speaker: str | None = None, style=None):
         with self.lock:
             self.ensure()
             try:
-                self.proc.stdin.write(json.dumps({'score': score, 'out': out, 'keyShift': key_shift, 'speaker': speaker}) + '\n')
+                self.proc.stdin.write(json.dumps({'score': score, 'out': out, 'keyShift': key_shift, 'speaker': speaker,
+                                                  'style': style or {}}) + '\n')
                 self.proc.stdin.flush()
                 line = self.proc.stdout.readline()
             except (BrokenPipeError, OSError):
@@ -742,7 +761,7 @@ def handler(service: Service, origins: list[str]):
             if path == '/v1/health':
                 return self.send_json(200, {'ok': True, 'version': VERSION, 'model': service.model})
             if path == '/v1/voices':
-                return self.send_json(200, [{k: x for k, x in v.items() if k not in ('speaker', 'sung')} for v in service.voices])
+                return self.send_json(200, [{k: x for k, x in v.items() if k not in ('speaker', 'sung')} | {'styles': service.styles} for v in service.voices])
             if path == '/v1/glossary':
                 # word: also a real word (du, I): respelt in a piece only among other syllables.
                 return self.send_json(200, {lang: [e | {'word': service.g2p.known(e['text'].replace('-', ''), lang)}

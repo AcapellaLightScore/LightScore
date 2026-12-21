@@ -76,9 +76,9 @@ vocoder_ckpt: checkpoints/vocoder/model.ckpt
 val_with_vocoder: false
 
 use_energy_embed: false
-use_breathiness_embed: false
-use_voicing_embed: false
-use_tension_embed: false
+use_breathiness_embed: {style}
+use_voicing_embed: {style}
+use_tension_embed: {style}
 use_key_shift_embed: true
 use_speed_embed: true
 
@@ -113,9 +113,9 @@ VARIANCE = """base_config:
 predict_dur: true
 predict_pitch: true
 predict_energy: false
-predict_breathiness: false
-predict_voicing: false
-predict_tension: false
+predict_breathiness: {style}
+predict_voicing: {style}
+predict_tension: {style}
 use_melody_encoder: true
 
 max_batch_frames: 80000
@@ -150,6 +150,8 @@ pip install -q -r requirements.txt
 # Newer onnxsim writes metadata that onnx then refuses to merge in the export (seen with onnx 1.23 / onnxsim 0.8.1).
 pip install -q onnxsim==0.6.5
 mkdir -p checkpoints
+# Splits breath from tone in the recordings (breathiness, voicing, tension are measured on it).
+[ -d "$JOB/vr" ] && cp -r "$JOB/vr" checkpoints/
 # Earlier checkpoints come back from $OUT, so training resumes where it stopped.
 [ -d "$OUT/checkpoints" ] && cp -rn "$OUT"/checkpoints/* checkpoints/ 2>/dev/null || true
 run() {  # kind
@@ -181,6 +183,8 @@ def main():
     ap.add_argument('--voice', action='append', required=True, help='name=PREPARED_DIR')
     ap.add_argument('--updates', type=int, default=100000)
     ap.add_argument('--variance-updates', type=int, default=80000)
+    ap.add_argument('--vr', help='folder with model.pt and config.yaml of the harmonic-noise separator (yxlllc/vocal-remover, '
+                    'release hnsep_240512): the voice also learns breathiness, voicing and tension, to be turned up or down when it sings')
     a = ap.parse_args()
     job = a.job
     os.makedirs(os.path.join(job, 'configs'), exist_ok=True)
@@ -224,13 +228,18 @@ def main():
                 f.write(f'{ph}\t{ph}\n')
     if not has_breath:
         raise SystemExit('no breath (AP) found in the data: DiffSinger needs at least one')
+    style = str(bool(a.vr)).lower()
+    if a.vr:
+        os.makedirs(os.path.join(job, 'vr'), exist_ok=True)
+        for f in ('model.pt', 'config.yaml'):
+            shutil.copy2(os.path.join(a.vr, f), os.path.join(job, 'vr', f))
     merged = ''.join(f'  - [de/{d}, en/{e}]\n' for d, e in MERGED if d in used['de'] and e in used['en'])
     common = COMMON.format(merged=merged, datasets=datasets_block(parts), use_spk=str(len(voices) > 1).lower(), num_spk=len(voices), kind='{kind}')
     with open(os.path.join(job, 'configs', 'acoustic_job.yaml'), 'w', encoding='utf-8') as f:
-        f.write(ACOUSTIC.format(common=common.replace('{kind}', 'acoustic'), updates=a.updates, permanent=max(20000, a.updates // 2),
+        f.write(ACOUSTIC.format(style=style, common=common.replace('{kind}', 'acoustic'), updates=a.updates, permanent=max(20000, a.updates // 2),
                                 val_acoustic=min(4000, max(50, a.updates // 3))))
     with open(os.path.join(job, 'configs', 'variance_job.yaml'), 'w', encoding='utf-8') as f:
-        f.write(VARIANCE.format(common=common.replace('{kind}', 'variance'), updates=a.variance_updates,
+        f.write(VARIANCE.format(style=style, common=common.replace('{kind}', 'variance'), updates=a.variance_updates,
                                 val_variance=min(2000, max(50, a.variance_updates // 3))))
     with open(os.path.join(job, 'train.sh'), 'w') as f:
         f.write(TRAIN_SH.replace('__COMMIT__', DIFFSINGER_COMMIT).replace('__VOICE__', voices[0][0] if len(voices) == 1 else 'voices'))

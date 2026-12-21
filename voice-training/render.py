@@ -243,6 +243,37 @@ def speakers_of(folder: str) -> dict[str, str]:
     return {os.path.basename(f).split('.')[-2]: f for f in sorted(glob.glob(os.path.join(glob.escape(folder), '*.emb')))}
 
 
+# How a voice can be coloured, each -1..1 with 0 = as the voice sings by itself. The first three move the
+# curves the variance model predicts (what the recordings taught it), by at most this much: breath and
+# power in dB, tension in its own unit (half of the recorded singing lies within about 2.3 of it).
+CURVES = {'breath': ('breathiness', 10.0, -96.0, -20.0), 'power': ('voicing', 6.0, -96.0, -12.0), 'tension': ('tension', 2.0, -10.0, 10.0)}
+# These every model has: tone (brighter/darker: the formants, at most 2 of the 5 semitones trained),
+# consonants (crisper/softer: their speed) and expression (0 = its own, towards -1 straighter notes).
+SCALARS = ('tone', 'consonants', 'expression')
+STYLES = (*CURVES, *SCALARS)
+
+
+def check_style(style) -> dict[str, float]:
+    """A style request as numbers, neutral ones left out; ValueError for anything else."""
+    if style is None:
+        return {}
+    if not isinstance(style, dict):
+        raise ValueError(f'style: an object with any of {", ".join(STYLES)}')
+    out = {}
+    for name, v in style.items():
+        if name not in STYLES or isinstance(v, bool) or not isinstance(v, (int, float)) or not -1 <= v <= 1:
+            raise ValueError(f'style: {", ".join(STYLES)}, each from -1 to 1')
+        if v:
+            out[name] = round(float(v), 3)
+    return out
+
+
+def styles_of(model: str) -> list[str]:
+    """The styles this model can sing."""
+    learnt = glob.glob(os.path.join(glob.escape(os.path.join(model, 'variance')), '*.variance.onnx'))
+    return list(STYLES if learnt else SCALARS)
+
+
 def options(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('score', nargs='?')
@@ -252,6 +283,7 @@ def options(argv=None):
     ap.add_argument('--diffsinger', required=True, help='a DiffSinger checkout (for the vocoder code)')
     ap.add_argument('--key-shift', type=float, default=0.0, help='semitones (sung pitch moves, timbre stays)')
     ap.add_argument('--speaker', help='who sings, in a model of several voices (default: its first)')
+    ap.add_argument('--style', type=json.loads, help=f'JSON, each -1..1: {", ".join(STYLES)}, e.g. \'{{"breath": 0.6, "tension": -0.5}}\'')
     ap.add_argument('--compare', help='a second vocoder: the same singing is also written with it, as OUT-compare.wav')
     ap.add_argument('--voiced-dip', type=float, default=None,
                     help='dB the voice dips before a voiced stop that starts a word (default: none)')
@@ -270,7 +302,7 @@ def options(argv=None):
     ap.add_argument('--cache', default=os.path.expanduser('~/.cache/lightscore-voice'))
     ap.add_argument('--serve', action='store_true',
                     help='stay loaded and sing one score per request: JSON lines on stdin '
-                         '{"score", "out", "keyShift", "speaker"}, answered on stdout {"ok", "seconds"} or {"error"}. '
+                         '{"score", "out", "keyShift", "speaker", "style"}, answered on stdout {"ok", "seconds"} or {"error"}. '
                          'OUT is the raw voice (32-bit float, not scaled); render_service.py uses this')
     a = ap.parse_args(argv)
     if not a.serve and not (a.score and a.out):
@@ -294,6 +326,7 @@ class Singer:
         self.linguistic = sess(model_file(var, '.linguistic.onnx'))
         self.dur = sess(model_file(var, '.dur.onnx'))
         self.pitch = sess(model_file(var, '.pitch.onnx'))
+        self.curves = sess(model_file(var, '.variance.onnx')) if 'breath' in styles_of(a.model) else None
         self.acoustic = acoustic_model(a, aco, sess)
         self._vocoder = None
         # Per singer the embedding of each model (they were trained apart, so each has its own).
@@ -314,15 +347,35 @@ class Singer:
             raise ValueError(f'speaker {speaker}: unknown (there are {", ".join(known)})')
         return {'spk_embed': np.tile(known[speaker], (1, length, 1))}
 
+    def coloured(self, style: dict, enc, ph_dur, pitch, speaker) -> dict:
+        """The acoustic model's breathiness, voicing and tension: as predicted for this voice and line, moved
+        by the style. Empty for a model that never learnt them."""
+        if self.curves is None:
+            if set(style) & set(CURVES):
+                raise ValueError(f'style: this model has {", ".join(SCALARS)} only')
+            return {}
+        n = pitch.shape[1]
+        blank = {c: np.zeros((1, n), np.float32) for c, *_ in CURVES.values()}
+        names = [f'{c}_pred' for c in blank]
+        out = self.curves.run(names, {
+            'encoder_out': enc, 'ph_dur': ph_dur[None].astype(np.int64), 'pitch': pitch.astype(np.float32), **blank,
+            'retake': np.ones((1, n, len(blank)), bool), 'steps': np.array(self.a.steps, np.int64),
+            **self.singer_input('variance', speaker, n)})
+        predicted = dict(zip(blank, out))
+        return {c: np.clip(predicted[c] + style.get(name, 0) * most, low, high).astype(np.float32)
+                for name, (c, most, low, high) in CURVES.items()}
+
     @property
     def vocoder(self):
         if self._vocoder is None:                   # loaded at first use (coreml_patch.py never gets there)
             self._vocoder = Vocoder(self.a.vocoder, self.a.diffsinger, self.a.device)
         return self._vocoder
 
-    def sing(self, lang: str, items, key_shift: float = 0.0, speaker: str | None = None):
+    def sing(self, lang: str, items, key_shift: float = 0.0, speaker: str | None = None, style=None):
         """(wav with its dynamics, not yet scaled; phones; mel; f0)."""
         a, ph_map, lang_map = self.a, self.ph_map, self.lang_map
+        style = check_style(style)
+        expr = a.expr * min(1.0, 1 + 0.8 * style.get('expression', 0))
         seq, word_div, word_dur, notes, heads, loudness, held, marks = build(lang, items, self.g2p, ph_map)
         missing = [p for p in seq if p not in ph_map]
         if missing:
@@ -366,7 +419,7 @@ class Singer:
         base = np.repeat(nm[0], nd[0])[None].astype(np.float32)
         pitch = self.pitch.run(None, {
             'encoder_out': enc, 'ph_dur': ph_dur[None].astype(np.int64), 'note_midi': nm, 'note_rest': rest, 'note_dur': nd,
-            'pitch': base, 'expr': np.full((1, n_frames), a.expr, np.float32), 'retake': np.ones((1, n_frames), bool),
+            'pitch': base, 'expr': np.full((1, n_frames), expr, np.float32), 'retake': np.ones((1, n_frames), bool),
             'steps': np.array(a.steps, np.int64), **self.singer_input('variance', speaker, n_frames)})[0]
         pitch[0] = quick_leaps(pitch[0], [(midi_of(n) + key_shift if n else None, f) for n, f in notes], ph_dur, seq, word_div)
         f0 = (440.0 * 2 ** ((pitch - 69) / 12)).astype(np.float32)
@@ -381,7 +434,10 @@ class Singer:
         lead = int(ph_dur[0]) - 1 if seq and seq[0] == 'SP' and len(seq) > 1 and seq[1] != 'AP' else 0
         mel = self.acoustic.run(None, {
             'tokens': tokens, 'languages': languages, 'durations': ph_dur[None].astype(np.int64), 'f0': f0,
-            'gender': np.zeros((1, n_frames), np.float32), 'velocity': np.ones((1, n_frames), np.float32),
+            # gender: 1 = the formants 5 semitones up (measured: 0.4 moves them up by 2.05).
+            'gender': np.full((1, n_frames), 0.4 * style.get('tone', 0), np.float32),
+            'velocity': np.full((1, n_frames), 2 ** (0.5 * style.get('consonants', 0)), np.float32),
+            **self.coloured(style, enc, ph_dur, pitch, speaker),
             'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64),
             **self.singer_input('acoustic', speaker, n_frames)})[0]
         mel[0] = silence(mel[0], quiet)
@@ -408,7 +464,7 @@ def serve(a):
         try:
             req = json.loads(line)
             lang, items = read_score(req['score'])
-            wav = singer.sing(lang, items, float(req.get('keyShift', 0)), req.get('speaker'))[0]
+            wav = singer.sing(lang, items, float(req.get('keyShift', 0)), req.get('speaker'), req.get('style'))[0]
             sf.write(req['out'], wav.astype(np.float32), RATE, subtype='FLOAT')
             answer = {'ok': True, 'seconds': round(len(wav) / RATE, 3)}
         except Exception as e:  # noqa: BLE001  (the service reports it for this score)
@@ -423,7 +479,7 @@ def main():
     lang, items = read_score(a.score)
     singer = Singer(a)
     try:
-        wav, seq, mel, f0, loudness = singer.sing(lang, items, a.key_shift, a.speaker)
+        wav, seq, mel, f0, loudness = singer.sing(lang, items, a.key_shift, a.speaker, a.style)
     except ValueError as e:
         raise SystemExit(str(e))
     # The loudest moment of every voice at the same level: quiet passages stay quiet only relative to it.
