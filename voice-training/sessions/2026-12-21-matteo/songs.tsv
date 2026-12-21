@@ -1,0 +1,26 @@
+# Session "Matteo Singstimme.wav" (speaker matteo: low tenor), 51:54, 48 kHz / 24 bit mono.
+# Transcript: Gemini, word times and language per word (matteo_transkription.json, not in the repo);
+# sections from its overview (matteo_abschnitte.json). Mostly improvised: text as sung.
+# start	end	lang	name
+0.9	43.2	de	scat-intro
+45.4	262.8	en	trouble
+312.0	355.9	de	scat-vokale
+356.4	624.6	en	evening-falls
+625.9	657.9	en	scat-en
+658.6	692.1	en	ballade-impro-en
+692.9	810.9	de	lied-impro-de
+818.4	1129.2	de	scat-bass-1
+1213.9	1315.7	de	vokale-diphthonge
+1316.5	1543.8	de	scat-bass-2
+1544.8	1554.2	en	bebop-scat
+1554.9	1709.8	de	scat-schnell
+1710.1	1752.9	de	lied-scat-impro
+1755.4	2211.95	de	lieder-de
+2215.4	2396.3	en	bridge-over-troubled-water
+2397.4	2514.3	en	exactly-like-you
+2517.2	2665.3	de	rhythmus-lied
+2666.1	2720.7	de	rhythmus-rap
+2721.1	2818.58	de	scat-bass-3
+2851.7	2993.0	de	nasale-vokale-scat
+2994.8	3084.6	en	hey-jude
+3085.9	3114.2	en	hey-jude-tief

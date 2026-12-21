@@ -35,7 +35,12 @@ TAG = re.compile(r'^\[[^\]]*\]$')
 STACK = 30
 
 
-def words_of(transcript: dict) -> list[dict]:
+# Breath marks some transcripts write ([atmet], [atmet tief], [breath]): with --keep-breaths they do not
+# end a take, so phrases keep their breaths inside (prepare.py labels them AP).
+BREATH = re.compile(r'^\[(atmet|atmet aus|atmet tief|breath|inhales?|breathes( in)?)\]$', re.I)
+
+
+def words_of(transcript: dict, keep_breaths: bool = False) -> list[dict]:
     """All words in order, each with start, end, text and `brk` (singing without words just before it)."""
     raw = [w for s in transcript['segments'] for w in s['words'] if w['text'].strip()]
     out, i, brk = [], 0, False
@@ -51,7 +56,7 @@ def words_of(transcript: dict) -> list[dict]:
         for w in group:
             t = w['text'].strip()
             if TAG.match(t):
-                brk = True
+                brk = brk or not (keep_breaths and BREATH.match(t))
                 continue
             out.append({'text': t, 'start': float(w['start_time']), 'end': float(w['end_time']), 'brk': brk})
             brk = False
@@ -124,10 +129,11 @@ def main():
     ap.add_argument('--texts', help='folder with lyrics files named in SONGS.tsv')
     ap.add_argument('--pause', type=float, default=0.6, help='quiet seconds that end a take')
     ap.add_argument('--wordless', type=float, default=2.5, help='seconds without words that end a take even if not quiet')
+    ap.add_argument('--keep-breaths', action='store_true', help='breath marks in the transcript ([atmet]) do not end a take')
     ap.add_argument('--pad', type=float, default=0.6, help='sound kept before the first word (room for the breath)')
     a = ap.parse_args()
 
-    words = words_of(json.load(open(a.transcript, encoding='utf-8')))
+    words = words_of(json.load(open(a.transcript, encoding='utf-8')), a.keep_breaths)
     fixes = read_tsv(a.fixes) if a.fixes else []
     info = sf.info(a.session)
     sr = info.samplerate
