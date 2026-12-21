@@ -3571,6 +3571,10 @@ owner.
   threshold was picked on the same data. For PDFs the share says little, but only 2 of the 23 PDFs with marks are
   below 99 %, and the escalation lifts neither above it. How hard a piece looks beforehand barely predicted errors
   (2026-12-15).
+  Counter-check on the two held-back photos (not used for the threshold): 3.1 % (Wie kann es sein, 7 of 224 cells) and
+  1.3 % (Words, 6 of 460), so neither would have been suggested. That would have saved 15 ct and left two more wrong
+  notes in Words; both photos are above 99 % without the escalation. No held-back photo lies above the threshold, so
+  that side is not tested.
 - **E6. Into `recognize()` (free).** Option `escalate` (off / on with cap), escalated cells in the result,
   cost per stage. Cancel and deadline: escalation is the first thing dropped when time runs out; the reading
   before it is kept and `complete` stays true.
