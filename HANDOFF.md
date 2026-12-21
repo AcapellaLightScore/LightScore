@@ -92,6 +92,13 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 - Training plan (owner): one model, speakers bass + matteo; later voices added by fine-tuning the
   model with a new speaker id (old data replayed), a full run now and then. Cost estimate for the
   first joint run: about $35-45 (bass-v1 was ~$28 for 16.8 h a10g-large, vocoder ~$5).
+- Prepared, not started (2026-12-21): job folder built with build_job.py (--voice bass=.local/bass-gemini/prepared
+  --voice matteo=.local/matteo/prepared; num_spk 2, acoustic 100k / variance 80k updates) and uploaded to
+  hf://buckets/Emanorick93/jobs-artifacts/job-voices-v1 (1138 files, 671 MB). CPU smoke test passed:
+  binarize, a few train steps of both models, ONNX export with bass.emb / matteo.emb.
+  Start (GPU money, owner's go only): `python launch_job.py <job dir> voices-v1 --go`; outputs land in
+  hf://buckets/Emanorick93/lightscore-stimme/voices-v1. After it: speaker support in render.py /
+  render_service (pick the speaker .emb), then a listening test.
 
 ## Training bass-v1 (done 2026-12-10)
 - HF Jobs, a10g-large, job 6b1923216c8590431153adf1 (attempt 2; attempt 1 was canceled when the prepaid
