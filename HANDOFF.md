@@ -115,7 +115,7 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   key: a change in one part renders only that part. Checked with the smoke-test model (shapes, not
   sound). --acoustic torch: one-voice models only.
   To do: sound with the trained model; setup_mac.sh/serve.sh still fetch bass-v1 (switch to voices-v2 once
-  the owner has listened); the app has no menu yet to choose who sings a part; the vocoder was
+  the owner has listened); the app has the menu "Stimmen und Klang" (branch gesang); the vocoder was
   fine-tuned on the bass alone (compare with the stock one for matteo).
 
 ## Training bass-v1 (done 2026-12-10)
