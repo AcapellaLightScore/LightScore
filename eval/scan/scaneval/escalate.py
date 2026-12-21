@@ -401,21 +401,102 @@ def changes(sys_: list[System]) -> list[dict]:
              "error": s.error, "cached": s.cached} for s in sys_]
 
 
-def run_step(workdir: Path, provider: str, model: str, effort: str, call, parallel: int = 8) -> tuple[str, dict]:
+def estimate_usd(model: str, prompt: str) -> float:
+    """Expected cost of one escalation call before it is made, from the length of its prompt. Fitted
+    on 194 stored gpt-6.2-sol (effort high) answers (experiments/2026-12-21_escalation-marks-budget):
+    input tokens 5419 + 0.227 per prompt character (mostly the image), output 0.841 per character
+    - 604 (at least 300); cost 0.48 + 0.000886 ct per character, off by 0.6 ct (sd) per system.
+    Other models: the same tokens at their price; a model without a price counts as gpt-6.2-sol."""
+    from . import llm
+
+    n = len(prompt)
+    inp, out = int(5419 + 0.227 * n), int(max(300, 0.841 * n - 604))
+    name = model.split("/")[-1].split(":")[0]
+    return llm._cost(name if name in llm.PRICES else "gpt-6.2-sol", inp, out, 0, 0)
+
+
+def within_cap(job: Job, sys_: list[System], model: str, cap_usd: float | None) -> list[System]:
+    """The systems in the order given (most marked cells first) as long as their estimated cost
+    stays within cap_usd; the first that would pass it ends the list (as measured for E3)."""
+    if cap_usd is None:
+        return sys_
+    out, total = [], 0.0
+    for s in sys_:
+        s.prompt = s.prompt or build_prompt(job, s)
+        est = estimate_usd(model, s.prompt)
+        if total + est > cap_usd:
+            break
+        out.append(s)
+        total += est
+    return out
+
+
+CHANGED_WHY = "re-read by a second model, its reading taken"
+
+
+def remark(spots: list[dict], sys_: list[System], part_ids: list[str]) -> list[dict]:
+    """The marks after the escalation (E2, experiments/2026-12-21_escalation-marks-budget): a cell
+    the stronger model read the same way loses its mark (1 error in 413 such cells, as safe as an
+    unmarked cell); a changed cell keeps it with CHANGED_WHY (5.6 % wrong); a rejected cell, and every
+    cell of a system not asked or not answered, keeps its mark as it was."""
+    same, changed = set(), set()
+    for s in sys_:
+        if s.answer is None:
+            continue
+        ch = {(int(c["measure"]), c["part"]) for c in s.changed}
+        rj = {(int(c["measure"]), c["part"]) for c in s.rejected}
+        changed |= ch
+        same |= {c for c in s.cells if c not in ch and c not in rj}
+    out = []
+    for sp in spots:
+        parts = range(len(part_ids)) if sp.get("part") is None else [sp["part"]]
+        cells = [(m, pi) for m in range(int(sp["first"]), int(sp["last"]) + 1) for pi in parts if pi < len(part_ids)]
+        if not any((m, part_ids[pi]) in same or (m, part_ids[pi]) in changed for m, pi in cells):
+            out.append(sp)  # nothing of it was asked about
+            continue
+        for m, pi in cells:
+            c = (m, part_ids[pi])
+            if c in same:
+                continue
+            new = {**sp, "first": m, "last": m, "part": pi}
+            if c in changed:
+                new.update(why=CHANGED_WHY, code="escalated", was=sp.get("code", ""))
+            out.append(new)
+    merged = []  # neighbouring measures of one part with the same reason become one spot again
+    for sp in sorted(out, key=lambda x: (x["part"] is None, x["part"] if x["part"] is not None else -1,
+                                          x.get("code", ""), x.get("why", ""), x["first"])):
+        last = merged[-1] if merged else None
+        if (last and last["part"] == sp["part"] and last.get("code") == sp.get("code") and last.get("why") == sp.get("why")
+                and last.get("was") == sp.get("was") and sp["first"] <= last["last"] + 1):
+            last["last"] = max(last["last"], sp["last"])
+        else:
+            merged.append(dict(sp))
+    return merged
+
+
+def run_step(workdir: Path, provider: str, model: str, effort: str, call, parallel: int = 8,
+             cap_usd: float | None = None) -> tuple[str, dict, list[dict]]:
     """The harness step (+escalate): escalate the reading the harness has just written to workdir
-    (scoretext.txt, log.json, the system images, homr/disputes.json). Answers are kept under
-    workdir/escalate, so the same job run again into the same folder pays nothing for them.
-    Returns the escalated text and a report for the log; the text is the reading unchanged when
-    nothing is marked or the escalated text would not parse. call(provider, model, system, images,
-    user, effort=...) -> LLMResult; a call that raises leaves its system as it was."""
+    (scoretext.txt, log.json with its marks, the system images, homr/disputes.json). Systems are
+    asked in the order of their marked cells, as long as the estimated cost stays within cap_usd
+    (None: all). Answers are kept under workdir/escalate, so the same job run again into the same
+    folder pays nothing for them. Returns the escalated text, a report for the log and the marks
+    after the escalation (remark); text and marks are those of the reading when nothing is marked
+    or the escalated text would not parse. call(provider, model, system, images, user, effort=...)
+    -> LLMResult; a call that raises leaves its system as it was."""
     job = load_job(workdir)
-    sys_ = systems(job, marked_cells(job))
-    sys_.sort(key=lambda s: -len(s.cells))
+    spots = job.log.get("uncertain_spots") or []
+    every = systems(job, marked_cells(job))
+    every.sort(key=lambda s: -len(s.cells))
+    sys_ = within_cap(job, every, model, cap_usd)
     rep = {"version": ESCALATE_VERSION, "model": f"{provider}:{model}", "effort": effort,
            "systems": len(sys_), "cells": sum(len(s.cells) for s in sys_),
-           "systems_total": len(job.log.get("units", []))}
+           "systems_marked": len(every), "cells_marked": sum(len(s.cells) for s in every),
+           "systems_total": len(job.log.get("units", [])),
+           **({"cap_usd": cap_usd, "estimate_usd": round(sum(estimate_usd(model, s.prompt) for s in sys_), 4)}
+              if cap_usd is not None else {})}
     if not sys_:
-        return job.final, {**rep, **summary(sys_)}
+        return job.final, {**rep, **summary(sys_)}, spots
     outdir = workdir / "escalate"
     outdir.mkdir(exist_ok=True)
     text = escalated_text(job, sys_, outdir, provider, model, effort, call, parallel)
@@ -424,8 +505,15 @@ def run_step(workdir: Path, provider: str, model: str, effort: str, call, parall
     except Exception as e:  # noqa: BLE001 - the escalation broke the text: keep the reading as it was
         rep["parse_error"] = repr(e)[:300]
         text = job.final
+    new_spots = spots if "parse_error" in rep else remark(spots, sys_, job.part_ids)
     (outdir / "changes.json").write_text(json.dumps(changes(sys_), ensure_ascii=False, indent=1))
-    return text, {**rep, **summary(sys_)}
+    rep.update(marks_before=len(marked_cells(job)), marks_after=_count_cells(new_spots, job.part_ids))
+    return text, {**rep, **summary(sys_)}, new_spots
+
+
+def _count_cells(spots: list[dict], part_ids: list[str]) -> int:
+    return len({(m, p) for sp in spots for m in range(int(sp["first"]), int(sp["last"]) + 1)
+                for p in (range(len(part_ids)) if sp.get("part") is None else [sp["part"]])})
 
 
 def escalate_job(job: Job, outdir: Path, provider: str, model: str, effort: str = "high", call=None,

@@ -25,7 +25,7 @@ def _job(tmp_path, spots, status=None):
     units = [{"unit": "p1s1", "first": 1, "last": 3, "warped": True, "text": "\n".join(FINAL.splitlines()[1:])}]
     (w / "log.json").write_text(json.dumps({
         "overview": {"parts": [{"id": "S", "name": "Soprano", "clef": "treble"}, {"id": "A", "name": "Alto", "clef": "treble"}]},
-        "located": [[{}]], "uncertain_spots": spots, "cell_status": status or {}, "units": units}))
+        "located": [[{}]], "uncertain_spots": [{"why": "no second reading", **sp} for sp in spots], "cell_status": status or {}, "units": units}))
     return escalate.load_job(w)
 
 
@@ -148,11 +148,11 @@ def _stub(answer=ANSWER, calls=None):
 def test_run_step_escalates_in_the_work_folder_and_stores_answers(tmp_path):
     job = _job(tmp_path, [{"first": 1, "last": 3, "part": 0}])
     calls = []
-    text, rep = escalate.run_step(job.workdir, "stub", "strong", "high", _stub(calls=calls))
+    text, rep, _ = escalate.run_step(job.workdir, "stub", "strong", "high", _stub(calls=calls))
     assert calls == [("stub", "strong", "high")]
     assert "S: C5/4 D5/4 F5/2 | A: A4/2" in text and rep["cells"] == 3 and rep["cells_changed"] == 2
     assert rep["cost_paid_usd"] == 0.02 and (job.workdir / "escalate" / "changes.json").exists()
-    text2, rep2 = escalate.run_step(job.workdir, "stub", "strong", "high", _stub(calls=calls))
+    text2, rep2, _ = escalate.run_step(job.workdir, "stub", "strong", "high", _stub(calls=calls))
     assert text2 == text and len(calls) == 1 and rep2["cost_paid_usd"] == 0  # same folder: stored answer
 
 
@@ -162,7 +162,7 @@ def test_run_step_with_nothing_marked_calls_nothing(tmp_path):
     def never(*a, **k):
         raise AssertionError("nothing marked: no call")
 
-    text, rep = escalate.run_step(job.workdir, "stub", "strong", "high", never)
+    text, rep, _ = escalate.run_step(job.workdir, "stub", "strong", "high", never)
     assert text == FINAL and rep["systems"] == 0 and rep["cost_usd"] == 0
     assert not (job.workdir / "escalate").exists()
 
@@ -170,7 +170,7 @@ def test_run_step_with_nothing_marked_calls_nothing(tmp_path):
 def test_run_step_loads_a_folder_named_by_the_app(tmp_path):
     job = _job(tmp_path, [{"first": 1, "last": 1, "part": 0}])
     app_dir = job.workdir.rename(tmp_path / "job-1")
-    text, rep = escalate.run_step(app_dir, "stub", "strong", "high", _stub())
+    text, rep, _ = escalate.run_step(app_dir, "stub", "strong", "high", _stub())
     assert rep["cells_changed"] == 1 and "F5/2 | A: A4/2" in text
 
 
@@ -206,7 +206,7 @@ def test_harness_step_writes_the_escalated_reading_and_logs_it(tmp_path, monkeyp
     job = _job(tmp_path, [{"first": 1, "last": 3, "part": 0}])
     r = _runner(monkeypatch)
     notes = []
-    text, rep = r._escalate(job.workdir, FINAL, notes)
+    text, rep = r._escalate(job.workdir, FINAL, notes, job.log["uncertain_spots"])[:2]
     assert "F5/2 | A: A4/2" in text and (job.workdir / "scoretext.txt").read_text() == text
     assert (job.workdir / "scoretext.before_escalation.txt").read_text() == FINAL
     assert json.loads((job.workdir / "log.json").read_text())["escalation"]["cells_changed"] == 2
@@ -216,7 +216,7 @@ def test_harness_step_writes_the_escalated_reading_and_logs_it(tmp_path, monkeyp
 def test_harness_step_keeps_the_reading_when_the_model_fails(tmp_path, monkeypatch):
     job = _job(tmp_path, [{"first": 1, "last": 3, "part": 0}])
     r = _runner(monkeypatch, fail=RuntimeError("no network in tests"))
-    text, rep = r._escalate(job.workdir, FINAL, [])
+    text, rep = r._escalate(job.workdir, FINAL, [], job.log["uncertain_spots"])[:2]
     assert text == FINAL and rep["failed"] and not (job.workdir / "scoretext.before_escalation.txt").exists()
 
 
@@ -231,9 +231,60 @@ def test_harness_step_stops_on_cancel_and_keeps_the_reading_at_the_deadline(tmp_
     job = _job(tmp_path, [{"first": 1, "last": 3, "part": 0}])
     r = _runner(monkeypatch)
     r._deadline = time.perf_counter() - 1
-    text, rep = r._escalate(job.workdir, FINAL, [])
+    text, rep = r._escalate(job.workdir, FINAL, [], job.log["uncertain_spots"])[:2]
     assert text == FINAL and rep["failed"] and not r._ledger
     r._deadline, r._cancel = None, threading.Event()
     r._cancel.set()
     with pytest.raises(llm.Stopped):
-        r._escalate(job.workdir, FINAL, [])
+        r._escalate(job.workdir, FINAL, [], job.log["uncertain_spots"])
+
+
+def test_marks_after_escalation_drop_cells_read_the_same_way(tmp_path):
+    # S m1-m3 marked: m1 changed (taken), m2 rejected (half a measure), m3 read the same way
+    job = _job(tmp_path, [{"first": 1, "last": 3, "part": 0, "why": "no second reading", "code": "unread"},
+                          {"first": 2, "last": 2, "part": 1, "why": "other rhythm", "code": "rhythm"}])
+    answer = ANSWER.replace("S: G5/2 A5/2", "S: G5/2 G5/2")
+    text, rep, spots = escalate.run_step(job.workdir, "stub", "strong", "high", _stub(answer))
+    by = {(s["part"], s["first"], s["last"]): s for s in spots}
+    assert by[(0, 1, 1)]["code"] == "escalated" and by[(0, 1, 1)]["was"] == "unread"
+    assert by[(0, 2, 2)]["code"] == "unread"  # rejected: the old mark stays
+    assert (0, 3, 3) not in by  # read the same way: no longer marked
+    assert (1, 2, 2) not in by  # A m2 "R" read the same way
+    assert rep["marks_before"] == 4 and rep["marks_after"] == 2
+
+
+def test_marks_of_systems_not_asked_stay(tmp_path):
+    spots = [{"first": 1, "last": 3, "part": None, "why": "image not normal", "code": "not_normal"}]
+    assert escalate.remark(spots, [], ["S", "A"]) == spots
+
+
+def test_the_cap_asks_the_most_marked_systems_first_and_stops_at_the_cap(tmp_path):
+    job = _job(tmp_path, [{"first": 1, "last": 3, "part": None}])
+    sys_ = escalate.systems(job, escalate.marked_cells(job))
+    est = escalate.estimate_usd("gpt-6.2-sol", escalate.build_prompt(job, sys_[0]))
+    assert 0.01 < est < 0.06
+    assert escalate.within_cap(job, sys_, "gpt-6.2-sol", est * 0.9) == []
+    assert len(escalate.within_cap(job, sys_, "gpt-6.2-sol", est * 1.1)) == 1
+    assert escalate.estimate_usd("openai/gpt-6.2-sol", "x" * 2000) == escalate.estimate_usd("gpt-6.2-sol", "x" * 2000)
+    calls = []
+    text, rep, spots = escalate.run_step(job.workdir, "stub", "strong", "high", _stub(calls=calls), cap_usd=0.001)
+    assert not calls and text == FINAL and rep["systems"] == 0 and rep["systems_marked"] == 1
+    assert spots == job.log["uncertain_spots"]  # nothing asked: marks as they were
+
+
+def test_harness_cap_option():
+    from scaneval.runners.harness import HarnessRunner
+
+    assert HarnessRunner.from_method("harness:openai:gpt-6.1-terra:none+escalate").escalate_cap_usd == 0.15
+    assert HarnessRunner.from_method("harness:openai:gpt-6.1-terra:none+escalate+esccap=0").escalate_cap_usd is None
+    assert HarnessRunner.from_method("harness:openai:gpt-6.1-terra:none+escalate+esccap=30").escalate_cap_usd == 0.30
+
+
+def test_harness_step_writes_the_new_marks_into_the_log(tmp_path, monkeypatch):
+    job = _job(tmp_path, [{"first": 1, "last": 3, "part": 0, "why": "no second reading", "code": "unread"}])
+    r = _runner(monkeypatch, answer=ANSWER.replace("S: G5/2 A5/2", "S: G5/2 G5/2"))
+    text, rep, spots = r._escalate(job.workdir, FINAL, [], job.log["uncertain_spots"])
+    log = json.loads((job.workdir / "log.json").read_text())
+    assert log["uncertain_spots"] == spots and log["uncertain_spots_before_escalation"] == job.log["uncertain_spots"]
+    assert any(u.startswith("m1 S: uncertain (re-read by a second model") for u in log["uncertain"])
+    assert "m2 S: uncertain (no second reading)" in log["uncertain"] and len(log["uncertain"]) == 2

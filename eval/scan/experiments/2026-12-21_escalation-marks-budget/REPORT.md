@@ -69,7 +69,36 @@ from systems whose answer adds errors, Daft Punk's last one.)
   "no second reading", 6 % for "other rhythm", 19 % for "readings disagree", too close to sort by.
 - `min n` (only crowded systems) is worse than a cap of the same cost on photos.
 
-## Open, for the owner
+## Built: `harness-v36` (owner's choice, 2026-12-21: unmark, cap 15 ct)
+
+- **Marks** (`escalate.remark`): read the same way -> mark gone; changed -> mark stays with code `escalated`
+  and the old code under `was`; rejected, not asked or not answered -> mark as it was. The marks before are
+  kept in `log.json` as `uncertain_spots_before_escalation`.
+- **Cap** (`+esccap=<ct>`, default 15, 0 = every marked system): the cost of a call is known only afterwards, so
+  it is estimated from the length of the prompt (0.48 + 0.000886 ct per character, fitted on 194 stored answers,
+  off by 0.6 ct sd per system). The cap holds for the estimate; the real cost can pass it.
+
+Replay of the 36 stored escalations through the step, no model call (`../2026-12-15_escalation/replay_step.py`,
+with `--cap 15` for the second block). "Unmarked error cells" = cells with a note error that carry no mark:
+
+| | errors | systems asked | ct per piece (max) | marked cells | unmarked error cells |
+|---|---|---|---|---|---|
+| **no cap** (text identical 36 / 36) | | | | | |
+| dev PDF | 38 -> 9 | 45 / 45 | 8.8 (38.5) | 80 -> 33 | 4 -> 4 |
+| dev photo | 106 -> 21 | 87 / 87 | 20.4 (52.2) | 230 -> 58 | 8 -> 7 |
+| In the Bleak, PDF + photo | 44 -> 27 | 5 / 5 | 7.1 (9.9) | 23 -> 15 | 2 -> 3 |
+| new PDF pieces | 141 -> 101 | 57 / 57 | 14.4 (29.0) | 202 -> 16 | 12 -> 11 |
+| **cap 15 ct** | | | | | |
+| dev PDF | 38 -> 10 | 35 / 45 | 6.8 (14.9) | 80 -> 41 | 4 -> 4 |
+| dev photo | 106 -> 34 | 51 / 87 | 12.2 (17.8) | 230 -> 96 | 8 -> 7 |
+| In the Bleak, PDF + photo | 44 -> 27 | 5 / 5 | 7.1 (9.9) | 23 -> 15 | 2 -> 3 |
+| new PDF pieces | 141 -> 129 | 43 / 57 | 11.3 (19.2) | 202 -> 35 | 12 -> 12 |
+
+With the cap the marks drop from 535 to 187 (-65 %), without it to 122. Some pieces go past 15 ct in real cost
+(19.2 ct at most). The estimate was fitted on the same answers it is tested on here; the held-back run (E5) is
+its first independent check.
+
+## Questions put to the owner (answered: unmark, cap 15 ct)
 
 1. E2: unmark the cells the stronger model read the same way (built as a small harness change, the step's
    replay must stay identical in its text; only the marks change)?

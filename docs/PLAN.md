@@ -3547,7 +3547,11 @@ owner.
   cells 6 of 107 (5.6 %), rejected 8 of 15. Proposal: the cells read the same way lose their mark (-77 % marks).
   Cost cap: a cap of 10 ct per piece already brings every dev piece to 99 %; fewest errors only without a cap
   (dev photo 106 -> 50 at 10 ct, 38 at 15 ct, 21 without cap at 20 ct per piece on average, 52 ct at most).
-  The reading alone already costs about 18-26 ct per piece. Owner decides both.
+  The reading alone already costs about 18-26 ct per piece.
+  **Built 2026-12-21 (`harness-v36`; owner: unmark, cap 15 ct):** `+escalate` asks the systems with most marked
+  cells first until an estimated 15 ct per piece (`+esccap=<ct>`, 0 = no cap); cells read the same way lose
+  their mark. Free replay of the 36 stored escalations: without cap the text is identical 36 / 36; with it dev PDF
+  38 -> 10, dev photo 106 -> 34, new PDFs 141 -> 129, at most 19.2 ct real cost, marked cells 535 -> 187.
 - **E4. Octave-only changes (free).** Take them only where homr, its clef counted, confirms them (three stored
   cases, all decided right, one by luck; see the report). Built only if E1's replay stays unchanged elsewhere.
 - **E5. Held-back pieces (paid, owner).** Wie kann es sein and Words (photos and PDF), If Music and Come Again

@@ -52,7 +52,7 @@ from .. import homr as homr_mod
 from .base import RunOutput, Runner
 from .llm_solo import SYSTEM as SOLO_SYSTEM
 
-HARNESS_VERSION = "harness-v35"  # v35: option +escalate: the systems with marked cells go to a stronger model (default gpt-6.2-sol, effort high), which may change only the marked cells (scaneval.escalate, escalate-v3 rules), before the output files are written; off unless asked for; v34: plain-treble measures after homr's treble8 in the same system move down with the change when the part wrote them an octave high too (Daft Punk p9s1 m71-m72, run 2026-12-18_v33-daft); an octave shift moves a grace note too, to the octave nearer its main note (arbiter.shift_octave); v33: a change to a treble clef with an 8 below inside a part, read from homr system by system (overview treble, homr treble8, the notes an octave above homr's): moved down, clef written; where homr's 8 begins the arbiter is asked on a crop of the clef; HARNESS_SYSTEM_CLEFS=0 off; arbiter and clef questions given up after 120 s per attempt and asked again (HARNESS_ARBITER_TIME_LIMIT); v32: percussion staves listed by the overview and read in a job of their own (one call per system, PercText), written in the standard (scaneval.percussion: Vocal Percussion / Body Percussion), HARNESS_PERC=0 off; v31: homr's piano (a braced two-staff part under the voices) added to the output as part "Piano", HARNESS_PIANO=0 off; v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
+HARNESS_VERSION = "harness-v36"  # v36: +escalate asks only as many systems as an estimated 15 ct per piece allow (+esccap=<ct>, 0 = all), and cells the stronger model read the same way lose their mark; v35: option +escalate: the systems with marked cells go to a stronger model (default gpt-6.2-sol, effort high), which may change only the marked cells (scaneval.escalate, escalate-v3 rules), before the output files are written; off unless asked for; v34: plain-treble measures after homr's treble8 in the same system move down with the change when the part wrote them an octave high too (Daft Punk p9s1 m71-m72, run 2026-12-18_v33-daft); an octave shift moves a grace note too, to the octave nearer its main note (arbiter.shift_octave); v33: a change to a treble clef with an 8 below inside a part, read from homr system by system (overview treble, homr treble8, the notes an octave above homr's): moved down, clef written; where homr's 8 begins the arbiter is asked on a crop of the clef; HARNESS_SYSTEM_CLEFS=0 off; arbiter and clef questions given up after 120 s per attempt and asked again (HARNESS_ARBITER_TIME_LIMIT); v32: percussion staves listed by the overview and read in a job of their own (one call per system, PercText), written in the standard (scaneval.percussion: Vocal Percussion / Body Percussion), HARNESS_PERC=0 off; v31: homr's piano (a braced two-staff part under the voices) added to the output as part "Piano", HARNESS_PIANO=0 off; v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
 PREP_VERSION = "prep-v2"
 
 _ABS_ACC = scoretext.SPEC[scoretext.SPEC.index("            accidentals:"):scoretext.SPEC.index("  rest ")]
@@ -284,7 +284,9 @@ OPTIONS = {
     "structure": "the reading also gives repeat signs, endings, jump marks and every verse (ScoreText v2)",
     "escalate": "systems with marked cells re-read by a stronger model, only marked cells may change "
                 "(scaneval.escalate); +escalate = gpt-6.2-sol, effort high, or +escalate=<provider>:<model>:<effort>",
+    "esccap": "with +escalate: estimated cost cap in US cents per piece (default 15; 0 = every marked system)",
 }
+ESCALATE_CAP_CT = 15.0  # owner, 2026-12-21 (experiments/2026-12-21_escalation-marks-budget)
 # the stronger model of +escalate per provider (measured: experiments/2026-12-15_escalation)
 ESCALATE_MODELS = {"openai": "gpt-6.2-sol", "openrouter": "openai/gpt-6.2-sol"}
 ESCALATE_TIME_LIMIT = float(os.environ.get("HARNESS_ESCALATE_TIME_LIMIT", "300"))  # s per attempt (slowest seen: 74 s)
@@ -1179,7 +1181,7 @@ class HarnessRunner(Runner):
                  repair: bool = True, dry_run: bool = False, workers: int = 8, crop_edge: int | None = None,
                  aux_effort: str = "medium", tight: bool = False, pdf_mode: str = "harness", opts: str = "",
                  warp: bool = False, homr: bool = False, gate: bool = False, structure: bool = False,
-                 escalate: str | None = None):
+                 escalate: str | None = None, escalate_cap_ct: float | None = None):
         self.provider, self.model, self.effort = provider, model, effort
         self.repair, self.dry_run, self.workers = repair, dry_run, workers
         # Claude reads at most 2576 px; OpenAI "original" detail accepts larger images.
@@ -1191,6 +1193,8 @@ class HarnessRunner(Runner):
         self.homr = homr
         self.structure = structure
         self.escalate = escalate_setting(escalate, provider)  # (provider, model, effort) or None
+        cap = ESCALATE_CAP_CT if escalate_cap_ct is None else float(escalate_cap_ct)
+        self.escalate_cap_usd = cap / 100 if cap > 0 else None  # None: every marked system
         self.system = SYSTEM_STRUCTURE if structure else SYSTEM
         if homr and homr_mod.binary() is None:
             raise ValueError("option +homr: homr not found (install it in .homr.nosync or set $SCANEVAL_HOMR)")
@@ -1213,7 +1217,8 @@ class HarnessRunner(Runner):
                    aux_effort=o.get("aux", "medium"), crop_edge=int(o["crop"]) if "crop" in o else None,
                    tight="tight" in o, pdf_mode=o.get("pdf", "harness"), repair="norepair" not in o,
                    warp="warp" in o, homr="homr" in o, gate="gate" in o, structure="structure" in o,
-                   escalate=o.get("escalate"), opts="+".join(opts), **kw)
+                   escalate=o.get("escalate"), escalate_cap_ct=float(o["esccap"]) if "esccap" in o else None,
+                   opts="+".join(opts), **kw)
 
     def config(self) -> dict:
         return {"method": HARNESS_VERSION, "prep": PREP_VERSION, "provider": self.provider, "model": self.model,
@@ -1221,7 +1226,8 @@ class HarnessRunner(Runner):
                 "crop_edge": self.crop_edge, "tight": self.tight, "pdf_mode": self.pdf_mode,
                 **({"warp": arbiter.sw.VERSION} if self.warp else {}),
                 **({"homr": f"homr-1.0.0+{arbiter.ARBITER_VERSION}"} if self.homr else {}), "format": "scoretext-v2-written" if self.structure else "scoretext-v1-written", "output": "musicxml-v2", "sung": "sung-v3",
-                **({"escalate": f"{escalate_mod.ESCALATE_VERSION}:{':'.join(self.escalate)}"} if self.escalate else {})}
+                **({"escalate": f"{escalate_mod.ESCALATE_VERSION}:{':'.join(self.escalate)}",
+                    "escalate_cap_usd": self.escalate_cap_usd} if self.escalate else {})}
 
     def _check_stop(self) -> None:
         if self._cancel is not None and self._cancel.is_set():
@@ -1845,7 +1851,8 @@ class HarnessRunner(Runner):
             (workdir / f"{u.label}.jpg").write_bytes(u.image[1])
         esc_report = None
         if self.escalate:  # v35: the marked systems re-read by a stronger model (scaneval.escalate)
-            final, esc_report = self._escalate(workdir, final, fix_notes)
+            final, esc_report, spots = self._escalate(workdir, final, fix_notes, spots)
+            uncertain = _uncertain(spots, part_ids)
         out = workdir / "prediction.musicxml"
         try:
             rep = scoretext.to_musicxml(final, out, pitch_mode="written")
@@ -1932,11 +1939,11 @@ class HarnessRunner(Runner):
                                                 "bad_tokens": len(rep.bad_tokens),
                                                 "duration_mismatches": len(rep.duration_mismatches)})
 
-    def _escalate(self, workdir: Path, final: str, notes: list[str]) -> tuple[str, dict | None]:
+    def _escalate(self, workdir: Path, final: str, notes: list[str], spots: list[dict]) -> tuple[str, dict | None, list[dict]]:
         """+escalate. Optional like the second channel: a failure keeps the reading as it was. A deadline
         reached on the way leaves the systems not yet answered as they were; a cancel stops the run.
         The reading before the escalation stays in scoretext.before_escalation.txt; log.json gets the
-        report under "escalation"."""
+        report under "escalation" and the marks after it (uncertain_spots; before: uncertain_spots_before_escalation)."""
         provider, model, effort = self.escalate
         self._tick("escalate")
 
@@ -1949,12 +1956,13 @@ class HarnessRunner(Runner):
                 self._ledger.append(res)
             return res
         try:
-            text, rep = escalate_mod.run_step(workdir, provider, model, effort, call, parallel=self.workers)
+            text, rep, new_spots = escalate_mod.run_step(workdir, provider, model, effort, call, parallel=self.workers,
+                                                         cap_usd=self.escalate_cap_usd)
         except llm.FatalLLMError:
             raise
         except Exception as e:  # noqa: BLE001 - the reading made so far is kept
             notes.append(f"escalation failed, output is the reading before it: {e!r}"[:300])
-            return final, {"error": repr(e)[:300]}
+            return final, {"error": repr(e)[:300]}, spots
         if self._cancel is not None and self._cancel.is_set():
             raise Stopped(True)
         if text != final:
@@ -1962,10 +1970,18 @@ class HarnessRunner(Runner):
             (workdir / "scoretext.txt").write_text(text)
         log = json.loads((workdir / "log.json").read_text())
         log["escalation"] = rep
+        if new_spots != spots:
+            log["uncertain_spots_before_escalation"] = log.get("uncertain_spots")
+            log["uncertain_before_escalation"] = log.get("uncertain")
+            ids = [p.split("=")[0].strip() for p in final.splitlines()[0][len("PARTS:"):].split(";")]
+            log["uncertain_spots"], log["uncertain"] = new_spots, _uncertain(new_spots, ids)
         (workdir / "log.json").write_text(json.dumps(log, indent=1, ensure_ascii=False))
         if rep.get("cells_changed"):
             notes.append(f"escalation ({model}): {rep['cells_changed']} of {rep['cells']} marked cells re-read differently")
-        return text, rep
+        if rep.get("systems_marked", 0) > rep.get("systems", 0):
+            notes.append(f"escalation cap {100 * (self.escalate_cap_usd or 0):.0f} ct: {rep['systems']} of "
+                         f"{rep['systems_marked']} marked systems asked")
+        return text, rep, new_spots
 
     def _wait(self, fut):
         """The second reader's result; cancel and deadline are looked at while waiting."""

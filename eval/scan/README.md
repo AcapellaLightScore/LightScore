@@ -102,6 +102,7 @@ uv run scaneval inspect                             # ground-truth report
 uv run scaneval run --method "harness:openai:gpt-6.1-terra:none+aux=low+tight+crop=2576+warp+homr+structure" \
     --pieces nachtigall --inputs photo --run-id my-run
 # the same with the marked systems re-read by gpt-6.2-sol (harness-v35): append +escalate to the method
+# (harness-v36: up to an estimated 15 ct per piece; +escalate+esccap=30 for another cap, +esccap=0 for none)
 uv run scaneval recognize --photos page1.jpg page2.jpg --out jobs/4711
 uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol --limit 1   # one system first
 uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol
