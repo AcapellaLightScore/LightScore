@@ -3542,6 +3542,12 @@ owner.
 - **E3. Cost cap (free).** Replay budgets on the stored answers: the 1, 2, 3 systems with most marked cells per
   piece, a cap in cents per piece, only systems with at least k marked cells. Result: errors fixed against cents,
   per piece; the owner picks the default (20 ct target per piece including the reading).
+  **Measured 2026-12-21 (`eval/scan/experiments/2026-12-21_escalation-marks-budget/REPORT.md`):** of 413 marked
+  cells the stronger model read the same way, 1 has an error afterwards (as safe as unmarked cells); changed
+  cells 6 of 107 (5.6 %), rejected 8 of 15. Proposal: the cells read the same way lose their mark (-77 % marks).
+  Cost cap: a cap of 10 ct per piece already brings every dev piece to 99 %; fewest errors only without a cap
+  (dev photo 106 -> 50 at 10 ct, 38 at 15 ct, 21 without cap at 20 ct per piece on average, 52 ct at most).
+  The reading alone already costs about 18-26 ct per piece. Owner decides both.
 - **E4. Octave-only changes (free).** Take them only where homr, its clef counted, confirms them (three stored
   cases, all decided right, one by luck; see the report). Built only if E1's replay stays unchanged elsewhere.
 - **E5. Held-back pieces (paid, owner).** Wie kann es sein and Words (photos and PDF), If Music and Come Again
