@@ -3558,6 +3558,10 @@ owner.
   (PDF), with `harness-v35` and the chosen cap: note accuracy, strict score, ct per system, duration per piece.
   Last cost of these 6 jobs without escalation 1.33 $; with escalation estimated 2-2.5 $. The harness is frozen
   at the commit of the run. Result: escalation on by default for the app, or not.
+  **Run 2026-12-21 (owner, 1.30 $, `eval/scan/experiments/2026-12-21_escalation-heldout/REPORT.md`):** 4 -> 1 note
+  errors, none added; five of six jobs at 100 % of the notes, Words photo 99.95 %. The escalation cost 18.8 ct for all
+  six jobs (1.41 instead of 1.21 ct per system), the cap was never reached. Too few errors to confirm the size of
+  the gain, but nothing against it as the default. Owner decides.
 - **E6. Into `recognize()` (free).** Option `escalate` (off / on with cap), escalated cells in the result,
   cost per stage. Cancel and deadline: escalation is the first thing dropped when time runs out; the reading
   before it is kept and `complete` stays true.
