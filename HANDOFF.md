@@ -80,6 +80,19 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   prepared/. Not trained yet: training costs GPU money, start only on the owner's word.
 - g2p: a doubled vowel collapses to one (de: d eː eː, duub); VERSION 2026.12.25.
 
+## Bass session again with Gemini (2026-12-21)
+- Gemini transcript of Sing.wav (songs-gemini.tsv, fixes-gemini.tsv, vocalises-gemini.tsv), split with
+  --keep-breaths. Owner's review of the 34 worst segments showed text shifted by a phrase at take cuts
+  (Gemini's times off at some cuts) -> repair_takes.py (forced-alignment score per shift across each
+  cut; 25 moves found, nearly all the owner's; 3 that contradicted confirmed segments left out).
+  Remaining: a few scat syllables at segment ends; 14 unconfirmed segments worse than -8 dropped.
+- Result 669 segments, 84.9 min (v1: 612 segments, 81.7 min, scat as read by the recogniser, breaths
+  only at segment starts). HF dataset Emanorick93/Bass, folder gemini-v2/. Matteo: repair found two
+  small scat moves only (not applied).
+- Training plan (owner): one model, speakers bass + matteo; later voices added by fine-tuning the
+  model with a new speaker id (old data replayed), a full run now and then. Cost estimate for the
+  first joint run: about $35-45 (bass-v1 was ~$28 for 16.8 h a10g-large, vocoder ~$5).
+
 ## Training bass-v1 (done 2026-12-10)
 - HF Jobs, a10g-large, job 6b1923216c8590431153adf1 (attempt 2; attempt 1 was canceled when the prepaid
   credit ran out, resumed from checkpoint 8000). 16.8 h, about $28 in total incl. smoke test.
