@@ -204,3 +204,24 @@ would decide all three correctly, the last one only thanks to a misreading by ho
 counted: compared by staff position alone, homr would confirm the wrong change in m91. Three cells are no proof.
 If homr is wrong, the rule as a rule only loses a fix; it lets an error in only where homr errs the same way.
 Not built.
+
+## Effort medium against high (2026-12-21, owner, 2.14 $)
+
+Until now every escalation ran at effort high; the choice came from the first paid run and was never
+compared. Same 90 marked systems of the v27 dev photos (16 jobs), `gpt-6.2-sol`, effort medium, answers in
+`escalate/gpt-6.2-sol-medium`, scored with escalate-v3 like the stored high answers.
+
+| | high | medium |
+|---|---|---|
+| note errors, 15 dev photo jobs (108 before) | **23** | 31 |
+| In the Bleak photo (40 before) | **23** | 49 |
+| new errors | 4 | 22 |
+| cost, 15 jobs | 2.45 $ | **2.07 $** (-15 %) |
+| output tokens per system | 1675 | 1223 |
+| seconds per system, median / p90 / max | 21 / 43 / 74 | **16 / 24 / 37** |
+
+Medium is not better anywhere: in the four jobs where the counts differ, every error of the high answers is also in the medium ones. The extra ones
+are wrong pitches (Chilly A m28/m31, Scarborough m87/m160, I Sing S2 m60) and answers whose voices no longer fill
+the measure (13 cells rejected against 0-1 at high; In the Bleak's divided cells worst). Decision proposal:
+effort stays high; low not tried. Medium halves the slowest system (74 -> 37 s), which may matter later for
+the app's waiting time, at 8 more errors per 108.

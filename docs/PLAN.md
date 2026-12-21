@@ -3532,6 +3532,10 @@ owner.
   escalations (5 runs) replayed through the new step with a model stub that refuses every call: text identical
   to the stored escalated text in 36 of 36, 0 calls; dev PDF 38 -> 9, dev photo 108 -> 23 (the 3 photo jobs
   without marks unchanged), new PDF pieces 141 -> 101.
+  **Effort checked 2026-12-21 (owner, 2.14 $):** effort medium on the same 90 dev photo systems gives 31 instead
+  of 23 errors (In the Bleak 49 instead of 23), 15 % cheaper, slowest system 37 instead of 74 s; where they differ, no error of
+  the high answers is missing from the medium ones. Default stays high (report section "Effort medium against
+  high").
 - **E2. What stays marked (free).** Today every escalated cell would stay marked. Measure on the stored answers
   the error rate of escalated cells that the stronger model left unchanged, changed, or had rejected. Result:
   which of them the app still shows as uncertain (fewer marks = less to check by hand).
