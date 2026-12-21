@@ -28,8 +28,21 @@ run (`before_after.py`, free). No rule was changed because of these pieces.
   too): in m38 one word came out with a syllable too few, which shifts the rest of the measure, and the line is
   copied to five voices. Seen for the report only.
 - **Time:** the PDFs took about two to three times as long as on 2026-12-14 with the same number of output
-  tokens. At most 8 s of that is an escalated system; the cause was not looked into (that run went through
-  another provider).
+  tokens. By the file times the second reader was done after 7 to 44 s and the escalation took 7 to 33 s; the
+  rest is waiting for the reading model's answers (that run went through another provider).
+
+## The spots looked at (for the report only, no rule changed)
+
+- **The one error left is probably none.** Words photo, T1 m59/60: the print on the photo has an arc from the
+  A natural at the end of the line, so the whole note after it is A natural, which is what we read. The ground
+  truth has no tie there and A flat, and the PDF, made from it, prints it that way. At the four similar spots
+  (m51, 53, 55, 61) the ground truth does have the tie. Open for the owner; the photo would then be at 100 %.
+- **Half notes without heads.** On the printed page of the photo the heads of all ten half notes in m57 and
+  m58 are missing (stems and stray dots only; the PDF has them). The run's reading had eight of ten right, the
+  marks named six of the seven cells concerned (the seventh was right), and the escalation corrected both wrong
+  ones, although the picture shows only stems and accidentals.
+- **Words PDF, B m53:** a clearly printed whole note (A flat 2) read as C2, marked, corrected.
+- **Words PDF, text m38:** two syllables of one word are printed without a gap or hyphen and were read as one.
 
 ## What this shows and what not
 

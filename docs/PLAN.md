@@ -3562,6 +3562,15 @@ owner.
   errors, none added; five of six jobs at 100 % of the notes, Words photo 99.95 %. The escalation cost 18.8 ct for all
   six jobs (1.41 instead of 1.21 ct per system), the cap was never reached. Too few errors to confirm the size of
   the gain, but nothing against it as the default. Owner decides.
+  Looked at more closely: the one error left (Words photo, T1 m60) follows an arc the print has and the ground truth
+  does not; probably a gap in the ground truth, open for the owner.
+- **E6 on hold (owner, 2026-12-21), to be thought over:** no escalation for PDFs; for photos an estimator of how
+  likely errors are without it, which suggests the escalation, and the user (or a plan) has to unlock it.
+  First free look, on the stored runs: the share of marked cells after the reading is such an estimator for photos.
+  From about 4 % marked cells on (8 of 16 dev photo jobs) lie 100 of the 102 errors the escalation fixes; the
+  threshold was picked on the same data. For PDFs the share says little, but only 2 of the 23 PDFs with marks are
+  below 99 %, and the escalation lifts neither above it. How hard a piece looks beforehand barely predicted errors
+  (2026-12-15).
 - **E6. Into `recognize()` (free).** Option `escalate` (off / on with cap), escalated cells in the result,
   cost per stage. Cancel and deadline: escalation is the first thing dropped when time runs out; the reading
   before it is kept and `complete` stays true.
