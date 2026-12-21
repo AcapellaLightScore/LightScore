@@ -63,6 +63,23 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   Owner wants questions settled before training.
 - Aligner fixes: German R heard as r/ɾ (SAME_SOUND), end frames; notes smoothed over vibrato + hysteresis.
 
+## Session 2026-12-21: Matteo (speaker `matteo`, low tenor)
+- Voice plan (owner): owner = high bass, Jonas (hopefully) = low bass, Matteo = low tenor, a high tenor
+  still to find; the women's voices likewise each with their own timbre (one speaker id per voice).
+- Matteo: the owner's former a cappella colleague (Vienna, sang tenor). Recorded 2026-12-20 for this
+  purpose; saw the app and consented. No compensation agreed yet (app only private); the owner will
+  make a contract with Matteo if it goes further.
+- "Matteo Singstimme.wav" 51:54, 48 kHz/24 bit mono, mostly improvised scat, songs, vocalises.
+  Transcript by Gemini (word times, language per word; median onset error 13 ms, no drift).
+- split_session.py --keep-breaths (Gemini marks every breath) + vocalise.py for hums/falsetto;
+  session files voice-training/sessions/2026-12-21-matteo/ (incl. owner's takes-corrected.tsv).
+- prepare.py --voice matteo: 460 segments, 41.8 min (de 29, en 14), range mostly A2-D4.
+  241 flagged (mostly fast scat the recogniser reads badly); owner listened to the 23 worst:
+  16 right, 7 corrected and re-prepared.
+- Private HF dataset **Emanorick93/Matteo**: session/ (wav, transcript, sections), session-files/,
+  prepared/. Not trained yet: training costs GPU money, start only on the owner's word.
+- g2p: a doubled vowel collapses to one (de: d eː eː, duub); VERSION 2026.12.25.
+
 ## Training bass-v1 (done 2026-12-10)
 - HF Jobs, a10g-large, job 6b1923216c8590431153adf1 (attempt 2; attempt 1 was canceled when the prepaid
   credit ran out, resumed from checkpoint 8000). 16.8 h, about $28 in total incl. smoke test.
