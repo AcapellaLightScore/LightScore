@@ -3089,6 +3089,12 @@ Not part of the big PR. Plan and render service API: `docs/PLAN.md` on branch `s
   new syllable, 40 ms earlier before a consonant.
   That made "dm" sound like "deh ehm" (owner): reverted, the dips stay before vowels only. Fast "dm
   dm" hummed through stays open (renderer side).
+- "Stimmen und Klang" (2026-12-21), in the menu while Klang is Gesang: per piece on this device
+  (localStorage `ai-capella-singing-setup`, `src/singing-setup.ts`) who sings each voice (automatic: by
+  range, decided by the service) and how the whole piece or one voice sounds: breath, tension, power
+  (only with a model trained for them, voices-v2), tone, consonants, pitch line. The sheet shows what the
+  service's `/v1/voices` offers (one singer: no choice of singer). It is part of the singing's key and sent as
+  `voices`/`style`/`styles`; the service renders only the voices that changed.
 - Tests: `tests/singing.test.ts`; the rehearsal engine fake gained `stemGains`. 663 tests pass,
   design token and utility guards pass.
 - Playback profile (x4, 20 s, medians of 3; Playwright launched with the installed Chromium):

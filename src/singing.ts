@@ -1,4 +1,5 @@
 import type { Score } from './score';
+import type { SingingSetup, SingingVoice } from './singing-setup';
 
 /**
  * Singing ("Gesang"): every voice of a piece sung with its lyrics by a trained voice, rendered by a
@@ -26,12 +27,12 @@ export function singingServiceUrl(): string {
 }
 
 export interface TimelineNote { start: number; dur: number; midi: number; lyric?: string; join?: boolean }
-export interface Timeline { bpm: number; language?: 'de' | 'en'; parts: { id: string; name: string; notes: TimelineNote[] }[] }
+export interface Timeline { bpm: number; language?: 'de' | 'en'; setup?: SingingSetup; parts: { id: string; name: string; notes: TimelineNote[] }[] }
 
 const round = (x: number) => Math.round(x * 1e6) / 1e6;
 
 /** The played score's sung notes, per voice, in quarter-note beats, at `bpm`. */
-export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en'): Timeline {
+export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en', setup?: SingingSetup): Timeline {
   const parts = score.parts.map((p) => ({
     id: p.id,
     name: p.name,
@@ -44,7 +45,7 @@ export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en'): T
         ...(n.lyric ? { lyric: n.lyric, join: !!n.lyricJoin } : {}),
       })),
   }));
-  return { bpm, ...(language ? { language } : {}), parts: parts.filter((p) => p.notes.length) };
+  return { bpm, ...(language ? { language } : {}), ...(setup ? { setup } : {}), parts: parts.filter((p) => p.notes.length) };
 }
 
 /** When a sung voice is heard, in seconds from beat 0 (secPerBeat a beat): `open` the stretches
@@ -150,6 +151,9 @@ async function call<T>(path: string, init?: RequestInit & { timeoutMs?: number }
   }
 }
 
+/** What a job is asked with: the notes, and beside them the language, who sings and how. */
+const jobOf = ({ setup, ...timeline }: Timeline) => ({ timeline, language: timeline.language, ...setup });
+
 /** The renderings of this page's life, by singingKey(); listeners hear of every change. */
 export class SingingStore {
   private entries = new Map<string, SingingEntry>();
@@ -177,12 +181,17 @@ export class SingingStore {
     }
   }
 
+  /** The singers the service has. */
+  voices(): Promise<SingingVoice[]> {
+    return call<SingingVoice[]>('/v1/voices', { timeoutMs: 3000 });
+  }
+
   /** How long rendering would take, whether the service has it already, or is rendering it (active). */
   estimate(timeline: Timeline, transpose: number) {
     return call<{ estimateSec: number; cached: boolean; active?: string | null }>('/v1/jobs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ timeline, transpose, language: timeline.language, dryRun: true }),
+      body: JSON.stringify({ ...jobOf(timeline), transpose, dryRun: true }),
     });
   }
 
@@ -275,7 +284,7 @@ export class SingingStore {
       const { id } = await call<{ id: string }>('/v1/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ timeline, transpose, language: timeline.language, title, from: run.at }),
+        body: JSON.stringify({ ...jobOf(timeline), transpose, title, from: run.at }),
       });
       run.id = id;
       if (run.stopped) return void this.stop(id);
