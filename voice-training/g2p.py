@@ -5,7 +5,7 @@ words can be checked.
 """
 import os, re, subprocess
 import cmudict
-from phones import ARPA, GERMAN, GERMAN_VOWELS, arpa_tokens, german_tokens
+from phones import ARPA, GERMAN, GERMAN_VOWELS, arpa_tokens, german_tokens, is_vowel
 
 MFA_REPO = 'https://github.com/MontrealCorpusTools/mfa-models.git'
 MFA_PATH = 'dictionary/german/mfa/german_mfa.dict'
@@ -189,9 +189,23 @@ class G2P:
         over, to choose between readings (English)."""
         if lang == 'en':
             phones, src = self.english(word, syllables)
+            phones = one_vowel(phones, 'en')
             return phones, [arpa_tokens(p) for p in phones], src
         phones, src = self.german(word)
+        phones = one_vowel(phones, 'de')
         return phones, [german_tokens(p) for p in phones], src
+
+
+def one_vowel(phones: list[str], lang: str) -> list[str]:
+    """The same vowel twice in a row is one held vowel: the dictionary's letter names ("de" as d eː eː)
+    and espeak's stretched spellings (duub, uu) would otherwise give one sung syllable two vowels, and
+    the voice two notes' worth of word groups for one note."""
+    out: list[str] = []
+    for p in phones:
+        if out and p == out[-1] and is_vowel(lang, p):
+            continue
+        out.append(p)
+    return out
 
 
 # Scat syllables (bam, dum, di, tung, mm): read by rule, not by a dictionary or espeak (which spells

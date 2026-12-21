@@ -619,6 +619,12 @@ class HumsAndScat(unittest.TestCase):
         self.assertEqual(self.g.german('nang')[0], ['n', 'a', 'ŋ'])
         self.assertEqual(self.g.german('dm')[0], ['d', 'ʊ', 'm'])
 
+    def test_doubled_vowel_is_one(self):
+        # Letter names in the dictionary (de: d eː eː) and stretched spellings (duub) sing one vowel.
+        self.assertEqual(self.g.word('de', 'de')[0], ['d', 'eː'])
+        self.assertEqual(self.g.word('duub', 'de')[0], ['d', 'uː', 'p'])
+        self.assertEqual(self.g.word('uu', 'de')[0], ['uː'])
+
 
 
 class RenderGroups(unittest.TestCase):
