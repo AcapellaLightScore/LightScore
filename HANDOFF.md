@@ -113,6 +113,10 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   setup_mac.sh) fetches it once into .local/models/voices-v2, falling back to the old .local/models/onnx.
   Casting by part name is the default (render_service.py CAST): bass/baritone/soprano Frederick, tenor and alto Matteo,
   the rest (melody) by range. Not yet confirmed on the Mac.
+- Owner (2026-12-22), LATER, not now: sounds good, but Matteo is clearly breathier than Frederick and mostly gets
+  lost next to him. Idea: a fixed basic setting per voice (VOICES in render_service.py), for Matteo a little more
+  power and tension, perhaps less breath, with the piece's and part's styles added on top. Measure first how much is
+  plain loudness: levelling the voices against each other may already do part of it.
 - Fast scat is "etwas unsauber geschliffen" (owner). One held-out scat take: vocoder on the real spectrogram keeps
   0.99 of the frame-to-frame change, the acoustic model's own spectrogram 0.90 (0.89 with its own timing, which is
   5 ms off on average). So the acoustic model smooths, not the vocoder or timing; more sampling steps (10 vs 20)
