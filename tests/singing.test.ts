@@ -56,7 +56,7 @@ describe('who sings and how', () => {
   });
 
   it('is another singing, sent beside the notes', async () => {
-    const setup = { voices: { P1: 'matteo' }, style: { breath: 0.5 }, styles: { P2: { tone: -1 } } };
+    const setup = { voices: { P1: 'singer-a' }, style: { breath: 0.5 }, styles: { P2: { tone: -1 } } };
     const plain = timelineOf(score, 90), timeline = timelineOf(score, 90, undefined, setup);
     expect(singingKey(timeline, 0)).not.toBe(singingKey(plain, 0));
     let sent: Record<string, unknown> = {};
