@@ -3575,6 +3575,9 @@ owner.
   1.3 % (Words, 6 of 460), so neither would have been suggested. That would have saved 15 ct and left two more wrong
   notes in Words; both photos are above 99 % without the escalation. No held-back photo lies above the threshold, so
   that side is not tested.
+  By kind of input, all 48 jobs, cap 15 ct (`eval/scan/experiments/2026-12-22_escalation-by-input/`): PDFs 184 -> 143
+  wrong notes (-22 %), normal photos 62 -> 41 (-34 %, nearly all in one piece), photos made worse on purpose 89 -> 19
+  (-79 %; without the cap 6).
 - **E6. Into `recognize()` (free).** Option `escalate` (off / on with cap), escalated cells in the result,
   cost per stage. Cancel and deadline: escalation is the first thing dropped when time runs out; the reading
   before it is kept and `complete` stays true.
