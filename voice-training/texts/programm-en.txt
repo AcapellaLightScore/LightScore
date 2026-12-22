@@ -1,26 +1,26 @@
 # Recording programme, English lines 1 to 24, in the order of the sheet the singers get. Own texts.
-# Picked for phone coverage with g2p.py: nearly every phone at least 6 times per pass.
-Meas-ure the treas-ure, the pleas-ure, the vi-sion, | meas-ure the lei-sure, the fi-nal de-ci-sion.
-Noi-sy boys en-joy their toys, | voi-ces join the joy-ful noise.
-Look, a good book, | put your foot in the brook.
-Chil-dren chase the cheer-ful church bells, | which child reach-es each beach?
-She sure should show her shin-y shells, | fresh fish, wash, push and rush.
-Three thin thieves think through the thun-der, | both with noth-ing, north and south.
-Jol-ly George and gen-tle Jane | jump and jug-gle in the rain.
-How now, down town, out loud, | round the house, a-bout the crowd.
-Her hap-py heart, his heav-y hand, | who holds a home in her home-land?
-Birds and girls turn first to the earth, | the world can work, the word was heard.
+# Easy to sing on purpose (no tongue twisters, owner 2026-12-22); rare phones spread over the lines, checked with g2p.py.
+It was a pleas-ure, | you are my treas-ure.
+I u-su-al-ly dream in col-or, | a vi-sion of the sea.
+We made a de-ci-sion, | and now we have lei-sure time.
+I hear your voice, | and it fills me with joy.
+The boys make noise, | but I en-joy it.
+Look at the moon, | it looks so good to-night.
+I would if I could, | you know I should.
+Watch the chil-dren play | down on the beach.
+Catch me if I fall, | I need you so much.
+She makes a wish | when the stars are shin-ing.
+Show me the shore, | I am sure we'll find the ship.
+Think of the north, | think of the south.
+Thank you for noth-ing, | thank you for ev-ery-thing.
+Just a gen-tle jour-ney, | just you and me.
+The bridge is large, | but we can jump.
+Come down to our house, | the town is qui-et now.
+Hold my hand, | my heart is hap-py here.
+The girl heard a bird | sing to the world.
+Yes, you are young, | and the year is new.
 Late at night the band plays slow, | one more song be-fore we go.
 Ev-ery voice be-comes a part of the song.
-Wher-ev-er you go, | my heart will fol-low.
-Not on one, but just be-hind, | keep the groove and free your mind.
 Let the mu-sic car-ry you a-way.
 O-ver the wa-ter | a sin-gle voice is call-ing.
 Hold on to the dream that guides you home.
-Shad-ows length-en as the day-light ends.
-The young man plays a tune up-on his fid-dle.
-Red lor-ry, yel-low lor-ry, red lor-ry, yel-low lor-ry.
-Turn-ing and float-ing and drift-ing a-way, | cir-cles of mu-sic and no-bod-y stays.
-U-su-al-ly the gar-den's full of ros-es.
-Datta datta dittee, | sing it in the city.
-Mer-cy, peace and kind-ness guide our way.

@@ -144,6 +144,7 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   edit it, read it before relying on this summary). Lines: voice-training/texts/programm-{de,en}.txt.
 - Recommendation: ONE model for men and women, separate speaker ids; the gate is a listening test after Bass 2 and
   Alt 1 were added by fine-tuning (estimate $5-10). If women suffer, or the men do, the women get their own.
+- Lines are easy to sing, no tongue twisters (owner, 2026-12-22: too hard to learn; my first set was).
 - 60 min of singing per voice in 8 blocks (texts de/en, long notes, 4+4 songs, scat at 2/4/6 syllables per second,
   rhythm, free field). Targets from the gaps measured in the sets: singing at 4+ syllables/s bass 12.7 min, Matteo
   3.5 min (goal 10); notes over 2 s bass 34, Matteo 5 (goal 50).
