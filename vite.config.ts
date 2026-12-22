@@ -44,6 +44,9 @@ export default defineConfig({
         const paths = readdirSync(join(clientDir,'assets')).filter(p => /^[^?]+\.(?:js|css|woff2?|ttf|zip|wasm|svg|png|mp3)$/.test(p)).map(p => '/assets/'+p);
         paths.push('/offline.html','/favicon.svg','/evening-rise.musicxml');
         for(let midi=33;midi<=96;midi+=3) paths.push(`/samples/piano/p${midi}.mp3`);
+        // The beatbox hits (src/beatbox.ts), as scripts/beatbox-samples.mjs listed them.
+        const beatbox=JSON.parse(readFileSync('public/samples/beatbox/manifest.json','utf8')).sounds??{};
+        paths.push('/samples/beatbox/manifest.json',...Object.values(beatbox).flat().map(f=>`/samples/beatbox/${f}`));
         const html=readFileSync(join(clientDir,'offline.html'),'utf8');
         const version=createHash('sha256').update(paths.join('')+html).digest('hex').slice(0,16);
         writeFileSync(join(clientDir,'sw.js'),readFileSync('public/sw.js','utf8').replace('/* PUBLIC_ASSETS */ []',JSON.stringify(paths)).replace('/* BUILD_ID */',version));

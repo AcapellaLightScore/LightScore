@@ -2,7 +2,7 @@ import { shouldHandlePlayerShortcut } from './player-shortcuts';
 import { assignVoiceNumbers, voiceColor } from './voiceIdentity';
 import { themeRegistry } from './design-system/theme';
 import { appShellRecipe, landingRecipe } from "./design-system/recipes/shell";
-import { createMainScreen, createPanelPart, createSectionMark, createOffsetControl, createCheckbox, createPlayerPart, createVoiceRow, createVoiceChip, createMixerVolume, createPlayerGlyph, createButton, updateButton, updateField, createLoading, createEmptyState, createSwitch, updateSwitch, createStatus, createAccountPart, createIconButton, createInput, createField, createCard, createBadge, createLibraryPart, updateLibraryBanner, createDialog, createSheet, createMenu, createMenuOverlay, toast } from './design-system/dom';
+import { createMainScreen, createPanelPart, createSectionMark, createOffsetControl, createCheckbox, createPlayerPart, createVoiceRow, createVoiceChip, createMixerVolume, createPlayerGlyph, createButton, updateButton, updateField, createLoading, createEmptyState, createSwitch, updateSwitch, createStatus, createAccountPart, createIconButton, createInput, createSelect, createField, createCard, createBadge, createLibraryPart, updateLibraryBanner, createDialog, createSheet, createMenu, createMenuOverlay, toast } from './design-system/dom';
 import { matchBreakpoint, hasExperimentalAppearance, setAppearanceRehearsing } from './design-system/theme';
 import { localLibrary } from './local-library';
 import { appendAdminAccountLink } from './admin-account';
@@ -33,6 +33,8 @@ import { StaffView } from './staffView';
 import { OverviewStrip } from './overview';
 import { colorForPart } from './palette';
 import { measureAtBeat, playedBeat, type Score } from './score';
+import { singing, singingKey, timelineOf, type Timeline } from './singing';
+import { STYLES, cleanSetup, saveSingingSetup, singingSetup, styleSteps, type SingingSetup, type SingingVoice, type StyleName } from './singing-setup';
 import { clearLibrary, scoreBody, deleteImportedSong, readScoreFile, saveSongOrder, songOrder, saveImportedSong, saveScanMarks, saveSongConfig, saveSongSections, subscribeToSongs, updateSongMetadata, saveVoiceNumbers, type ScanMark, type SongFormat, type StoredSong, type VoiceClef } from './library';
 const serverLibraryEnabled = true;
 import { animateRibbons, coverDataFromScore, drawCover, drawMark, prepareCanvas, type CoverData } from './artwork';
@@ -723,7 +725,10 @@ function moveItems(_song:SongEntry):MenuItem[] {return [];}
 
 // Playback sound, chosen per device (not synced -- each singer may prefer another).
 const SOUND_KEY = 'ai-capella-sound';
-let playbackSound: Sound = localStorage.getItem(SOUND_KEY) === 'voice' ? 'voice' : 'piano';
+let playbackSound: Sound = (() => {
+  const saved = localStorage.getItem(SOUND_KEY);
+  return saved === 'voice' || saved === 'sung' ? saved : 'piano';
+})();
 // Light against sound, fine-adjusted per device (loudspeakers and Bluetooth differ): + = light later.
 const LIGHT_OFFSET_KEY = 'ai-capella-light-offset';
 let lightOffsetMs = (() => {
@@ -924,18 +929,196 @@ function lightOffsetLabel(ms: number): string {
   return ms === 0 ? t('lightOffsetNone') : t(ms > 0 ? 'lightOffsetLater' : 'lightOffsetEarlier', { ms: Math.abs(ms) });
 }
 
-function soundItems() {
-  const choose = (sound: Sound) => () => {
-    playbackSound = sound;
-    localStorage.setItem(SOUND_KEY, sound);
-    audioEngine?.setSound(sound);
+function selectSound(sound: Sound) {
+  playbackSound = sound;
+  localStorage.setItem(SOUND_KEY, sound);
+  audioEngine?.setSound(sound);
+  updateSingingStems();
+}
+
+// The singing (singing.ts) for what is open now: the played score at the chosen tempo, in the
+// chosen key. The key is kept until one of those changes (it hashes the whole timeline).
+let playedScore: Score | null = null;
+let singingMemo: { score: Score; bpm: number; transpose: number; language?: 'de' | 'en'; setup: string; timeline: Timeline; key: string } | null = null;
+// The lyrics' language per piece, chosen on this device (unset: the render service guesses).
+const SINGING_LANGUAGE_KEY = 'ai-capella-singing-language';
+function singingLanguages(): Record<string, 'de' | 'en'> {
+  try { return JSON.parse(localStorage.getItem(SINGING_LANGUAGE_KEY) || '{}'); } catch { return {}; }
+}
+function singingLanguage(): 'de' | 'en' | undefined {
+  return currentSong ? singingLanguages()[currentSong.id] : undefined;
+}
+function setSingingLanguage(language: 'de' | 'en' | undefined) {
+  if (!currentSong) return;
+  const all = singingLanguages();
+  if (language) all[currentSong.id] = language;
+  else delete all[currentSong.id];
+  localStorage.setItem(SINGING_LANGUAGE_KEY, JSON.stringify(all));
+  updateSingingStems();
+}
+function currentSinging(): { timeline: Timeline; key: string } | null {
+  if (!playedScore) return null;
+  const m = singingMemo, language = singingLanguage();
+  const chosen = currentSong ? singingSetup(currentSong.id) : undefined, setup = JSON.stringify(chosen ?? null);
+  if (m && m.score === playedScore && m.bpm === bpm && m.transpose === transpose && m.language === language && m.setup === setup) return m;
+  const timeline = timelineOf(playedScore, bpm, language, chosen);
+  singingMemo = { score: playedScore, bpm, transpose, language, setup, timeline, key: singingKey(timeline, transpose) };
+  return singingMemo;
+}
+
+/** Hands the engine the sung voices that fit the tempo and key now (none: the "oo" stands in). */
+function updateSingingStems() {
+  if (!audioEngine) return;
+  const now = playbackSound === 'sung' ? currentSinging() : null;
+  audioEngine.setStems(now ? singing.entry(now.key)?.stems ?? null : null);
+  // Made before (another visit, or this tempo and key earlier): loaded from the service at once;
+  // still being made (asked for before the page reloaded): followed again, so it can be cancelled.
+  if (now && !singing.entry(now.key)) void singing.restore(now.timeline, transpose, audioEngine.context, currentSong?.title, audioEngine.getCurrentBeat());
+}
+
+singing.onChange((key, entry) => {
+  if (key !== currentSinging()?.key) return;
+  updateSingingStems();
+  if (entry.quiet) return;
+  if (entry.status === 'ready') toast(t('singingReady'));
+  else if (entry.status === 'cancelled') toast(t('singingCancelled'));
+  else if (entry.status === 'failed') toast(t('singingFailed', { msg: entry.error ?? '' }), 'error');
+});
+
+/** "Gesang": played if it is there for this tempo and key; else, after asking, generated. */
+async function chooseSung() {
+  const now = currentSinging();
+  if (!now || !audioEngine) return;
+  const entry = singing.entry(now.key);
+  if (entry && (entry.status === 'rendering' || entry.status === 'ready')) {
+    selectSound('sung');
+    return;
+  }
+  if (!(await singing.available())) {
+    toast(t('singingUnavailable'), 'error');
+    return;
+  }
+  try {
+    const { estimateSec, cached, active } = await singing.estimate(now.timeline, transpose);
+    // Still being rendered (asked for before a reload): followed again without asking.
+    if (!cached && !active) {
+      // Other pieces still to finish first: this page's wait their turn; those left from before a
+      // reload (nobody follows them any more) are cancelled for this one, as the prompt says.
+      const others = (await singing.pending().catch(() => [])).filter((j) => j.key !== now.key);
+      const notes = others.map((j) =>
+        t(j.mine ? 'singingWaits' : 'singingStops', { title: j.title || t('singingUntitled'), pct: Math.round(j.progress * 100) }),
+      );
+      const ok = await libraryPrompt({
+        title: t('singingTitle'),
+        body: [t('singingBody', { min: Math.max(1, Math.round(estimateSec / 60)) }), ...notes].join(' '),
+        confirmLabel: t('singingGenerate'),
+      });
+      if (!ok) return;
+      await Promise.all(others.filter((j) => !j.mine).map((j) => singing.stop(j.id)));
+      toast(t('singingStarted'));
+    }
+  } catch (err) {
+    toast(t('singingFailed', { msg: errorText(err) }), 'error');
+    return;
+  }
+  singing.start(now.timeline, transpose, audioEngine.context, currentSong?.title, audioEngine.getCurrentBeat());
+  selectSound('sung');
+}
+
+/** The "Gesang" entry's wording: generating (with progress), to be generated again, or plain. */
+function singingLabel(): string {
+  const now = playbackSound === 'sung' ? currentSinging() : null;
+  const entry = now ? singing.entry(now.key) : undefined;
+  if (entry?.status === 'rendering') return t('singingProgress', { pct: Math.round(entry.progress * 100) });
+  if (playbackSound === 'sung' && entry?.status !== 'ready') return t('singingOutdated');
+  return t('soundSung');
+}
+
+/** "Stimmen und Klang": who sings each voice, and how the piece or one voice sounds. */
+async function openSingingSetup(opener: HTMLElement) {
+  const song = currentSong, parts = currentSinging()?.timeline.parts;
+  if (!song || !parts) return;
+  let singers: SingingVoice[];
+  try {
+    singers = await singing.voices();
+  } catch {
+    toast(t('singingUnavailable'), 'error');
+    return;
+  }
+  if (currentSong !== song || !singers.length) return;
+  const known = new Set(singers.flatMap((v) => v.styles ?? []));
+  const names = STYLES.filter((name) => known.has(name));
+  // A copy to change; nothing counts before "Übernehmen".
+  const saved = singingSetup(song.id);
+  const setup = { voices: { ...saved?.voices }, style: { ...saved?.style }, styles: structuredClone(saved?.styles ?? {}) } satisfies SingingSetup;
+  const body = createPanelPart('div', 'sheet-body'), fields = createPanelPart('div', 'sheet-body');
+  const select = (label: string, options: { value: string; label: string }[], value: string, change: (value: string) => void) => {
+    const control = createSelect({ variant: 'domain', options });
+    control.value = value;
+    control.addEventListener('change', () => change(control.value));
+    return createField({ label, control, variant: 'domain', layout: 'tw:mb-control' });
   };
+  let part = '';
+  const show = () => {
+    fields.replaceChildren();
+    // One singer only (or the whole piece): nobody to choose.
+    if (part && singers.length > 1)
+      fields.append(select(t('singingWho'), [{ value: '', label: t('singingWhoAuto') }, ...singers.map((v) => ({ value: v.id, label: v.name }))],
+        singers.some((v) => v.id === setup.voices[part]) ? setup.voices[part] : '', (id) => {
+          if (id) setup.voices[part] = id;
+          else delete setup.voices[part];
+        }));
+    for (const name of names) {
+      const words = t(`singingStyle_${name}_steps`).split('|');
+      const steps = styleSteps(name).map((v, i) => ({ value: String(v), label: words[i] }));
+      const own = part ? setup.styles[part]?.[name] : setup.style[name] ?? 0;
+      fields.append(select(t(`singingStyle_${name}`), part ? [{ value: '', label: t('singingAsPiece') }, ...steps] : steps, own === undefined ? '' : String(own), (value) => {
+        if (!part) setup.style[name] = Number(value);
+        else if (value) (setup.styles[part] ??= {})[name] = Number(value);
+        else delete setup.styles[part]?.[name];
+      }));
+    }
+  };
+  const apply = createButton({ variant: 'library-action', intent: 'primary', text: t('singingApply'), layout: 'tw:w-full' });
+  body.append(select(t('singingFor'), [{ value: '', label: t('singingWholePiece') }, ...parts.map((p) => ({ value: p.id, label: p.name }))], '', (id) => { part = id; show(); }), fields, apply);
+  show();
+  const sheet = openLibrarySheet(t('singingSetup'), body, opener, undefined, 'player');
+  apply.addEventListener('click', () => {
+    // A singer or style this service no longer has is dropped with what is saved.
+    for (const id of Object.keys(setup.voices)) if (!singers.some((v) => v.id === setup.voices[id])) delete setup.voices[id];
+    for (const style of [setup.style, ...Object.values(setup.styles)] as Partial<Record<StyleName, number>>[])
+      for (const name of STYLES) if (!known.has(name)) delete style[name];
+    const changed = JSON.stringify(cleanSetup(setup) ?? null) !== JSON.stringify(saved ?? null);
+    sheet.close();
+    if (!changed || currentSong !== song) return;
+    saveSingingSetup(song.id, setup);
+    updateSingingStems();
+    void chooseSung();
+  });
+}
+
+function soundItems(anchor: HTMLElement) {
+  const choose = (sound: Sound) => () => selectSound(sound);
+  const now = currentSinging();
+  const rendering = !!now && singing.entry(now.key)?.status === 'rendering';
   const options = [
     { label: t('soundPiano'), checked: playbackSound === 'piano', onSelect: choose('piano') },
     { label: t('soundVoice'), checked: playbackSound === 'voice', onSelect: choose('voice') },
+    { label: singingLabel(), checked: playbackSound === 'sung', busy: rendering, onSelect: () => void chooseSung() },
   ];
   // One entry that opens in place: the sound chosen, and the others to choose from.
-  return [{ label: t('sound'), icon: 'quarter' as const, value: options.find((o) => o.checked)?.label ?? '', options, onSelect: () => {} }];
+  const items: MenuItem[] = [{ label: t('sound'), icon: 'quarter' as const, value: options.find((o) => o.checked)?.label ?? '', options, onSelect: () => {} }];
+  // While it renders: stop it (the voices already sung are kept, so starting again is quicker).
+  if (rendering && now) items.push({ label: t('singingCancel'), icon: 'close', onSelect: () => singing.cancel(now.key) });
+  if (playbackSound !== 'sung' || !currentSong) return items;
+  const language = singingLanguage();
+  const languages = [
+    { label: t('singingLanguageAuto'), checked: !language, onSelect: () => setSingingLanguage(undefined) },
+    { label: t('singingLanguageDe'), checked: language === 'de', onSelect: () => setSingingLanguage('de') },
+    { label: t('singingLanguageEn'), checked: language === 'en', onSelect: () => setSingingLanguage('en') },
+  ];
+  return [...items, { label: t('singingLanguage'), icon: 'quarter' as const, value: languages.find((o) => o.checked)?.label ?? '', options: languages, onSelect: () => {} },
+    { label: t('singingSetup'), icon: 'users' as const, onSelect: () => void openSingingSetup(anchor) }];
 }
 
 /**
@@ -1578,12 +1761,14 @@ async function loadSongLocally(song: SongEntry, replaceAt?:number) {
   // keeps the notation as written.
   const swung = swingChosen(song) && canSwing(score);
   const played = swung ? swingScore(score) : score;
+  playedScore = played;
   audioEngine?.dispose();
   audioEngine = new AudioEngine(played, playbackSound);
   audioEngine.setLightOffsetMs(lightOffsetMs);
   audioEngine.outputLatencyOffsetMs=outputLatencyMs;
   audioEngine.sharedClockReady=()=>!syncEnabled() || !!playerSession?.clock.usable;
   audioEngine.setDuckedVolume(duckVolume);
+  updateSingingStems();
   const partColor = (partId: string) => voiceColor(score.parts.find(p => p.id === partId)!, score);
   currentPartColor = partColor;
   // Shown first so the canvases have a real layout size when the views measure themselves.
@@ -1739,6 +1924,7 @@ async function applyPlaybackStateNow(state: PlaybackState) {
 
   bpm = state.bpm;
   transpose = state.transpose;
+  updateSingingStems();
   pianoRoll?.setTranspose(transpose);
   staffView?.setTranspose(transpose);
   loopEnabled = state.loopEnabled;
@@ -2427,6 +2613,8 @@ function togglePlay() {
     // Starting tones, when switched on: before every Play, including a resume.
     const startTones = startTonesOn ? startingPitches(fromBeat) : [];
     const extraLeadMs = (countInBeats > 0 ? countInBeats * countInPulseBeats * (60_000 / bpm) : 0) + startTonesLeadSec(startTones.length, bpm) * 1000;
+    const sung = playbackSound === 'sung' ? currentSinging() : null;
+    if (sung) singing.listen(sung.key, sung.timeline, fromBeat);
     void publishPlayingAt(fromBeat, { countInBeats, countInPulseBeats, startTones }, extraLeadMs);
   }
 }
@@ -2721,7 +2909,7 @@ function openPlayerMenu(anchor: HTMLElement) {
     if (marks) items.push({ label: t('scanMarksItem', { n: marks }), icon: 'help', onSelect: () => openScanMarksSheet(anchor) });
   }
   if (activeView === 'roll') items.push({ label: t('followMusic'), icon: 'fitHeight', checked: followPref, onSelect: () => setFollow(!followPref) });
-  items.push(...soundItems());
+  items.push(...soundItems(anchor));
   // The sheet music as a PDF, from the file (not offered for MIDI imports: no notation in them).
   if (currentSong && currentSong.format !== 'score') items.push({ label: t('exportItem'), icon: 'file', onSelect: () => openExportSheet(anchor) });
   items.push({ label: t('settings'), icon: 'gear', onSelect: () => openSettingsMenu(anchor) }, ...languageItems(), ...introItems('player'));
@@ -2965,6 +3153,9 @@ function seekToBeat(beat: number) {
   if(syncEnabled()){if(sharedReady && sharedState)sharedSeeks.seek(Math.max(0,Math.min(currentScore?.totalBeats??0,beat)),sharedState);return;}
   if (!audioEngine || !currentScore) return;
   const clamped = Math.max(0, Math.min(currentScore.totalBeats, beat));
+  // The voices still being sung: from here on first.
+  const sung = playbackSound === 'sung' ? currentSinging() : null;
+  if (sung) singing.listen(sung.key, sung.timeline, clamped);
   if (audioEngine.isPlaying()) {
     // See the BPM handler's comment: explicitly zeroed so a stale count-in never reattaches.
     void publishPlayingAt(clamped, { countInBeats: 0, countInPulseBeats: 1 });

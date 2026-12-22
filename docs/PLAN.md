@@ -3719,3 +3719,67 @@ For Daniel:
 - The app's comparison counts `<mode>` in the key and the exact `<syllabic>` value. Compare keys
   by fifths and lyrics by text and word boundaries instead? (Two of our ground truths state a mode,
   one encodes syllables oddly.)
+
+## Singing ("Gesang"), fork branch `gesang` (2026-12-12)
+
+Not part of the big PR. Plan and render service API: `docs/PLAN.md` on branch `stimme-training`
+("Singing voice in the app"); the service itself is `voice-training/render_service.py` there.
+
+- Klang: Klavier | Stimme | **Gesang**. Choosing it asks "Gesang erzeugen?" with the service's time
+  estimate, then sends the played score (`timelineOf`: repeats out, swing applied, at the chosen
+  tempo, in the chosen key) to the local render service (`src/singing.ts`, default
+  `http://127.0.0.1:8765`, per device in localStorage `ai-capella-singing-url`). Voices arrive one
+  by one as AudioBuffers.
+- `audioEngine.ts`: Sound `'sung'`. Each finished voice's recording is started by `play()` at the
+  played position into that part's channel (solo, mute, ducking and pan as before); the printed
+  dynamics reach it through the part's notes (`dynamicLevels`). A recording plays only at exactly
+  the tempo and key it was sung at and not in a rehearsal across devices; otherwise, and for voices
+  not ready, the sung "oo" stands in. No change for piano and voice.
+- Progress shows as "Gesang 40 %" with the busy state in the menu, toasts on start, ready and
+  failure; the colour fill of the word is left for a design-system extension.
+- The app's Content-Security-Policy (`server/http.server.ts`, also applied by the dev server) allows
+  `connect-src` to `http://127.0.0.1:8765` and `http://localhost:8765`; without it the browser blocked
+  the service and the app said "Gesang ist auf diesem Gerät nicht verfügbar" (first test on the Mac).
+  A different service URL (localStorage) needs its origin added there too.
+- Owner feedback (first listen): breaths and stray notes in a voice's rests -> each sung voice now
+  runs through a gate open only around its notes (0.15 s before for consonants, 0.12 s after,
+  60 ms fades; `sungSpans` in singing.ts). After a reload the singing was gone although the service
+  keeps it on disk -> with Klang Gesang, the app asks the service (dryRun) and quietly loads a
+  singing already made for this piece, tempo and key.
+- The service's language guess still sang an English piece (Daft Punk medley) in German. With Klang
+  Gesang the menu shows "Gesangssprache: Automatisch | Deutsch | Englisch", per piece on this device
+  (localStorage `ai-capella-singing-language`); the choice goes into the timeline (and its key) and
+  the request's `language`.
+- Owner feedback: rests still sounded, and repeated vowel syllables ("oh oh oh") were slurred. The gate
+  (`stemGatePlan`) now opens 0.15 s early only for a syllable starting with a consonant (0.04 s
+  otherwise), closes 0.07 s after the note, and dips for 50 ms before each new syllable starting
+  with a vowel. Then: fast "dm dm" was hummed through (the d lost) -> the dip now comes before every
+  new syllable, 40 ms earlier before a consonant.
+  That made "dm" sound like "deh ehm" (owner): reverted, the dips stay before vowels only. Fast "dm
+  dm" hummed through stays open (renderer side).
+- "Stimmen und Klang" (2026-12-21), in the menu while Klang is Gesang: per piece on this device
+  (localStorage `ai-capella-singing-setup`, `src/singing-setup.ts`) who sings each voice (automatic: by
+  range, decided by the service) and how the whole piece or one voice sounds: breath, tension, power
+  (only with a model trained for them, voices-v2), tone, consonants, pitch line. The sheet shows what the
+  service's `/v1/voices` offers (one singer: no choice of singer). It is part of the singing's key and sent as
+  `voices`/`style`/`styles`; the service renders only the voices that changed.
+- Tests: `tests/singing.test.ts`; the rehearsal engine fake gained `stemGains`. 663 tests pass,
+  design token and utility guards pass.
+- Playback profile (x4, 20 s, medians of 3; Playwright launched with the installed Chromium):
+  roll-dense 26.0 -> 26.1 fps, longest top-up 3.2 -> 4.4 ms; roll-dense-voice 26.6 -> 25.0 fps,
+  longest top-up 22.7 -> 21.0 ms; audio stalls 0 -> 0. Within the shared host's noise.
+
+### Open (owner, 2026-12-15) — put back for later
+- **Words joined in imported lyrics.** Many files write a word's syllables as separate words (no
+  MusicXML `<syllabic>` begin/middle: "re gar ded as a com pli ca ted tool"), so the staff shows no
+  hyphens and the sung voices sing syllables, not words. To be joined at import (not in the singing
+  model), with an English (CMUdict) and German (MFA, CC BY 4.0) word list, only where a part has no
+  syllabic marks of its own.
+- **One normalized, app-optimized score format** (owner's idea): every import (MusicXML/.mxl/MIDI)
+  prepared once (word joins, language, percussion places, cleanup) and stored as the versioned native
+  score (`score_versions.native_score`, today used only for MIDI), the original file kept so pieces
+  can be prepared anew when the preparation improves. Watch: PDF export reads MusicXML directly
+  (`exportPdf.ts`); offline library, rehearsal timing and the singing service read the stored body.
+  Next step when picked up: a short design (what the format holds, migration of stored pieces, PDF).
+- Beatbox one-shots: the owner records them (reminder set for Thursday 2026-12-17); cut with
+  `scripts/beatbox-samples.mjs` into `public/samples/beatbox/`.
