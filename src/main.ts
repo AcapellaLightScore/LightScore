@@ -26,7 +26,8 @@ import { pt, domainError } from './i18n';
 // CSS and self-hosted fonts load eagerly through design-system/app.css in both shells.
 import { parseMusicXML, splitStaves } from './musicxml';
 import { parseMIDI } from './midi';
-import { AudioEngine, onAudioStateChange, startTonesLeadSec, unlockAudio, type PartMixState, type Sound } from './audioEngine';
+import { AudioEngine, onAudioStateChange, unlockAudio, type PartMixState, type Sound } from './audioEngine';
+import { distinctTones, startTonesLeadSec } from './startTones';
 import { VoiceLight, type VoiceSource } from './voice/voiceLight';
 import { PianoRoll, RULER_HEIGHT_PX, type LoopRegion } from './pianoRoll';
 import { StaffView } from './staffView';
@@ -2611,8 +2612,8 @@ function togglePlay() {
     const countInPulseBeats = measure ? 4 / measure.beatType : 1;
     const countInBeats = metronomeOn && measure && freshStart ? measure.beats : 0;
     // Starting tones, when switched on: before every Play, including a resume.
-    const startTones = startTonesOn ? startingPitches(fromBeat) : [];
-    const extraLeadMs = (countInBeats > 0 ? countInBeats * countInPulseBeats * (60_000 / bpm) : 0) + startTonesLeadSec(startTones.length, bpm) * 1000;
+    const startTones = startTonesOn ? distinctTones(startingPitches(fromBeat), transpose) : [];
+    const extraLeadMs = (countInBeats > 0 ? countInBeats * countInPulseBeats * (60_000 / bpm) : 0) + startTonesLeadSec(startTones.length) * 1000;
     const sung = playbackSound === 'sung' ? currentSinging() : null;
     if (sung) singing.listen(sung.key, sung.timeline, fromBeat);
     void publishPlayingAt(fromBeat, { countInBeats, countInPulseBeats, startTones }, extraLeadMs);

@@ -3,7 +3,7 @@ import { designAssetsPlugin } from './scripts/design-assets.mjs';
 import { inlineThemeSource } from './scripts/theme-source.mjs';
 import { writeRoleManifest } from './scripts/design-token-manifest.mjs';
 import { join } from 'node:path';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { defineConfig } from "vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
@@ -44,6 +44,8 @@ export default defineConfig({
         const paths = readdirSync(join(clientDir,'assets')).filter(p => /^[^?]+\.(?:js|css|woff2?|ttf|zip|wasm|svg|png|mp3)$/.test(p)).map(p => '/assets/'+p);
         paths.push('/offline.html','/favicon.svg','/evening-rise.musicxml');
         for(let midi=33;midi<=96;midi+=3) paths.push(`/samples/piano/p${midi}.mp3`);
+        // The sung starting tones (src/startTones.ts), where this machine has them: they are not in the repository.
+        if(existsSync('public/samples/du')) paths.push(...readdirSync('public/samples/du').filter(f=>/^d\d+\.mp3$/.test(f)).map(f=>`/samples/du/${f}`));
         // The beatbox hits (src/beatbox.ts), as scripts/beatbox-samples.mjs listed them.
         const beatbox=JSON.parse(readFileSync('public/samples/beatbox/manifest.json','utf8')).sounds??{};
         paths.push('/samples/beatbox/manifest.json',...Object.values(beatbox).flat().map(f=>`/samples/beatbox/${f}`));

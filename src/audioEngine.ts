@@ -9,6 +9,7 @@ import type { NoteEvent, Score } from './score';
 import { getBeatMarkers } from './score';
 import { dynamicLevels } from './dynamics';
 import { beatboxKit, loadBeatboxSamples } from './beatbox';
+import { loadDuSamples, playSungDu, START_TONES_BREATH_SEC, startTonePlan, startTonesLeadSec } from './startTones';
 
 const DEFAULT_DUCKED_VOLUME = 0.25; // default level for non-soloed parts when at least one part is soloed
 const RELEASE_TIME = 0.25;
@@ -41,21 +42,6 @@ const LOOKAHEAD_STEP_SEC = 0.5;
 const FADE_SEC = 0.01;
 // The DynamicsCompressorNode holds the signal back by a fixed look-ahead (6 ms in Chrome and Safari).
 const COMPRESSOR_DELAY_SEC = 0.006;
-// Starting tones ("Anfangstöne"): each voice's tone one after another ("du du du"), one beat
-// apart at the current tempo, then all of them together as the chord they make (two beats), then
-// half a beat's breath before the count-in/music. Kept within sensible limits at extreme tempos.
-function startToneTiming(bpm: number) {
-  const beat = Math.min(Math.max(60 / bpm, 0.3), 1.0);
-  return { spacing: beat, duration: beat * 0.8, chord: Math.max(beat * 2, 1.0), gap: beat * 0.5 };
-}
-
-/** How much extra lead time `count` starting tones (plus their chord) need before the count-in/music at `bpm`. */
-export function startTonesLeadSec(count: number, bpm: number): number {
-  if (!count) return 0;
-  const t = startToneTiming(bpm);
-  return count * t.spacing + (count > 1 ? t.chord : 0) + t.gap;
-}
-
 /** An audible "voice": whichever sources (oscillators, sample players) make up one note or click,
  *  sharing one gain node that controls its envelope/volume. clearSchedule() fades/stops a whole
  *  voice at once. */
@@ -641,6 +627,7 @@ export class AudioEngine {
     this.sound = sound;
     if (sound === 'piano') void loadPianoSamples(this.ctx);
     if (sound === 'sung') void loadBeatboxSamples(this.ctx);
+    void loadDuSamples(this.ctx);
     this.beatMarkers = getBeatMarkers(score);
     this.dynamicLevel = dynamicLevels(score);
     this.masterGain = this.ctx.createGain();
@@ -1023,26 +1010,20 @@ export class AudioEngine {
     this.scheduledUpToBeat = this.playStartBeat;
     this.startTonesEndCtxTime = 0;
     if (startTones.length) {
-      // Starting tones: each voice's first note, top voice first, one after another, ending a
-      // short breath before the count-in (or the music) -- see startTonesLeadSec().
+      // Starting tones (startTones.ts), ending a short breath before the count-in or the music.
       const countInSec = countInBeats * countInPulseBeats * this.secPerBeat;
-      const timing = startToneTiming(bpm);
-      const end = this.playStartCtxTime - countInSec - timing.gap;
-      const first = this.playStartCtxTime - countInSec - startTonesLeadSec(startTones.length, bpm);
+      const end = this.playStartCtxTime - countInSec - START_TONES_BREATH_SEC;
+      const first = this.playStartCtxTime - countInSec - startTonesLeadSec(startTones.length);
       // Same rule as the count-in below: skipped entirely if there's no room left (a late joiner).
       if (first > now + 0.05) {
-        const chordAt = first + startTones.length * timing.spacing;
-        // Quieter per voice in the chord, so it sums to about the loudness of a single tone.
-        const chordLevel = 1 / Math.sqrt(startTones.length);
-        startTones.forEach((midi, i) => {
+        for (const tone of startTonePlan(startTones, transposeSemitones)) {
           try {
-            const pitch = midi + transposeSemitones;
-            this.scheduledVoices.push(playDuNote(this.ctx, this.masterGain, first + i * timing.spacing, timing.duration, pitch));
-            if (startTones.length > 1) this.scheduledVoices.push(playDuNote(this.ctx, this.masterGain, chordAt, timing.chord - 0.15, pitch, chordLevel));
+            const at = first + tone.at;
+            this.scheduledVoices.push(playSungDu(this.ctx, this.masterGain, at, tone) ?? playDuNote(this.ctx, this.masterGain, at, tone.duration - 0.12, tone.midi, tone.level));
           } catch (err) {
             console.error('Skipping a starting tone that could not be scheduled:', err);
           }
-        });
+        }
         this.startTonesEndCtxTime = end;
       }
     }

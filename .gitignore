@@ -37,3 +37,7 @@ reports/eval-*
 
 # Private operational backups (also excluded from Docker context)
 /backups/
+
+# The starting tones in the owner's voice (src/startTones.ts): private, this repository is public.
+# voice-training/serve.sh (branch stimme-training) fetches them; without them the app synthesizes the tones.
+/public/samples/du/

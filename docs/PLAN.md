@@ -3115,14 +3115,8 @@ Not part of the big PR. Plan and render service API: `docs/PLAN.md` on branch `s
   Next step when picked up: a short design (what the format holds, migration of stored pieces, PDF).
 - Beatbox one-shots: the owner records them (reminder set for Thursday 2026-12-17); cut with
   `scripts/beatbox-samples.mjs` into `public/samples/beatbox/`.
-- **Starting tones in the owner's voice** (owner, 2026-12-22), for every piece: instead of the synthesized
-  `playDuNote` the owner's sung voice, a clear "du" per tone.
-  - Slower than today (one beat at the piece's tempo, 0.3 to 1 s apart: `startToneTiming` in `audioEngine.ts`), an
-    even "du, du, du", the last tone a little longer.
-  - Voices that start on the same pitch get one "du" together: soprano + alto, tenor, bass = three tones, not four.
-  - Suggested: one recording of "du" per semitone, rendered once with the voice model (or sung by the owner) and
-    shipped with the app like the piano samples. Then it works with every Klang setting, offline and without the
-    render service; the synthesized tone stays as the fallback until the samples are loaded.
-  - To ask when picked up: does the chord after the single tones stay? Tones too high for the owner (about A4 and
-    up): falsetto at pitch, or an octave lower? Lead time is shared by all devices of a rehearsal
-    (`startTonesLeadSec`), so old and new app versions must not mix there.
+- DONE **Starting tones in the owner's voice** (owner, 2026-12-22): `src/startTones.ts`. "Du, du, du" 1.1 s apart at
+  every tempo, a shared tone once, the last one longer, then the chord about 7 dB softer. Tones above A4 an octave
+  lower (to be confirmed by ear). The recordings (`public/samples/du/`, gitignored) are private and this repository
+  is public: `voice-training/serve.sh` (branch `stimme-training`) fetches them from the private bucket; made by
+  `voice-training/du.py`. Without them the synthesized tone sings the same plan. Open: how a deployed app gets them.
