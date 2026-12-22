@@ -66,6 +66,7 @@ Alles liegt im Arbeitsordner des Laufs (`runs/<Lauf>/work/<Stück>__<photo|pdf>_
 | `log.json` | Protokoll: unsichere Stellen, angewandte Korrekturen, Urteil je Takt und Stimme. |
 | `gate.json` | Urteil der Foto-Schranke je Foto (nur bei Fotos). |
 | `result.json` | Das Ergebnisobjekt von `recognize` als Datei. |
+| `escalated/` | Notendateien und `result.json` des zweiten Aufrufs `escalate`, falls er lief. |
 | `pages/` | Die vorverarbeiteten Seiten dieses Auftrags. |
 | `pNsM.jpg` | Das Bild jedes Systems, so wie das Modell es bekommen hat (Seite N, System M). `pN.jpg`, wenn auf einer Seite kein System gefunden und sie als Ganzes gelesen wurde. |
 | `homr/` | Zweite Lesung, Streitfälle (`disputes.json`), Prüfungen geteilter Stellen (`divided_checks.json`). |
@@ -126,6 +127,7 @@ Alles andere ist markiert, auch wenn der Schiedsrichter der ersten Lesung recht 
 | `crossing` | `two voices cross: …` | zwei Stimmen kreuzen sich, die Zuordnung hängt allein an den Hälsen |
 | `system` | `whole system was off, corrected from the second reading` | eine Stimme war im ganzen System versetzt und wurde korrigiert |
 | `whole_page` | `page read as a whole` | auf der Fotoseite wurde kein System gefunden, nichts prüft die Lesung |
+| `escalated` | `re-read by a second model, its reading taken` | nur nach dem zweiten Aufruf: das stärkere Modell hat die Stelle geändert (von 107 solchen Stellen waren 6 danach falsch) |
 | `not_normal` | `pNsM image not normal` | nur ohne zweite Lesung: das ganze System ist markiert |
 
 **Wenn die zweite Lesung ausfällt,** läuft das Stück trotzdem durch, aber nichts ist geprüft. Das Ergebnisobjekt sagt es: `second_reading` ist dann `failed: …` statt `ok`, und `complete` ist falsch. `second_reading_systems` nennt, wie viele Systeme homr lesen konnte.
@@ -193,10 +195,48 @@ uv run scaneval recognize --photos seite1.jpg seite2.jpg --out auftraege/4711 --
 | `cancelled`, `deadline` | vom Aufrufer gestoppt | – |
 | `failed` | alles andere: Netz, Überlast, Absturz | später neu versuchen, `error` hat die Einzelheiten |
 
+- **Genauer nachsehen (Eskalation):** `res.escalation` sagt nach dem Lesen, ob sich ein zweiter, bezahlter Blick lohnt. Siehe unten.
 - **Fortschritt:** `progress=funktion(stufe, erledigt, gesamt)` meldet die Stufen `prepare`, `overview`, `read` (mit Zähler je System), `repair`, `check`.
 - **Abbruch und Frist:** `cancel=threading.Event()` und `deadline_s=Sekunden`. Geprüft wird vor jedem Modellaufruf. Laufende Aufrufe werden noch beendet und bezahlt, neue nicht mehr begonnen. Fällt die Frist in die letzte Stufe, bleibt die bis dahin gemachte Lesung erhalten und `second_reading` meldet den Ausfall.
 - **Mehrere Aufträge gleichzeitig** in einem Prozess sind möglich; jeder Lauf hält seinen Zustand für sich. Ein Auftrag nutzt bis zu 8 gleichzeitige Modellaufrufe und bis zu 3 homr-Prozesse. Gemessen wurde mit zwei Stücken nebeneinander.
 - **Probelauf am 13.12.:** Nachtigall von drei Fotos über `recognize`: 99,77 %, 11 Cent, 92 Sekunden. Der eine Fehler in 438 Noten (ein Notenwert im Alt, Takt 17) liegt genau an der einzigen Stelle, die als unsicher gemeldet wurde.
+
+### Genauer nachsehen: der zweite Aufruf
+
+Ein stärkeres Modell (`gpt-6.2-sol`, hoher Denkaufwand) liest die Systeme mit unsicheren Stellen noch einmal und darf nur diese Stellen ändern. Das kostet extra, deshalb läuft es nie von selbst: Das erste Ergebnis macht einen Vorschlag, die App fragt, und erst dann folgt der zweite Aufruf.
+
+```python
+from scaneval.api import escalate
+
+if res.escalation["suggested"]:                  # nur bei Fotos mit vielen unsicheren Stellen
+    # der App-Nutzer schaltet es frei, dann:
+    more = escalate("/auftraege/4711")           # Dateien in /auftraege/4711/escalated/
+    if more.ok:
+        more.musicxml, more.sung_musicxml, more.uncertain
+        more.escalation["changed"]               # je geänderter Stelle: measure, part, split_parts, old, new
+```
+
+| Feld in `res.escalation` | Bedeutung |
+|---|---|
+| `suggested` | wahr, wenn bei einem Foto mindestens 3,5 % der Stellen (Takt × Stimme) unsicher sind und die zweite Lesung lief |
+| `reason` | warum nicht: `pdf`, `few_marks`, `no_second_reading`, `done` (schon eskaliert); `failed: …`, wenn der Vorschlag nicht berechnet werden konnte |
+| `cells_marked`, `cells`, `share` | unsichere Stellen, alle Stellen, Anteil |
+| `systems`, `systems_marked` | Systeme, die mit dem Deckel gefragt würden, und alle mit unsicheren Stellen |
+| `estimate_usd` | geschätzte Kosten, ohne Modellaufruf berechnet |
+
+- **Das erste Ergebnis bleibt gültig.** Der zweite Aufruf ändert daran keine Datei. Schlägt er fehl oder wird er abgebrochen (`ok` falsch, `error_kind` wie oben), arbeitet die App mit dem ersten weiter.
+- **Deckel:** `cap_ct=15` ist eine Schätzung, die echten Kosten lagen bei höchstens 19 ct. `None` heißt ohne Deckel.
+- **Nichts doppelt bezahlen:** Bezahlte Antworten bleiben im Ordner. Derselbe Aufruf noch einmal zahlt nur, was fehlt. `cost_usd` ist der Preis dieses einen Aufrufs.
+- **Der Auftragsordner muss noch da sein,** mit den Systembildern. Er enthält also Bilder der Noten, solange der Vorschlag offen ist.
+- **Eigene Korrekturen schützen:** Hat jemand inzwischen Noten von Hand geändert, übernimmt die App nur die Einträge aus `changed`, deren Stelle noch unverändert ist.
+- **Was bleibt markiert:** Gleich gelesene Stellen verlieren ihre Markierung, geänderte behalten sie mit dem Kürzel `escalated`.
+- **Nutzen (48 gespeicherte Ergebnisse, Deckel 15 ct):** verschmutzte und zerknitterte Fotos 89 → 19 falsche Noten, normale Fotos 62 → 41, PDFs 184 → 143. Einzelheiten in `experiments/2026-12-22_escalation-by-input/REPORT.md`.
+
+Von der Kommandozeile (kostet Geld):
+
+```bash
+uv run scaneval escalate-job auftraege/4711
+```
 
 ### Im Messaufbau
 

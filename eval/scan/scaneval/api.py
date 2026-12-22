@@ -10,6 +10,12 @@ missing key, cancel, deadline): the Result says what happened and what it cost. 
 wrong arguments. Everything of a job lives in its workdir (prepared pages, system images, logs,
 result.json); deleting the folder removes the job. The same call into the same workdir with the
 same files reuses the prepared pages; other files are prepared afresh.
+
+A result may suggest a second, closer look (Result.escalation): escalate(workdir) then has a stronger
+model re-read the uncertain places of the finished job. It costs extra, so the app asks first:
+
+    if res.escalation["suggested"]:             # photos with many uncertain places
+        more = escalate("out/job-1")            # files in out/job-1/escalated/, the first result stays
 """
 
 from __future__ import annotations
@@ -60,6 +66,10 @@ class Result:
     complete: bool = False              # ok, second reading ok and no system missing
     error_kind: str | None = None
     error: str | None = None
+    # recognize(): is a second look worth it? {"suggested", "reason", "share", "cells_marked", "cells", "systems",
+    # "systems_marked", "estimate_usd"} (scaneval.escalate.suggestion). escalate(): what it did: suggested false,
+    # reason "done", "changed" [{"measure", "part", "split_parts", "old", "new"}], "systems", "failed", "marks_before", ...
+    escalation: dict = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)        # corrections the pipeline applied (English)
     cost_usd: float = 0.0
     seconds: float = 0.0
@@ -141,6 +151,7 @@ def recognize(photos: list | None = None, pdf=None, *, workdir, provider: str = 
                         "photos": {"kind": "images", "files": [str(f) for f in files]} if kind == "photo" else None}}
     t0 = time.perf_counter()
     res = Result(ok=False, workdir=workdir)
+    _clear_escalated(workdir)  # of an earlier job in this folder
     try:
         runner = HarnessRunner.from_method(method)
     except ValueError as e:
@@ -173,21 +184,156 @@ def recognize(photos: list | None = None, pdf=None, *, workdir, provider: str = 
     sung_file = workdir / "prediction.sung.musicxml"
     res.sung_musicxml = sung_file if x.get("sung") and sung_file.exists() else None
     res.sung_unresolved = (x.get("sung") or {}).get("unresolved", 0)
-    every = sorted(i for v in of.values() for i in v)
-    res.uncertain = [{"first": s["first"], "last": s["last"], "part": s["part"],
-                      "split_parts": every if s["part"] is None else of.get(s["part"], []),
-                      "code": s.get("code", ""), "why": s["why"]} for s in x.get("uncertain_spots", [])]
+    res.uncertain = _uncertain(x.get("uncertain_spots", []), of)
     res.second_reading = x.get("second_reading", "off")
     res.second_reading_systems = x.get("second_reading_units") or []
     res.notes = x.get("fixes", [])
     res.complete = res.second_reading == "ok" and not res.failed_systems
+    try:
+        from . import escalate as esc
+        from .runners import harness
+        res.escalation = esc.suggestion(workdir, kind, harness.ESCALATE_MODELS["openai"], harness.ESCALATE_CAP_CT / 100)
+    except Exception as e:  # noqa: BLE001 - a suggestion less, not a result less
+        res.escalation = {"suggested": False, "reason": f"failed: {e!r}"[:200]}
     return _finish(res, t0)
 
 
-def _finish(res: Result, t0: float) -> Result:
+def _uncertain(spots: list[dict], of: dict[int, list[int]]) -> list[dict]:
+    every = sorted(i for v in of.values() for i in v)
+    return [{"first": s["first"], "last": s["last"], "part": s["part"],
+             "split_parts": every if s["part"] is None else of.get(s["part"], []),
+             "code": s.get("code", ""), "why": s["why"]} for s in spots]
+
+
+ESCALATED = "escalated"  # the folder in workdir for the files of escalate()
+_OUTPUTS = ("prediction.musicxml", "prediction.split.musicxml", "prediction.sung.musicxml", "result.json")
+
+
+def _clear_escalated(workdir: Path) -> None:
+    """The files an earlier escalate() left: they belong to an earlier reading or to an earlier call."""
+    for n in _OUTPUTS:
+        (workdir / ESCALATED / n).unlink(missing_ok=True)
+
+
+def _load(workdir: Path) -> Result:
+    """The Result recognize() left in workdir."""
+    f = workdir / "result.json"
+    if not f.is_file():
+        raise ValueError(f"no finished job in {workdir}")
+    d = json.loads(f.read_text())
+    for k in ("workdir", "musicxml", "split_musicxml", "sung_musicxml"):
+        d[k] = Path(d[k]) if d.get(k) else None
+    return Result(**{k: v for k, v in d.items() if k in Result.__dataclass_fields__})
+
+
+def escalate(workdir, *, provider: str = "openai", model: str | None = None, cap_ct: float | None = 15.0,
+             progress=None, cancel=None, deadline_s: float | None = None) -> Result:
+    """A closer look at the uncertain places of a job recognize() has finished: a stronger model re-reads
+    the systems they are in and may change only these places. Costs extra (Result.escalation of the first
+    result has the estimate). Give it to the user only on request, for any job, suggested or not.
+
+    The Result is one like recognize()'s, with its files in workdir/escalated/; cost_usd and seconds are
+    those of this call. The files and the result.json of the first reading are not touched: if this call
+    fails (ok false, error_kind auth, failed, cancelled or deadline), the first result is still the valid
+    one. Answers already paid are kept in the job folder: the same call again pays only for what is missing.
+
+    provider, model  as in recognize(); the default model is the one measured (gpt-6.2-sol, effort high)
+    cap_ct           estimated cost in US cents at most; the systems with most uncertain places first
+                     (None: every system with an uncertain place)
+    progress         callable("escalate", done, systems)
+    deadline_s       systems not answered by then keep their first reading
+    Raises ValueError for wrong arguments: also a folder without a finished job, or one whose reading
+    already contained the escalation (method with +escalate).
+    """
+    import threading
+
+    from . import escalate as esc
+    from . import llm
+    from .runners import harness
+
+    if provider not in harness.ESCALATE_MODELS:
+        raise ValueError(f"provider must be one of {sorted(harness.ESCALATE_MODELS)}")
+    if cap_ct is not None and cap_ct <= 0:
+        raise ValueError("cap_ct must be above 0 (None: no cap)")
+    workdir = Path(workdir).resolve()
+    first = _load(workdir)
+    if not first.ok:
+        raise ValueError(f"the job in {workdir} has no result ({first.error_kind})")
+    if json.loads((workdir / "log.json").read_text()).get("escalation"):
+        raise ValueError("the reading of this job was escalated already")
+    model = model or harness.ESCALATE_MODELS[provider]
+    t0 = time.perf_counter()
+    res = Result(**{**first.__dict__, "ok": False, "workdir": workdir, "musicxml": None, "split_musicxml": None,
+                    "sung_musicxml": None, "complete": False, "error_kind": None, "error": None, "cost_usd": 0.0,
+                    "notes": list(first.notes), "escalation": {"suggested": False, "reason": ""}})
+    _clear_escalated(workdir)
+    out = workdir / ESCALATED
+    out.mkdir(exist_ok=True)
+    done, total, lock = 0, first.escalation.get("systems", 0), threading.Lock()
+
+    def tick():
+        if progress is not None:
+            progress("escalate", done, total)
+
+    def call(prov, mod, system, images, user, effort="high"):
+        nonlocal done
+        if cancel is not None and cancel.is_set():
+            raise llm.Stopped(True)
+        if deadline_s is not None and time.perf_counter() - t0 >= deadline_s:
+            raise llm.Stopped(False)
+        r = llm.complete(prov, mod, system, images, user, effort=effort, max_tokens=64000,
+                         time_limit=harness.ESCALATE_TIME_LIMIT, retries=2)
+        with lock:
+            done += 1
+            tick()
+        return r
+    tick()
+    try:
+        text, rep, spots = esc.run_step(workdir, provider, model, "high", call,
+                                        cap_usd=None if cap_ct is None else cap_ct / 100)
+        res.cost_usd = round(rep["cost_paid_usd"], 4)
+        failed = rep["failed"]
+        stopped = [f for f in failed if "Stopped:" in f]
+        if stopped and cancel is not None and cancel.is_set():
+            res.error_kind, res.error = "cancelled", "cancelled"
+            return _finish(res, t0, out)
+        if failed and len(failed) == rep["systems"]:  # nothing answered: nothing to show for it
+            res.error = failed[0]
+            res.error_kind = ("deadline" if stopped else "auth" if "FatalLLMError" in failed[0] or
+                              any(k in failed[0] for k in _AUTH) else "failed")
+            return _finish(res, t0, out)
+        more: list[str] = []
+        files = harness.rewrite_outputs(workdir, text, out, more)
+        res.notes += [n for n in more if n not in res.notes]
+    except Exception as e:  # noqa: BLE001 - like recognize(): the Result says what happened
+        res.error_kind, res.error = "failed", repr(e)[:500]
+        return _finish(res, t0, out)
+    res.ok, res.musicxml = True, out / "prediction.musicxml"
+    res.parts = files["part_names"]
+    res.split_parts, of = _split_layout(res.parts, files["split_part_names"], files["split_extra_lines"])
+    split, sung_file = out / "prediction.split.musicxml", out / "prediction.sung.musicxml"
+    res.split_musicxml = split if res.split_parts and split.exists() else None
+    res.sung_musicxml = sung_file if files["sung"] and sung_file.exists() else None
+    res.sung_unresolved = (files["sung"] or {}).get("unresolved", 0)
+    res.uncertain = _uncertain(spots, of)
+    res.complete = res.second_reading == "ok" and not res.failed_systems
+    ids = esc.load_job(workdir).part_ids
+    log = json.loads((workdir / "escalate" / "changes.json").read_text()) if rep["systems"] else []
+    changed = [] if "parse_error" in rep else [
+        {"measure": int(c["measure"]), "part": ids.index(c["part"]), "split_parts": of.get(ids.index(c["part"]), []),
+         "old": c["old"], "new": c["new"]} for s in log for c in s["changed"]]
+    res.escalation = {"suggested": False, "reason": "done", "changed": changed,
+                      **{k: rep[k] for k in ("model", "systems", "systems_marked", "cells", "cells_marked", "failed",
+                                             "marks_before", "marks_after", "parse_error") if k in rep}}
+    if failed:
+        res.notes.append(f"escalation: {len(failed)} of {rep['systems']} systems not answered, they keep their reading")
+    return _finish(res, t0, out)
+
+
+def _finish(res: Result, t0: float, folder: Path | None = None) -> Result:
     res.seconds = round(time.perf_counter() - t0, 1)
     try:
-        (res.workdir / "result.json").write_text(json.dumps(res.to_json(), indent=1, ensure_ascii=False))
+        ((folder or res.workdir) / "result.json").write_text(json.dumps(res.to_json(), indent=1, ensure_ascii=False))
     except OSError as e:  # the result itself is worth more than its copy on disk
         res.notes.append(f"result.json not written: {e!r}")
     return res

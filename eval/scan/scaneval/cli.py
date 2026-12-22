@@ -6,6 +6,7 @@
   scaneval record ...                   score + append to runs/results.jsonl
   scaneval report                       pooled results table
   scaneval run --method audiveris       run a method, evaluate, log
+  scaneval escalate-job FOLDER          closer look at a finished recognize job (paid)
   scaneval selftest [--seeds N]         evaluator stress test via error injection
 """
 
@@ -118,6 +119,17 @@ def cmd_recognize(a) -> None:
 
     res = api.recognize(photos=a.photos, pdf=a.pdf, workdir=a.out, provider=a.provider, gate=not a.no_gate,
                         progress=show, deadline_s=a.deadline)
+    print(json.dumps(res.to_json(), indent=1, ensure_ascii=False))
+    sys.exit(0 if res.ok else 1)
+
+
+def cmd_escalate_job(a) -> None:
+    from . import api
+
+    def show(stage, done, total):
+        print(f"  {stage}" + (f" {done}/{total}" if total else ""), file=sys.stderr, flush=True)
+
+    res = api.escalate(a.folder, provider=a.provider, cap_ct=a.cap or None, progress=show, deadline_s=a.deadline)
     print(json.dumps(res.to_json(), indent=1, ensure_ascii=False))
     sys.exit(0 if res.ok else 1)
 
@@ -252,6 +264,12 @@ def main(argv: list[str] | None = None) -> None:
     rc.add_argument("--no-gate", action="store_true", help="read photos the photo gate would reject")
     rc.add_argument("--deadline", type=float, help="limit in seconds")
     rc.set_defaults(fn=cmd_recognize)
+    ej = sub.add_parser("escalate-job", help="closer look at the uncertain places of a finished recognize job (paid)")
+    ej.add_argument("folder", help="the job's folder (--out of recognize)")
+    ej.add_argument("--provider", default="openai", choices=["openai", "openrouter"])
+    ej.add_argument("--cap", type=float, default=15.0, help="estimated cost in US cents at most (default 15, 0 = no cap)")
+    ej.add_argument("--deadline", type=float, help="limit in seconds")
+    ej.set_defaults(fn=cmd_escalate_job)
     ru = sub.add_parser("run", help="run a method over the benchmark")
     ru.add_argument("--method", required=True, help="audiveris[+merge[+tenorclef]] | llm:<provider>:<model>[:<effort>]")
     ru.add_argument("--pieces", default="all", help="'all', comma-separated ids, or a complexity (leicht,...)")

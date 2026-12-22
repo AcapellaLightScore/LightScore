@@ -108,6 +108,8 @@ uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol --l
 uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol
 # free: which systems and cells a stronger model would re-read (experiments/2026-12-15_escalation)
 uv run scaneval escalate --run 2026-12-15_v27-dev --model openai:gpt-6.2-sol --dry-run
+# a closer look at one finished `recognize` job, as the app would ask for it (paid, estimated 15 ct at most, 19 ct seen)
+uv run scaneval escalate-job <job folder>
 # free: the harness step +escalate replayed on the stored answers of these runs (no model call)
 PYTHONPATH=. uv run python experiments/2026-12-15_escalation/replay_step.py 2026-12-15_v27-dev 2026-12-17_v29-newpdf
 ```

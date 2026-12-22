@@ -3580,7 +3580,8 @@ owner.
   (-79 %; without the cap 6).
 - **E6. A suggestion after the reading, for photos only (owner, 2026-12-22: "plan it like that").** The reading runs
   as today, without escalation. Its result says whether escalating is worth it and what it would cost; only when it
-  is unlocked does a second call run on the finished job. Not started yet; the steps are free except E6e.
+  is unlocked does a second call run on the finished job. **E6a-E6d built 2026-12-22 (no model
+  call, 0 $); E6e is open.**
   - **Rule.** Photos only; suggested when at least 3.5 % of the cells (measure x part) are marked and the second
     reading ran. 3.5 instead of the "about 4 %" above, because Radio lies at 3.95 %: on the 18 photo jobs (cap 15 ct)
 
@@ -3603,7 +3604,13 @@ owner.
   - **E6c. The second call.** `escalate(workdir, cap_ct=15, progress, cancel, deadline_s)` returns a `Result` like
     `recognize()`: new files, remaining marks (code `escalated` on changed cells), changed cells with old and new
     text, its own cost. If it fails, is cancelled or runs late, the first result stays valid. Called twice, it pays
-    once. Command `scaneval escalate <folder>`. Check: same text as `+escalate` on the stored answers, stub model.
+    once. Command `scaneval escalate-job <folder>`. Check: same text as `+escalate` on the stored answers, stub model.
+    **Checked 2026-12-22** (`rebuild_check.py`, `second_call_check.py` in the folder named above): the files rebuilt from
+    the work folder are identical for 53 of 55 stored jobs, the other two (Brahms, The Rose) differ only by the piano,
+    which v29 did not write yet. `escalate()` on 48 stored jobs gives the files of the harness step (6 held-back jobs
+    with the cap against the real run, 42 without cap against the stored text), pays nothing for stored answers and
+    leaves the first result untouched; the suggestion picks the nine photo jobs above. The new files go to
+    `<work folder>/escalated/`. Not yet run with a real model call: that is E6e.
   - **E6d. Documentation.** LIGHTSCORE.md: the new call, the fields, the code `escalated`.
   - **E6e. One new photo piece above the threshold (paid, owner, about 0.5 $).** A piece nobody has tuned on, printed
     and made worse on purpose: does the suggestion come, and does the escalation help?

@@ -474,6 +474,32 @@ def remark(spots: list[dict], sys_: list[System], part_ids: list[str]) -> list[d
     return merged
 
 
+SUGGEST_SHARE = 0.035  # owner, 2026-12-22 (experiments/2026-12-22_escalation-by-input; docs/PLAN.md, E6)
+
+
+def suggestion(workdir: Path, kind: str, model: str, cap_usd: float | None) -> dict:
+    """Is escalating this finished reading worth asking for, and what would it cost? No model call.
+    suggested: a photo job whose second reading ran and in which at least SUGGEST_SHARE of the cells
+    (measure x part) are marked; for a PDF never (the owner's decision: most are at 99 % without it, and
+    those that are not hardly gain). reason says why not: pdf, no_second_reading, few_marks, done (it
+    was already part of the reading). systems and estimate_usd: what would be asked within cap_usd."""
+    job = load_job(workdir)
+    total = len({mnum(ln) for ln in measure_lines(job.final)}) * len(job.part_ids)
+    marked = marked_cells(job)
+    every = systems(job, marked)
+    every.sort(key=lambda s: -len(s.cells))
+    sys_ = within_cap(job, every, model, cap_usd)
+    for s in sys_:
+        s.prompt = s.prompt or build_prompt(job, s)
+    share = len(marked) / total if total else 0.0
+    reason = ("done" if job.log.get("escalation") else "pdf" if kind != "photo"
+              else "no_second_reading" if job.log.get("second_reading") != "ok"
+              else "few_marks" if share < SUGGEST_SHARE or not sys_ else "")
+    return {"suggested": not reason, "reason": reason, "share": round(share, 4), "cells_marked": len(marked),
+            "cells": total, "systems": len(sys_), "systems_marked": len(every),
+            "estimate_usd": round(sum(estimate_usd(model, s.prompt) for s in sys_), 4)}
+
+
 def run_step(workdir: Path, provider: str, model: str, effort: str, call, parallel: int = 8,
              cap_usd: float | None = None) -> tuple[str, dict, list[dict]]:
     """The harness step (+escalate): escalate the reading the harness has just written to workdir

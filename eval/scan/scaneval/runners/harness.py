@@ -1176,6 +1176,106 @@ def _fix_rhythm_scale(units: list, first_time: str | None, share: float = 0.8) -
     return notes
 
 
+def _perc_tracks(workdir: Path, staves: list[dict], units: list[tuple[str, str]], read: list[str] | None) -> list[tuple]:
+    """The percussion tracks from the answers kept in the work folder (<unit>.perc.txt). units:
+    (label, ScoreText) per system; read: the systems whose answer belongs to this run (None: any)."""
+    from .. import percussion
+    pids = [str(p["id"]).strip() for p in staves]
+    merged: dict[str, dict] = {i: {} for i in pids}
+    for label, text in units:
+        f = workdir / f"{label}.perc.txt"
+        if (read is not None and label not in read) or not f.exists():
+            continue
+        labels = [re.match(r"m(\S+)", ln).group(1) for ln in _measure_lines(text)]
+        parsed = percussion.parse_text(f.read_text(), pids)
+        for i in pids:
+            merged[i].update({lab: v for lab, v in parsed[i].items() if lab in labels})
+    return [(str(p.get("name") or p["id"]), "body" if percussion.is_body(str(p.get("name") or p["id"])) else "vp",
+             merged[str(p["id"]).strip()]) for p in staves]
+
+
+def write_outputs(workdir: Path, final: str, units: list[tuple[str, str]], perc_tracks: list[tuple], homr: bool,
+                  notes: list[str], outdir: Path | None = None) -> dict:
+    """The MusicXML files of a finished reading: prediction.musicxml, prediction.split.musicxml (only if
+    a voice divides) and prediction.sung.musicxml. No model call. final: the merged ScoreText; units:
+    (label, ScoreText) per system; homr: whether the second reader ran (its piano is added). What it
+    reads lies in workdir (homr/), the files go to outdir (default: workdir). Raises if final does not
+    parse; anything after that is optional and leaves a line in notes."""
+    outdir = outdir or workdir
+    out, split_file = outdir / "prediction.musicxml", outdir / "prediction.split.musicxml"
+    rep = scoretext.to_musicxml(final, out, pitch_mode="written")
+    lines_added, part_names, split_names, split_extra, perc_report = {}, [], [], [], None
+    try:  # the same piece with divided voices as lines of their own (what a singer's app needs)
+        from .. import divisi
+        sc, _ = scoretext.parse(final, "written")
+        need = divisi.needs(sc)
+        part_names = [pt.partName for pt in sc.parts]
+        if need:
+            names = part_names
+            lines_added = {names[i]: n for i, n in need.items()}
+            sp = divisi.split(sc, need)[0]
+            sp.write("musicxml", fp=str(split_file))
+            split_names = [pt.partName for pt in sp.parts]
+            split_extra = [int(need.get(i, 0)) for i in range(len(names))]
+    except Exception as e:
+        notes.append(f"split of divided voices failed: {e!r}"[:200])
+    if perc_tracks:
+        try:
+            from .. import percussion
+            for f in (out, split_file):
+                if f.exists() and (f == out or split_names):
+                    text, perc_report = percussion.add_parts(f.read_text(), perc_tracks)
+                    f.write_text(text)
+            if perc_report:
+                notes.append(f"percussion: {perc_report['parts']}, {perc_report['hits']} hits")
+        except Exception as e:
+            notes.append(f"percussion parts failed: {e!r}"[:200])
+    piano_report = None
+    if homr and os.environ.get("HARNESS_PIANO", "1") != "0":
+        try:  # the piano as homr read it (Terra reads the sung parts only)
+            from .. import piano
+            systems = []
+            for label, utext in units:
+                labels = [re.match(r"m(\S+)", ln).group(1) for ln in utext.splitlines() if re.match(r"m\d", ln)]
+                hx = workdir / "homr" / f"{label}.musicxml"
+                systems.append((labels, hx.read_text() if hx.exists() else None))
+            for f in (out, split_file):
+                if f.exists() and (f == out or split_names):
+                    text, piano_report = piano.add_from_homr(f.read_text(), systems)
+                    f.write_text(text)
+            if piano_report and piano_report["added"]:
+                notes.append(f"piano from the second reading: {piano_report['measures_read']} of "
+                                 f"{piano_report['measures']} measures")
+        except Exception as e:
+            notes.append(f"piano from the second reading failed: {e!r}"[:200])
+    sung_report = None
+    try:  # the same as sung: a syllable on every sung note, slurs and extender lines over melismas
+        from .. import sung
+        src = split_file if split_names else out
+        sung_report = sung.sing_file(src, outdir / "prediction.sung.musicxml").to_json()
+    except Exception as e:
+        notes.append(f"sung version failed: {e!r}"[:200])
+    return {"measures": rep.measures, "bad_tokens": len(rep.bad_tokens), "duration_mismatches": len(rep.duration_mismatches),
+            "lines_added": lines_added, "part_names": part_names, "split_part_names": split_names,
+            "split_extra_lines": split_extra, "sung": sung_report, "piano": piano_report, "percussion": perc_report}
+
+
+def rewrite_outputs(workdir: Path, final: str, outdir: Path, notes: list[str]) -> dict:
+    """write_outputs for a finished job from its work folder alone (log.json, homr/, *.perc.txt), with
+    another ScoreText than the one read: what an escalation asked for afterwards needs."""
+    log = json.loads((workdir / "log.json").read_text())
+    units = [(u["unit"], u["text"] or "") for u in log["units"]]
+    staves = [p for p in (log["overview"].get("percussion") or []) if isinstance(p, dict) and p.get("id")]
+    tracks = []
+    if staves and os.environ.get("HARNESS_PERC", "1") != "0" and log.get("percussion_read") != []:
+        try:
+            tracks = _perc_tracks(workdir, staves, units, log.get("percussion_read"))
+        except Exception as e:
+            notes.append(f"percussion parts failed: {e!r}"[:200])
+    outdir.mkdir(parents=True, exist_ok=True)
+    return write_outputs(workdir, final, units, tracks, log.get("second_reading", "off") != "off", notes, outdir)
+
+
 class HarnessRunner(Runner):
     def __init__(self, provider: str = "openai", model: str = "gpt-6.1-terra", effort: str = "high",
                  repair: bool = True, dry_run: bool = False, workers: int = 8, crop_edge: int | None = None,
@@ -1770,7 +1870,7 @@ class HarnessRunner(Runner):
 
         # percussion: a job of its own per system (scaneval.percussion), read where it sits, meant in code
         perc_staves = [p for p in (ov.get("percussion") or []) if isinstance(p, dict) and p.get("id")]
-        perc_tracks, perc_report = [], None
+        perc_tracks, perc_read = [], []
         if perc_staves and os.environ.get("HARNESS_PERC", "1") != "0":
             from .. import percussion
             try:
@@ -1796,17 +1896,15 @@ class HarnessRunner(Runner):
                                                  stage="percussion")
                 with ThreadPoolExecutor(self.workers) as ex:
                     done = list(ex.map(perc_job, jobs))
-                merged: dict[str, dict] = {i: {} for i in pids}
+                read = []
                 for u, labels, res in done:
                     if res is None:
                         continue
                     calls.append(res)
                     (workdir / f"{u.label}.perc.txt").write_text(res.text)
-                    parsed = percussion.parse_text(res.text, pids)
-                    for i in pids:
-                        merged[i].update({lab: v for lab, v in parsed[i].items() if lab in labels})
-                perc_tracks = [(str(p.get("name") or p["id"]), "body" if percussion.is_body(str(p.get("name") or p["id"])) else "vp",
-                                merged[str(p["id"]).strip()]) for p in perc_staves]
+                    read.append(u.label)
+                perc_tracks = _perc_tracks(workdir, perc_staves, [(u.label, u.text) for u in units], read)
+                perc_read = read
             except llm.FatalLLMError:
                 raise
             except Exception as e:
@@ -1842,6 +1940,7 @@ class HarnessRunner(Runner):
             **({"arbiter": arbiter.summary(disputes)} if self.homr else {}),
             "uncertain": uncertain, "uncertain_spots": spots,
 "second_reading": second, "second_reading_units": second_units, "failed_units": failed_units,
+            "percussion_read": perc_read,
             "cell_status": {f"{k[0]}|{k[1]}|{k[2]}": v for k, v in (status or {}).items()},
             "units": [{"unit": u.label, "first": u.first, "last": u.last, "repaired": u.repaired, "warped": u.warped,
                        "normal": u.normal, "problems_left": u.problems, "text": u.text,
@@ -1855,69 +1954,19 @@ class HarnessRunner(Runner):
             uncertain = _uncertain(spots, part_ids)
         out = workdir / "prediction.musicxml"
         try:
-            rep = scoretext.to_musicxml(final, out, pitch_mode="written")
+            files = write_outputs(workdir, final, [(u.label, u.text) for u in units], perc_tracks,
+                                  bool(self.homr), fix_notes)
         except Exception as e:
             return self._out(None, calls, t0, error=f"scoretext parse failed: {e!r}")
-        lines_added, part_names, split_names, split_extra = {}, [], [], []
-        try:  # the same piece with divided voices as lines of their own (what a singer's app needs)
-            from .. import divisi
-            sc, _ = scoretext.parse(final, "written")
-            need = divisi.needs(sc)
-            part_names = [pt.partName for pt in sc.parts]
-            if need:
-                names = part_names
-                lines_added = {names[i]: n for i, n in need.items()}
-                sp = divisi.split(sc, need)[0]
-                sp.write("musicxml", fp=str(workdir / "prediction.split.musicxml"))
-                split_names = [pt.partName for pt in sp.parts]
-                split_extra = [int(need.get(i, 0)) for i in range(len(names))]
-        except Exception as e:
-            fix_notes.append(f"split of divided voices failed: {e!r}"[:200])
-        if perc_tracks:
-            try:
-                from .. import percussion
-                for f in (out, workdir / "prediction.split.musicxml"):
-                    if f.exists() and (f == out or split_names):
-                        text, perc_report = percussion.add_parts(f.read_text(), perc_tracks)
-                        f.write_text(text)
-                if perc_report:
-                    fix_notes.append(f"percussion: {perc_report['parts']}, {perc_report['hits']} hits")
-            except Exception as e:
-                fix_notes.append(f"percussion parts failed: {e!r}"[:200])
-        piano_report = None
-        if self.homr and os.environ.get("HARNESS_PIANO", "1") != "0":
-            try:  # the piano as homr read it (Terra reads the sung parts only)
-                from .. import piano
-                systems = []
-                for u in units:
-                    labels = [re.match(r"m(\S+)", ln).group(1) for ln in u.text.splitlines() if re.match(r"m\d", ln)]
-                    hx = workdir / "homr" / f"{u.label}.musicxml"
-                    systems.append((labels, hx.read_text() if hx.exists() else None))
-                for f in (out, workdir / "prediction.split.musicxml"):
-                    if f.exists() and (f == out or split_names):
-                        text, piano_report = piano.add_from_homr(f.read_text(), systems)
-                        f.write_text(text)
-                if piano_report and piano_report["added"]:
-                    fix_notes.append(f"piano from the second reading: {piano_report['measures_read']} of "
-                                     f"{piano_report['measures']} measures")
-            except Exception as e:
-                fix_notes.append(f"piano from the second reading failed: {e!r}"[:200])
-        sung_report = None
-        try:  # the same as sung: a syllable on every sung note, slurs and extender lines over melismas
-            from .. import sung
-            src = workdir / "prediction.split.musicxml" if split_names else out
-            sung_report = sung.sing_file(src, workdir / "prediction.sung.musicxml").to_json()
-        except Exception as e:
-            fix_notes.append(f"sung version failed: {e!r}"[:200])
         extra = {"gate": gate_log, "gate_rejected": [i + 1 for i, g in enumerate(gate_log) if not g["ok"]],
-                 "lines_added": lines_added, "part_names": part_names, "split_part_names": split_names,
-                 "split_extra_lines": split_extra, "second_reading": second, "second_reading_units": second_units,
-                 "failed_units": failed_units, "pages": len(pages), "sheets": len(sheets), "units": len(units), "measures": rep.measures,
-                 "bad_tokens": len(rep.bad_tokens), "duration_mismatches": len(rep.duration_mismatches),
+                 "lines_added": files["lines_added"], "part_names": files["part_names"], "split_part_names": files["split_part_names"],
+                 "split_extra_lines": files["split_extra_lines"], "second_reading": second, "second_reading_units": second_units,
+                 "failed_units": failed_units, "pages": len(pages), "sheets": len(sheets), "units": len(units), "measures": files["measures"],
+                 "bad_tokens": files["bad_tokens"], "duration_mismatches": files["duration_mismatches"],
                  "units_warped": n_warped, "units_flagged": n_flagged, "units_repaired": sum(u.repaired for u in units),
                  "problems_left": sum(len(u.problems) for u in units), "prep_notes": prep_notes,
                  "fixes": fix_notes, "units_not_normal": sum(1 for u in units if u.normal and not u.normal["ok"]),
-                 "uncertain": uncertain, "uncertain_spots": spots, "sung": sung_report, "piano": piano_report, "percussion": perc_report,
+                 "uncertain": uncertain, "uncertain_spots": spots, "sung": files["sung"], "piano": files["piano"], "percussion": files["percussion"],
                  "percussion_staves": perc_staves, **({"escalation": esc_report} if esc_report else {}),
                  **({"arbiter": arbiter.summary(disputes)} if self.homr else {})}
         return self._out(out, calls, t0, extra=extra)

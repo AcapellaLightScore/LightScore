@@ -307,6 +307,7 @@ def test_recognize_through_the_real_run(tmp_path, monkeypatch):
     assert [(l["part"], l["extra"]) for l in res.split_parts] == [(0, False), (1, True), (1, False)]
     assert res.split_musicxml is not None and res.split_musicxml.exists() and res.musicxml.exists()
     assert ticks[0] == "prepare" and "read" in ticks and "check" in ticks
+    assert res.escalation["reason"] == "pdf" and res.escalation["cells"] == 4 and not res.escalation["suggested"]
     again = api.recognize(pdf=tmp_path / "a.pdf", workdir=tmp_path / "job", method=METHOD + "+norepair")
     assert again.ok and (tmp_path / "job" / "pages" / "source.json").exists()
 
