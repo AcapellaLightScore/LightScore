@@ -6,13 +6,14 @@ MusicXML ground truth) and contains the pipeline that was developed against that
 
 | | `eval/fixtures/` + `npm run eval:transcription` | `eval/scan/` (this folder) |
 |---|---|---|
-| Material | synthetic CC0 exercises, engraved and degraded by script | 16 real choir pieces, 62 real phone photos, PDFs |
+| Material | synthetic CC0 exercises, engraved and degraded by script | about 30 real choir pieces: phone photos and PDFs |
 | Question | does the app's pipeline run end to end, offline? | how many notes are right, at what cost, and which ones are unsure? |
-| Language | TypeScript, the app's own worker code | Python package `scaneval` (not wired into the app yet) |
+| Language | TypeScript, the app's own worker code | Python package `scaneval` (the app's worker can start it, off by default) |
 | In the repository | everything | code and documentation only, **no scores** |
 
-Nothing here is imported by the app, and `npm test`, `npm run eval:transcription` and CI do not
-touch this folder. The plan for building it into the app is in `docs/PLAN.md`, section
+No app code imports this folder. With `TRANSCRIPTION_ENGINE=scaneval` (default `pages`) the
+transcription worker starts `scaneval recognize` as a process of its own. CI does not run the Python
+code; `tests/transcription-engine.test.ts` only reads two files here to keep names in step. The plan for building it into the app is in `docs/PLAN.md`, section
 "Scan: new evaluation and integration".
 
 ## What is where
@@ -23,10 +24,10 @@ touch this folder. The plan for building it into the app is in `docs/PLAN.md`, s
 | [LOGBUCH.md](LOGBUCH.md) | Development log with every experiment and dead end, chronological (German) |
 | [BRIEFING.md](BRIEFING.md) | Review briefing of 9 Dec 2026, superseded, kept for the reasoning (German) |
 | `scaneval/` | The package: metric (`evaluate.py`, `events.py`, `marking.py`), intermediate format (`scoretext.py`, `structure.py`), output as sung (`sung.py`, `unfold.py`), pipeline (`runners/harness.py`, `staffwarp.py`, `perspective.py`, `homr.py`, `arbiter.py`, `divisi.py`, `gate.py`), integration call (`api.py`), model access (`llm.py`), CLI (`cli.py`) |
-| `tests/` | 276 tests, no network, no paid calls |
+| `tests/` | 259 tests without the private data (350 more with it), no network, no paid calls |
 | `benchmark/manifest.yaml` | The pieces: ids, difficulty, input files, dev/test split (file names only) |
 | `benchmark/gt_report.md` | Size of each ground truth (parts, measures, notes) |
-| `results/results.jsonl` | Snapshot of all measured runs up to 13 Dec 2026 (279 rows: method, piece, metrics, cost, time) |
+| `results/results.jsonl` | Snapshot of all measured runs up to 13 Dec 2026 (283 rows; later runs are in the reports under `experiments/`: method, piece, metrics, cost, time) |
 | `tools/two_metrics.py`, `tools/app-metric.ts` | Score every recorded prediction with `scaneval` and with the app's `compareMusicXML` side by side (free) |
 | `tools/full_run.py` | One complete run summed up: held-back pieces apart from development pieces, photos apart from PDFs, against the targets (free) |
 | `tools/structure_runs.py` | A run with `+structure` against the latest earlier run of the same pieces: notes, lyrics, verses, structure, order, cost (free) |
@@ -47,7 +48,7 @@ uv sync --extra dev --extra llm      # Python >= 3.12; creates .venv here (gitig
 uv run --extra dev --extra llm pytest -q
 ```
 
-Without the private data, 128 tests run and 148 skip (they read ground truth). With it, all 276 run.
+Without the private data, 259 tests run and 350 skip (they read ground truth).
 
 ## Private data: `SCANEVAL_DATA`
 

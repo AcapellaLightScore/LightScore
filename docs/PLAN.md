@@ -3054,8 +3054,9 @@ profile has no real phone GPU. A phone remains the final judge (`?fps=1`).
 
 ## Scan: new evaluation and integration
 
-Branch `scan` (from `unsere-version`), 2026-12-13. Planning only: no app code is changed yet.
-Later a PR of its own, separate from the design and singing work.
+Branch `scan` (from `unsere-version`), begun 2026-12-13 as planning only. State 2026-12-22: step 4 is built (engine in
+the worker, off by default), steps 5 to 8 are open. Figures in the first sections are of the day they were written;
+the current ones are in `eval/scan/LIGHTSCORE.md`.
 
 ### What was added
 
@@ -3506,7 +3507,8 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    container reaches the accuracy of the same piece outside it (two runs of one state differ by
    about 0.1 points over all pieces, single pieces by more); image size, memory and time per
    system recorded.
-6. **Results into the app's shape.** Unsure places to review marks, split parts to the import,
+6. **Results into the app's shape.** (First: a map from printed to sung measures and lines, since the unsure places name the
+   printed ones and the app stores the sung version; and a decision on keeping the work folder, which the second call needs.) Unsure places to review marks, split parts to the import,
    stages to the progress socket, `error_kind` to failure reasons, cost by stage to the usage
    records. Measured: no change in note accuracy from step 5; every unsure place of `result.json`
    appears as a mark (count compared in a test).
