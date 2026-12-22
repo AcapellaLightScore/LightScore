@@ -33,7 +33,7 @@ const STAFF_HEIGHT_PX = LINE_SPACING_PX * 4; // 5 lines, 4 gaps
 const MIN_STAFF_GAP_PX = 58;
 const FIRST_STAFF_TOP_PX = 44; // room for the first voice's label and ledger lines above it
 const DIMMED_ALPHA = 0.3; // matches PianoRoll's dimmed-part alpha
-// Over everything left of the playhead, as in the piano roll (on parchment the played music fades).
+// Over everything left of the playhead, as in the piano roll.
 // A note starting exactly at a measure's startBeat would otherwise land its notehead on the
 // barline (both computed via the same beatToX) -- nudged right so it sits just after the barline.
 // Applied only in drawNote's own local x, never in beatToX itself.

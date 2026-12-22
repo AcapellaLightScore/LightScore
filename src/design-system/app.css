@@ -1,5 +1,5 @@
 /* All author styles enter this boundary. No global Tailwind Preflight.
-   Preserve base → parchment order: lazy base used to override the panel grounds. */
+   Preserve the order: lazy base used to override the panel grounds. */
 @layer theme, fonts, tokens, native, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme) prefix(tw);
 @import '@fontsource-variable/bodoni-moda/opsz.css' layer(fonts);
@@ -39,7 +39,6 @@
 @utility motion-* { transition: --value(--motion-*); }
 @utility elevation-* { box-shadow: --value(--elevation-*); }
 @custom-variant material-paper { @container style(--ds-material-family: paper) { @slot; } }
-@custom-variant material-light { @container style(--ds-color-scheme: light) { @slot; } }
 @custom-variant short-landscape { @media (width < theme(--breakpoint-panel)) and (max-height: theme(--viewport-short-landscape-height)) and (orientation: landscape) { @slot; } }
 @custom-variant max-phone-wide-inclusive { @media (max-width: theme(--breakpoint-phone-wide)) { @slot; } }
 @custom-variant max-compact-inclusive { @media (max-width: theme(--breakpoint-compact)) { @slot; } }

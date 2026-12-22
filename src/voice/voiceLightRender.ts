@@ -6,8 +6,8 @@
  * the voice's colour, to read back afterwards where the tones were. Notes sung in tune are lit from
  * the front: the singer's light falls into them.
  *
- * Everything is a theme role (score-voice-light-*), and the light composes the theme's own way
- * (added on the dark papers, printed as ink on parchment).
+ * Everything is a theme role (score-voice-light-*) and the light is added to the
+ * dark paper.
  */
 import { normalizeColor, type Color } from '../design-system/theme/color';
 import type { ThemeSnapshot } from '../design-system/theme';
@@ -92,7 +92,7 @@ export function drawVoiceLight(ctx: CanvasRenderingContext2D, f: VoiceLightFrame
   const glowAlpha = Number(roles['score-voice-light-glow-alpha']);
   const haloAlpha = Number(roles['score-voice-light-halo-alpha']);
   const afterglow = Number(roles['score-voice-light-afterglow']);
-  const composite = f.theme.material.composite as GlobalCompositeOperation;
+  const composite = 'lighter';
   const fromBeat = f.readingBeat - (f.readingX + 24) / Math.max(1e-6, f.beatToX(f.readingBeat + 1) - f.readingX);
   const lines = visible(f, fromBeat);
   ctx.save();
@@ -199,7 +199,7 @@ export function drawHitNote(ctx: CanvasRenderingContext2D, theme: ThemeSnapshot,
   const alpha = Number(theme.roles['score-voice-light-hit-alpha']);
   const r = Math.min(h / 2, 6);
   ctx.save();
-  ctx.globalCompositeOperation = theme.material.composite as GlobalCompositeOperation;
+  ctx.globalCompositeOperation = 'lighter';
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
   ctx.lineWidth = 6;

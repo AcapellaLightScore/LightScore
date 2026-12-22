@@ -8,7 +8,7 @@ await fs.mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const records=[];
 try {
- for(const theme of ['night-paper','parchment'])for(const [width,height]of [[1440,900],[768,1024],[390,844],[844,390]]) {
+ for(const theme of ['night-paper'])for(const [width,height]of [[1440,900],[768,1024],[390,844],[844,390]]) {
   const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
   let rejectCreate=true,patches=0,invitations=0,holdCreate=false,releaseCreate;
   const capabilities={manageMembers:false,editPieces:false,transcribe:false};

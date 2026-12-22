@@ -74,7 +74,6 @@ const METRONOME_NOTE: Record<string, string> = { half: '', quarter: '', ei
 /** Gold ink: a little deeper where it pooled, a little brighter where it lies thin. */
 function goldInk(ctx: CanvasRenderingContext2D, x0: number, x1: number, top: number, bottom: number): CanvasGradient {
   const g = ctx.createLinearGradient(x0, top, x1 + (bottom - top), bottom);
-  // (On parchment a darker gold, to stand on the light ground as gold leaf does.)
   const theme = readTheme();
   g.addColorStop(0, theme.color('material-gold-deep').css);
   g.addColorStop(Number(theme.roles['material-gold-mid-stop']), theme.color('material-gold-mid').css);

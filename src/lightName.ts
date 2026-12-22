@@ -67,7 +67,6 @@ function renderLight(size: number, dpr: number): LightArt {
     return [c, g] as const;
   };
   const [core, c] = canvas();
-  // (On parchment written in iron-gall ink, the lamp's warmth still around it.)
   c.fillStyle = readTheme().color('title-name-ink').css;
   c.fillText('Light', pad, baseline);
   const [full, f] = canvas();

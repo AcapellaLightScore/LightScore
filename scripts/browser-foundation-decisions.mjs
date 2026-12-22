@@ -17,7 +17,7 @@ const server=await createServer({root,configFile:false,cacheDir:path.join(eviden
 let browser;const results=[];
 try {
  await server.listen();const base=server.resolvedUrls.local[0];browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-accelerated-2d-canvas']});
- for(const theme of ['night-paper','parchment','velvet'])for(const [width,height] of [[1440,900],[768,1024],[390,844]]) {
+ for(const theme of ['night-paper','velvet'])for(const [width,height] of [[1440,900],[768,1024],[390,844]]) {
   const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',colorScheme:'dark'});const page=await context.newPage();const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Page error:',e.message);});
   await page.routeWebSocket('**',ws=>ws.close());
   await page.route('**/api/**',route=>{const url=new URL(route.request().url());let data={};if(url.pathname.includes('/api/auth/sign-in'))return route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({code:'INVALID_EMAIL_OR_PASSWORD'})});if(url.pathname==='/api/me')data={user:{id:'lead',name:'Test lead',email:'admin@test.com',sysadmin:true}};else if(url.pathname==='/api/ensembles')data=[{id:'fixture',name:'Testchor',kind:'choir',isLead:true,membershipId:'membership',capabilities:{manageMembers:true,editPieces:true,transcribe:true}}];else if(url.pathname.endsWith('/members'))data=[{id:'membership',userId:'lead',name:'Test lead',email:'admin@test.com',isLead:true,capabilities:{}},{id:'member',userId:'member',name:'Test singer',email:'user@test.com',isLead:false,capabilities:{}}];else if(url.pathname.endsWith('/transcriptions'))data={items:[],nextCursor:null};else if(url.pathname==='/api/auth/list-sessions'||url.pathname.endsWith('/invitations')||url.pathname.endsWith('/pieces'))data=[];else if(url.pathname==='/api/transcription/config')data={pdf:50e6,photo:20e6,pages:20};return route.fulfill({contentType:'application/json',body:JSON.stringify(data)});});
@@ -30,7 +30,7 @@ try {
   await page.evaluate(()=>foundation.library());await page.evaluate(()=>foundation.player());await shot('player-roll');
   if(!baseline) {
     const before=await page.evaluate(async()=>{const api=await import('/src/design-system/theme/index.ts');return {theme:api.readTheme().id,revision:api.getThemeRevision(),paper:(await import('/src/paper.ts')).paperKind()};});
-    await page.evaluate(async()=>{const api=await import('/src/design-system/theme/index.ts');api.setThemePreference('parchment');api.setThemePreference('night-paper');(await import('/src/paper.ts')).setPaperKind('washi');});
+    await page.evaluate(async()=>{const api=await import('/src/design-system/theme/index.ts');api.setThemePreference('velvet');api.setThemePreference('night-paper');(await import('/src/paper.ts')).setPaperKind('washi');});
     const held=await page.evaluate(async()=>{const api=await import('/src/design-system/theme/index.ts');return {theme:api.readTheme().id,revision:api.getThemeRevision(),paper:(await import('/src/paper.ts')).paperKind()};});
     assert.deepEqual(held,before,'D05 player must hold all appearance, even while stopped');
     await page.evaluate(()=>foundation.library());

@@ -1,7 +1,7 @@
 /**
  * D51 Druck & Papier: on the paper families the type, the solids, the fields and the cards are
  * printed material, seen by one lamp from the upper left. Every value is a theme token
- * (--ds-print-*, tokens.css), so night paper and parchment each print their own way, and velvet
+ * (--ds-print-*, tokens.css), so night paper prints its own way, and velvet
  * (waves, not paper) is left as it is. The live inputs (the ink's wear, the pinholes of a solid,
  * the crinkle of the foil, the deckle edges) are generated per theme by printMaterial.ts.
  */

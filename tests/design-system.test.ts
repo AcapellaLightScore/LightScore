@@ -19,11 +19,18 @@ function boot(query = '', stored: string | null = null, light = false, denied = 
 describe('one early appearance resolver', () => {
   it.each([false,true])('resolves system preference for light %s', light => {
     const dom = boot('',null,light);
-    expect(dom.window.document.documentElement.dataset.theme).toBe(themeRegistry.find(theme => theme.system === (light ? 'light' : 'dark'))?.id);
+    expect(dom.window.document.documentElement.dataset.theme).toBe('night-paper');
     dom.window.close();
   });
+  it.each(['pergament','parchment'])('a device that kept the given-up %s falls back to night paper', kept => {
+    for (const dom of [boot('',kept,true), boot('?design='+kept,null,true)]) {
+      expect(dom.window.document.documentElement.dataset.theme).toBe('night-paper');
+      expect(dom.window.document.documentElement.dataset.experimental).toBeUndefined();
+      dom.window.close();
+    }
+  });
   it.each(themeRegistry)('preserves explicit $id over system appearance', theme => {
-    const dom=boot('',theme.storage,theme.system !== 'light');
+    const dom=boot('',theme.storage,true);
     expect(dom.window.document.documentElement.dataset.theme).toBe(theme.id);
     expect(dom.window.document.documentElement.style.colorScheme).toBe(dom.window.getComputedStyle(dom.window.document.documentElement).getPropertyValue('--ds-color-scheme').trim());
     dom.window.close();
@@ -36,7 +43,7 @@ describe('one early appearance resolver', () => {
     expect(forced.window.document.documentElement.dataset.theme).toBe('night-paper');
     forced.window.close();
     const system = boot('', null, true, true);
-    expect(system.window.document.documentElement.dataset.theme).toBe('parchment');
+    expect(system.window.document.documentElement.dataset.theme).toBe('night-paper');
     system.window.close();
   });
   it('resolves the retained type and title presets before hydration', () => {
@@ -162,7 +169,7 @@ describe('client theme lifecycle API', () => {
     for (const role of api.colorRoles) values['--ds-'+role]='#123456';
     for (const role of api.fontRoles) values['--ds-font-'+role]='Snapshot Font';
     for (let i=1;i<=16;i++) values['--ds-voice-'+i]='#123456';
-    Object.assign(values, {'--ds-material-strategy':'light','--ds-print-paper':'#ffffff','--ds-print-ink':'#000000','--ds-print-font-text':'Print Font','--ds-print-font-music':'Music Font','--tw-breakpoint-panel':'56.25rem'});
+    Object.assign(values, {'--ds-print-paper':'#ffffff','--ds-print-ink':'#000000','--ds-print-font-text':'Print Font','--ds-print-font-music':'Music Font','--tw-breakpoint-panel':'56.25rem'});
     // Deliberately not iterable: Safari's custom-property enumeration is not a contract.
     const computed = vi.fn(()=>({getPropertyValue:(key:string)=>values[key]??'',fontSize:'16px'}));
     vi.stubGlobal('getComputedStyle',computed);
@@ -191,18 +198,18 @@ describe('client theme lifecycle API', () => {
       const query=vi.fn(()=>media);vi.stubGlobal('matchMedia',query);Object.defineProperty(dom.window,'matchMedia',{value:query,configurable:true});
       api.matchBreakpoint('panel','below');expect(query).toHaveBeenCalledWith('(width < 900px)');
       dom.window.history.replaceState(null,'','/?design=papier&schrift=bodoni');
-      dom.window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-design',newValue:'pergament'}));
+      dom.window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-design',newValue:'samt'}));
       expect(new URL(dom.window.location.href).searchParams.has('design')).toBe(false);
       expect(new URL(dom.window.location.href).searchParams.get('schrift')).toBe('bodoni');
-      expect(api.readTheme().id).toBe('parchment');
+      expect(api.readTheme().id).toBe('velvet');
       api.setThemePreference('night-paper');
       expect(api.readTheme().id).toBe('night-paper');
       expect(dom.window.localStorage.getItem('ai-capella-design')).toBe('papier');
       dom.window.document.documentElement.dataset.themePreference='system';
       for(const notify of mediaListeners)notify();
       expect(api.readTheme().id).toBe('night-paper');
-      dom.window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-design',newValue:'pergament'}));
-      expect(api.readTheme().id).toBe('parchment');
+      dom.window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-design',newValue:'samt'}));
+      expect(api.readTheme().id).toBe('velvet');
       const revision=api.getThemeRevision();
       await new Promise(resolve=>setTimeout(resolve,0));
       expect(api.getThemeRevision()).toBe(revision); // observer must not double-notify

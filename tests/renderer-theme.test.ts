@@ -17,7 +17,7 @@ async function clientTheme() {
   for (const role of fontRoles) values['--ds-font-' + role] = 'Snapshot Font';
   for (let i = 1; i <= 16; i++) values['--ds-voice-' + i] = `rgb(${i * 20}, 40, 60)`;
   Object.assign(values, { '--ds-print-paper': '#ffffff', '--ds-print-ink': '#000000', '--ds-print-font-text': 'Print Font',
-    '--ds-print-font-music': 'Music Font', '--ds-color-scheme': 'dark', '--ds-material-strategy': 'light', '--ds-material-fibre': 'none',
+    '--ds-print-font-music': 'Music Font', '--ds-color-scheme': 'dark', '--ds-material-fibre': 'none',
     '--ds-voice-fallback-hue-step': '47', '--ds-voice-fallback-saturation': '70', '--ds-voice-fallback-lightness': '72' });
   const computed = vi.fn(() => ({ getPropertyValue: (key: string) => values[key] ?? '' }));
   vi.stubGlobal('getComputedStyle', computed);
@@ -52,11 +52,10 @@ it('uses supplied spectrum/fallback inputs for all voice counts and keeps frozen
   expect(colorForPart(15, 16, theme)).toBe(theme.extendedSpectrum[15].css);
   expect(colorForPart(2, 17, theme)).toBe('hsl(94, 70%, 72%)');
   expect(computed).toHaveBeenCalledTimes(reads);
-  values['--ds-material-strategy'] = 'ink'; // Browser scheme deliberately remains dark.
   values['--ds-material-fibre'] = 'paper texture';
   values['--ds-print-ink'] = '#987654';
   api.notifyThemeMaterialChange();
-  expect(api.readTheme().material).toEqual({ surface: 'paper', strategy: 'ink', light: 'ink', composite: 'multiply', onLight: true, paperKind: 'pergament', lanternComposite: 'multiply', ribbonLineComposite: 'source-over' });
+  expect(api.readTheme().material).toEqual({ surface: 'paper' });
   expect(Object.isFrozen(print)).toBe(true);
   expect(print.ink.css).toBe('rgb(0, 0, 0)');
   expect(api.readTheme().print.ink.css).toBe('rgb(152, 118, 84)');
@@ -91,76 +90,76 @@ it('preserves renderer materials while D02 unifies cover and brand paper layers'
   const { default: postcss } = await import('postcss');
   const css = postcss.parse(readFileSync('src/design-system/tokens.css', 'utf8'));
   const expected: Record<string, readonly string[]> = {
-    'canvas-mask': ['#ffffff', '#ffffff', '#ffffff'],
-    'material-gel-gloss-color': ['#ffffff', '#ffffff', '#ffffff'],
-    'material-paper-ground': ['#1b1621', '#e8d8b6', '#0c0a14'],
-    'title-name-ink': ['rgb(255,252,244)', 'rgb(46,32,22)', 'rgb(255,252,244)'],
-    'title-name-glow': ['rgb(255,190,112)', 'rgb(226,150,52)', 'rgb(255,190,112)'],
-    'title-name-flare-core': ['rgb(255,236,200)', 'rgb(255,236,200)', 'rgb(255,236,200)'],
-    'title-name-flare-edge': ['rgb(255,200,140)', 'rgb(255,200,140)', 'rgb(255,200,140)'],
-    'title-name-nib': ['rgb(255,253,246)', 'rgb(255,253,246)', 'rgb(255,253,246)'],
-    'ribbon-flare-core': ['rgb(255,226,186)', 'rgb(255,226,186)', 'rgb(255,226,186)'],
-    'ribbon-flare-edge': ['rgb(255,200,150)', 'rgb(255,200,150)', 'rgb(255,200,150)'],
-    'ribbon-highlight': ['rgb(255,250,242)', 'rgb(255,236,190)', 'rgb(255,250,242)'],
-    'ribbon-nib': ['rgb(255,250,242)', 'rgb(255,228,160)', 'rgb(255,250,242)'],
-    'ribbon-spark': ['rgb(255,250,242)', 'rgb(255,250,242)', 'rgb(255,250,242)'],
-    'stage-mote-core': ['rgb(255,246,228)', 'rgb(255,246,228)', 'rgb(255,246,228)'],
-    'stage-mote-edge': ['rgb(255,222,170)', 'rgb(255,222,170)', 'rgb(255,222,170)'],
-    'stage-beam-core': ['rgb(255,236,200)', 'rgb(255,236,200)', 'rgb(255,236,200)'],
-    'stage-beam-middle': ['rgb(255,214,150)', 'rgb(255,214,150)', 'rgb(255,214,150)'],
-    'stage-beam-outer': ['rgb(250,196,120)', 'rgb(250,196,120)', 'rgb(250,196,120)'],
-    'stage-beam-edge': ['rgb(255,200,140)', 'rgb(255,200,140)', 'rgb(255,200,140)'],
-    'stage-pool-core': ['rgb(255,214,160)', 'rgb(255,214,160)', 'rgb(255,214,160)'],
-    'stage-pool-edge': ['rgb(255,200,140)', 'rgb(255,200,140)', 'rgb(255,200,140)'],
-    'stage-haze-core': ['rgb(255,240,214)', 'rgb(255,240,214)', 'rgb(255,240,214)'],
-    'stage-haze-edge': ['rgb(255,220,170)', 'rgb(255,220,170)', 'rgb(255,220,170)'],
-    'stage-grain-strand': ['rgb(255,232,200)', 'rgb(255,232,200)', 'rgb(255,232,200)'],
-    'stage-grain-fleck': ['rgb(255,236,210)', 'rgb(255,236,210)', 'rgb(255,236,210)'],
-    'stage-halo-core': ['rgb(255,244,222)', 'rgb(255,244,222)', 'rgb(255,244,222)'],
-    'stage-halo-middle': ['rgb(255,226,180)', 'rgb(255,226,180)', 'rgb(255,226,180)'],
-    'stage-halo-edge': ['rgb(255,220,170)', 'rgb(255,220,170)', 'rgb(255,220,170)'],
-    'stage-staff-light': ['rgb(239,228,210)', 'rgb(239,228,210)', 'rgb(239,228,210)'],
-    'stage-dust': ['rgb(255,248,232)', 'rgb(255,248,232)', 'rgb(255,248,232)'],
-    'stage-note-highlight': ['rgb(255,250,240)', 'rgb(255,250,240)', 'rgb(255,250,240)'],
-    'title-staff-lamp-core': ['rgb(255,214,166)', 'rgb(255,214,166)', 'rgb(255,214,166)'],
-    'title-staff-lamp-edge': ['rgb(255,200,150)', 'rgb(255,200,150)', 'rgb(255,200,150)'],
-    'title-staff-reading-line': ['rgb(255,240,214)', 'rgb(255,240,214)', 'rgb(255,240,214)'],
-    'title-staff-note-highlight': ['rgb(255,250,240)', 'rgb(255,250,240)', 'rgb(255,250,240)'],
-    'title-staff-ink': ['rgb(239,231,218)', 'rgb(239,231,218)', 'rgb(239,231,218)'],
-    'title-staff-afterglow': ['rgb(255,232,200)', 'rgb(255,232,200)', 'rgb(255,232,200)'],
-    'title-staff-nib': ['rgb(255,246,230)', 'rgb(255,246,230)', 'rgb(255,246,230)'],
-    'title-staff-flare-core': ['rgb(255,244,224)', 'rgb(255,244,224)', 'rgb(255,244,224)'],
-    'title-staff-flare-edge': ['rgb(255,230,190)', 'rgb(255,230,190)', 'rgb(255,230,190)'],
-    'artwork-nib': ['rgb(255,250,242)', 'rgb(255,250,242)', 'rgb(255,250,242)'],
-    'material-gel-deep': ['rgb(20,12,30)', 'rgb(20,12,30)', 'rgb(20,12,30)'],
-    'material-wordmark-rim': ['rgb(255,252,246)', 'rgb(255,252,246)', 'rgb(255,252,246)'],
-    'score-lantern-cavity': ['#08060c', '#6b5236', '#08060c'],
-    'score-row-shadow': ['rgb(0,0,0)', 'rgb(90,60,25)', 'rgb(0,0,0)'],
-    'score-hole-edge': ['rgb(6,4,10)', 'rgb(70,45,20)', 'rgb(6,4,10)'],
-    'score-key-separator': ['rgb(13,12,22)', 'rgb(13,12,22)', 'rgb(13,12,22)'],
-    'score-key-shadow': ['rgb(0,0,0)', 'rgb(0,0,0)', 'rgb(0,0,0)'],
-    'material-lantern-occlusion': ['rgb(6,4,12)', 'rgb(232,216,182)', 'rgb(6,4,12)'],
-    'material-lantern-glow': ['rgb(255,208,156)', 'rgb(236,150,52)', 'rgb(255,208,156)'],
-    'material-paper-strand-shadow': ['rgb(4,2,8)', 'rgb(96,62,28)', 'rgb(4,2,8)'],
-    'material-paper-strand-light': ['rgb(255,244,228)', 'rgb(255,244,228)', 'rgb(255,244,228)'],
-    'material-paper-warm-fleck': ['rgb(70,40,20)', 'rgb(70,40,20)', 'rgb(70,40,20)'],
-    'artwork-cover-ground': ['#15111a', '#e3d2ae', '#0d0c16'],
-    'brand-mark-tile': ['#1b1621', '#e8d8b6', '#13121e'],
-    'backdrop-wave-1': ['#110d1b', '#110d1b', '#110d1b'],
-    'backdrop-wave-2': ['#141020', '#141020', '#141020'],
-    'backdrop-wave-3': ['#181326', '#181326', '#181326'],
-    'backdrop-wave-4': ['#1c162d', '#1c162d', '#1c162d'],
-    'backdrop-wave-5': ['#211934', '#211934', '#211934'],
-    'backdrop-wave-6': ['#261c3a', '#261c3a', '#261c3a'],
-    'backdrop-ground-top': ['#0c0a14', '#0c0a14', '#0c0a14'],
-    'backdrop-ground-bottom': ['#120e1c', '#120e1c', '#120e1c'],
-    'material-paper-swatch-glow': ['rgb(255,208,156)', 'rgb(255,208,156)', 'rgb(255,208,156)'],
-    'material-paper-swatch-line': ['rgb(239,231,218)', 'rgb(239,231,218)', 'rgb(239,231,218)'],
+    'canvas-mask': ['#ffffff', '#ffffff'],
+    'material-gel-gloss-color': ['#ffffff', '#ffffff'],
+    'material-paper-ground': ['#1b1621', '#0c0a14'],
+    'title-name-ink': ['rgb(255,252,244)', 'rgb(255,252,244)'],
+    'title-name-glow': ['rgb(255,190,112)', 'rgb(255,190,112)'],
+    'title-name-flare-core': ['rgb(255,236,200)', 'rgb(255,236,200)'],
+    'title-name-flare-edge': ['rgb(255,200,140)', 'rgb(255,200,140)'],
+    'title-name-nib': ['rgb(255,253,246)', 'rgb(255,253,246)'],
+    'ribbon-flare-core': ['rgb(255,226,186)', 'rgb(255,226,186)'],
+    'ribbon-flare-edge': ['rgb(255,200,150)', 'rgb(255,200,150)'],
+    'ribbon-highlight': ['rgb(255,250,242)', 'rgb(255,250,242)'],
+    'ribbon-nib': ['rgb(255,250,242)', 'rgb(255,250,242)'],
+    'ribbon-spark': ['rgb(255,250,242)', 'rgb(255,250,242)'],
+    'stage-mote-core': ['rgb(255,246,228)', 'rgb(255,246,228)'],
+    'stage-mote-edge': ['rgb(255,222,170)', 'rgb(255,222,170)'],
+    'stage-beam-core': ['rgb(255,236,200)', 'rgb(255,236,200)'],
+    'stage-beam-middle': ['rgb(255,214,150)', 'rgb(255,214,150)'],
+    'stage-beam-outer': ['rgb(250,196,120)', 'rgb(250,196,120)'],
+    'stage-beam-edge': ['rgb(255,200,140)', 'rgb(255,200,140)'],
+    'stage-pool-core': ['rgb(255,214,160)', 'rgb(255,214,160)'],
+    'stage-pool-edge': ['rgb(255,200,140)', 'rgb(255,200,140)'],
+    'stage-haze-core': ['rgb(255,240,214)', 'rgb(255,240,214)'],
+    'stage-haze-edge': ['rgb(255,220,170)', 'rgb(255,220,170)'],
+    'stage-grain-strand': ['rgb(255,232,200)', 'rgb(255,232,200)'],
+    'stage-grain-fleck': ['rgb(255,236,210)', 'rgb(255,236,210)'],
+    'stage-halo-core': ['rgb(255,244,222)', 'rgb(255,244,222)'],
+    'stage-halo-middle': ['rgb(255,226,180)', 'rgb(255,226,180)'],
+    'stage-halo-edge': ['rgb(255,220,170)', 'rgb(255,220,170)'],
+    'stage-staff-light': ['rgb(239,228,210)', 'rgb(239,228,210)'],
+    'stage-dust': ['rgb(255,248,232)', 'rgb(255,248,232)'],
+    'stage-note-highlight': ['rgb(255,250,240)', 'rgb(255,250,240)'],
+    'title-staff-lamp-core': ['rgb(255,214,166)', 'rgb(255,214,166)'],
+    'title-staff-lamp-edge': ['rgb(255,200,150)', 'rgb(255,200,150)'],
+    'title-staff-reading-line': ['rgb(255,240,214)', 'rgb(255,240,214)'],
+    'title-staff-note-highlight': ['rgb(255,250,240)', 'rgb(255,250,240)'],
+    'title-staff-ink': ['rgb(239,231,218)', 'rgb(239,231,218)'],
+    'title-staff-afterglow': ['rgb(255,232,200)', 'rgb(255,232,200)'],
+    'title-staff-nib': ['rgb(255,246,230)', 'rgb(255,246,230)'],
+    'title-staff-flare-core': ['rgb(255,244,224)', 'rgb(255,244,224)'],
+    'title-staff-flare-edge': ['rgb(255,230,190)', 'rgb(255,230,190)'],
+    'artwork-nib': ['rgb(255,250,242)', 'rgb(255,250,242)'],
+    'material-gel-deep': ['rgb(20,12,30)', 'rgb(20,12,30)'],
+    'material-wordmark-rim': ['rgb(255,252,246)', 'rgb(255,252,246)'],
+    'score-lantern-cavity': ['#08060c', '#08060c'],
+    'score-row-shadow': ['rgb(0,0,0)', 'rgb(0,0,0)'],
+    'score-hole-edge': ['rgb(6,4,10)', 'rgb(6,4,10)'],
+    'score-key-separator': ['rgb(13,12,22)', 'rgb(13,12,22)'],
+    'score-key-shadow': ['rgb(0,0,0)', 'rgb(0,0,0)'],
+    'material-lantern-occlusion': ['rgb(6,4,12)', 'rgb(6,4,12)'],
+    'material-lantern-glow': ['rgb(255,208,156)', 'rgb(255,208,156)'],
+    'material-paper-strand-shadow': ['rgb(4,2,8)', 'rgb(4,2,8)'],
+    'material-paper-strand-light': ['rgb(255,244,228)', 'rgb(255,244,228)'],
+    'material-paper-warm-fleck': ['rgb(70,40,20)', 'rgb(70,40,20)'],
+    'artwork-cover-ground': ['#15111a', '#0d0c16'],
+    'brand-mark-tile': ['#1b1621', '#13121e'],
+    'backdrop-wave-1': ['#110d1b', '#110d1b'],
+    'backdrop-wave-2': ['#141020', '#141020'],
+    'backdrop-wave-3': ['#181326', '#181326'],
+    'backdrop-wave-4': ['#1c162d', '#1c162d'],
+    'backdrop-wave-5': ['#211934', '#211934'],
+    'backdrop-wave-6': ['#261c3a', '#261c3a'],
+    'backdrop-ground-top': ['#0c0a14', '#0c0a14'],
+    'backdrop-ground-bottom': ['#120e1c', '#120e1c'],
+    'material-paper-swatch-glow': ['rgb(255,208,156)', 'rgb(255,208,156)'],
+    'material-paper-swatch-line': ['rgb(239,231,218)', 'rgb(239,231,218)'],
   };
   const shared = new Map<string, string>();
   css.walkRules(rule => { if (rule.selector === ':root') rule.walkDecls(d => { shared.set(d.prop, d.value); }); });
   const { normalizeColor } = await import('../src/design-system/theme/color');
-  for (const [index, theme] of ['night-paper', 'parchment', 'velvet'].entries()) {
+  for (const [index, theme] of ['night-paper', 'velvet'].entries()) {
     const values = new Map(shared);
     css.walkRules(rule => { if (rule.selectors.includes(`:root[data-theme="${theme}"]`)) rule.walkDecls(d => { values.set(d.prop, d.value); }); });
     const resolve = (key: string): string => {
@@ -266,26 +265,26 @@ it('preserves the historical per-theme intensity inputs and separates screen/pri
   const { readFileSync } = await import('node:fs');
   const { default: postcss } = await import('postcss');
   const css = postcss.parse(readFileSync('src/design-system/tokens.css', 'utf8'));
-  const expected: Record<string, [number[][], number[][]]> = {
-    'material-lantern-through-stops': [[[0,0],[.2,0],[.5,.22],[.8,.38],[1,.46]], [[0,0],[.3,0],[.7,.1],[1,.18]]],
-    'material-lantern-hot-stops': [[[.3,.82,.4]], [[.08,.22,.11]]],
-    'material-lantern-paper-glow-alpha': [[[.11]], [[.24]]],
-    'material-lantern-hole-boost': [[[1.3]], [[0]]],
-    'score-row-shadow-lantern-alpha': [[[.13]], [[.07]]],
-    'score-row-shadow-gel-alpha': [[[.26]], [[.07]]],
-    'score-hole-edge-alpha': [[[.35]], [[.4]]],
-    'material-reading-strip-alpha': [[[.1]], [[.16]]],
-    'score-overview-past-alpha': [[[.55]], [[.6]]],
-    'title-name-glow-layers': [[[.45,.22],[.18,.3],[.06,.45]], [[.45,.16],[.16,.2]]],
-    'ribbon-highlight-alpha': [[[.55]], [[.45]]],
+  const expected: Record<string, number[][]> = {
+    'material-lantern-through-stops': [[0,0],[.2,0],[.5,.22],[.8,.38],[1,.46]],
+    'material-lantern-hot-stops': [[.3,.82,.4]],
+    'material-lantern-paper-glow-alpha': [[.11]],
+    'material-lantern-hole-boost': [[1.3]],
+    'score-row-shadow-lantern-alpha': [[.13]],
+    'score-row-shadow-gel-alpha': [[.26]],
+    'score-hole-edge-alpha': [[.35]],
+    'material-reading-strip-alpha': [[.1]],
+    'score-overview-past-alpha': [[.55]],
+    'title-name-glow-layers': [[.45,.22],[.18,.3],[.06,.45]],
+    'ribbon-highlight-alpha': [[.55]],
   };
-  for (const theme of ['night-paper', 'parchment', 'velvet']) {
+  for (const theme of ['night-paper', 'velvet']) {
     const roles = new Map<string,string>();
     css.walkRules(rule => { if (rule.selectors.includes(`:root[data-theme="${theme}"]`)) rule.walkDecls(d => { roles.set(d.prop, d.value); }); });
     for (const [role, values] of Object.entries(expected)) {
       const actual = roles.get('--ds-' + role);
       expect(actual, `${theme} supplies ${role}`).toBeDefined();
-      expect(actual!.split(',').map(row => row.trim().split(/\s+/).map(Number)), `${theme}: ${role}`).toEqual(values[theme === 'parchment' ? 1 : 0]);
+      expect(actual!.split(',').map(row => row.trim().split(/\s+/).map(Number)), `${theme}: ${role}`).toEqual(values);
     }
   }
   for (const file of ['theme', 'pianoRoll', 'paper', 'lightName', 'titleStage', 'titleStaff', 'artwork', 'inkWordmark', 'lantern']) {

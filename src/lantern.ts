@@ -31,13 +31,9 @@ const WIDEST_SCALE = 0.0625;
 
 // Through the holes, along the lamp's spot (0 = its hot end, 1 = its rim and beyond): full colour
 // in the spot, darkening with distance.
-// (On parchment the inks are dark already: away from the lamp they only pale a little, as
-// coloured glass does out of the light.)
 // The reading line itself: a narrow band where the holes go white-hot (px before and after it).
 const HOT_BEHIND_PX = 22;
 const HOT_AHEAD_PX = 34;
-// (On parchment not white-hot -- that would vanish into the light ground -- but lit through, like
-// stained glass in the sun: brighter, the colour kept.)
 // In front of the paper the light stays close to the reading line: a tall, narrow strip along it
 // (half-widths below, as a fraction of the roll's width, with limits in px), fading fast to the
 // sides and a little toward the top and bottom.
@@ -60,7 +56,6 @@ const HALO_WEIGHTS = [0.3, 0.32, 0.3];
 // A sounding note's halo, in the voice's colour.
 const FLARE_HALO_ALPHA = 0.5;
 // How much of that light is added back into the holes it comes from.
-// (Not on parchment: light added to its light inks only pales them.)
 const lanternInputs = memoizeByTheme(theme => {
   const throughStops: [number, string][] = theme.roles['material-lantern-through-stops'].split(',').map(stop => {
     const [at, alpha] = stop.trim().split(/\s+/).map(Number);
@@ -258,13 +253,9 @@ export class Lantern {
     this.ready = false;
     // Laid over rather than added ('lighter'): on the dark paper the two look alike, and adding a
     // full-screen layer costs a lot more on some devices.
-    // On parchment the light can't be laid over the light ground: it deepens it, as parchment held
-    // against a lamp glows a deeper amber, the inks around a sounding note taking on its colour.
     const smoothing = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = true;
-    ctx.globalCompositeOperation = readTheme().material.lanternComposite;
     this.drawGlow(ctx, 1);
-    if (readTheme().material.lanternComposite === 'multiply') ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = smoothing;
   }
 }

@@ -9,10 +9,10 @@ await fs.mkdir(out,{recursive:true});await fs.mkdir(path.join(out,'d43-compariso
 const {server,base}=await ownerFixture(out),browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-accelerated-2d-canvas']});
 const results=[],errors=[],baseline=process.env.OWNER_BASELINE==='1';
 try {
- for(const theme of ['night-paper','parchment'])for(const [width,height]of [[1440,900],[768,1024],[390,844]]){
+ for(const theme of ['night-paper'])for(const [width,height]of [[1440,900],[768,1024],[390,844]]){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:2,reducedMotion:'reduce'});
   page.on('pageerror',e=>errors.push(e.message));await page.routeWebSocket('**',ws=>ws.close());
-  await page.goto(base+'owner.html?design='+(theme==='parchment'?'pergament':'papier'));await page.waitForFunction(()=>window.ownerReady);
+  await page.goto(base+'owner.html?design=papier');await page.waitForFunction(()=>window.ownerReady);
   await page.evaluate(()=>document.fonts.ready);await page.waitForFunction(()=>[...document.querySelectorAll('.song-card .song-meta')].every(e=>e.textContent.trim()));
   await page.mouse.move(0,0);
   const prefix=`${theme}-${width}x${height}-${baseline?'before':'after'}`;
@@ -50,18 +50,6 @@ try {
   const chip=page.locator('#voice-chips .chip[data-part]').last();
   const button=(await chip.isVisible())?chip:page.locator('#voice-list [data-mix="solo"]').last();await button.focus();await page.keyboard.press('Space');
   assert.equal(await button.getAttribute('aria-pressed'),'true');await page.keyboard.press('Space');
-  }
-  if(theme==='parchment'&&width!==768&&!baseline){
-   for(const variant of ['current','proposed']){
-    await page.evaluate(async variant=>{const api=await import('/src/design-system/theme/index.ts');api.setAppearanceRehearsing(false);document.documentElement.style.setProperty('--ds-voice-4',variant==='current'?'#5A8A2A':'#527E26');api.notifyThemeMaterialChange();await window.owner.player(8);window.owner.roll();},variant);
-    for(const mode of ['roll','staff','mixer']){
-     if(mode==='staff')await page.evaluate(()=>window.owner.staff());
-     if(mode==='mixer')await page.evaluate(()=>window.owner.mixer());
-     await page.evaluate(()=>document.fonts.ready);
-     await page.screenshot({path:path.join(out,'d43-comparison',`parchment-8-${mode}-${width}x${height}-${variant}.webp`),type:'webp'});
-     if(mode==='mixer')await page.keyboard.press('Escape');
-    }
-   }
   }
   await page.close();
  }

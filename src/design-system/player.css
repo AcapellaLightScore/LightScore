@@ -40,18 +40,9 @@
 .ds-player-chips::-webkit-scrollbar {
   display: none;
 }
-/* The generated WebKit thumb chooses its shadow through the theme’s light-material strategy. */
-@container style(--ds-color-scheme: light) {
-/* Light-material thumb elevation is applied to the native subpart that has no recipe-owned DOM node. */
-:root:root .ds-player-volume::-webkit-slider-thumb {
-  box-shadow: var(
-    --ds-volume-thumb-shadow-light
-  );
-}
-}
 /* D51: on paper the volume slider is a groove cut into the card with a disc of ivory board in it.
-   Its native subparts have no recipe-owned node; the values are theme tokens (parchment and velvet
-   pass their own track and thumb through). */
+   Its native subparts have no recipe-owned node; the values are theme tokens (velvet
+   passes its own track and thumb through). */
 @container style(--ds-material-family: paper) {
 :root:root .ds-player-volume::-webkit-slider-runnable-track {
   background: var(--ds-print-groove-surface);

@@ -10,7 +10,7 @@ const old=file=>execFileSync('git',['show',`${ref}:${file}`],{encoding:'utf8'});
 const legacy=ref?(old('src/style.css')+'\n'+old('src/parchment.css')).replace(/theme\(--breakpoint-([\w-]+)\)/g,(_,name)=>({'panel':'900px','score':'700px','account':'640px'}[name]??'900px')):'';
 const source=ref?ts.transpileModule(old('src/intro.ts'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/from ['"]\.\/(design|i18n)['"]/g,(_,name)=>`from '/src/${name}.ts'`):'';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
-try{for(const version of ref?['before','after']:['after'])for(const theme of ['night-paper','parchment'])for(const [width,height] of [[1440,900],[768,1024],[390,844]]){
+try{for(const version of ref?['before','after']:['after'])for(const theme of ['night-paper'])for(const [width,height] of [[1440,900],[768,1024],[390,844]]){
  const context=await browser.newContext({viewport:{width,height},colorScheme:'dark'}),page=await context.newPage();await page.addInitScript(()=>{localStorage.setItem('ai-capella-lang','en');localStorage.setItem('ai-capella-intro-off','1');});
  if(version==='before')await page.route('**/src/intro.ts',route=>route.fulfill({contentType:'application/javascript',body:source}));
  await page.goto(base+'/dev/design-system');await page.locator('.ds-specimens').waitFor();await page.evaluate(()=>document.fonts.ready);const styles=await page.locator('style,link[rel=stylesheet]').evaluateAll(nodes=>nodes.map(n=>n.outerHTML).join(''));await page.goto(base+'/healthz');await page.setContent('<!doctype html><html><head>'+styles+'</head><body></body></html>');

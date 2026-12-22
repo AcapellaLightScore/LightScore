@@ -98,7 +98,7 @@ try {
     }
     results.push({ label, canvases: actual.length, sha256: digest(actual.join('|')) });
   }
-  const themes = ['night-paper', 'parchment', 'velvet'];
+  const themes = ['night-paper', 'velvet'];
   const modes = (process.env.P2_MODES?.split(',') || ['roll', 'staff', 'overview', 'paper', 'gel', 'stage-fill', 'cover', 'light', 'stage', 'title-staff', 'ribbons', 'backdrop']);
   for (const from of themes) for (const to of themes) {
     if (from === to) continue;

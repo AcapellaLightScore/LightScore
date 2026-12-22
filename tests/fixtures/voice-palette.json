@@ -54,60 +54,6 @@
         }
       }
     },
-    "parchment": {
-      "tokens": {
-        "--ds-voice-1": "#B8384F",
-        "--ds-voice-2": "#BF5A26",
-        "--ds-voice-3": "#9C7414",
-        "--ds-voice-4": "#5A8A2A",
-        "--ds-voice-5": "#1E7F70",
-        "--ds-voice-6": "#2D69AE",
-        "--ds-voice-7": "#4E4EB4",
-        "--ds-voice-8": "#8445A6",
-        "--ds-voice-9": "#734008",
-        "--ds-voice-10": "#062D71",
-        "--ds-voice-11": "#822948",
-        "--ds-voice-12": "#365E28",
-        "--ds-voice-13": "#5C083E",
-        "--ds-voice-14": "#886A80",
-        "--ds-voice-15": "#163D03",
-        "--ds-voice-16": "#4E4462"
-      },
-      "cvd": {
-        "normal": {
-          "min_deltaE": 7.659,
-          "closest_pair": [
-            6,
-            7
-          ],
-          "adjacent_min_deltaE": 7.659
-        },
-        "protanopia": {
-          "min_deltaE": 2.631,
-          "closest_pair": [
-            7,
-            8
-          ],
-          "adjacent_min_deltaE": 2.631
-        },
-        "deuteranopia": {
-          "min_deltaE": 0.614,
-          "closest_pair": [
-            2,
-            3
-          ],
-          "adjacent_min_deltaE": 0.614
-        },
-        "tritanopia": {
-          "min_deltaE": 3.219,
-          "closest_pair": [
-            5,
-            6
-          ],
-          "adjacent_min_deltaE": 3.219
-        }
-      }
-    },
     "velvet": {
       "tokens": {
         "--ds-voice-1": "#F4879B",

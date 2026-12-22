@@ -6,7 +6,7 @@ import { assertPlayerContrast } from './browser-themes.mjs';
 // by browser-phase2b and the real-Postgres integration suite.
 export async function captureDesign(browser, lead, member, base, evidence) {
   const root = `${evidence}/shots`;
-  const themes = [ ['dark', 'dark', 'auto'], ['light', 'light', 'auto'], ['papier', 'light', 'papier'], ['pergament', 'dark', 'pergament'], ['samt', 'dark', 'samt'] ];
+  const themes = [ ['dark', 'dark', 'auto'], ['light', 'light', 'auto'], ['papier', 'light', 'papier'], ['samt', 'dark', 'samt'] ];
   const backgrounds = {};
   async function settle(page) {
     await page.evaluate(() => document.fonts.ready);

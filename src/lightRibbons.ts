@@ -135,12 +135,9 @@ export function drawLightRibbons(ctx: CanvasRenderingContext2D, w: number, h: nu
     }
   }
   ctx.save();
-  // On parchment light can't be added to the light ground: the glow is ink soaking into it, the
-  // lines are laid on.
-  ctx.globalCompositeOperation = readTheme().material.composite;
+  ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(layer, 0, 0, gw, gh, 0, 0, gw / GLOW_SCALE, gh / GLOW_SCALE);
-  ctx.globalCompositeOperation = readTheme().material.ribbonLineComposite;
 
   // The lines themselves: pen strokes in the voice colour with a thin bright core, like a trace of
   // light in a long exposure.

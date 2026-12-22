@@ -604,10 +604,7 @@ export async function verifyP3ReviewFixes() {
   document.body.append(boundary);
   const scheme = getComputedStyle(document.documentElement).colorScheme;
   assert(
-    scheme ===
-      (document.documentElement.dataset.theme === "parchment"
-        ? "light"
-        : "dark"),
+    scheme === "dark",
     "M3 explicit theme color-scheme",
   );
   assert(
