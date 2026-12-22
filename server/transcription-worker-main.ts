@@ -12,6 +12,8 @@ import {
   TranscriptionWorker,
   maintainTranscription,
 } from "./transcription.server";
+import { EngineWorker } from "./transcription-engine-worker.server";
+import { scanevalIdentity } from "./transcription-engine.server";
 import { pool } from "./db/index.server";
 import { env } from "./env.server";
 import { storage } from "./storage.server";
@@ -27,12 +29,13 @@ for (const signal of ["SIGTERM", "SIGINT"])
     const deadline = setTimeout(() => process.exit(1), 20000);
     deadline.unref();
   });
-const worker = new TranscriptionWorker();
+const engine = env.TRANSCRIPTION_ENGINE === "scaneval";
+const worker = engine ? new EngineWorker() : new TranscriptionWorker();
 console.log(
   JSON.stringify({
     event: "worker.ready",
-    model: env.OPENAI_TRANSCRIPTION_MODEL,
-    promptVersion: "transcription-v1",
+    model: engine ? scanevalIdentity.model : env.OPENAI_TRANSCRIPTION_MODEL,
+    promptVersion: engine ? scanevalIdentity.promptVersion : "transcription-v1",
     timestamp: new Date().toISOString(),
   }),
 );

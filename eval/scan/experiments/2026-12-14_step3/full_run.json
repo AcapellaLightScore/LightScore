@@ -1,0 +1,375 @@
+{
+ "test/pdf": {
+  "jobs": 2,
+  "failed": [],
+  "notes": 2771,
+  "note_errors": 3,
+  "note_accuracy": 0.9989173583543847,
+  "ci": [
+   0.9968215310063828,
+   0.9996317440201988
+  ],
+  "weakest": [
+   "wie-kann-es-sein",
+   0.9987538940809969
+  ],
+  "per_piece": [
+   [
+    "sandman",
+    0.9991423670668954
+   ],
+   [
+    "wie-kann-es-sein",
+    0.9987538940809969
+   ]
+  ],
+  "lyric_accuracy": 0.9969827586206896,
+  "verse_accuracy": [],
+  "structure_accuracy": [
+   [
+    "sandman",
+    1.0
+   ]
+  ],
+  "order_accuracy": [
+   [
+    "sandman",
+    1.0
+   ]
+  ],
+  "marked_share": 0.001804402742692169,
+  "errors_unmarked": 1,
+  "accuracy_unmarked": 0.9996384671005062,
+  "cost": 0.3031528,
+  "cost_per_piece": 0.1515764,
+  "systems": 24,
+  "ct_per_system": 1.2631366666666668,
+  "s_per_piece": 60.773617875005584
+ },
+ "test/photo": {
+  "jobs": 2,
+  "failed": [],
+  "notes": 2771,
+  "note_errors": 7,
+  "note_accuracy": 0.997473836160231,
+  "ci": [
+   0.9947944293793958,
+   0.9987757981968378
+  ],
+  "weakest": [
+   "wie-kann-es-sein",
+   0.9962616822429906
+  ],
+  "per_piece": [
+   [
+    "sandman",
+    0.9991423670668954
+   ],
+   [
+    "wie-kann-es-sein",
+    0.9962616822429906
+   ]
+  ],
+  "lyric_accuracy": 0.9961206896551724,
+  "verse_accuracy": [],
+  "structure_accuracy": [
+   [
+    "sandman",
+    1.0
+   ]
+  ],
+  "order_accuracy": [
+   [
+    "sandman",
+    1.0
+   ]
+  ],
+  "marked_share": 0.018404907975460124,
+  "errors_unmarked": 2,
+  "accuracy_unmarked": 0.9992647058823529,
+  "cost": 0.3135063,
+  "cost_per_piece": 0.15675315,
+  "systems": 24,
+  "ct_per_system": 1.30627625,
+  "s_per_piece": 249.3848115005094
+ },
+ "dev/photo": {
+  "jobs": 14,
+  "failed": [],
+  "notes": 26254,
+  "note_errors": 116,
+  "note_accuracy": 0.9955816256570428,
+  "ci": [
+   0.9947036256526541,
+   0.9963146155420067
+  ],
+  "weakest": [
+   "chilly",
+   0.9851150202976996
+  ],
+  "per_piece": [
+   [
+    "butterfly",
+    0.999278759466282
+   ],
+   [
+    "chilly",
+    0.9851150202976996
+   ],
+   [
+    "crucifixus",
+    0.9972677595628415
+   ],
+   [
+    "everybody-wants-to-be-a-cat",
+    1.0
+   ],
+   [
+    "hymn-of-axciom",
+    0.9946268656716418
+   ],
+   [
+    "i-sing-you-sing",
+    0.998639455782313
+   ],
+   [
+    "love-of-my-life",
+    1.0
+   ],
+   [
+    "mondlicht",
+    0.9944258639910813
+   ],
+   [
+    "nachtigall",
+    1.0
+   ],
+   [
+    "radio",
+    0.9981515711645101
+   ],
+   [
+    "scarborough-fair",
+    0.9975230803873002
+   ],
+   [
+    "space-oddity",
+    0.9947129909365559
+   ],
+   [
+    "walking-in-the-air",
+    0.9990706319702602
+   ],
+   [
+    "we-will-rock-you",
+    1.0
+   ]
+  ],
+  "lyric_accuracy": 0.9737971651028149,
+  "verse_accuracy": [
+   [
+    "love-of-my-life",
+    1.0
+   ],
+   [
+    "scarborough-fair",
+    0.0
+   ]
+  ],
+  "structure_accuracy": [
+   [
+    "everybody-wants-to-be-a-cat",
+    1.0
+   ],
+   [
+    "love-of-my-life",
+    0.875
+   ]
+  ],
+  "order_accuracy": [
+   [
+    "love-of-my-life",
+    1.0
+   ]
+  ],
+  "marked_share": 0.0486021177725299,
+  "errors_unmarked": 31,
+  "accuracy_unmarked": 0.9987589078388982,
+  "cost": 2.76745115,
+  "cost_per_piece": 0.19767508214285714,
+  "systems": 197,
+  "ct_per_system": 1.404797538071066,
+  "s_per_piece": 289.2441988065756
+ },
+ "all/pdf": {
+  "jobs": 2,
+  "failed": [],
+  "notes": 2771,
+  "note_errors": 3,
+  "note_accuracy": 0.9989173583543847,
+  "ci": [
+   0.9968215310063828,
+   0.9996317440201988
+  ],
+  "weakest": [
+   "wie-kann-es-sein",
+   0.9987538940809969
+  ],
+  "per_piece": [
+   [
+    "sandman",
+    0.9991423670668954
+   ],
+   [
+    "wie-kann-es-sein",
+    0.9987538940809969
+   ]
+  ],
+  "lyric_accuracy": 0.9969827586206896,
+  "verse_accuracy": [],
+  "structure_accuracy": [
+   [
+    "sandman",
+    1.0
+   ]
+  ],
+  "order_accuracy": [
+   [
+    "sandman",
+    1.0
+   ]
+  ],
+  "marked_share": 0.001804402742692169,
+  "errors_unmarked": 1,
+  "accuracy_unmarked": 0.9996384671005062,
+  "cost": 0.3031528,
+  "cost_per_piece": 0.1515764,
+  "systems": 24,
+  "ct_per_system": 1.2631366666666668,
+  "s_per_piece": 60.773617875005584
+ },
+ "all/photo": {
+  "jobs": 16,
+  "failed": [],
+  "notes": 29025,
+  "note_errors": 123,
+  "note_accuracy": 0.9957622739018088,
+  "ci": [
+   0.9949465078648533,
+   0.9964468242066545
+  ],
+  "weakest": [
+   "chilly",
+   0.9851150202976996
+  ],
+  "per_piece": [
+   [
+    "butterfly",
+    0.999278759466282
+   ],
+   [
+    "chilly",
+    0.9851150202976996
+   ],
+   [
+    "crucifixus",
+    0.9972677595628415
+   ],
+   [
+    "everybody-wants-to-be-a-cat",
+    1.0
+   ],
+   [
+    "hymn-of-axciom",
+    0.9946268656716418
+   ],
+   [
+    "i-sing-you-sing",
+    0.998639455782313
+   ],
+   [
+    "love-of-my-life",
+    1.0
+   ],
+   [
+    "mondlicht",
+    0.9944258639910813
+   ],
+   [
+    "nachtigall",
+    1.0
+   ],
+   [
+    "radio",
+    0.9981515711645101
+   ],
+   [
+    "sandman",
+    0.9991423670668954
+   ],
+   [
+    "scarborough-fair",
+    0.9975230803873002
+   ],
+   [
+    "space-oddity",
+    0.9947129909365559
+   ],
+   [
+    "walking-in-the-air",
+    0.9990706319702602
+   ],
+   [
+    "we-will-rock-you",
+    1.0
+   ],
+   [
+    "wie-kann-es-sein",
+    0.9962616822429906
+   ]
+  ],
+  "lyric_accuracy": 0.9761137949543747,
+  "verse_accuracy": [
+   [
+    "love-of-my-life",
+    1.0
+   ],
+   [
+    "scarborough-fair",
+    0.0
+   ]
+  ],
+  "structure_accuracy": [
+   [
+    "everybody-wants-to-be-a-cat",
+    1.0
+   ],
+   [
+    "love-of-my-life",
+    0.875
+   ],
+   [
+    "sandman",
+    1.0
+   ]
+  ],
+  "order_accuracy": [
+   [
+    "love-of-my-life",
+    1.0
+   ],
+   [
+    "sandman",
+    1.0
+   ]
+  ],
+  "marked_share": 0.0457192075796727,
+  "errors_unmarked": 33,
+  "accuracy_unmarked": 0.9988085782366958,
+  "cost": 3.08095745,
+  "cost_per_piece": 0.192559840625,
+  "systems": 221,
+  "ct_per_system": 1.3940983936651585,
+  "s_per_piece": 284.2617753933173
+ }
+}
