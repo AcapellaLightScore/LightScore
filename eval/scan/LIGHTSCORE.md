@@ -2,13 +2,14 @@
 
 > **Im Repository:** Dieses Dokument stammt aus dem Entwicklungsordner der Evaluation. Im Repository liegen nur Code und Doku unter `eval/scan/`. Noten, Vorlagen (`benchmark/gt/`), Zwischenspeicher und Laufausgaben (`runs/`) liegen im privaten Datenordner `$SCANEVAL_DATA`, das Messprotokoll als Momentaufnahme unter `results/results.jsonl`. Siehe [README.md](README.md).
 
-Stand 14.12.2026, harness-v27. Dieses Dokument beschreibt, was das System kann und wie man es einbaut. Die Entstehungsgeschichte mit allen Versuchen steht im Logbuch [LOGBUCH.md](LOGBUCH.md).
+Stand 22.12.2026, harness-v37 (einzelne Abschnitte nennen ältere Zahlen mit Datum). Dieses Dokument beschreibt, was das System kann und wie man es einbaut. Die Entstehungsgeschichte mit allen Versuchen steht im Logbuch [LOGBUCH.md](LOGBUCH.md).
 
 ## In Kürze
 
 - **Aufgabe:** Aus Handyfotos oder einem PDF eines A-cappella-Chorsatzes wird MusicXML, mit Noten, Notenwerten, Bögen und Liedtext je Stimme.
-- **Genauigkeit bei Fotos:** rund 99 % der Noten richtig. Zwei Gesamtläufe über 14 Stücke mit 26 300 Noten ergaben 99,2 % und 98,7 %. Einzelne Stücke schwanken von Lauf zu Lauf deutlich (siehe „Was man erwarten kann“).
-- **Genauigkeit bei PDFs:** 99,8 bis 100 % an drei Stücken. Mehr ist mit dem heutigen Stand nicht gemessen.
+- **Genauigkeit bei Fotos:** 99,61 % der Noten richtig im letzten Gesamtlauf (harness-v27, 15.12., 15 Entwicklungsstücke, 27 554 Noten; schwächstes Stück 98,78 %). In the Bleak ist nicht eingerechnet, das Foto schwankt zwischen 81 und 96 %.
+- **Genauigkeit bei PDFs:** 99,87 % im selben Lauf (16 Stücke, 28 806 Noten), ebenfalls ohne In the Bleak (98,1 %).
+- **Zurückgehaltene Stücke** (harness-v36 mit Eskalation, 21.12.): vier PDFs ohne Fehler (4737 Noten), zwei Stücke als Foto 99,97 % (3641 Noten). **Mit harness-v37 gab es noch keinen Gesamtlauf.**
 - **Kosten:** etwa 1,0 bis 1,8 Cent pro System, bei 15 Systemen also rund 20 Cent pro Stück.
 - **Unsichere Stellen werden benannt.** Etwa 5 bis 6 % der Noten sind markiert. Außerhalb der Markierung stimmten 99,7 % und 99,4 %.
 - **Wichtigste Regel für Nutzer:** eine Seite pro Foto.
@@ -361,12 +362,11 @@ In der Reihenfolge ihrer Wirkung auf den Fotos dieser Sammlung:
 ## Wie belastbar das ist
 
 - **Entwickelt an 14 Stücken**, und an denselben gemessen. Viele Schwellen wurden an ihnen eingestellt.
-- **Zwei Stücke sind als Testsatz zurückgehalten** (wie-kann-es-sein, sandman) und nie durch das System gelaufen. Ein Lauf darüber wäre die erste unabhängige Zahl.
-- **PDFs** sind mit dem heutigen Stand nur an drei Stücken geprüft.
-- **Zwei Gesamtläufe** liegen vor, harness-v16 und harness-v20. Die danach korrigierte Tonart-Regel (v21) ist nur getestet und an Chilly nachgerechnet, nicht neu gelaufen.
+- **Zurückgehalten sind vier Stücke** (wie-kann-es-sein, words, if-music, come-again). Sie liefen am 14. und 21.12. durch das System; keine Regel wurde wegen ihnen geändert. Es sind überwiegend leichte Stücke. Sechs weitere PDF-Stücke stehen im Manifest auf `test`, an ihnen wurde aber schon gearbeitet; unabhängig sind sie nicht mehr.
+- **Der letzte Gesamtlauf** ist harness-v27 vom 15.12. Was danach kam (v28 bis v37), ist an gespeicherten Antworten und in kleineren Läufen geprüft, nicht im Ganzen.
 - **Die Foto-Schranke** ist an allen 62 aktuellen Fotos (alle angenommen) und an den alten Fotos mit zwei Seiten (4 von 5 abgelehnt) geprüft.
 - **Der Umbau für den Einbau (v20)** ändert die Lesung nicht: Für 60 der 62 Fotos entstehen pixelgleiche Seiten wie zuvor, bei allen dasselbe Schranken-Urteil. Die zwei übrigen lagen noch in einer älteren, kleineren Auflösung im Zwischenspeicher. Die Fehlerwege (Abbruch, Frist, Ausfall eines Systems, Ausfall der zweiten Lesung) sind mit nachgestellten Modellantworten getestet, nicht im echten Betrieb.
-- **426 automatische Tests** decken die Bausteine ab. Ein Testlauf hing einmal ohne erkennbare Ursache, danach nicht wieder.
+- **259 automatische Tests** laufen ohne die privaten Daten, 350 weitere mit ihnen.
 
 ## Für den Einbau noch zu tun
 
@@ -376,10 +376,12 @@ Offen:
 
 1. **homr-Lizenz prüfen** und entscheiden, ob homr mitgeliefert oder als Dienst betrieben wird.
 2. **Preise klären** und die Preistabelle im Code berichtigen.
-3. **Testsatz und alle PDFs** laufen lassen.
+3. **Ein Gesamtlauf mit dem heutigen Stand,** am besten durch den Worker der App.
 8. **Ausrutscher ganzer Systeme abfangen**, etwa durch eine zweite Lesung eines Systems, wenn dort viele Takte markiert sind. Das ist die größte verbleibende Fehlerquelle.
 4. **Zweite Stufe der Nachfrage:** nach der Lesung gezielt um ein neues Foto bitten, wenn ein System unsicher bleibt, und fehlende Seiten über Lücken in den Taktnummern melden.
-5. **homr beim Abbruch sofort beenden.** Bisher startet es nur keine weiteren Systeme; ein laufendes System (bis 300 Sekunden) rechnet zu Ende.
+5. **homr beim Abbruch sofort beenden.** Der Worker der App beendet nach einer Schonfrist die ganze Prozessgruppe. Wer `recognize` direkt aufruft, wartet auf ein laufendes System noch bis zu 300 Sekunden.
+9. **Unsichere Stellen auf die gesungene Fassung abbilden.** `uncertain` nennt die gedruckten Taktnummern und Stimmen. Die App speichert die gesungene Fassung, in der Takte ausgeschrieben und neu nummeriert sind.
+10. **Auftragsordner für den zweiten Aufruf aufheben.** Der Worker löscht ihn nach jedem Lauf, `escalate` braucht ihn.
 6. **Lücke freihalten,** wenn ein System ohne bekannte Taktnummern ausfällt. Bisher wird weitergezählt und nur die Stelle gemeldet.
 7. **Meldungen übersetzen.** Alle Texte aus dem Code sind englisch.
 

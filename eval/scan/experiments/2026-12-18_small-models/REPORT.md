@@ -38,7 +38,7 @@ there (the separate decision model gemini-decision-2 was dropped at 70 % per mea
 
 In `~/LightScore-scan/eval/scan`:
 
-    export SCANEVAL_DATA="/Users/frederick/Desktop/Scan Eval"
+    export SCANEVAL_DATA="/path/to/private/scan-data"
     export OPENAI_API_KEY="$(security find-generic-password -s OPENAI_API_KEY -w)"
     export OPENROUTER_API_KEY="$(security find-generic-password -s OPENROUTER_API_KEY -w)"
     S="$SCANEVAL_DATA/experiments/2026-12-16_decision/disputes_all.jsonl"
