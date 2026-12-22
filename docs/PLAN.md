@@ -3581,7 +3581,7 @@ owner.
 - **E6. A suggestion after the reading, for photos only (owner, 2026-12-22: "plan it like that").** The reading runs
   as today, without escalation. Its result says whether escalating is worth it and what it would cost; only when it
   is unlocked does a second call run on the finished job. **E6a-E6d built 2026-12-22 (no model
-  call, 0 $); E6e is open.**
+  call, 0 $); E6e run 2026-12-22: the way works, the cap was too small for this piece.**
   - **Rule.** Photos only; suggested when at least 3.5 % of the cells (measure x part) are marked and the second
     reading ran. 3.5 instead of the "about 4 %" above, because Radio lies at 3.95 %: on the 18 photo jobs (cap 15 ct)
 
@@ -3610,10 +3610,29 @@ owner.
     which v29 did not write yet. `escalate()` on 48 stored jobs gives the files of the harness step (6 held-back jobs
     with the cap against the real run, 42 without cap against the stored text), pays nothing for stored answers and
     leaves the first result untouched; the suggestion picks the nine photo jobs above. The new files go to
-    `<work folder>/escalated/`. Not yet run with a real model call: that is E6e.
+    `<work folder>/escalated/`. First real model call: E6e.
   - **E6d. Documentation.** LIGHTSCORE.md: the new call, the fields, the code `escalated`.
   - **E6e. One new photo piece above the threshold (paid, owner, about 0.5 $).** A piece nobody has tuned on, printed
     and made worse on purpose: does the suggestion come, and does the escalation help?
+    **Run 2026-12-22 (owner, 0.46 $): Human Heart**, lead + SSAATTBB on 9 staves, 3 pages, held back; pages made worse
+    by a program (creases, waves, stains, pencil), not phone photos. The gate first turned the pages away at 1654 x
+    2339 px (staff space 7 px, 12 needed), rightly; at 3400 x 4400 px they passed.
+
+    | | wrong notes in print | note accuracy (lines split) | marked cells | cost |
+    |---|---|---|---|---|
+    | first reading | 47 | 96.47 % | 39 of 396 (9.85 %) | 16.0 ct, 181 s |
+    | second call, cap 15 ct (from the stored answers) | 47 | 96.47 % | 16 | 11.7 ct (estimate) |
+    | second call, no cap | 39 | 97.07 % | 1 | 30.5 ct, 61 s |
+
+    - The suggestion came, and the real call did what the stubbed one did: one cell changed (Bass m35, eight notes a
+      third low, now right), nothing made worse, 38 marks gone. 37 of these cells are right; the lead's m27 is still an
+      octave low and now unmarked (the stronger model is told the same wrong clef, see below).
+    - The cap allowed two of six systems: with nine staves a system costs about 5 ct, and "most marks first" took two
+      systems without a fixable error. One piece, so no reason to change the order; the cap is per piece whatever its size.
+    - The other 39 notes are one error the escalation cannot reach: the lead's clef changes from treble with an 8 to
+      plain treble at m23 (back at m30), and the reading stayed in the lower octave. Only m27 is marked, for its
+      rhythm. harness-v33 handles only the other direction. The second reader has the right clef from m24 on.
+    - Lyrics 99.35 %: "aah ooh", printed without a gap, read as "aa hooh" in m21.
   - **In the app, when `recognize()` is built in there (Daniel).** Keep the work folder until the user has decided;
     show "n places are uncertain, check them more closely?"; run the second call as a job of its own. Notes the user
     has corrected in the meantime are never overwritten: only cells still untouched take the new reading.

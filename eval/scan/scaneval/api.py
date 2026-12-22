@@ -240,7 +240,7 @@ def escalate(workdir, *, provider: str = "openai", model: str | None = None, cap
     provider, model  as in recognize(); the default model is the one measured (gpt-6.2-sol, effort high)
     cap_ct           estimated cost in US cents at most; the systems with most uncertain places first
                      (None: every system with an uncertain place)
-    progress         callable("escalate", done, systems)
+    progress         callable("escalate", done, systems); answers kept from an earlier call are not counted as done
     deadline_s       systems not answered by then keep their first reading
     Raises ValueError for wrong arguments: also a folder without a finished job, or one whose reading
     already contained the escalation (method with +escalate).
@@ -269,7 +269,11 @@ def escalate(workdir, *, provider: str = "openai", model: str | None = None, cap
     _clear_escalated(workdir)
     out = workdir / ESCALATED
     out.mkdir(exist_ok=True)
-    done, total, lock = 0, first.escalation.get("systems", 0), threading.Lock()
+    try:  # what this call will ask: its own cap may be another than the first result's estimate
+        total = esc.suggestion(workdir, "photo", model, None if cap_ct is None else cap_ct / 100)["systems"]
+    except Exception:  # noqa: BLE001 - only the progress display needs it
+        total = first.escalation.get("systems", 0)
+    done, lock = 0, threading.Lock()
 
     def tick():
         if progress is not None:

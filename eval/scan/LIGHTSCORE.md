@@ -225,7 +225,7 @@ if res.escalation["suggested"]:                  # nur bei Fotos mit vielen unsi
 | `estimate_usd` | geschätzte Kosten, ohne Modellaufruf berechnet |
 
 - **Das erste Ergebnis bleibt gültig.** Der zweite Aufruf ändert daran keine Datei. Schlägt er fehl oder wird er abgebrochen (`ok` falsch, `error_kind` wie oben), arbeitet die App mit dem ersten weiter.
-- **Deckel:** `cap_ct=15` ist eine Schätzung, die echten Kosten lagen bei höchstens 19 ct. `None` heißt ohne Deckel.
+- **Deckel:** `cap_ct=15` ist eine Schätzung, die echten Kosten lagen bei höchstens 19 ct. Bei neun Stimmen reicht das nur für etwa zwei Notensysteme (Human Heart: 2 von 6). `None` heißt ohne Deckel.
 - **Nichts doppelt bezahlen:** Bezahlte Antworten bleiben im Ordner. Derselbe Aufruf noch einmal zahlt nur, was fehlt. `cost_usd` ist der Preis dieses einen Aufrufs.
 - **Der Auftragsordner muss noch da sein,** mit den Systembildern. Er enthält also Bilder der Noten, solange der Vorschlag offen ist.
 - **Eigene Korrekturen schützen:** Hat jemand inzwischen Noten von Hand geändert, übernimmt die App nur die Einträge aus `changed`, deren Stelle noch unverändert ist.

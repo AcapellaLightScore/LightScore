@@ -96,6 +96,16 @@ def test_escalate_writes_its_own_files_and_leaves_the_first_result(tmp_path, mon
     assert again.ok and again.cost_usd == 0 and len(calls) == 2 and again.escalation["changed"] == res.escalation["changed"]
 
 
+def test_progress_counts_the_systems_of_this_call_not_those_of_the_first_estimate(tmp_path, monkeypatch):
+    w, ticks = _workdir(tmp_path), []
+    d = json.loads((w / "result.json").read_text())
+    d["escalation"]["systems"] = 1  # the first result's cap allowed only one of the two
+    (w / "result.json").write_text(json.dumps(d))
+    _model(monkeypatch, [])
+    assert api.escalate(w, cap_ct=None, progress=lambda *a: ticks.append(a)).ok
+    assert ticks == [("escalate", 0, 2), ("escalate", 1, 2), ("escalate", 2, 2)]
+
+
 def test_one_system_without_an_answer_keeps_its_reading(tmp_path, monkeypatch):
     w, calls = _workdir(tmp_path), []
     _model(monkeypatch, calls, fail={"p1s2": RuntimeError("503")})
