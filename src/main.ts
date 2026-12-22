@@ -43,7 +43,7 @@ import { countLabel, keyName, lang, setLang, t, type MessageKey } from './i18n';
 import { subscribeRendererTheme } from './rendererTheme';
 import { canvasFontsReady } from './theme';
 import { WaveBackdrop } from './backdrop';
-import { DESIGN_CHOICE, PAPER_DESIGN, PARCHMENT, setDesignChoice, START_DRAFT, START_STAFF, START_STAGE, type DesignChoice } from './design';
+import { DESIGN_CHOICE, PAPER_DESIGN, setDesignChoice, START_DRAFT, START_STAFF, START_STAGE, type DesignChoice } from './design';
 import { initPrintMaterial } from './printMaterial';
 import { initPaper, paintSwatch, PAPER_KINDS, paperKind, setPaperKind, type PaperKind } from './paper';
 import { applyPercussion } from './percussion';
@@ -1122,21 +1122,19 @@ function soundItems(anchor: HTMLElement) {
 }
 
 /**
- * Erscheinungsbild: the look on this device -- following its light or dark mode (night paper in
- * dark mode, parchment in light mode), or one of the two. Choices wait until the repertoire.
+ * Erscheinungsbild: the look on this device. There is only one to choose (D55), so the menu shows
+ * this only on a device with an experimental one, as the way back. It waits until the repertoire.
  */
 function appearanceItems() {
   const choose = (next: DesignChoice) => () => {
     if (setDesignChoice(next)) toast(t('appearanceDeferred'));
   };
-  const options = [
-    { label: t('designAuto'), checked: DESIGN_CHOICE === 'auto', onSelect: choose('auto') },
-    ...themeRegistry.filter(theme => theme.menuLabel !== null).map(({ menuLabel, label, aliases }) => ({
-      label: menuLabel ? t(menuLabel) : label,
-      checked: DESIGN_CHOICE === aliases[0],
-      onSelect: choose(aliases[0]),
-    })),
-  ];
+  const options = themeRegistry.filter(theme => theme.menuLabel !== null).map(({ menuLabel, label, aliases }) => ({
+    label: menuLabel ? t(menuLabel) : label,
+    checked: DESIGN_CHOICE === aliases[0],
+    onSelect: choose(aliases[0]),
+  }));
+  if (options.length < 2 && PAPER_DESIGN) return [];
   return [{ label: hasExperimentalAppearance() ? t('experimentalAppearance') : t('appearance'), icon: 'sheet' as const, value: options.find((o) => o.checked)?.label ?? '', options, onSelect: () => {} }];
 }
 
@@ -1162,8 +1160,7 @@ document.querySelector<HTMLButtonElement>('#lib-menu-btn')!.addEventListener('cl
 
 /** The paper design's paper, to choose on this device (paper.ts). */
 function paperItems(anchor: HTMLElement) {
-  // (Parchment has one paper, its own.)
-  return PAPER_DESIGN && !PARCHMENT ? [{ label: t('paperMenu'), icon: 'sheet' as const, onSelect: () => openPaperSheet(anchor) }] : [];
+  return PAPER_DESIGN ? [{ label: t('paperMenu'), icon: 'sheet' as const, onSelect: () => openPaperSheet(anchor) }] : [];
 }
 
 function openPaperSheet(opener: HTMLElement | null) {

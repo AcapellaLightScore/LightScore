@@ -243,8 +243,7 @@ retain the main screen's authored controls. Fields add `library-search` and `lib
 Card/Badge add `library`; overlays add `library-prompt`, `library-sheet` and `library-popover`;
 Menu adds `library`. Their material and responsive slots live in `recipes/library.ts` and read `tokens.css`;
 `library.css` contains generated spotlight residue only. `createLibraryPart` owns typed composition slots;
-`updateLibraryBanner` retains its hooks during state changes. These names preserve parity,
-including the parchment phone menu-button ground. Library waiting and empty content now use the shared Loading/EmptyState family.
+`updateLibraryBanner` retains its hooks during state changes. These names preserve parity. Library waiting and empty content now use the shared Loading/EmptyState family.
 
 DOM Menu items may supply an icon Node, radio semantics and nested `options` with a current
 `value`. Labels remain text, disabled commands stay guarded, and the menu owner disposes the

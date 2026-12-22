@@ -131,7 +131,7 @@ try {
   await dialog.waitFor({ state: 'detached' });
   assert.equal(await page.locator('#lib-menu-btn').evaluate(el => el === document.activeElement), true);
   if (process.env.P4A_CAPTURE_ACCOUNT === '1') {
-    for (const [theme, design] of [['night-paper', 'papier'], ['parchment', 'pergament']]) {
+    for (const [theme, design] of [['night-paper', 'papier']]) {
       for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) {
         await page.setViewportSize({ width, height });
         await page.goto(base + '/app?design=' + design);

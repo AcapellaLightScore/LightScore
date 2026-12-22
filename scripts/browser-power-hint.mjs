@@ -43,7 +43,7 @@ const { server, base } = await ownerFixture(evidence);
 try {
   // Use the populated player and hint, with a deterministic trigger independent of
   // device frame cadence. Include both acceptance-suite sizes and portrait/landscape.
-  for (const theme of ['night-paper', 'parchment']) for (const language of ['en', 'de']) {
+  for (const theme of ['night-paper']) for (const language of ['en', 'de']) {
     const page = await browser.newPage();
     await page.addInitScript(language => localStorage.setItem('ai-capella-lang',language),language);
     await page.routeWebSocket('**', ws => ws.close());

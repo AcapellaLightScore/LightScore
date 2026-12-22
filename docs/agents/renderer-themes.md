@@ -6,13 +6,9 @@ sinks use `snapshot.fonts`. Score part assignments use `voiceColor(part, score, 
 retain the stored part-number identity; decorative assignments use `colorForPart(index, count, snapshot)`.
 The eight-entry `spectrum` preserves small-score spacing. `extendedSpectrum` resolves the approved
 sixteen roles directly for larger scores; extending `spectrum.length` would recolor small pieces.
-Neutral numbers/names remain available when pigments or overview callouts coincide. D43 keeps
-Parchment voice 4 unchanged until comparison approval.
+Neutral numbers/names remain available when pigments or overview callouts coincide.
 
-A snapshot selects paper versus waves from `material-fibre`, and a typed renderer strategy
-from each theme’s `material-strategy` role (`ink` or `light`). Browser `color-scheme` does
-not select renderer behavior. The strategy supplies paper kind (device choice or parchment),
-lantern compositing, ribbon glow/line compositing and compatibility light flags. The formulas, trace paths,
+A snapshot selects paper versus waves from `material-fibre`; every look is dark and light is added to it (D55). The formulas, trace paths,
 notation geometry and animation timing remain in their original renderer modules. CSS minifiers may
 serialize sRGB tokens as named colors; the accessor resolves valid names through a cached canvas
 on the snapshot cold path and still rejects invalid/contextual values. The traced
@@ -74,7 +70,7 @@ checks complete role resolution across screens and canvas renderers.
 
 `npm run test:browser:renderer-themes` starts a disposable Vite fixture and Playwright browser,
 using isolated storage for retained/fresh instances. It compares exact canvas pixels for all
-six directed swaps among night-paper, parchment and velvet, including velvet/parchment-start
+both directed swaps between night-paper and velvet, including velvet-start
 rolls, staff, overview, paper, gel shades, stage fill, covers, title layers, ribbons and backdrop.
 It checks the production DOM voice/repaint subscriber, idle completion ordering, warm frame
 attribute/style reads, and rasterized PDF job-start print freeze. CI runs it after Chromium
@@ -85,19 +81,11 @@ reviewer's stale-cache or construction-only Lantern mutation inside the fixture'
 transform. Each invocation must fail at the affected pixel comparison. It never edits the
 owner preview's source. `BROWSER_EVIDENCE` selects the external artifact directory.
 
-Material strategy objects are selected lazily from current inputs. The roll drops/creates its
+The roll drops/creates its
 Lantern as its style changes; title ribbons select the current/earlier draft from the snapshot
 and dispose/recreate their interactive field when that strategy changes. Explicit title drafts
 and roll overrides remain device choices. Covers have no retained color state; title layers
 and backdrop already invalidate through their theme subscriptions.
-
-### Material strategy
-
-Each theme authors `--ds-material-strategy: light | ink`, independent of its browser
-`color-scheme`. The typed snapshot maps `light` to device-selected paper, source-over
-lanterns and additive ribbons; `ink` to pergament, multiplied lanterns/glows and
-source-over ribbon lines. Night paper/Velvet select `light`; Parchment selects `ink`.
-These roles preserve the rendering strategies without using browser scheme as a material policy; D02/D07 deliberately change their paper/gold inputs.
 
 ### Canvas reset constants
 

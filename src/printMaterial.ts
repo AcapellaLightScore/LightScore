@@ -2,12 +2,11 @@
 //
 // - The ink is not set in clean pixels: it takes unevenly (a worn grain with the odd void where a
 //   fibre of the paper didn't take it). The type also spreads a touch at its edges (a text-shadow
-//   in tokens.css; the canvas music skips it, as it would cost a copy of the canvas). Parchment's ink sinks into
-//   the skin (multiplied: the paper shows through it); night paper's ink is an opaque body colour
-//   lying on the dark card (where it didn't take, the card shows).
+//   in tokens.css; the canvas music skips it, as it would cost a copy of the canvas). The ink is an
+//   opaque body colour lying on the dark card (where it didn't take, the card shows).
 // - Colour that is paint (the covers' voice lines) is gouache with a body: lit along the edges that
 //   face the lamp, in shade on the others, casting a small shadow on the paper.
-// - The cards are handmade sheets with a deckle edge; gold is foil (night) or leaf (parchment)
+// - The cards are handmade sheets with a deckle edge; gold is foil
 //   that catches the light as it moves.
 //
 // This module generates the textures once per material input and publishes them as live CSS
@@ -179,8 +178,8 @@ export class InkLayer {
 
   /**
    * Presses what was drawn into the paper of `onto`: worn by the paper's grain (anchored at
-   * `anchor`, in `onto`'s coordinates, so the wear moves with the paper), then multiplied into
-   * parchment or laid opaquely on night paper (the material strategy), unless `composite` says.
+   * `anchor`, in `onto`'s coordinates, so the wear moves with the paper), then laid on
+   * opaquely, unless `composite` says.
    */
   press(onto: CanvasRenderingContext2D, anchor: { x: number; y: number }, theme: ThemeSnapshot = readTheme(), composite?: GlobalCompositeOperation) {
     const { x, y, w, h } = this.area;
@@ -189,7 +188,7 @@ export class InkLayer {
     printInPlace(this.ctx, { x: 0, y: 0, w, h }, { x: at.x - x, y: at.y - y }, theme);
     onto.save();
     onto.setTransform(1, 0, 0, 1, 0, 0);
-    onto.globalCompositeOperation = composite ?? (theme.material.strategy === 'ink' ? 'multiply' : 'source-over');
+    onto.globalCompositeOperation = composite ?? 'source-over';
     onto.drawImage(this.canvas, 0, 0, w, h, x, y, w, h);
     onto.restore();
   }

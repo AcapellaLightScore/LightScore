@@ -27,7 +27,7 @@ export function stageFill(ctx: CanvasRenderingContext2D, height: number, theme =
   return fill;
 }
 
-/** The print colour at the given opacity -- hairlines, grid, secondary text (paper on the night ground, ink on parchment). */
+/** The print colour at the given opacity -- hairlines, grid, secondary text. */
 export function paper(alpha: number, theme = readTheme()): string {
   return theme.color('score-paper').rgba(alpha);
 }

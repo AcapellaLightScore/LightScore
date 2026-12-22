@@ -9,7 +9,7 @@ await fs.mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const records=[];
 try {
- for(const theme of ['night-paper','parchment']) for(const [width,height] of [[1440,900],[768,1024],[390,844],[360,800],[844,390]]) {
+ for(const theme of ['night-paper']) for(const [width,height] of [[1440,900],[768,1024],[390,844],[360,800],[844,390]]) {
   const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
   console.log('Overlay viewport',theme,width,height);
   await page.goto(process.env.BASE_URL+'/healthz');

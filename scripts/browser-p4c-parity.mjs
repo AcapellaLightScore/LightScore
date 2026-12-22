@@ -9,7 +9,7 @@ const out=process.env.EVIDENCE_DIR??process.env.BROWSER_EVIDENCE??'.review-evide
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const png=await sharp({create:{width:180,height:240,channels:3,background:'#e5dece'}}).png().toBuffer();
 const xml='<score-partwise version="4.0"><part-list><score-part id="S"><part-name>Soprano</part-name></score-part></part-list><part id="S"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>';
-try{for(const theme of ['night-paper','parchment'])for(const [width,height] of [[1440,900],[768,1024],[390,844]]){
+try{for(const theme of ['night-paper'])for(const [width,height] of [[1440,900],[768,1024],[390,844]]){
  if(process.env.P4C_WIDTH&&Number(process.env.P4C_WIDTH)!==width)continue;
  const context=await browser.newContext({viewport:{width,height},colorScheme:'dark'});const page=await context.newPage();await page.routeWebSocket('**',ws=>ws.close());
  await page.addInitScript(()=>{localStorage.setItem('ai-capella-lang','en');localStorage.setItem('ai-capella-intro-off','1');});

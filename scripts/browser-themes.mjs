@@ -6,7 +6,6 @@ export const themeCases = [
   { name: 'auto-dark', scheme: 'dark', design: null },
   { name: 'auto-light', scheme: 'light', design: null },
   { name: 'papier', scheme: 'light', design: 'papier' },
-  { name: 'pergament', scheme: 'dark', design: 'pergament' },
   { name: 'samt', scheme: 'light', design: 'samt' },
 ];
 

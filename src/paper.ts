@@ -16,19 +16,17 @@ import { readTheme, subscribeTheme, getThemeRevision, requestAppearanceChange, t
 //
 // Four kinds: Vergé (laid paper, its lines showing in the light -- everyone's), and on a device
 // (?papier=… or the menu) Nachtpapier (fine fibres along the roll), Bütten (handmade: cloudy,
-// rough, flecks) or Washi (Japanese paper, long silky fibres). The parchment design (design.ts)
-// has its own: Pergament -- skin, not pulp: cloudy, with the pores where hair was and faint veins,
-// glowing amber against the lamp.
+// rough, flecks) or Washi (Japanese paper, long silky fibres).
 
 import { deviceChoice } from './design';
 
-export type PaperKind = 'nacht' | 'buetten' | 'verge' | 'washi' | 'pergament';
-/** The kinds of night paper a device can choose (the parchment design has only parchment). */
+export type PaperKind = 'nacht' | 'buetten' | 'verge' | 'washi';
+/** The kinds of night paper a device can choose. */
 export const PAPER_KINDS: readonly PaperKind[] = ['verge', 'nacht', 'buetten', 'washi'];
 /** Everyone's paper, unless a device chose another: Vergé, chosen in October 2026. */
 export const DEFAULT_PAPER: PaperKind = 'verge';
 
-/** The paper's own colour (the roll, the sheet view, the covers): night paper, or parchment. */
+/** The paper's own colour (the roll, the sheet view, the covers). */
 export let NIGHT_PAPER: string;
 
 const N = 512; // the tile, in texture pixels
@@ -132,8 +130,6 @@ interface Recipe {
   laid?: { period: number; chains: number };
   fibres: (rnd: () => number) => Fibre[];
   flecks: number;
-  /** Made for a light ground (parchment): its shades in umber rather than black. */
-  onLight?: boolean;
 }
 
 /** A short fibre: a few points along a gently bending line. */
@@ -216,21 +212,6 @@ const RECIPES: Record<PaperKind, Recipe> = {
       ...Array.from({ length: 900 }, () => ({ pts: strand(rnd, pick(rnd, 8, 30), rnd() * Math.PI * 2, 0.5, 3), width: pick(rnd, 0.5, 0.9), shade: rnd() < 0.6 ? pick(rnd, 0.4, 1) : -pick(rnd, 0.4, 0.9), block: pick(rnd, 0.2, 0.4) })),
     ],
     flecks: 25,
-  },
-  // Parchment: skin, not pulp. Clouds of thicker and thinner hide, the pores where the hair was in
-  // little scattered groups, a few faint veins; against the lamp the clouds and veins show dark in
-  // the amber light.
-  pergament: {
-    seed: 71,
-    formation: [[2, 2, 1], [4, 4, 0.75], [8, 8, 0.45], [16, 16, 0.25]],
-    flocs: [[3, 3, 1], [6, 6, 0.7], [12, 12, 0.4], [24, 24, 0.2]],
-    tooth: [[160, 160, 1], [320, 320, 0.5]],
-    surface: { formation: 0.7, tooth: 0.12, laid: 0, chain: 0 },
-    light: { formation: 0.9, tooth: 0.08, laid: 0, chain: 0 },
-    fibres: (rnd) =>
-      Array.from({ length: 70 }, () => ({ pts: strand(rnd, pick(rnd, 60, 220), rnd() * Math.PI * 2, 0.5, 10), width: pick(rnd, 0.8, 2.2), shade: -pick(rnd, 0.25, 0.6), block: pick(rnd, 0.25, 0.5) })),
-    flecks: 420,
-    onLight: true,
   },
 };
 
@@ -379,9 +360,8 @@ function make(k: PaperKind) {
   // In the light, more fibre is darker: the formation turns round, the mould's lines shine.
   const lightField = new Float32Array(N * N);
   for (let i = 0; i < lightField.length; i++) lightField[i] = Math.max(0, LIGHT_BASE - (flocs[i] + formation[i] * 0.4) * r.light.formation - tooth[i] * r.light.tooth + laid[i] * r.light.laid + chain[i] * r.light.chain);
-  // (On parchment the shades are umber, the light through it amber.)
   const shadow = channels('material-paper-fibre-ink');
-  const surface = fieldTile(sum(r.surface), channels('material-paper-fibre-light'), SURFACE_LIGHT * (r.onLight ? 1.2 : 1), SURFACE_DARK, shadow);
+  const surface = fieldTile(sum(r.surface), channels('material-paper-fibre-light'), SURFACE_LIGHT, SURFACE_DARK, shadow);
   const light = fieldTile(lightField, channels('material-paper-lamp'), LIGHT_BRIGHT, 0);
   const darkFibre = theme.color('material-paper-strand-shadow');
 
@@ -676,7 +656,7 @@ subscribeTheme(theme => {
     return;
   }
   materialKey = key;
-  kind = theme.material.paperKind === 'device' ? preferredKind : theme.material.paperKind;
+  kind = preferredKind;
   made.clear(); composed.clear(); patterns = new WeakMap();
   if (paperInitialized) scheduleTexture(theme);
 }, { immediate: true });

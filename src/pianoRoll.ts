@@ -109,7 +109,7 @@ type Box = { x0: number; y0: number; x1: number; y1: number };
 // full strength beyond the last of these distances from it (px) -- in rounded steps fine enough
 // to read as one soft fade.
 const WORD_CLEARANCE_PX = [1, 2.2, 3.4, 4.6, 5.8, 7];
-// Laid over everything left of the playhead: played notes step back (on parchment they fade, as old ink does).
+// Laid over everything left of the playhead: played notes step back.
 const PAST_FADE_PX = 72; // lantern: the shade fades in over this width left of the playhead
 const MAX_DPR = 2; // native Retina density; only caps 3x phones, doesn't soften a normal laptop screen
 const BUFFER_SPAN_MULTIPLIER = 3; // scrolling-content buffer covers this many viewport-widths of beats

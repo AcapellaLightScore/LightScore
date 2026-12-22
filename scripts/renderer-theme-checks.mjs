@@ -97,7 +97,7 @@ export async function verifyLifecycle() {
   const completed = () => textureCompletions++;
   window.addEventListener('paperchange', completed);
   const revision = api.getThemeRevision();
-  api.setThemePreference('parchment');
+  api.setThemePreference('velvet');
   assert(paints === 1 && resizes === 0, 'm2 one repaint with loaded fonts');
   assert(window.textureJobs.length > 0 && textureCompletions === 0, 'm2 paper regeneration deferred');
   assert(api.getThemeRevision() === revision + 1, 'm2 no synchronous nested material revision');
@@ -136,7 +136,7 @@ export async function frozenPdf(swapped) {
     if (swapped && step === 'engraver') {
       document.documentElement.style.setProperty('--ds-print-ink', 'rgb(255,255,255)');
       document.documentElement.style.setProperty('--ds-print-paper', 'rgb(120,160,180)');
-      api.setThemePreference('parchment');
+      api.setThemePreference('velvet');
     }
   });
   return new Promise(resolve => { const r = new FileReader(); r.onload = () => resolve(r.result.split(',')[1]); r.readAsDataURL(blob); });

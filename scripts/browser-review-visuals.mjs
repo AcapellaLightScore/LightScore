@@ -23,7 +23,7 @@ let browser;const records=[];
 try {
  await server.listen();const base=server.resolvedUrls.local[0];
  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
- for(const theme of ['night-paper','parchment','velvet'])for(const [width,height]of [[1440,900],[768,1024],[390,844],[360,800],[844,390]]) {
+ for(const theme of ['night-paper','velvet'])for(const [width,height]of [[1440,900],[768,1024],[390,844],[360,800],[844,390]]) {
   const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
   const page=await context.newPage();
   await page.routeWebSocket('**',ws=>ws.close());
@@ -59,7 +59,7 @@ try {
   await shot('tour-shared-playback');
   await page.keyboard.press('Escape');
   // Queued appearance must apply on the same landing boundary used by membership loss.
-  const target=theme==='night-paper'?'parchment':'night-paper';
+  const target=theme==='night-paper'?'velvet':'night-paper';
   await page.evaluate(async target=>(await import('/src/design-system/theme/index.ts')).setThemePreference(target),target);
   assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
   await page.evaluate(()=>review.landing());

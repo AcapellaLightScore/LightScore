@@ -17,7 +17,7 @@ const db=new pg.Client({connectionString:process.env.DATABASE_URL});
 await db.connect();
 let revokedId;
 try {
- for(const theme of ['night-paper','parchment'])for(const [width,height]of [[390,844],[1440,900]])for(const language of ['de','en']) {
+ for(const theme of ['night-paper'])for(const [width,height]of [[390,844],[1440,900]])for(const language of ['de','en']) {
   const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
   await context.addInitScript(({language})=>{localStorage.setItem('ai-capella-lang',language);localStorage.setItem('ai-capella-intro-off','1');},{language});
   const page=await context.newPage();
