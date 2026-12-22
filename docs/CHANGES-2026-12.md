@@ -172,11 +172,62 @@ tempo. The default address is `http://127.0.0.1:8765`.
    wrapper that plays the same tap unless Singing is chosen, and a part with a recording skips its
    notes. Please check this against the rule "move, do not rewrite".
 
+### Running it online
+
+The render service on the owner's Mac is the development set-up. **The goal is singing that is made
+online**, so that every singer hears it without installing anything. Nothing of this is built. This is
+a proposal for discussion.
+
+**Proposed shape: the same pattern as transcription.** The browser talks only to the app's own server.
+The server checks membership and files a job in Postgres. A separate worker without a public address
+renders it and puts the audio into the private bucket, and the app hands out short-lived links. Each
+rendering is made once per ensemble, piece version, tempo, key and voice, and shared by all members.
+
+- The app would no longer need the localhost exception in production.
+- Today's service lacks what this needs: it has no sign-in, keeps its queue in memory and its results
+  on the local disk, and renders one piece at a time.
+- The app side changes little: it already asks for progress and plays phrase by phrase.
+
+**Where the worker could run.** Example: a four-minute piece for five voices, each singing three
+quarters of the time, so 15 minutes of singing.
+
+| | Processor only, on Railway | Rented graphics card, billed by the second (Modal, RunPod and others) |
+|---|---|---|
+| Time for the example | about 9 minutes with 4 cores | not measured; the owner's Mac needs about 1 minute |
+| Computing cost | about 2 to 3 US cents | about 1 to 4 US cents, if it is as fast as the Mac or three times slower |
+| Fits today's set-up | yes, a third service next to web and worker | a second provider; we found no sign that Railway offers graphics cards |
+| Work needed | container image | container image, and Nvidia support, which the renderer does not have yet |
+| Cost while idle | none if the service sleeps; about 40 US dollars a month if 4 GB stay loaded | none, but the first request waits for the start |
+
+How the figures were made: 4 processor cores in a cloud container took 19 seconds for 25 seconds of
+singing at 20 steps; the present 10 steps halve one part of that, which gives about 0.6 seconds per
+second sung. The Mac took 3.0 seconds for 50. Both were measured with an earlier model. The cost uses
+list prices looked up on 2026-12-22 and assumes 4 GB of memory, which was not measured.
+
+**What this suggests:** computing is cheap either way, so waiting time decides, not cost. A processor
+worker on Railway is the simplest start if singing is prepared in advance, for example when a piece is
+added. Singing on demand needs the graphics card. If the worker is one container that takes a job and
+writes files, it can move from one to the other without a change in the app.
+
+**What may cost more than computing:**
+
+- **Data.** The example is about 105 MB as WAV, for one tempo and one key. Compressed it is roughly
+  15 MB. Compression should come first.
+- **Every new tempo or key is a new rendering.** Small tempo changes could be stretched in the browser
+  instead. That is planned, not built.
+
+**To settle before anything goes online:** a vocoder that may be used commercially, if the app ever
+earns money; written consent of the singers, because their voice models would then lie on a rented
+server; and how long renderings are kept.
+
+**Suggested first step:** measure the current model in a container, once on 4 cores and once on a small
+graphics card. That costs well under a dollar and replaces the estimates above.
+
 ### Not verified and not solved
 
 - A hosted HTTPS app talking to a service on localhost was never tried, nor was a real phone.
 - The playback profile has no scenario for sung voices.
-- There is no authentication, no hosting plan and no cost figure for a shared service.
+- There is no authentication and no shared service yet; see "Running it online" above.
 - The neural vocoder in use (OpenVPI NSF-HiFiGAN) is licensed CC BY-NC-SA 4.0: **non-commercial**,
   with attribution, which the app does not show yet. Rights and consent for the voices must be settled before anybody but the owner's
   own circle uses them. The owner will discuss this with you directly.
@@ -241,8 +292,10 @@ database, and the scan engine is not in the images yet.
 **Singing**
 
 8. Should the Singing entry appear only when a service answers, or sit behind a switch?
-9. Is localhost acceptable in the production Content-Security-Policy, or should it be limited to
-   development or a setting?
-10. If singing is to become a product feature: where would the service run, and who may use it?
+9. Online, the app would not need localhost in the Content-Security-Policy. Should the exception be
+   limited to development right away?
+10. Singing is meant to run online. Does the proposed shape fit (job in Postgres, private worker,
+    audio in the bucket)? Processor worker on Railway first, or a graphics card at a second provider?
+11. Who may start a rendering, who pays for it, and how long is the audio kept?
 
 More detail on the scan questions: `docs/PLAN.md`, "Open questions", "For Daniel".
