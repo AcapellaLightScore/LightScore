@@ -192,7 +192,7 @@ Checked on 2026-12-22 with `main` at `aa2c287` merged in, locally. **CI has not 
 | Typecheck, build, secret check, both design guards | pass | pass |
 | `npm test` (Linux) | 666 of 666 | 690 of 690 |
 | Transcription integration tests (Linux) | 56 of 56 | 56 of 56 |
-| Domain integration tests | not run separately | 59 of 59 |
+| Domain integration tests | 59 of 59 | 59 of 59 |
 | `eval:transcription -- --dry-run` | pass | pass |
 | The 17 browser suites that CI runs (Chromium) | not run separately | 17 pass |
 
