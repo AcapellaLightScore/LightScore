@@ -101,10 +101,14 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   render_service (pick the speaker .emb), then a listening test.
 - voices-v1 was started (job 6b298115b24e6835cb5e1f35) and stopped after ~25 min on the owner's word: no
   controls for breathiness, voicing, tension. Never use its output folder.
-- **voices-v2 (running since 2026-12-21 20:20 UTC, job 6b2989d0b24e6835cb5e2b7b)**: the same data, built with
+- **voices-v2 (2026-12-21 20:20 UTC, job 6b2989d0b24e6835cb5e2b7b)**: the same data, built with
   `--vr .local/vr-model` (harmonic-noise separator hnsep_240512 from yxlllc/vocal-remover; config + model.pt
   in the job folder): use_/predict_ breathiness, voicing, tension. Smoke-tested on 48 segments: binarize, train,
   export (adds NAME.variance.onnx). Outputs: lightscore-stimme/voices-v2.
+- voices-v2 DONE 2026-12-22 13:51 UTC (17.5 h). ONNX: lightscore-stimme/voices-v2/onnx (here: .local/models-v2/onnx).
+  Held-out Matteo takes sung by the model: mean spectrum 0.12 from the recording as matteo, 0.35 as bass.
+  Vocoder on real held-out spectrograms (mel error): bass fine-tuned 0.244 / stock 0.249, matteo 0.263 /
+  0.253: no fine-tune on both voices needed for now. Samples sent; the owner's verdict decides the switch on the Mac.
 - Styles in the renderer: render.py `--style JSON`, service `style` (piece) and `styles` {partId: ...}, each value
   -1..1: breath, power, tension (voices-v2 only), tone, consonants, expression (every model). The ranges in
   CURVES are a first guess: tune by ear with the trained model. No mixing of voices (owner: keep them original).
