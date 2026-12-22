@@ -623,6 +623,29 @@ pieces:
   notes: 'added 2026-12-17 (PDF only, owner); SATB + vocal percussion on a five-line drum-kit staff (12 kit sounds, MuseScore instruments,
     no legend). Dev from the start: the percussion standard (scaneval.percussion) was set up with its GT. GT copy: 13 microtonal alters
     (MuseScore tuning, 0.05 to 1.2) rounded to whole semitones (music21 cannot read them)'
+- id: human-heart
+  title: Human Heart
+  complexity: schwer
+  source_dir: schwer/Human Heart
+  inputs:
+    pdf: schwer/Human Heart/Human Heart – Coldplay for SSAATTBB.pdf
+    scan: null
+    photos:
+      kind: images
+      files:
+      - schwer/Human Heart/arr. Brayden Bellile trn.Jason Fieler - Human Heart for SSAATTBB/Human_Heart_S1_dirty_400dpi.jpg
+      - schwer/Human Heart/arr. Brayden Bellile trn.Jason Fieler - Human Heart for SSAATTBB/Human_Heart_S2_dirty_400dpi.jpg
+      - schwer/Human Heart/arr. Brayden Bellile trn.Jason Fieler - Human Heart for SSAATTBB/Human_Heart_S3_dirty_400dpi.jpg
+    pdf_pages: 3
+    photo_pages: 3
+  ground_truth:
+    original: schwer/Human Heart/Human Heart – Coldplay for SSAATTBB.mxl
+    normalized: benchmark/gt/human-heart.musicxml
+  warnings: []
+  split: test
+  gt_status: unchecked
+  notes: 'added 2026-12-22 for E6e (the suggested escalation on a new bad photo piece); lead + SSAATTBB on 9 staves. The photos are
+    not phone photos: PDF pages at 400 dpi made worse by a program (creases, waves, stains, pencil marks)'
 conventions:
   photos: Photo/scan sets may use a different page layout than the clean PDF (rendered from the same XML); they always cover
     the whole piece.
