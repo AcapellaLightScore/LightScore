@@ -33,3 +33,12 @@
 - Scope: this PR only; squash merge after green CI on the head; an exact revert is covered on failure.
 - Rule: R1.
 - Link: https://github.com/dasomji/AI-Capella/pull/13
+
+## 2026-12-22 · Merge #15 (security dependency fix) under R1
+
+- Case: security PR #15 changes only `package-lock.json`: parse5 8.1.0 → 8.1.1 (patch; fixes GHSA-wp8c-jm64-5g84; entities already 9). The jsdom callers parse no untrusted HTML through it. Affected: development only, no deployment. Undone by an exact revert; nothing deploys on merge.
+- Proposal: audit run 2026-12-22; cross-family consequence check (Claude Opus): agree, covered.
+- Decision: rule R1 (dependency PRs, level 3) in the installed register, kitchen release 9d0f05a2ae.
+- Scope: this PR only; squash merge after green CI on the exact head carrying this entry; an exact revert is covered on failure.
+- Rule: R1.
+- Link: https://github.com/dasomji/AI-Capella/pull/15
