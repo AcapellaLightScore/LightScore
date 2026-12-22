@@ -159,6 +159,7 @@ from scaneval.api import recognize
 
 res = recognize(photos=["/pfad/seite1.jpg", "/pfad/seite2.jpg"], workdir="/auftraege/4711")
 # oder: recognize(pdf="/pfad/noten.pdf", workdir="/auftraege/4712")
+# oder: recognize(pdf_pages=["/pfad/s1.png", "/pfad/s2.png"], ...)   PDF-Seiten, schon als Bilder gerendert
 
 if res.ok:
     res.musicxml            # Pfad zu prediction.musicxml
@@ -181,6 +182,8 @@ Von der Kommandozeile:
 uv run scaneval recognize --photos seite1.jpg seite2.jpg --out auftraege/4711 --provider openrouter
 ```
 
+- **In der App (seit 22.12., ausgeschaltet):** Der Worker startet genau diesen Befehl, wenn `TRANSCRIPTION_ENGINE=scaneval` gesetzt ist ([server/transcription-engine.server.ts](../../server/transcription-engine.server.ts)). Bei jeder neuen Harness-Version dort `scanevalIdentity` mitziehen; ein Test erinnert daran.
+- **Stoppen:** `SIGTERM` beendet den Befehl geordnet, `result.json` enthält dann die bisherigen Kosten.
 - **Schlüssel:** `OPENAI_API_KEY` oder, mit `provider="openrouter"`, `OPENROUTER_API_KEY` als Umgebungsvariable. Alle Zahlen in diesem Dokument ab dem 12.12. sind über OpenRouter gemessen.
 - **Ein Ordner je Auftrag.** Alles liegt in `workdir`, auch die vorverarbeiteten Seiten. Den Ordner zu löschen entfernt den Auftrag.
 - **Keine Ausnahmen im Betrieb.** `recognize` wirft nur bei falschen Argumenten. Alles andere steht im Ergebnis, mit den bis dahin angefallenen Kosten:

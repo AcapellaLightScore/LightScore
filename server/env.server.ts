@@ -49,6 +49,9 @@ export function parseEnv(input: NodeJS.ProcessEnv, role: "web" | "worker" = "web
     TRANSCRIPTION_MAX_ATTEMPTS: z.coerce.number().int().positive().max(10).default(3),
     TRANSCRIPTION_EMERGENCY_STOP: z.enum(['0','1']).default('0'),
     TRANSCRIPTION_PROVIDER: z.enum(['openai','fake']).default('openai'),
+    TRANSCRIPTION_ENGINE: z.enum(['pages','scaneval']).default('pages'),
+    TRANSCRIPTION_ENGINE_TIMEOUT_MS: z.coerce.number().int().positive().default(30*60*1000),
+    SCANEVAL_BIN: z.string().trim().min(1).default('eval/scan/.venv/bin/scaneval'),
     TRANSCRIPTION_PRICE_TABLE: z.string().default('{}').refine(value=>{try{return z.record(z.string(),z.object({input:z.number().nonnegative().finite(),output:z.number().nonnegative().finite()}).strict()).safeParse(JSON.parse(value)).success;}catch{return false;}}),
     OPENAI_TRANSCRIPTION_MODEL: z.string().trim().min(1).default("gpt-6.1-sol"),
     OPENAI_API_KEY: z.string().optional(),
@@ -84,6 +87,8 @@ export function parseEnv(input: NodeJS.ProcessEnv, role: "web" | "worker" = "web
   const env = result.data;
   if (env.NODE_ENV === "production" && (env.TRANSCRIPTION_PROVIDER === "fake" || env.SMTP_SOCKET_PATH))
     throw new Error("Development provider and mail socket are forbidden in production");
+  if (env.TRANSCRIPTION_ENGINE === "scaneval" && env.TRANSCRIPTION_PROVIDER === "fake")
+    throw new Error("The scaneval engine makes paid calls; it cannot run with the fake provider");
   if (
     role === "web" && env.NODE_ENV === "production" &&
     /replace-with|change-me/i.test(env.BETTER_AUTH_SECRET)

@@ -30,8 +30,8 @@ def available(piece: dict) -> list[str]:
 
 def _source(piece: dict, kind: str) -> list[Path] | Path:
     inp = piece["inputs"]
-    if kind == "pdf":
-        return ROOT / inp["pdf"]
+    if kind == "pdf":  # a file, or the pages of one already rendered (recognize(pdf_pages=...))
+        return [ROOT / f for f in inp["pdf"]] if isinstance(inp["pdf"], list) else ROOT / inp["pdf"]
     if kind == "scan":
         return ROOT / inp["scan"]
     if kind == "photo":

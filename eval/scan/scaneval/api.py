@@ -73,6 +73,7 @@ class Result:
     notes: list[str] = field(default_factory=list)        # corrections the pipeline applied (English)
     cost_usd: float = 0.0
     seconds: float = 0.0
+    version: str = ""                   # the pipeline that made it ("harness-v37")
 
     def to_json(self) -> dict:
         d = asdict(self)
@@ -113,11 +114,13 @@ def _split_layout(names: list[str], split_names: list[str], extra: list[int]) ->
     return lines, of
 
 
-def recognize(photos: list | None = None, pdf=None, *, workdir, provider: str = "openai", model: str | None = None,
+def recognize(photos: list | None = None, pdf=None, *, pdf_pages: list | None = None, workdir, provider: str = "openai", model: str | None = None,
               gate: bool = True, method: str | None = None, progress=None, cancel=None,
               deadline_s: float | None = None) -> Result:
     """Read a score from phone photos (one page per photo, in order) or from a PDF.
 
+    pdf_pages   instead of pdf: its pages in order, already rendered as images (long side about 4400 px).
+                For callers that open uploaded PDFs only in a sandbox of their own
     workdir     folder for this job (created). Use one folder per job.
     provider    "openai" ($OPENAI_API_KEY) or "openrouter" ($OPENROUTER_API_KEY)
     gate        photos only: stop before any model call if a photo is too small or blurred
@@ -126,12 +129,12 @@ def recognize(photos: list | None = None, pdf=None, *, workdir, provider: str = 
     deadline_s  limit in seconds, checked before every model call
     """
     from . import llm
-    from .runners.harness import HarnessRunner
+    from .runners.harness import HARNESS_VERSION, HarnessRunner
 
-    if bool(photos) == bool(pdf):
-        raise ValueError("give either photos or pdf")
+    if bool(photos) + bool(pdf) + bool(pdf_pages) != 1:
+        raise ValueError("give either photos, pdf or pdf_pages")
     kind = "photo" if photos else "pdf"
-    files = [Path(p).resolve() for p in photos] if photos else [Path(pdf).resolve()]
+    files = [Path(p).resolve() for p in photos or pdf_pages or [pdf]]
     for f in files:
         if not f.is_file():
             raise ValueError(f"no such file: {f}")
@@ -147,10 +150,10 @@ def recognize(photos: list | None = None, pdf=None, *, workdir, provider: str = 
     if gate and kind == "photo" and "gate" not in method.split("+"):
         method += "+gate"
     piece = {"id": workdir.name, "cache_dir": str(workdir / "pages"),
-             "inputs": {"pdf": str(files[0]) if kind == "pdf" else None, "scan": None,
+             "inputs": {"pdf": [str(f) for f in files] if pdf_pages else str(files[0]) if pdf else None, "scan": None,
                         "photos": {"kind": "images", "files": [str(f) for f in files]} if kind == "photo" else None}}
     t0 = time.perf_counter()
-    res = Result(ok=False, workdir=workdir)
+    res = Result(ok=False, workdir=workdir, version=HARNESS_VERSION)
     _clear_escalated(workdir)  # of an earlier job in this folder
     try:
         runner = HarnessRunner.from_method(method)

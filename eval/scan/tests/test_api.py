@@ -369,3 +369,40 @@ def test_deadline_zero_stops_at_once_and_cached_verdicts_follow_the_gate_version
     (tmp_path / "pages" / "source.json").write_text("{half")  # a stamp cut short: prepared afresh, not a crash
     _, _, calls = r.prepare_pages(piece, "photo")
     assert len(calls) == 1
+
+
+def test_pages_rendered_by_the_caller_are_read_as_a_pdf(tmp_path, monkeypatch):
+    pages = []
+    for i in (1, 2):
+        Image.new("RGB", (300, 400), (i * 50,) * 3).save(tmp_path / f"page-{i}.png")
+        pages.append(tmp_path / f"page-{i}.png")
+    run = _fake_run(RunOutput(None, error="stop here"))
+    monkeypatch.setattr(H.HarnessRunner, "run", run)
+    res = api.recognize(pdf_pages=pages, workdir=tmp_path / "job")
+    piece, kind, name = run.seen
+    assert kind == "pdf" and "+gate" not in name and res.version == H.HARNESS_VERSION
+    got, notes, calls = H.HarnessRunner.from_method(METHOD).prepare_pages(piece, "pdf")
+    assert [(im.mode, im.size, im.getpixel((0, 0))) for im in got] == [("L", (300, 400), 50), ("L", (300, 400), 100)] and calls == []
+    with pytest.raises(ValueError):
+        api.recognize(pdf_pages=pages, pdf=tmp_path / "x.pdf", workdir=tmp_path / "job")
+
+
+def test_the_command_stops_politely_on_sigterm(tmp_path, monkeypatch):
+    import os
+    import signal
+
+    from scaneval import cli
+
+    def run(self, piece, kind, workdir, progress=None, cancel=None, deadline_s=None):
+        os.kill(os.getpid(), signal.SIGTERM)
+        assert cancel.wait(5)
+        return RunOutput(None, error="cancelled", cost_usd=0.04, extra={"stopped": "cancelled"})
+    monkeypatch.setattr(H.HarnessRunner, "run", run)
+    old = signal.getsignal(signal.SIGTERM)
+    try:
+        with pytest.raises(SystemExit):
+            cli.main(["recognize", "--photos", _blank_photo(tmp_path / "p.jpg"), "--out", str(tmp_path / "job")])
+    finally:
+        signal.signal(signal.SIGTERM, old)
+    saved = json.loads((tmp_path / "job" / "result.json").read_text())
+    assert saved["error_kind"] == "cancelled" and saved["cost_usd"] == 0.04

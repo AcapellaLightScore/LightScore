@@ -3482,6 +3482,25 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    process and reads `result.json`; chosen by an environment variable, default unchanged.
    Measured offline: with recorded model responses the worker stores byte-identical MusicXML to a
    direct `recognize()`; all existing tests stay green.
+   **Built 2026-12-22, off by default** (`TRANSCRIPTION_ENGINE=pages`; `scaneval` switches it on, same
+   value for web and worker). `server/transcription-engine.server.ts` starts `scaneval recognize` as a
+   process of its own with rendered pages and a short list of environment variables;
+   `server/transcription-engine-worker.server.ts` leases all pages of a job at once.
+   - One `provider_calls` row per run (filed under the first page) with the run's whole cost. One automatic
+     retry, only for `failed`; a new try is a new, full price.
+   - Pages come from the bounded renderer, 4400 px instead of 3500 (the size PDFs were measured with).
+     `recognize(pdf_pages=...)` / `--pdf-pages` takes a PDF's pages as images; photos use the photo path.
+   - Stored result: the version as sung. Unsure places and other facts lie in `provenance.engine`; showing
+     them is step 6. Time limit `TRANSCRIPTION_ENGINE_TIMEOUT_MS` (30 min, protective, hits are logged).
+   - Cancel, emergency stop, shutdown and time limit end the process politely (`result.json` keeps the cost),
+     after 10 s by force; then the cost is booked as unknown. The work folder is deleted after every run.
+   - Measured without a paid call: two pieces with stored answers (one photo, one PDF page; app renderer, real
+     process, real homr) give the same MusicXML as a direct `recognize()` except for the random part ids
+     music21 draws in every run; the worker stores and imports four real results (up to 2.3 MB) byte for
+     byte; all 49 stored results checked pass the app's score check.
+   - Not measured: whether pages from the app's renderer (normalised contrast, Poppler) read as well as the
+     harness's own preparation. That needs a paid run (step 5 or 8).
+   - The sandbox tests only run on Linux; on a Mac use a container with `python3 libseccomp2 poppler-utils`.
 5. **Worker image with Python, homr pinned, models baked in.** Measured: one piece in the
    container reaches the accuracy of the same piece outside it (two runs of one state differ by
    about 0.1 points over all pieces, single pieces by more); image size, memory and time per

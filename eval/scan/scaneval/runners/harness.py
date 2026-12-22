@@ -1648,7 +1648,11 @@ class HarnessRunner(Runner):
         from .. import preprocess as pp
 
         pages, calls, gate_log = [], [], []
-        if kind == "pdf":
+        if kind == "pdf" and isinstance(src, list):
+            for f in src:  # rendered by the caller (the app's sandbox): taken as they are
+                with Image.open(f) as im:
+                    pages.append((im.convert("L"), []))
+        elif kind == "pdf":
             import pymupdf
 
             with pymupdf.open(src) as doc:

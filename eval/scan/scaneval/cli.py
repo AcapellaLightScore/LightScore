@@ -112,13 +112,18 @@ def cmd_report(a) -> None:
 
 
 def cmd_recognize(a) -> None:
+    import signal
+    import threading
+
     from . import api
 
     def show(stage, done, total):
         print(f"  {stage}" + (f" {done}/{total}" if total else ""), file=sys.stderr, flush=True)
 
-    res = api.recognize(photos=a.photos, pdf=a.pdf, workdir=a.out, provider=a.provider, gate=not a.no_gate,
-                        progress=show, deadline_s=a.deadline)
+    cancel = threading.Event()  # a polite stop still writes result.json, with what the job has cost so far
+    signal.signal(signal.SIGTERM, lambda *_: cancel.set())
+    res = api.recognize(photos=a.photos, pdf=a.pdf, pdf_pages=a.pdf_pages, workdir=a.out, provider=a.provider,
+                        gate=not a.no_gate, progress=show, cancel=cancel, deadline_s=a.deadline)
     print(json.dumps(res.to_json(), indent=1, ensure_ascii=False))
     sys.exit(0 if res.ok else 1)
 
@@ -259,6 +264,7 @@ def main(argv: list[str] | None = None) -> None:
     rc = sub.add_parser("recognize", help="read one score from photos or a PDF (scaneval.api)")
     rc.add_argument("--photos", nargs="+", help="one page per photo, in order")
     rc.add_argument("--pdf")
+    rc.add_argument("--pdf-pages", nargs="+", help="instead of --pdf: its pages, already rendered as images, in order")
     rc.add_argument("--out", required=True, help="folder for this job")
     rc.add_argument("--provider", default="openai", choices=["openai", "openrouter"])
     rc.add_argument("--no-gate", action="store_true", help="read photos the photo gate would reject")
