@@ -3564,8 +3564,8 @@ owner.
   the gain, but nothing against it as the default. Owner decides.
   Looked at more closely: the one error left (Words photo, T1 m60) follows an arc the print has and the ground truth
   does not. Not a scan error: the tie is missing in the ground truth (owner, 2026-12-22), which is unchanged so far.
-- **E6 on hold (owner, 2026-12-21), to be thought over:** no escalation for PDFs; for photos an estimator of how
-  likely errors are without it, which suggests the escalation, and the user (or a plan) has to unlock it.
+- **How E6 was decided.** Owner's idea (2026-12-21): no escalation for PDFs; for photos an estimator of how likely
+  errors are without it, which suggests the escalation, and the user (or a plan) has to unlock it.
   First free look, on the stored runs: the share of marked cells after the reading is such an estimator for photos.
   From about 4 % marked cells on (8 of 16 dev photo jobs) lie 100 of the 102 errors the escalation fixes; the
   threshold was picked on the same data. For PDFs the share says little, but only 2 of the 23 PDFs with marks are
@@ -3578,12 +3578,42 @@ owner.
   By kind of input, all 48 jobs, cap 15 ct (`eval/scan/experiments/2026-12-22_escalation-by-input/`): PDFs 184 -> 143
   wrong notes (-22 %), normal photos 62 -> 41 (-34 %, nearly all in one piece), photos made worse on purpose 89 -> 19
   (-79 %; without the cap 6).
-- **E6. Into `recognize()` (free).** Option `escalate` (off / on with cap), escalated cells in the result,
-  cost per stage. Cancel and deadline: escalation is the first thing dropped when time runs out; the reading
-  before it is kept and `complete` stays true.
+- **E6. A suggestion after the reading, for photos only (owner, 2026-12-22: "plan it like that").** The reading runs
+  as today, without escalation. Its result says whether escalating is worth it and what it would cost; only when it
+  is unlocked does a second call run on the finished job. Not started yet; the steps are free except E6e.
+  - **Rule.** Photos only; suggested when at least 3.5 % of the cells (measure x part) are marked and the second
+    reading ran. 3.5 instead of the "about 4 %" above, because Radio lies at 3.95 %: on the 18 photo jobs (cap 15 ct)
 
-Open for the owner: the default cap (E3); whether a stronger second model is acceptable for production
-(cost and provenance), see the questions for Daniel.
+    | from | jobs suggested | errors fixed | cost |
+    |---|---|---|---|
+    | any mark | 15 | 91 of 91 | 172 ct |
+    | 2 % | 11 | 89 | 149 ct |
+    | 3.5 % | 9 | 88 | 127 ct |
+    | 4 % | 7 | 80 | 104 ct |
+    | 5 % | 6 | 64 | 88 ct |
+
+    Between 2 and 3.9 % the choice hardly matters. Every photo below 99 % is suggested at each of these values. The
+    value was picked on the same photos; E6e tests it.
+  - **E6a. The suggestion in the result.** `Result.escalation`: `suggested`, share of marked cells, systems to ask,
+    estimated cost (the cap's estimate, no model call). For a PDF always `suggested: false`, with the numbers.
+    Check: the nine jobs above and no other; `recognize()` makes the same calls and files as before.
+  - **E6b. Output files from the work folder.** Today `run()` writes the MusicXML files (plain, split, sung) from
+    values in memory. That part becomes a function that reads the work folder; the percussion tracks have to be
+    stored for it. Check: identical files for every stored run that can be rebuilt without a model call.
+  - **E6c. The second call.** `escalate(workdir, cap_ct=15, progress, cancel, deadline_s)` returns a `Result` like
+    `recognize()`: new files, remaining marks (code `escalated` on changed cells), changed cells with old and new
+    text, its own cost. If it fails, is cancelled or runs late, the first result stays valid. Called twice, it pays
+    once. Command `scaneval escalate <folder>`. Check: same text as `+escalate` on the stored answers, stub model.
+  - **E6d. Documentation.** LIGHTSCORE.md: the new call, the fields, the code `escalated`.
+  - **E6e. One new photo piece above the threshold (paid, owner, about 0.5 $).** A piece nobody has tuned on, printed
+    and made worse on purpose: does the suggestion come, and does the escalation help?
+  - **In the app, when `recognize()` is built in there (Daniel).** Keep the work folder until the user has decided;
+    show "n places are uncertain, check them more closely?"; run the second call as a job of its own. Notes the user
+    has corrected in the meantime are never overwritten: only cells still untouched take the new reading.
+
+Open for the owner: how the second call is unlocked in the app (a button for everyone, part of a paid plan, or only
+for the choir's admin). Open for Daniel: whether a stronger second model is acceptable for production (cost and
+provenance), and how long the work folder with the photos may be kept.
 
 ### Open questions
 
