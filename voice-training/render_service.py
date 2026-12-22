@@ -17,7 +17,7 @@ while it is still being rendered (the app reloaded) gives the job already runnin
                                            title?, from?, dryRun?} (from: as /listen's at) -> 202 {id, key, estimateSec}
                                            (dryRun: 200 {key, estimateSec, cached, active: id of the job rendering it, or null, voices})
     voices: {partId: voice id}, who sings which part; voice: one for all others. A part without either
-    gets the voice its notes suit best. Each part is cached by itself: another voice (or another note)
+    gets the one its name is cast with (CAST: tenors Matteo ...), else the voice its notes suit best. Each part is cached by itself: another voice (or another note)
     in one part renders only that part again.
     style: how all parts are coloured, styles: {partId: style} on top of it, value by value. A style has
     any of breath, power, tension, tone, consonants, expression, each -1..1 (render.py's STYLES; a voice's
@@ -71,6 +71,18 @@ def voices_in(model: str) -> list[dict]:
     if not there:
         return [VOICES[0] | {'speaker': None}]
     return [v for v in VOICES if v['speaker'] in there]
+
+
+# The ensemble's casting (owner, 2026-12-22), by the part's name: basses, baritones and sopranos Frederick,
+# tenors Matteo. Everyone else (alto, melody, "Voice 3") goes by the notes.
+CAST = [(re.compile(r'(s|sop\w*|sopr\w*|b|bs|bass\w*|bar|barit\w*|baryton\w*)', re.I), 'frederick'),
+        (re.compile(r'(t|ten|tenor\w*|ténor\w*)', re.I), 'matteo')]
+
+
+def cast(name: str, voices: list[dict]) -> dict | None:
+    """Who sings a part of this name, if the casting says so: read from its first word (T2, Tenor II, B. 1)."""
+    word = re.match(r'[^\W\d_]+', name.strip())
+    return next((v for rx, who in CAST if word and rx.fullmatch(word.group()) for v in voices if v['id'] == who), None)
 
 
 def suits(notes: list[tuple[float, float]], voices: list[dict]) -> dict:
@@ -419,9 +431,9 @@ class Service:
         else:
             sources, notes = {pid: score for pid, _ in parts}, score_notes(score)
         voices, styles, part_keys = {}, {}, {}
-        for pid, _ in parts:
+        for pid, name in parts:
             named = chosen.get(pid) or req.get('voice')
-            voices[pid] = by_id[named] if named else suits([(m + transpose, d) for m, d in notes[pid]], self.voices)
+            voices[pid] = by_id[named] if named else cast(name, self.voices) or suits([(m + transpose, d) for m, d in notes[pid]], self.voices)
             # Over the piece's style the part's own values, a 0 included (this voice as it is).
             styles[pid] = check_style({**base, **(own.get(pid) or {})})
             part_keys[pid] = hashlib.sha256(json.dumps([sources[pid], settings, voices[pid]['id'], styles[pid], VERSION, self.model],

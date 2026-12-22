@@ -39,14 +39,15 @@ fi
 
 say "Models from Hugging Face"
 hf auth whoami >/dev/null 2>&1 || hf auth login
-mkdir -p "$LOCAL/models/onnx" "$LOCAL/models/vocoder"
-hf buckets sync "$BUCKET/bass-v1/onnx" "$LOCAL/models/onnx"
+mkdir -p "$LOCAL/models/vocoder"
+# shellcheck disable=SC1091
+source "$HERE/model.sh"
 hf buckets sync "$BUCKET/vocoder-v1/vocoder" "$LOCAL/models/vocoder"
 
 say "Test: one phrase"
 mkdir -p "$HERE/ausgabe"
 python "$HERE/render.py" "$HERE/scores/leise.txt" "$HERE/ausgabe/test-leise.wav" \
-  --model "$LOCAL/models/onnx" --vocoder "$LOCAL/models/vocoder" --diffsinger "$LOCAL/DiffSinger" >/dev/null 2>&1
+  --model "$MODEL" --vocoder "$LOCAL/models/vocoder" --diffsinger "$LOCAL/DiffSinger" >/dev/null 2>&1
 ls -la "$HERE/ausgabe/test-leise.wav"
 say "Ready. Render a piece with:  ./sing.sh STUECK.musicxml --lang de"
 [[ "$(uname)" == Darwin ]] && open "$HERE/ausgabe/test-leise.wav" || true

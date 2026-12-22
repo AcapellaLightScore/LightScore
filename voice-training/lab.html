@@ -113,7 +113,7 @@ async function render(text, status) {
   status.textContent = 'rendert …';
   try {
     const r = await fetch('/v1/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ timeline: tl, language: lang, glossary: false }) });
+      body: JSON.stringify({ timeline: tl, language: lang, voice: 'frederick', glossary: false }) });
     const job = await r.json();
     if (!r.ok) throw new Error(job.error || r.status);
     for (;;) {

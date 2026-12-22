@@ -5,4 +5,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 [ -d "$HERE/.local/venv" ] || { echo "Run ./setup_mac.sh first."; exit 1; }
 # shellcheck disable=SC1091
 source "$HERE/.local/venv/bin/activate"
-exec python "$HERE/render_service.py" "$@"
+LOCAL="$HERE/.local"
+# shellcheck disable=SC1091
+source "$HERE/model.sh"
+exec python "$HERE/render_service.py" --model "$MODEL" "$@"

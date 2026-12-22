@@ -476,6 +476,23 @@ class Phrases(unittest.TestCase):
         self.svc.styles = list(self.rs.Service.styles) + ['breath']
         self.assertEqual(self.svc.submit({'timeline': tl, 'style': {'breath': 0.5}, 'dryRun': True}).styles['a'], {'breath': 0.5})
 
+    def test_the_casting_by_part_name(self):
+        both = self.rs.VOICES
+        who = lambda name: (self.rs.cast(name, both) or {}).get('id')
+        for name in ('B', 'B1', 'Bass 2', 'Bass II', 'Bar.', 'Bariton', 'Baritone', 'S', 'S 1', 'Sopran', 'Soprano IV', ' Bassus'):
+            self.assertEqual(who(name), 'frederick', name)
+        for name in ('T', 'T2', 'T 1', 'Tenor', 'Tenor II', 'Ten. 2', 'TENOR 1'):
+            self.assertEqual(who(name), 'matteo', name)
+        for name in ('', 'A 1', 'Alto', 'Mel.', 'Voice 3', 'Stimme 1', 'Solo', 'Trumpet', 'Beatbox', '1'):
+            self.assertIsNone(who(name), name)
+        self.assertIsNone(self.rs.cast('Tenor', both[:1]))             # the older model: no Matteo
+        # The name decides before the notes: a low tenor part is still Matteo's; a voice chosen wins.
+        self.svc.voices = both
+        tl = self.piece('x', phrases=1)
+        tl['parts'][0].update(name='Tenor 2')
+        self.assertEqual(self.svc.submit({'timeline': tl, 'dryRun': True}).voices['x']['id'], 'matteo')
+        self.assertEqual(self.svc.submit({'timeline': tl, 'voices': {'x': 'frederick'}, 'dryRun': True}).voices['x']['id'], 'frederick')
+
     def test_voices_of_a_model(self):
         aco = os.path.join(self.cache, 'm', 'acoustic')
         os.makedirs(aco)

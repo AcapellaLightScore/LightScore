@@ -15,7 +15,9 @@ NAME=$(basename "${SCORE%.*}")
 OUT="$HERE/ausgabe/$NAME"
 # shellcheck disable=SC1091
 source "$LOCAL/venv/bin/activate"
+# shellcheck disable=SC1091
+source "$HERE/model.sh"
 time python "$HERE/practice_tracks.py" "$SCORE" "$OUT" --keep-wav \
-  --model "$LOCAL/models/onnx" --vocoder "$LOCAL/models/vocoder" --diffsinger "$LOCAL/DiffSinger" "$@"
+  --model "$MODEL" --vocoder "$LOCAL/models/vocoder" --diffsinger "$LOCAL/DiffSinger" "$@"
 echo "Fertig: $OUT"
 [[ "$(uname)" == Darwin ]] && open "$OUT" || true
