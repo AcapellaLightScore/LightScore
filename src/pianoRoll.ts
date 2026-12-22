@@ -650,6 +650,16 @@ export class PianoRoll {
     return Math.round(x * this.dpr) / this.dpr;
   }
 
+  /**
+   * Where the scrolling music goes: on whole device pixels at rest, exactly in place while moving.
+   * Rounded, its steps alternate (2, 2, 1, 2... px where 1.6 is due), which at the few pixels per
+   * frame of real tempos is a change of speed of 20-90 % every few frames: a constant small judder.
+   * The blending of neighbouring pixels this takes instead isn't seen on moving music.
+   */
+  private musicX(x: number, moving: boolean): number {
+    return moving ? x : this.snapToDevicePx(x);
+  }
+
   /** Inverse of the render-time beat->x mapping: canvas-local x (from the cached canvas rect) -> beat. */
   xToBeat(x: number, displayBeat: number): number {
     return displayBeat + (x - this.playheadX(this.cssWidth)) / this.pixelsPerBeat;
@@ -700,7 +710,11 @@ export class PianoRoll {
     return midi;
   }
 
-  render(displayBeat: number, playheadBeat: number) {
+  /**
+   * `moving`: the music is scrolling by itself (playing, gliding), so it is shown exactly where it is,
+   * between device pixels too (see musicX).
+   */
+  render(displayBeat: number, playheadBeat: number, moving = false) {
     this.theme = readTheme();
     if (this.themeRevision !== this.theme.revision) {
       this.themeRevision = this.theme.revision;
@@ -718,6 +732,7 @@ export class PianoRoll {
     const ctx = this.ctx2d;
     const anchorX = this.playheadX(width);
     this.updateAutoFit(displayBeat);
+    ctx.imageSmoothingEnabled = moving;
     const rowHeight = this.rowHeightPx;
     const scale = this.viewScale;
     const contentH = this.contentHeightPx();
@@ -759,7 +774,7 @@ export class PianoRoll {
     // and just blitted here, same as the note content below -- see snapToDevicePx's doc comment.
     this.ensureContentBuffer(displayBeat, width, rowHeight, anchorX);
     if (this.rulerBuffer) {
-      const destX = this.snapToDevicePx(anchorX - (displayBeat - this.contentBufferOriginBeat) * this.pixelsPerBeat);
+      const destX = this.musicX(anchorX - (displayBeat - this.contentBufferOriginBeat) * this.pixelsPerBeat, moving);
       const bufferCssWidth = this.contentBufferBeatsSpan * this.pixelsPerBeat;
       const srcStartCss = Math.max(0, -destX);
       const srcEndCss = Math.min(bufferCssWidth, width - destX);
@@ -803,9 +818,9 @@ export class PianoRoll {
         this.ensureContentBuffer(displayBeat, width, rowHeight, anchorX);
       }
     }
-    // Lit notes go on exactly the pixel grid the buffer is blitted to (its x is snapped to whole
+    // Lit notes go on exactly the pixel grid the buffer is blitted to (at rest its x is snapped to whole
     // device pixels), so the lit copy covers the buffer's one without a sub-pixel double edge.
-    const blitX = this.snapToDevicePx(anchorX - (displayBeat - this.contentBufferOriginBeat) * this.pixelsPerBeat);
+    const blitX = this.musicX(anchorX - (displayBeat - this.contentBufferOriginBeat) * this.pixelsPerBeat, moving);
     const bufferBeatToX = (beat: number) => blitX + (beat - this.contentBufferOriginBeat) * this.pixelsPerBeat;
     const sounding = this.soundingNotes(playheadBeat, bufferBeatToX, rowHeight, contentAreaHeight, scale);
     let lit = false;

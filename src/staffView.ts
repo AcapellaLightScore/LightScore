@@ -955,7 +955,8 @@ export class StaffView {
     return this.inLogicalUnits(() => displayBeat + (x / this.fill - this.playheadX()) / this.pixelsPerBeat);
   }
 
-  render(displayBeat: number, playheadBeat: number) {
+  /** `moving`: the music is scrolling by itself, so it is shown between device pixels too (see renderLogical). */
+  render(displayBeat: number, playheadBeat: number, moving = false) {
     this.theme = readTheme();
     if (this.shadeRevision !== this.theme.revision) {
       this.shadeRevision = this.theme.revision;
@@ -963,13 +964,13 @@ export class StaffView {
     }
     const ctx = this.ctx2d;
     if (this.fill === 1) {
-      this.renderLogical(displayBeat, playheadBeat);
+      this.renderLogical(displayBeat, playheadBeat, moving);
       return;
     }
     ctx.save();
     ctx.scale(this.fill, this.fill);
     try {
-      this.inLogicalUnits(() => this.renderLogical(displayBeat, playheadBeat));
+      this.inLogicalUnits(() => this.renderLogical(displayBeat, playheadBeat, moving));
     } finally {
       ctx.restore();
     }
@@ -982,7 +983,7 @@ export class StaffView {
     return { ...this.stats, slots: this.ring.slots, ringW: this.ringMusic?.width ?? 0, ringH: this.ringMusic?.height ?? 0, paperW: this.paperCache?.width ?? 0, paperH: this.paperCache?.height ?? 0, marginW: this.marginCache?.width ?? 0, marginH: this.marginCache?.height ?? 0, mb: Math.round(mb * 10) / 10 };
   }
 
-  private renderLogical(displayBeat: number, playheadBeat: number) {
+  private renderLogical(displayBeat: number, playheadBeat: number, moving: boolean) {
     const ctx = this.ctx2d;
     const width = this.cssWidth;
     const height = this.cssHeight;
@@ -996,19 +997,23 @@ export class StaffView {
     const playheadPx = Math.round(this.beatToX(playheadBeat, displayBeat));
     this.ensureLaid(layouts);
     // The pre-painted music lies on a grid of whole device pixels (see paintSlice), so it is shown
-    // at whole device pixels: as if at `gridBeat`, within half a device pixel of displayBeat.
+    // at whole device pixels: as if at `gridBeat`, within half a device pixel of displayBeat. While
+    // moving, everything of it is then shown `part` of a pixel further right, exactly in place:
+    // rounded steps alternate (see PianoRoll.musicX), a constant small judder.
     const ring = this.ensureRing(width, height);
-    const shift = Math.round((this.playheadX() - displayBeat * this.pixelsPerBeat) * k);
+    const exact = (this.playheadX() - displayBeat * this.pixelsPerBeat) * k;
+    const shift = moving && ring ? Math.floor(exact) : Math.round(exact);
+    const part = moving && ring ? exact - shift : 0;
     const gridBeat = ring ? (this.playheadX() - shift / k) / this.pixelsPerBeat : displayBeat;
 
     if ((this.theme.material.surface === 'paper')) {
       // The music is printed on the paper: it lies under the notes anchored to beat 0 and the top
       // of the staves, moving and stretching with them; around the reading line the lamp behind it
       // shows its inside.
-      const frame = { x: this.beatToX(0, gridBeat), y: STAFF_RULER_HEIGHT_PX - this.scrollY, sx: this.pixelsPerBeat / BASE_PIXELS_PER_BEAT, sy: 1 };
+      const frame = { x: this.beatToX(0, gridBeat) + part / k, y: STAFF_RULER_HEIGHT_PX - this.scrollY, sx: this.pixelsPerBeat / BASE_PIXELS_PER_BEAT, sy: 1 };
       // (The margin and the ruler are painted over the rest.)
       // (The paper runs on under the margin too: one sheet, sliding under the voices.)
-      this.paintPaperArea(ctx, L, width, height, frame);
+      this.paintPaperArea(ctx, L, width, height, frame, part > 0);
       if (playheadPx > G - 60 && playheadPx < width + 160) backlight(ctx, playheadPx, STAFF_RULER_HEIGHT_PX, height - STAFF_RULER_HEIGHT_PX, frame, PAPER_BACKLIGHT);
     } else {
       ctx.fillStyle = stageFill(ctx, height);
@@ -1021,7 +1026,7 @@ export class StaffView {
       }
     }
 
-    if (ring) this.showMusic(ctx, layouts, shift, gridBeat, playheadBeat, width, height);
+    if (ring) this.showMusic(ctx, layouts, shift, part, gridBeat, playheadBeat, width, height);
     else {
       ctx.save();
       ctx.beginPath();
@@ -1036,7 +1041,7 @@ export class StaffView {
     ctx.beginPath();
     ctx.rect(L, STAFF_RULER_HEIGHT_PX, width - L, height - STAFF_RULER_HEIGHT_PX);
     ctx.clip();
-    ctx.translate(0, ring ? Math.round((STAFF_RULER_HEIGHT_PX - this.scrollY + this.ringTop) * k) / k - this.ringTop : STAFF_RULER_HEIGHT_PX - this.scrollY);
+    ctx.translate(part / k, ring ? Math.round((STAFF_RULER_HEIGHT_PX - this.scrollY + this.ringTop) * k) / k - this.ringTop : STAFF_RULER_HEIGHT_PX - this.scrollY);
     this.drawTempoMarks(ctx, gridBeat, gridBeat - (this.playheadX() - G) / this.pixelsPerBeat, gridBeat + (width - this.playheadX()) / this.pixelsPerBeat);
     ctx.restore();
 
@@ -1050,7 +1055,7 @@ export class StaffView {
     this.showMargin(ctx, layouts, startBeat, height);
     if (ring) {
       this.drawRulerGround(ctx);
-      this.showRing(ctx, this.ringRuler!, shift, 0, 0, Math.round(STAFF_RULER_HEIGHT_PX * k), width, null);
+      this.showRing(ctx, this.ringRuler!, shift, part, 0, 0, Math.round(STAFF_RULER_HEIGHT_PX * k), width, null);
     } else {
       const endBeat = displayBeat + (width - this.playheadX()) / this.pixelsPerBeat;
       this.drawFrom = L;
@@ -1204,12 +1209,12 @@ export class StaffView {
   }
 
   /**
-   * The pre-painted music on screen (at device offset `shift` from the strip), its slices painted
+   * The pre-painted music on screen (at device offset `shift` + `part` from the strip), its slices painted
    * first where missing -- and where notes sound now, that stretch drawn directly over the paper
    * instead (lit, with everything else there, in the original order). Then, if this frame had no
    * slice to paint, the next one ahead.
    */
-  private showMusic(ctx: CanvasRenderingContext2D, layouts: PartLayout[], shift: number, gridBeat: number, playheadBeat: number, width: number, height: number) {
+  private showMusic(ctx: CanvasRenderingContext2D, layouts: PartLayout[], shift: number, part: number, gridBeat: number, playheadBeat: number, width: number, height: number) {
     const k = this.dpr * this.fill;
     const left = Math.round(this.musicLeft() * k);
     const right = Math.round(width * k);
@@ -1227,14 +1232,14 @@ export class StaffView {
     const top = Math.round(STAFF_RULER_HEIGHT_PX * k);
     // The ring's row for content y is (y - ringTop) x k; on screen it is at (ruler + y - scrollY) x k.
     const dy = Math.round((STAFF_RULER_HEIGHT_PX - this.scrollY + this.ringTop) * k);
-    this.showRing(ctx, this.ringMusic!, shift, top - dy, top, Math.round(height * k), width, gapFrom < gapTo ? [gapFrom, gapTo] : null);
+    this.showRing(ctx, this.ringMusic!, shift, part, top - dy, top, Math.round(height * k), width, gapFrom < gapTo ? [gapFrom, gapTo] : null);
     this.stats.litPx = Math.max(0, gapTo - gapFrom);
     if (gapFrom < gapTo) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(gapFrom / k, top / k, (gapTo - gapFrom) / k, height - top / k);
       ctx.clip();
-      ctx.translate(0, dy / k - this.ringTop);
+      ctx.translate(part / k, dy / k - this.ringTop);
       // (D51: the music sounding now is drawn live and lit, and not worn -- the light on it outshines
       // the grain; the print returns as it passes into the slices. Printing this stretch every frame
       // cost ~3.5 ms per frame on the throttled phone profile.)
@@ -1254,9 +1259,9 @@ export class StaffView {
   /**
    * Copies a ring's slices to the screen's device columns [gutter, width) (all of them already
    * painted), rows [top, bottom) from the ring's row srcTop on -- leaving out the device columns
-   * `gap`. 1:1 at whole device pixels.
+   * `gap`. 1:1 at whole device pixels, or `part` of one further right, blended.
    */
-  private showRing(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, shift: number, srcTop: number, top: number, bottom: number, width: number, gap: [number, number] | null) {
+  private showRing(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, shift: number, part: number, srcTop: number, top: number, bottom: number, width: number, gap: [number, number] | null) {
     const k = this.dpr * this.fill;
     const sd = this.ring.width;
     const left = Math.round(this.musicLeft() * k);
@@ -1266,14 +1271,21 @@ export class StaffView {
     const [first, last] = this.ring.span(left - shift, right - shift);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    for (let i = first; i <= last; i++) {
+    ctx.imageSmoothingEnabled = part > 0;
+    for (let i = first; i <= last; ) {
+      // Slices lying side by side in the ring in one piece: blended across where they meet.
+      let end = i + 1;
+      while (end <= last && this.ring.slotOf(end) > this.ring.slotOf(end - 1)) end++;
       const from = Math.max(left, i * sd + shift);
-      const to = Math.min(right, (i + 1) * sd + shift);
+      const to = Math.min(right, end * sd + shift);
       const src = this.ring.slotOf(i) * sd - i * sd - shift; // + screen column = the ring's column
       for (const [a, b] of gap ? around(from, to, gap[0], gap[1]) : [[from, to]]) {
-        if (b > a) ctx.drawImage(canvas, src + a, srcTop, b - a, rows, a, top, b - a, rows);
+        // (A first column with none before it in the ring is copied as it is.)
+        const at = part > 0 && src + a < 1 ? a + 1 : a;
+        if (at > a && b > a) ctx.drawImage(canvas, src + a, srcTop, 1, rows, a, top, 1, rows);
+        if (b > at) ctx.drawImage(canvas, src + at - part, srcTop, b - at, rows, at, top, b - at, rows);
       }
+      i = end;
     }
     ctx.restore();
   }
@@ -1328,9 +1340,9 @@ export class StaffView {
   /**
    * The paper under the music (as paintPaper paints it), from a cache: painted once, a repeat of the
    * texture wider and taller than the music's area, shown at the offset within one repeat where
-   * `frame` puts it -- to the nearest device pixel.
+   * `frame` puts it -- to the nearest device pixel, or `between` two, blended.
    */
-  private paintPaperArea(ctx: CanvasRenderingContext2D, G: number, width: number, height: number, frame: { x: number; y: number; sx: number; sy: number }) {
+  private paintPaperArea(ctx: CanvasRenderingContext2D, G: number, width: number, height: number, frame: { x: number; y: number; sx: number; sy: number }, between = false) {
     const k = this.dpr * this.fill;
     const repeatX = paperRepeatPx(frame.sx);
     const repeatY = paperRepeatPx(frame.sy);
@@ -1352,7 +1364,8 @@ export class StaffView {
       paintPaper(pctx, 0, 0, w, h, { x: 0, y: 0, sx: frame.sx, sy: frame.sy }, 'surface', NIGHT_PAPER);
     }
     // The cache's x shows the texture where the screen's x + frame.x (within a repeat) does.
-    const u = Math.round(mod(G - frame.x, repeatX) * k);
+    const across = mod(G - frame.x, repeatX) * k;
+    const u = between ? across : Math.round(across);
     const v = Math.round(mod(STAFF_RULER_HEIGHT_PX - frame.y, repeatY) * k);
     const x0 = Math.round(G * k);
     const y0 = Math.round(STAFF_RULER_HEIGHT_PX * k);
@@ -1360,7 +1373,7 @@ export class StaffView {
     const ch = Math.round(height * k) - y0;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = between;
     ctx.drawImage(this.paperCache, u, v, cw, ch, x0, y0, cw, ch);
     ctx.restore();
   }

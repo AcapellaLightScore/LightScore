@@ -75,6 +75,11 @@ switched every two seconds), `roll-dense-gel` (gel notes instead of the lantern)
   regular hitch). It now only runs up to 1% faster or slower (`src/pictureClock.ts`, with a test);
   the frame's own delay (`frameLag` in `main.ts`) is smoothed slowly for the same reason. Frame rates
   do not show this: compare each frame's step in `beat` with the frame's timestamp.
+- **Whole-pixel steps judder.** At 1-5 device px per frame, rounded steps alternate (2, 2, 1...): the
+  speed changes 20-90% every few frames. While the music moves by itself both views draw it between
+  pixels (`moving`; at rest it is snapped and crisp). Blending costs nothing on a graphics chip but
+  about 5 ms a frame drawn in software, so below about 40 fps `keepsUp` in `main.ts` turns it off for
+  the visit. The profile above runs in that slow mode.
 - **Allocation per frame becomes garbage-collection pauses.** At x4 a major collection took
   80-95 ms. Keep gradients, arrays and closures out of the per-frame path where the inputs repeat.
 

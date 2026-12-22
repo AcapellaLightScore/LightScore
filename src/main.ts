@@ -3520,11 +3520,11 @@ function updateVoiceLights(beat: number) {
 }
 
 /** Renders only whichever view is currently visible -- the hidden one costs nothing per frame. */
-function renderActiveView(displayBeatValue: number, playheadBeatValue: number) {
+function renderActiveView(displayBeatValue: number, playheadBeatValue: number, moving = false) {
   if (voiceLight?.active) updateVoiceTarget();
-  if (activeView === 'staff') staffView?.render(displayBeatValue, playheadBeatValue);
+  if (activeView === 'staff') staffView?.render(displayBeatValue, playheadBeatValue, moving);
   else {
-    pianoRoll?.render(displayBeatValue, playheadBeatValue);
+    pianoRoll?.render(displayBeatValue, playheadBeatValue, moving);
     // A follow-the-music glide keeps going while paused (e.g. after switching a voice off).
     if (pianoRoll?.isAnimating() && rafId == null) scheduleRender();
   }
@@ -3601,7 +3601,7 @@ async function toggleVoiceLight(source?: VoiceSource) {
 function renderNow() {
   if (!pianoRoll || !audioEngine) return;
   const beat = displayBeat();
-  renderActiveView(beat, engineBeat());
+  renderActiveView(beat, engineBeat(), !!viewGlide && evenMotion);
   updatePositionDisplay(beat);
   if (viewGlide && rafId == null) scheduleRender();
 }
@@ -3726,6 +3726,21 @@ const fpsProbe = new URLSearchParams(location.search).has('fps')
 // A hint when an energy saver caps the frames at 30 a second (powerHint.ts).
 const powerHint = createPowerHint();
 
+// Moving music is shown between device pixels (PianoRoll.musicX), which a device drawing without its
+// graphics chip pays for. One that can't keep up frames goes without from then on: its steps are
+// large anyway, and it needs the time. (For good: without it, it might just seem fast enough again.)
+let evenMotion = true;
+let frameGap = 16; // ms between frames, smoothed
+let lastFrameMs = 0;
+const TOO_SLOW_GAP_MS = 25;
+function keepsUp(frameMs: number): boolean {
+  const gap = frameMs - lastFrameMs;
+  lastFrameMs = frameMs;
+  if (gap > 0 && gap < 500) frameGap += (Math.min(gap, 60) - frameGap) * 0.05; // (longer: a pause between two plays)
+  if (frameGap > TOO_SLOW_GAP_MS) evenMotion = false;
+  return evenMotion;
+}
+
 let frameLag = 0; // ms from a frame's timestamp to its drawing, smoothed
 function renderLoop(frameMs: number) {
   if (!audioEngine || !pianoRoll || !currentScore || !audioEngine.isPlaying()) {
@@ -3741,7 +3756,7 @@ function renderLoop(frameMs: number) {
   const beat = audioEngine.visualBeat(frameMs + frameLag);
   const shown = beat + viewOffsetBeats + glideResidual();
   const t0 = performance.now();
-  renderActiveView(shown, beat);
+  renderActiveView(shown, beat, keepsUp(frameMs));
   updatePositionDisplay(shown);
   const drawMs = performance.now() - t0;
   fpsProbe?.(frameMs, drawMs);
