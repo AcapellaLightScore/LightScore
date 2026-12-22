@@ -51,11 +51,16 @@ Questions: none for PDFs; on photos 13 opening questions in 8 pieces, plus at mo
 With `--trust` (the search always finds a clef at the edge of the staff) Butterfly 0 -> 53, We Will Rock You 0 -> 100,
 Hymn 22 -> 79, Radio 15 -> 33, Crucifixus 2 -> 13: step 4 is what protects these.
 
-## Not measured yet
+## Paid check (owner, 2026-12-22, 16 questions, 0.025 $)
 
-Whether Terra answers these questions right. The stub's answers for Human Heart were read off the picture by eye. The real
-check (owner, a few cents; Human Heart, the dev photos, Wie kann es sein):
+Terra, effort low, 1.5-7 s per answer:
 
     uv run python experiments/2026-12-22_clef-up/replay_v37.py 2026-12-22_e6e,2026-12-15_v27-dev,2026-12-21_v36-heldout --ask
 
-Expected: Human Heart 94 -> 16, everything else unchanged.
+- Human Heart 94 -> 16 errors: opening clef right, both printed changes found, each at the ruler number read off by eye (52).
+- Everything else unchanged.
+- 12 of 13 opening answers right. The wrong one: Crucifixus p4s1 (very noisy photo), "treble" where an 8 is printed.
+  The search in the staff before found no clef, so nothing was moved: step 4 caught a real wrong answer.
+
+Limits: one piece with a real change of this kind, and it led to the rule. The whole harness has not been run with v37 yet;
+the step was measured on stored readings.

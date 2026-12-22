@@ -3637,7 +3637,8 @@ owner.
       when the second reader has it, the model sees no 8 at the start of the staff, and the printed clef changes are found
       in the staves (`eval/scan/experiments/2026-12-22_clef-up/REPORT.md`). Free replay with right answers: 94 -> 16
       errors, with the second call's Bass fix 0; all other stored readings unchanged even if the model misses every 8 at
-      a staff's start. Real answers of the model: not measured yet (owner's command in the report). Human Heart is a
+      a staff's start. Paid check with real answers (owner, 16 questions,
+      2.5 ct): the same result; one wrong opening answer (Crucifixus) was caught by the search for the printed clef. Human Heart is a
       dev piece from here on; the held-back pieces are again Wie kann es sein, Words, If Music and Come Again.
   - **In the app, when `recognize()` is built in there (Daniel).** Keep the work folder until the user has decided;
     show "n places are uncertain, check them more closely?"; run the second call as a job of its own. Notes the user
