@@ -118,6 +118,11 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   the owner has listened); the app has the menu "Stimmen und Klang" (branch gesang); the vocoder was
   fine-tuned on the bass alone (compare with the stock one for matteo).
 
+- Owner's listening (2026-12-22; Evening Rise, bass, v2 acoustic at 88k steps, curves measured from a bass-v1
+  render, each style at -1/0/+1): the differences are minimal. LATER, not now (owner): perhaps just one fixed
+  setting per voice, or styles set automatically from: lead (Mel.) vs backing voices, the score's dynamics,
+  vocalises/scat vs sung text. To try then: wider ranges (render.py CURVES, tone 0.4) with the finished model.
+
 ## Training bass-v1 (done 2026-12-10)
 - HF Jobs, a10g-large, job 6b1923216c8590431153adf1 (attempt 2; attempt 1 was canceled when the prepaid
   credit ran out, resumed from checkpoint 8000). 16.8 h, about $28 in total incl. smoke test.
