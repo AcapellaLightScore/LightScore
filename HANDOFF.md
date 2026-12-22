@@ -117,6 +117,10 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   lost next to him. Idea: a fixed basic setting per voice (VOICES in render_service.py), for Matteo a little more
   power and tension, perhaps less breath, with the piece's and part's styles added on top. Measure first how much is
   plain loudness: levelling the voices against each other may already do part of it.
+- DONE for the part above (owner, 2026-12-22, chose "leicht"): `sound` per voice in VOICES (sound.py: presence
+  bell at 2.9 kHz, gentle compressor, make-up gain), Matteo only, applied per phrase before the score's dynamics.
+  On the same notes he had about 9 dB less than Frederick at 2-4 kHz (his recording too); plain loudness was nearly
+  equal in Evening Rise. "Stark" was +7 dB, ratio 2.5, +2 dB. Use the same field to match later voices' microphones.
 - Fast scat is "etwas unsauber geschliffen" (owner). One held-out scat take: vocoder on the real spectrogram keeps
   0.99 of the frame-to-frame change, the acoustic model's own spectrogram 0.90 (0.89 with its own timing, which is
   5 ms off on average). So the acoustic model smooths, not the vocoder or timing; more sampling steps (10 vs 20)

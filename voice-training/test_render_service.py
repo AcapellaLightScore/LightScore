@@ -476,6 +476,27 @@ class Phrases(unittest.TestCase):
         self.svc.styles = list(self.rs.Service.styles) + ['breath']
         self.assertEqual(self.svc.submit({'timeline': tl, 'style': {'breath': 0.5}, 'dryRun': True}).styles['a'], {'breath': 0.5})
 
+    def test_a_voice_with_its_own_sound(self):
+        import numpy as np
+        from sound import treat
+        sound = next(v for v in self.rs.VOICES if v['id'] == 'matteo')['sound']
+        t = np.arange(44100) / 44100
+        tone = lambda hz, a: (a * np.sin(2 * np.pi * hz * t)).astype(np.float32)
+        db = lambda y: 10 * np.log10(np.mean(y[11025:33075] ** 2))
+        lift = lambda hz, a: db(treat(tone(hz, a), sound)) - db(tone(hz, a))
+        self.assertAlmostEqual(lift(2900, 0.01) - lift(700, 0.01), 4, delta=0.7)     # presence
+        self.assertGreater(lift(700, 0.01) - lift(700, 0.5), 5)                      # loud notes less than quiet ones
+        self.assertEqual(float(np.abs(treat(np.zeros(5000, np.float32), sound)).max()), 0)
+        self.assertEqual(len(treat(np.zeros(0, np.float32), sound)), 0)
+        # Only his parts are sung anew when it changes; the service does not tell the app about it.
+        self.svc.voices = self.rs.VOICES
+        tl = self.piece('x', phrases=1)
+        keys = lambda who: self.svc.submit({'timeline': tl, 'voice': who, 'dryRun': True}).part_keys['x']
+        before = {w: keys(w) for w in ('frederick', 'matteo')}
+        self.svc.voices = [{k: v for k, v in voice.items() if k != 'sound'} for voice in self.rs.VOICES]
+        self.assertEqual(keys('frederick'), before['frederick'])
+        self.assertNotEqual(keys('matteo'), before['matteo'])
+
     def test_the_casting_by_part_name(self):
         both = self.rs.VOICES
         who = lambda name: (self.rs.cast(name, both) or {}).get('id')

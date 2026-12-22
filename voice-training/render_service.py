@@ -52,7 +52,8 @@ VERSION = '2026.12.25'
 OFFSET_SEC = 0.4          # render.py starts every voice with this much silence before beat 0
 MAX_BODY = 20 * 1024 * 1024
 # speaker: the singer's name in the model. sung: what the training recordings cover (1st and 99th
-# percentile of the sung time) and its middle (median), MIDI: who suits a part (suits()).
+# percentile of the sung time) and its middle (median), MIDI: who suits a part (suits()). sound: a fixed
+# treatment after the singing (sound.py); part of the cache key, so a change renders this voice again.
 VOICES = [{
     'id': 'frederick', 'name': 'Frederick', 'lowMidi': 31, 'highMidi': 80, 'languages': ['de', 'en'],
     'licence': 'Voice: Frederick (private). Vocoder: OpenVPI PC-NSF-HiFiGAN, CC BY-NC-SA 4.0.',
@@ -61,6 +62,9 @@ VOICES = [{
     'id': 'matteo', 'name': 'Matteo', 'lowMidi': 36, 'highMidi': 72, 'languages': ['de', 'en'],
     'licence': 'Voice: Matteo (private). Vocoder: OpenVPI PC-NSF-HiFiGAN, CC BY-NC-SA 4.0.',
     'speaker': 'matteo', 'sung': (39, 55, 64),
+    # Owner (2026-12-22, "leicht"): on the same notes he has about 9 dB less than Frederick at 2-4 kHz and got lost.
+    # The gain makes up for the compressor and adds 1 dB (measured on three Evening Rise voices).
+    'sound': {'bells': [[2900, 4, 0.9], [220, -1.5, 0.8]], 'threshold': -24, 'ratio': 2, 'gain': 6.5},
 }]
 
 
@@ -436,8 +440,9 @@ class Service:
             voices[pid] = by_id[named] if named else cast(name, self.voices) or suits([(m + transpose, d) for m, d in notes[pid]], self.voices)
             # Over the piece's style the part's own values, a 0 included (this voice as it is).
             styles[pid] = check_style({**base, **(own.get(pid) or {})})
-            part_keys[pid] = hashlib.sha256(json.dumps([sources[pid], settings, voices[pid]['id'], styles[pid], VERSION, self.model],
-                                                       sort_keys=True).encode()).hexdigest()[:20]
+            sound = voices[pid].get('sound')
+            part_keys[pid] = hashlib.sha256(json.dumps([sources[pid], settings, voices[pid]['id'], styles[pid], VERSION, self.model]
+                                                       + ([sound] if sound else []), sort_keys=True).encode()).hexdigest()[:20]
         key = hashlib.sha256(json.dumps(sorted(part_keys.items())).encode()).hexdigest()[:20]
         title = req.get('title') or ''
         if not isinstance(title, str):
@@ -580,7 +585,7 @@ class Service:
                     f.write(r['score'])
             voices, tasks, remaining = {}, [], {}
             for order, pid in enumerate(todo):
-                voice = voices[pid] = Voice(self.score_text(job, pid, tmp, xml))
+                voice = voices[pid] = Voice(self.score_text(job, pid, tmp, xml), job.voices[pid].get('sound'))
                 part = job.parts[pid]
                 part['segments'] = []
                 remaining[pid] = 0
@@ -773,7 +778,7 @@ def handler(service: Service, origins: list[str]):
             if path == '/v1/health':
                 return self.send_json(200, {'ok': True, 'version': VERSION, 'model': service.model})
             if path == '/v1/voices':
-                return self.send_json(200, [{k: x for k, x in v.items() if k not in ('speaker', 'sung')} | {'styles': service.styles} for v in service.voices])
+                return self.send_json(200, [{k: x for k, x in v.items() if k not in ('speaker', 'sung', 'sound')} | {'styles': service.styles} for v in service.voices])
             if path == '/v1/glossary':
                 # word: also a real word (du, I): respelt in a piece only among other syllables.
                 return self.send_json(200, {lang: [e | {'word': service.g2p.known(e['text'].replace('-', ''), lang)}

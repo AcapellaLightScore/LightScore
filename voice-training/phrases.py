@@ -13,6 +13,8 @@ import re
 
 import numpy as np
 
+from sound import treat
+
 RATE = 44100
 OFFSET_SEC = 0.4
 SCALE = 2.0            # raw peaks 0.25-0.46 (scores/*.txt): sung voices peak at about 0.5-0.9
@@ -155,7 +157,8 @@ def level(wav: np.ndarray) -> np.ndarray:
 
 class Voice:
     """One voice's file, put together from its phrases as they arrive."""
-    def __init__(self, text: str):
+    def __init__(self, text: str, sound: dict | None = None):
+        self.sound = sound            # the singer's fixed treatment (sound.py), if any
         self.header, self.phrases, loudness, total = split(text)
         self.length = int(round(total * RATE))
         self.samples = np.zeros(int(round(total * RATE)) + RATE, np.float32)   # a second's room at the end
@@ -177,6 +180,8 @@ class Voice:
         """The phrase as heard (dynamics, level), and its first sample in the voice's file."""
         at = self.start(k)
         raw = raw[:max(0, len(self.samples) - at)]
+        if self.sound:
+            raw = treat(raw * SCALE, self.sound) / SCALE
         part = level(raw * self.gain[at:at + len(raw)])
         self.samples[at:at + len(part)] += part
         return part.astype(np.float32), at
