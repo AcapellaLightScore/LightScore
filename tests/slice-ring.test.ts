@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { around, SliceRing } from '../src/sliceRing';
+import { SliceRing } from '../src/sliceRing';
 
 describe('SliceRing', () => {
   it('keeps slice i in slot i mod slots, negative slices included', () => {
@@ -37,17 +37,5 @@ describe('SliceRing', () => {
 
   it('holds nothing before it has slots', () => {
     expect(new SliceRing(256).holds(0)).toBe(false);
-  });
-});
-
-describe('around', () => {
-  it('cuts a gap out of a stretch', () => {
-    expect(around(0, 100, 30, 60)).toEqual([[0, 30], [60, 100]]);
-    expect(around(0, 100, -10, 60)).toEqual([[60, 100]]);
-    expect(around(0, 100, 30, 200)).toEqual([[0, 30]]);
-    expect(around(0, 100, 120, 200)).toEqual([[0, 100]]);
-    expect(around(0, 100, 50, 50)).toEqual([[0, 100]]);
-    expect(around(0, 100, -5, 105)).toEqual([]);
-    expect(around(5, 5, 0, 1)).toEqual([]);
   });
 });

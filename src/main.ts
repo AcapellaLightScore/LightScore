@@ -3520,11 +3520,11 @@ function updateVoiceLights(beat: number) {
 }
 
 /** Renders only whichever view is currently visible -- the hidden one costs nothing per frame. */
-function renderActiveView(displayBeatValue: number, playheadBeatValue: number, moving = false) {
+function renderActiveView(displayBeatValue: number, playheadBeatValue: number, moving = false, playing = false) {
   if (voiceLight?.active) updateVoiceTarget();
-  if (activeView === 'staff') staffView?.render(displayBeatValue, playheadBeatValue, moving);
+  if (activeView === 'staff') staffView?.render(displayBeatValue, playheadBeatValue, moving, playing);
   else {
-    pianoRoll?.render(displayBeatValue, playheadBeatValue, moving);
+    pianoRoll?.render(displayBeatValue, playheadBeatValue, moving, playing);
     // A follow-the-music glide keeps going while paused (e.g. after switching a voice off).
     if (pianoRoll?.isAnimating() && rafId == null) scheduleRender();
   }
@@ -3756,7 +3756,7 @@ function renderLoop(frameMs: number) {
   const beat = audioEngine.visualBeat(frameMs + frameLag);
   const shown = beat + viewOffsetBeats + glideResidual();
   const t0 = performance.now();
-  renderActiveView(shown, beat, keepsUp(frameMs));
+  renderActiveView(shown, beat, keepsUp(frameMs), true);
   updatePositionDisplay(shown);
   const drawMs = performance.now() - t0;
   fpsProbe?.(frameMs, drawMs);

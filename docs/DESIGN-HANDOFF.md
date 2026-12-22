@@ -51,5 +51,6 @@ see a change, otherwise one command per block. Design questions with pictures, n
 - The menu "Stimmen und Klang" (`openSingingSetup` in `src/main.ts`) has not had a design pass.
 - Playback judder (22 Dec), two causes: the picture's clock jumped (`src/pictureClock.ts`, called from `visualBeat`
   in `audioEngine.ts`; singing chat: only the picture reads it), and steps were rounded to whole pixels (`moving` in
-  both views). Owner's check on the Mac is pending. Not covered: playing together, on the raw audio clock.
+  both views). Owner: "clearly better". Not covered: playing together, on the raw audio clock.
 - Roll, wide window: the second slice of each stretch painted ahead takes about 30 ms (measured without a GPU).
+- Notes went dark abruptly (owner): their light now fades over 0.6 beats, `--ds-score-note-release`. Owner's check pending.

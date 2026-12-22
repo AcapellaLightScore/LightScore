@@ -19,7 +19,7 @@ import { readTheme, memoizeByTheme, type Color } from './design-system/theme';
 
 
 
-export type Flare = { x: number; y: number; w: number; h: number; color: string };
+export type Flare = { x: number; y: number; w: number; h: number; color: string; level: number /* 1 sounding, less as its light fades */ };
 
 type Cone = { x: number; y: number; d: number; r: number; sy: number };
 
@@ -188,8 +188,8 @@ export class Lantern {
     resample(h, through, LIGHT_SCALE, HALO_SCALE, width, height);
     h.globalCompositeOperation = 'lighter';
     h.scale(HALO_SCALE, HALO_SCALE);
-    h.globalAlpha = FLARE_HALO_ALPHA;
     for (const f of flares) {
+      h.globalAlpha = FLARE_HALO_ALPHA * f.level;
       h.fillStyle = f.color;
       capsule(h, f, 2);
     }

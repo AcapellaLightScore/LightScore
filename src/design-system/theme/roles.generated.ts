@@ -840,6 +840,7 @@ export const themeRoleNames = [
   "score-lyric-tint-mix",
   "score-muted-hole-fill-alpha",
   "score-muted-hole-stroke-alpha",
+  "score-note-release",
   "score-octave-edge-alpha",
   "score-overview-bar-alpha",
   "score-overview-edge-alpha",

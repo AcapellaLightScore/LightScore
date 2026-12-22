@@ -42,12 +42,3 @@ export class SliceRing {
     return [Math.floor(from / this.width), Math.floor((to - 1) / this.width)];
   }
 }
-
-/** [from, to) without [gapFrom, gapTo): up to two stretches, each [a, b) with a < b. */
-export function around(from: number, to: number, gapFrom: number, gapTo: number): [number, number][] {
-  if (gapTo <= from || gapFrom >= to || gapFrom >= gapTo) return from < to ? [[from, to]] : [];
-  const out: [number, number][] = [];
-  if (gapFrom > from) out.push([from, gapFrom]);
-  if (gapTo < to) out.push([gapTo, to]);
-  return out;
-}

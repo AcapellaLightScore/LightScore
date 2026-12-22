@@ -22,6 +22,7 @@
   --ds-leading-none: 0;
   --ds-score-staff-glow-blur: 12;
   --ds-score-roll-glow-blur: 18;
+  --ds-score-note-release: 0.6; /* beats a note's light takes to fade once it has sounded */
   --ds-scale-card-lift: 1.03;
   --ds-compositor-opacity: opacity;
   --ds-position-center: 50%;

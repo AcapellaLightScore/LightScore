@@ -1,3 +1,4 @@
+import { Afterglow } from './afterglow';
 import { readTheme, subscribeTheme, type ThemeSnapshot } from './design-system/theme';
 import { backingSize } from './pixels';
 import type { NoteEvent, Score, SlurArc } from './score';
@@ -173,6 +174,7 @@ export class PianoRoll {
   private basePitchMin: number;
   private basePitchMax: number;
   private transpose = 0;
+  private light = new Afterglow();
   private pixelsPerBeat = BASE_PIXELS_PER_BEAT;
   private hiddenParts = new Set<string>();
   private dimmedParts = new Set<string>();
@@ -714,7 +716,7 @@ export class PianoRoll {
    * `moving`: the music is scrolling by itself (playing, gliding), so it is shown exactly where it is,
    * between device pixels too (see musicX).
    */
-  render(displayBeat: number, playheadBeat: number, moving = false) {
+  render(displayBeat: number, playheadBeat: number, moving = false, playing = false) {
     this.theme = readTheme();
     if (this.themeRevision !== this.theme.revision) {
       this.themeRevision = this.theme.revision;
@@ -822,6 +824,7 @@ export class PianoRoll {
     // device pixels), so the lit copy covers the buffer's one without a sub-pixel double edge.
     const blitX = this.musicX(anchorX - (displayBeat - this.contentBufferOriginBeat) * this.pixelsPerBeat, moving);
     const bufferBeatToX = (beat: number) => blitX + (beat - this.contentBufferOriginBeat) * this.pixelsPerBeat;
+    this.light.frame(playheadBeat, playing, Number(this.theme.roles['score-note-release']));
     const sounding = this.soundingNotes(playheadBeat, bufferBeatToX, rowHeight, contentAreaHeight, scale);
     let lit = false;
     let lampPaper: { frame: PaperFrame; destX: number; destTop: number; srcStartCss: number; srcTop: number; srcHeightCss: number; scale: number } | null = null;
@@ -969,7 +972,7 @@ export class PianoRoll {
     });
   }
 
-  /** The notes sounding at the playhead: their pills (in content-area coordinates), colour and note. */
+  /** The notes sounding at the playhead, and those whose light still fades: their pills (in content-area coordinates), colour and note. */
   private soundingNotes(beat: number, beatToX: (b: number) => number, rowHeight: number, areaHeight: number, scale: number): Sounding[] {
     const pillH = this.pillHeight(rowHeight) * scale;
     const out: Sounding[] = [];
@@ -986,14 +989,15 @@ export class PianoRoll {
       }
       const color = this.partColor(part.id);
       const first = out.length;
-      for (let i = lo - 1; i >= Math.max(0, lo - 6); i--) {
+      for (let i = lo - 1; i >= Math.max(0, lo - 10); i--) {
         const note = notes[i];
-        if (note.startBeat + note.durationBeats <= beat) continue;
+        const level = this.light.level(note.startBeat, note.startBeat + note.durationBeats);
+        if (level <= 0) continue;
         const x = beatToX(note.startBeat);
         const w = note.durationBeats * this.pixelsPerBeat;
         const y = (this.rowY(note.midi + this.transpose) - rowHeight - this.scrollY + BAR_PAD_PX) * scale;
         if (y + pillH < 0 || y > areaHeight) continue;
-        out.push({ x: x + 1, y, w: Math.max(w - 3, 7), h: pillH, color, note });
+        out.push({ x: x + 1, y, w: Math.max(w - 3, 7), h: pillH, color, level, note });
       }
       // In the part's own order, as the buffer drew them (drawSoundingNotes relies on it).
       out.splice(first, out.length - first, ...out.slice(first).reverse());
@@ -1011,6 +1015,7 @@ export class PianoRoll {
       if (!LANTERN) {
         // Lit gel, glowing in the voice's colour.
         ctx.save();
+        ctx.globalAlpha = s.level;
         ctx.shadowColor = s.color;
         ctx.shadowBlur = Number(this.theme.roles['score-roll-glow-blur']);
         gelPill(ctx, s.x, s.y, s.w, s.h, s.color, true);
@@ -1028,7 +1033,9 @@ export class PianoRoll {
         used.push([x1, x2]);
         lane.set(row, used);
         // Scaled as the buffer under it is: only in height (during a follow-the-music glide).
+        ctx.globalAlpha = s.level;
         ctx.drawImage(bmp.canvas, x1, s.y + s.h + scale, bmp.cssWidth, bmp.cssHeight * scale);
+        ctx.globalAlpha = 1;
       }
     }
   }

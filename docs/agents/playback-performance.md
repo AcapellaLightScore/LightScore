@@ -80,6 +80,10 @@ switched every two seconds), `roll-dense-gel` (gel notes instead of the lantern)
   pixels (`moving`; at rest it is snapped and crisp). Blending costs nothing on a graphics chip but
   about 5 ms a frame drawn in software, so below about 40 fps `keepsUp` in `main.ts` turns it off for
   the visit. The profile above runs in that slow mode.
+- **Lay light over the print, don't redraw around it.** The sheet view once redrew the stretch around
+  each sounding note, unworn; everything near it flickered between printed and clean. Now only the
+  light is drawn (`paintLight`), and in both views it fades over `score-note-release` beats
+  (`src/afterglow.ts`) while playing; standing still only what is under the reading line is lit.
 - **Allocation per frame becomes garbage-collection pauses.** At x4 a major collection took
   80-95 ms. Keep gradients, arrays and closures out of the per-frame path where the inputs repeat.
 
