@@ -76,6 +76,27 @@ SeaweedFS and Mailpit must be running at the compose endpoints. Browser harnesse
 own disposable DB/mail and separate build roots, use real account sessions and
 exercise account/theme, offline/logout, sync/restart and transcription flows.
 
+### Local test version with the scan engine
+
+The upload sandbox needs Linux, so on a Mac the app cannot take photos or PDFs. `npm run scan:local`
+runs the app from this checkout in Linux containers with `TRANSCRIPTION_ENGINE=scaneval`, homr and its
+models included (`Dockerfile.scan`, `compose.scan.yaml`; about 3 GB on disk), and opens http://localhost:3100.
+
+```sh
+npm run scan:local            # build, start, open
+npm run scan:local -- logs
+npm run scan:local -- stop
+```
+
+- It uses the database, storage and mail of `compose.yaml`: the same accounts and pieces as `npm run dev`.
+  It runs no migration. With the same `BETTER_AUTH_SECRET` a session of localhost:3000 is valid here too.
+- Starting costs nothing. **Every piece read in it is a paid OpenAI call**, and a failed one may be tried once
+  more. The key comes from the environment, `.env` or the macOS keychain (`OPENAI_API_KEY`) and is given to the
+  worker container only; `stop` removes the container.
+- Only one app at a time can run rehearsals on one database: the one started first.
+- Photos as JPEG, PNG or WebP, at most 20 MB and 40 megapixels. HEIC has to be exported as JPEG.
+- For local testing only. It is not a deployment image.
+
 ### Disposable Docker fixtures
 
 All repository test launchers use `scripts/test-containers.mjs`. A separate watcher

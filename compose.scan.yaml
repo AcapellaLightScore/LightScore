@@ -1,0 +1,42 @@
+# LOCAL TEST VERSION with the scan engine, next to the containers of compose.yaml and on their data.
+# Started by scripts/scan-local.mjs, which hands over the secrets; nothing here is a deployment.
+name: lightscore-scan-local
+x-app: &app
+  image: lightscore-scan-local
+  init: true
+  restart: 'no'
+  networks: [foundation]
+x-environment: &environment
+  NODE_ENV: development
+  DATABASE_URL: postgres://lightscore:local-only@postgres:5432/lightscore
+  S3_ENDPOINT: http://seaweedfs:8333
+  S3_PUBLIC_ENDPOINT: http://127.0.0.1:28333
+  S3_BUCKET: ${S3_BUCKET:-lightscore}
+  S3_ACCESS_KEY_ID: local-only
+  S3_SECRET_ACCESS_KEY: local-only
+  TRANSCRIPTION_ENGINE: scaneval
+  TRANSCRIPTION_PROVIDER: openai
+  # One piece at a time: homr and the page images share Docker's memory.
+  TRANSCRIPTION_WORKER_CONCURRENCY: 1
+services:
+  web:
+    <<: *app
+    build: { context: ., dockerfile: Dockerfile.scan }
+    ports: ['127.0.0.1:${SCAN_LOCAL_PORT:-3100}:3000']
+    environment:
+      <<: *environment
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?start with npm run scan:local}
+      BETTER_AUTH_URL: http://localhost:${SCAN_LOCAL_PORT:-3100}
+      TRUSTED_ORIGINS: http://localhost:${SCAN_LOCAL_PORT:-3100}
+      MAIL_TRANSPORT: smtp
+      SMTP_URL: smtp://mailpit:1025
+  worker:
+    <<: *app
+    command: ['node', '--import', 'tsx', 'server/transcription-worker.ts']
+    environment:
+      <<: *environment
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?start with npm run scan:local}
+networks:
+  foundation:
+    name: lightscore-foundation_default
+    external: true

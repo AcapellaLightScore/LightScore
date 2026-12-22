@@ -27,6 +27,7 @@
     "test:browser:theme-extension": "node scripts/browser-theme-extension.mjs",
     "test:browser:renderer-themes": "node scripts/browser-renderer-themes.mjs",
     "test:browser:sync": "BROWSER_SCRIPT=scripts/browser-sync-acceptance.mjs node scripts/browser-isolated.mjs",
+    "scan:local": "node scripts/scan-local.mjs",
     "worker": "node --env-file-if-exists=.env --import tsx server/transcription-worker.ts",
     "eval:transcription": "node --import tsx scripts/eval-transcription.ts",
     "eval:fixtures": "node --import tsx scripts/generate-eval-fixtures.ts",

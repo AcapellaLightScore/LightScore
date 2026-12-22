@@ -3507,6 +3507,17 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    container reaches the accuracy of the same piece outside it (two runs of one state differ by
    about 0.1 points over all pieces, single pieces by more); image size, memory and time per
    system recorded.
+   **Local test version built 2026-12-22** (`npm run scan:local`, see DEVELOPMENT.md): web and worker in one
+   image with Python 3.12, homr 1.0.0 with fixed packages, models baked in and compared with checksums.
+   The deployment image is still open; it can take over these layers.
+   - homr uses another file of its segmentation model without a graphics chip (fp32 instead of the Mac's fp16).
+     Twelve systems read in the container against the Mac's stored readings: 3 of 2772 notes and rests differ.
+   - One photo and one PDF page through upload, worker, review and import with stored model answers: the same
+     MusicXML as on the Mac except for the random part ids. No paid run in the container yet.
+   - Image 3.1 GB (871 MB compressed); homr alone peaks at 1.4 GB of memory and takes 6 to 31 s per system
+     (7 cores, two at a time, Apple Silicon). Not measured on x86 or on the hosting's cores.
+   - Seen in the review view, for step 6: the title reads "Music21 Fragment", warnings name parts by their
+     random id, and a pickup measure is reported as a wrong duration.
 6. **Results into the app's shape.** (First: a map from printed to sung measures and lines, since the unsure places name the
    printed ones and the app stores the sung version; and a decision on keeping the work folder, which the second call needs.) Unsure places to review marks, split parts to the import,
    stages to the progress socket, `error_kind` to failure reasons, cost by stage to the usage

@@ -339,6 +339,7 @@ In der Reihenfolge ihrer Wirkung auf den Fotos dieser Sammlung:
   - Beim ersten Start lädt homr seine Modelle aus dem Netz, zusammen rund 430 MB.
   - Es läuft lokal ohne Grafikprozessor und hat pro System höchstens 300 Sekunden.
   - Der Code liest homrs Protokollausgabe und Positionskommentare. Eine andere homr-Version kann das brechen, die Version gehört also festgeschrieben.
+  - Festgeschrieben für Linux: Pakete in [homr-requirements.txt](homr-requirements.txt), Prüfsummen der Modelle in [homr-models.sha256](homr-models.sha256), benutzt von `Dockerfile.scan`. Ein Mac nimmt für die Segmentierung die Datei mit `_fp16` im Namen; an zwölf Systemen wichen 3 von 2772 Noten und Pausen ab.
 - **Modellzugang:** OpenAI direkt (`OPENAI_API_KEY`) oder OpenRouter (`OPENROUTER_API_KEY`).
 
 ### Lizenzen und Datenweg
