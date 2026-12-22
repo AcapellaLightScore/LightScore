@@ -481,9 +481,9 @@ class Phrases(unittest.TestCase):
         who = lambda name: (self.rs.cast(name, both) or {}).get('id')
         for name in ('B', 'B1', 'Bass 2', 'Bass II', 'Bar.', 'Bariton', 'Baritone', 'S', 'S 1', 'Sopran', 'Soprano IV', ' Bassus'):
             self.assertEqual(who(name), 'frederick', name)
-        for name in ('T', 'T2', 'T 1', 'Tenor', 'Tenor II', 'Ten. 2', 'TENOR 1'):
+        for name in ('T', 'T2', 'T 1', 'Tenor', 'Tenor II', 'Ten. 2', 'TENOR 1', 'A', 'A 1', 'A2', 'Alt', 'Alt 2', 'Alto', 'Alto IV'):
             self.assertEqual(who(name), 'matteo', name)
-        for name in ('', 'A 1', 'Alto', 'Mel.', 'Voice 3', 'Stimme 1', 'Solo', 'Trumpet', 'Beatbox', '1'):
+        for name in ('', 'Altsaxophon', 'Mel.', 'Voice 3', 'Stimme 1', 'Solo', 'Trumpet', 'Beatbox', '1'):
             self.assertIsNone(who(name), name)
         self.assertIsNone(self.rs.cast('Tenor', both[:1]))             # the older model: no Matteo
         # The name decides before the notes: a low tenor part is still Matteo's; a voice chosen wins.

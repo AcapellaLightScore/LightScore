@@ -74,9 +74,9 @@ def voices_in(model: str) -> list[dict]:
 
 
 # The ensemble's casting (owner, 2026-12-22), by the part's name: basses, baritones and sopranos Frederick,
-# tenors Matteo. Everyone else (alto, melody, "Voice 3") goes by the notes.
+# tenors and altos Matteo. Everyone else (melody, "Voice 3") goes by the notes.
 CAST = [(re.compile(r'(s|sop\w*|sopr\w*|b|bs|bass\w*|bar|barit\w*|baryton\w*)', re.I), 'frederick'),
-        (re.compile(r'(t|ten|tenor\w*|ténor\w*)', re.I), 'matteo')]
+        (re.compile(r'(t|ten|tenor\w*|ténor\w*|a|alt|alto|altos|alti|altus|contralto\w*)', re.I), 'matteo')]
 
 
 def cast(name: str, voices: list[dict]) -> dict | None:
