@@ -1,4 +1,3 @@
-import { voiceLabel } from './voiceIdentity';
 import { readTheme, breakpoint, memoizeByTheme } from './design-system/theme';
 import { backingSize } from './pixels';
 import type { MeasureInfo, NoteEvent, PartInfo, Score, ScoreMark } from './score';
@@ -9,6 +8,7 @@ import { around, SliceRing } from './sliceRing';
 
 import { drawRulerSignature, signatureChanges, type SignatureChange } from './signatures';
 import { drawInkMark, layoutMarks, MARKS_ON, type MarkLayout } from './goldInk';
+import { drawPlayheadMarker, InkLayer, printInPlace, printsMusic, RULER_WEAR } from './printMaterial';
 
 // Wider than the piano roll's (70): noteheads, stems, accidentals and syllables need the room.
 // A phone draws its staves larger (see updateFill), so it starts from less to show about a bar.
@@ -66,7 +66,6 @@ const RANGE_SLACK_PX = 8;
 const LYRIC_REACH_PX = 80;
 // How far a sounding note's lit parts reach from its head (accidental, dot, flag, a second's head).
 const LIT_HEAD_REACH_PX = 24;
-const PAST_FADE_PX = 72; // on paper the shade fades in over this width left of the playhead
 // A syllable's half width, at most (12 px type: no letter wider than its size).
 const lyricReach = (lyric: string) => lyric.length * 6 + 4;
 
@@ -631,6 +630,8 @@ function lyricLines(notes: NoteEvent[]): { lines: number; lineOf: Map<NoteEvent,
  */
 export class StaffView {
   private theme = readTheme();
+  // D51: the margin's staves, clefs and names printed into its paper (printMaterial.ts).
+  private marginInk: InkLayer | null = null;
   private shadeRevision = -1;
   private pastShade = '';
   private canvas: HTMLCanvasElement;
@@ -687,8 +688,6 @@ export class StaffView {
   private marginStamp = '';
   private paperCache: HTMLCanvasElement | null = null;
   private paperStamp = '';
-  private pastFade: CanvasGradient | null = null;
-  private pastFadeStamp = '';
   private stats = { slices: 0, sync: 0, ahead: 0, litPx: 0, laidMs: 0 };
 
   constructor(canvas: HTMLCanvasElement, score: Score, partColor: (partId: string) => string) {
@@ -773,6 +772,19 @@ export class StaffView {
     const maxFill = this.cssWidth < mobileBreakpointPx() ? MAX_FILL_SCALE_NARROW : MAX_FILL_SCALE;
     this.fill = clamp(this.cssHeight / natural, 1, maxFill);
     this.extraGap = Math.max(0, (this.cssHeight / this.fill - natural) / count);
+    this.publishRuler();
+  }
+
+  /**
+   * The ruler's height on screen as a live input of the stage (stage.css masks the ruler apart and
+   * hangs its shadow below it, D53). Set only when it changes -- never per frame.
+   */
+  private rulerPublished = 0;
+  private publishRuler() {
+    const h = this.rulerHeight();
+    if (h === this.rulerPublished || typeof document === 'undefined') return;
+    this.rulerPublished = h;
+    this.canvas.parentElement?.style.setProperty('--ds-print-staff-ruler-live', `${h}px`);
   }
 
   /** Height of the ruler strip on screen (it grows with the staves). */
@@ -976,6 +988,7 @@ export class StaffView {
     const height = this.cssHeight;
     if (width <= 0 || height <= 0) return;
     const G = this.gutterPx;
+    const L = this.musicLeft();
     const k = this.dpr * this.fill; // device px per drawing unit
 
     const startBeat = displayBeat - (this.playheadX() - G) / this.pixelsPerBeat;
@@ -994,7 +1007,8 @@ export class StaffView {
       // shows its inside.
       const frame = { x: this.beatToX(0, gridBeat), y: STAFF_RULER_HEIGHT_PX - this.scrollY, sx: this.pixelsPerBeat / BASE_PIXELS_PER_BEAT, sy: 1 };
       // (The margin and the ruler are painted over the rest.)
-      this.paintPaperArea(ctx, G, width, height, frame);
+      // (The paper runs on under the margin too: one sheet, sliding under the voices.)
+      this.paintPaperArea(ctx, L, width, height, frame);
       if (playheadPx > G - 60 && playheadPx < width + 160) backlight(ctx, playheadPx, STAFF_RULER_HEIGHT_PX, height - STAFF_RULER_HEIGHT_PX, frame, PAPER_BACKLIGHT);
     } else {
       ctx.fillStyle = stageFill(ctx, height);
@@ -1011,43 +1025,26 @@ export class StaffView {
     else {
       ctx.save();
       ctx.beginPath();
-      ctx.rect(G, STAFF_RULER_HEIGHT_PX, width - G, height - STAFF_RULER_HEIGHT_PX);
+      ctx.rect(L, STAFF_RULER_HEIGHT_PX, width - L, height - STAFF_RULER_HEIGHT_PX);
       ctx.clip();
       ctx.translate(0, STAFF_RULER_HEIGHT_PX - this.scrollY);
-      this.paintRange(ctx, layouts, G, width, displayBeat, playheadBeat);
+      this.paintRange(ctx, layouts, L, width, displayBeat, playheadBeat);
       ctx.restore();
     }
     // The tempo marks, over the music (drawTempoMarks), where the pre-painted rows are.
     ctx.save();
     ctx.beginPath();
-    ctx.rect(G, STAFF_RULER_HEIGHT_PX, width - G, height - STAFF_RULER_HEIGHT_PX);
+    ctx.rect(L, STAFF_RULER_HEIGHT_PX, width - L, height - STAFF_RULER_HEIGHT_PX);
     ctx.clip();
     ctx.translate(0, ring ? Math.round((STAFF_RULER_HEIGHT_PX - this.scrollY + this.ringTop) * k) / k - this.ringTop : STAFF_RULER_HEIGHT_PX - this.scrollY);
     this.drawTempoMarks(ctx, gridBeat, gridBeat - (this.playheadX() - G) / this.pixelsPerBeat, gridBeat + (width - this.playheadX()) / this.pixelsPerBeat);
     ctx.restore();
 
-    // Played music steps back, as in the piano roll.
-    if (playheadPx > G) {
-      const end = Math.min(width, playheadPx);
-      if ((this.theme.material.surface === 'paper')) {
-        // A soft edge, as on the punched roll, so the lamp's strip isn't cut in half. The shade is
-        // even up to the fade (the gradient pads there): a flat fill, and the gradient over just
-        // the last PAST_FADE_PX -- split on a whole device pixel, so the two fills meet cleanly.
-        const fadeAt = playheadPx - PAST_FADE_PX;
-        const flatTo = Math.min(end, Math.max(G, Math.round(fadeAt * k) / k));
-        ctx.fillStyle = this.pastShade;
-        if (flatTo > G) ctx.fillRect(G, STAFF_RULER_HEIGHT_PX, flatTo - G, height - STAFF_RULER_HEIGHT_PX);
-        if (end > flatTo) {
-          ctx.save();
-          ctx.translate(fadeAt, 0);
-          ctx.fillStyle = this.pastFadeOf(ctx);
-          ctx.fillRect(flatTo - fadeAt, STAFF_RULER_HEIGHT_PX, end - flatTo, height - STAFF_RULER_HEIGHT_PX);
-          ctx.restore();
-        }
-      } else {
-        ctx.fillStyle = this.pastShade;
-        ctx.fillRect(G, STAFF_RULER_HEIGHT_PX, end - G, height - STAFF_RULER_HEIGHT_PX);
-      }
+    // Played music steps back, as in the piano roll. (On paper the stage's box does it instead: the
+    // music fades continuously into its shadow toward the left -- stage.css.)
+    if (playheadPx > G && this.theme.material.surface !== 'paper') {
+      ctx.fillStyle = this.pastShade;
+      ctx.fillRect(G, STAFF_RULER_HEIGHT_PX, Math.min(width, playheadPx) - G, height - STAFF_RULER_HEIGHT_PX);
     }
 
     this.showMargin(ctx, layouts, startBeat, height);
@@ -1056,7 +1053,7 @@ export class StaffView {
       this.showRing(ctx, this.ringRuler!, shift, 0, 0, Math.round(STAFF_RULER_HEIGHT_PX * k), width, null);
     } else {
       const endBeat = displayBeat + (width - this.playheadX()) / this.pixelsPerBeat;
-      this.drawFrom = G;
+      this.drawFrom = L;
       this.drawTo = width;
       this.drawRuler(ctx, displayBeat, startBeat, endBeat);
     }
@@ -1065,21 +1062,24 @@ export class StaffView {
     if (playheadPx >= G - 16 && playheadPx <= width + 16) {
       if ((this.theme.material.surface === 'paper')) {
         // As on the punched roll: the lamp behind the paper shows as a faint strip along the line.
-        readingStrip(ctx, playheadPx, 0, height);
+        // The line starts on the note ground (the ruler lies above it, D53); its marker is a fold of
+        // paper, and the lamp catches the edges facing it (the ruler's, the level's below).
+        readingStrip(ctx, playheadPx, STAFF_RULER_HEIGHT_PX, height - STAFF_RULER_HEIGHT_PX);
         ctx.fillStyle = paper(0.72);
-        ctx.fillRect(playheadPx - 0.5, 0, 1, height);
+        ctx.fillRect(playheadPx - 0.5, STAFF_RULER_HEIGHT_PX, 1, height - STAFF_RULER_HEIGHT_PX);
+        drawPlayheadMarker(ctx, playheadPx, STAFF_RULER_HEIGHT_PX, height, this.theme);
       } else {
         playheadBeam(ctx, playheadPx, 0, height);
         ctx.fillStyle = PAPER;
         ctx.fillRect(playheadPx - 1, 0, 2, height);
+        ctx.fillStyle = PAPER;
+        ctx.beginPath();
+        ctx.moveTo(playheadPx - 6, 0);
+        ctx.lineTo(playheadPx + 6, 0);
+        ctx.lineTo(playheadPx, 8);
+        ctx.closePath();
+        ctx.fill();
       }
-      ctx.fillStyle = PAPER;
-      ctx.beginPath();
-      ctx.moveTo(playheadPx - 6, 0);
-      ctx.lineTo(playheadPx + 6, 0);
-      ctx.lineTo(playheadPx, 8);
-      ctx.closePath();
-      ctx.fill();
     }
   }
 
@@ -1126,13 +1126,13 @@ export class StaffView {
   private ensureRing(width: number, height: number): SliceRing | null {
     const k = this.dpr * this.fill;
     const sd = this.ring.width;
-    const slots = Math.ceil(((width - this.gutterPx) * k) / sd) + 1 + SLICES_AHEAD + SLICES_BEHIND;
+    const slots = Math.ceil(((width - this.musicLeft()) * k) / sd) + 1 + SLICES_AHEAD + SLICES_BEHIND;
     if (slots * sd > MAX_RING_DEVICE_PX || typeof document === 'undefined') return null;
     // Rows: the view's, and a quarter of it above and below (scrolling a little stays in them).
     const view = height - STAFF_RULER_HEIGHT_PX;
     const reach = this.contentHeightPx() > view ? Math.round(view / 4) : 0;
     const rows = view + 2 * reach;
-    const stamp = `${this.laidStamp}|${k}|${slots}|${rows}|${width}|${this.gutterPx}`;
+    const stamp = `${this.laidStamp}|${k}|${slots}|${rows}|${width}|${this.musicLeft()}`;
     if (stamp !== this.ringStamp || !this.ringMusic || !this.ringRuler) {
       this.ringStamp = stamp;
       this.ringMusic ??= document.createElement('canvas');
@@ -1178,6 +1178,9 @@ export class StaffView {
       music.clip();
       music.setTransform(k, 0, 0, k, left, -this.ringTop * k);
       this.paintRange(music, layouts, 0, w, at, -Infinity);
+      // Printed into the paper once, here: the wear anchored where the paper's origin is (beat 0 at
+      // the strip's column 0, the staves' top), so slices meet seamlessly and match the live stretch.
+      if (printsMusic(this.theme)) printInPlace(music, { x: left, y: 0, w: sd, h: this.ringMusic!.height }, { x: left - i * sd, y: -this.ringTop * k }, this.theme);
       music.restore();
     }
     const ruler = this.ringRuler!.getContext('2d');
@@ -1192,6 +1195,8 @@ export class StaffView {
       this.drawFrom = -RANGE_SLACK_PX;
       this.drawTo = w + RANGE_SLACK_PX;
       this.drawRulerLabels(ruler, at, at + (this.drawFrom - this.playheadX()) / this.pixelsPerBeat, at + (this.drawTo - this.playheadX()) / this.pixelsPerBeat);
+      // Printed like the music, once per slice (D51/D53): the section boxes and numbers worn too.
+      if (printsMusic(this.theme)) printInPlace(ruler, { x: left, y: 0, w: sd, h: this.ringRuler!.height }, { x: left - i * sd, y: 0 }, this.theme, RULER_WEAR);
       ruler.restore();
     }
     this.ring.hold(i);
@@ -1206,7 +1211,7 @@ export class StaffView {
    */
   private showMusic(ctx: CanvasRenderingContext2D, layouts: PartLayout[], shift: number, gridBeat: number, playheadBeat: number, width: number, height: number) {
     const k = this.dpr * this.fill;
-    const left = Math.round(this.gutterPx * k);
+    const left = Math.round(this.musicLeft() * k);
     const right = Math.round(width * k);
     const [first, last] = this.ring.span(left - shift, right - shift);
     let painted = 0;
@@ -1230,6 +1235,9 @@ export class StaffView {
       ctx.rect(gapFrom / k, top / k, (gapTo - gapFrom) / k, height - top / k);
       ctx.clip();
       ctx.translate(0, dy / k - this.ringTop);
+      // (D51: the music sounding now is drawn live and lit, and not worn -- the light on it outshines
+      // the grain; the print returns as it passes into the slices. Printing this stretch every frame
+      // cost ~3.5 ms per frame on the throttled phone profile.)
       this.paintRange(ctx, layouts, gapFrom / k, gapTo / k, gridBeat, playheadBeat);
       ctx.restore();
     }
@@ -1251,7 +1259,7 @@ export class StaffView {
   private showRing(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, shift: number, srcTop: number, top: number, bottom: number, width: number, gap: [number, number] | null) {
     const k = this.dpr * this.fill;
     const sd = this.ring.width;
-    const left = Math.round(this.gutterPx * k);
+    const left = Math.round(this.musicLeft() * k);
     const right = Math.round(width * k);
     const rows = Math.min(bottom - top, canvas.height - srcTop);
     if (rows <= 0 || srcTop < 0) return;
@@ -1359,20 +1367,7 @@ export class StaffView {
 
   private partLabel(partId: string): string {
     const part = this.score.parts.find((p) => p.id === partId);
-    return part ? voiceLabel(part) : '';
-  }
-
-  /** The played shade's fade (paper): over [0, PAST_FADE_PX], drawn translated to where it ends. */
-  private pastFadeOf(ctx: CanvasRenderingContext2D): CanvasGradient {
-    const stamp = `${this.theme.revision}|${this.pastShade}`;
-    if (!this.pastFade || stamp !== this.pastFadeStamp) {
-      this.pastFadeStamp = stamp;
-      const fade = ctx.createLinearGradient(0, 0, PAST_FADE_PX, 0);
-      fade.addColorStop(0, this.pastShade);
-      fade.addColorStop(1, this.theme.color('score-past').rgba(0));
-      this.pastFade = fade;
-    }
-    return this.pastFade;
+    return part?.name ?? '';
   }
 
   /**
@@ -1398,7 +1393,7 @@ export class StaffView {
       if (!mctx) return;
       // Its paper and the fade into the music, and the voices' names, which can reach further.
       mctx.font = `600 12px ${this.theme.fonts['canvas-text']}`;
-      let reach = this.gutterPx + 28;
+      let reach = Math.max(this.gutterPx + 28, this.marginFadeEnd());
       for (const layout of layouts) {
         if (layout.staff === 1) reach = Math.max(reach, 25 + mctx.measureText(this.partLabel(layout.partId)).width + 4);
       }
@@ -1413,22 +1408,51 @@ export class StaffView {
     ctx.restore();
   }
 
+  /**
+   * Where the music and the ruler begin on screen. On paper they run on under the margin and the
+   * voices (into the box's shadow, D53) instead of stopping at it; otherwise at the margin.
+   */
+  private musicLeft(): number {
+    return this.theme.material.surface === 'paper' ? 0 : this.gutterPx;
+  }
+
+  /** Where the box's shadow over the left of the stage has fully lifted (paper): just before the line. */
+  private marginFadeEnd(): number {
+    return this.theme.material.surface === 'paper' ? Math.max(this.gutterPx + 28, this.playheadX() - 6) : this.gutterPx + 28;
+  }
+
   /** The pinned left margin: voice name above each staff, then clef and key signature on it. */
-  private drawMargin(ctx: CanvasRenderingContext2D, layouts: PartLayout[], startBeat: number, height: number) {
+  private drawMargin(onto: CanvasRenderingContext2D, layouts: PartLayout[], startBeat: number, height: number) {
+    let ctx = onto;
     const G = this.gutterPx;
     const ground = this.theme.color(this.theme.material.surface === 'paper' ? 'page-background' : 'canvas-surface');
     // The pinned margin is a strip of its own: its paper stays put.
-    if ((this.theme.material.surface === 'paper')) paintPaper(ctx, 0, STAFF_RULER_HEIGHT_PX, G, height - STAFF_RULER_HEIGHT_PX, STILL, 'surface', NIGHT_PAPER);
-    else {
+    // (On paper the music's own paper runs under it, D53.)
+    if (this.theme.material.surface !== 'paper') {
       ctx.fillStyle = ground.css;
       ctx.fillRect(0, STAFF_RULER_HEIGHT_PX, G, height - STAFF_RULER_HEIGHT_PX);
     }
-    // Music scrolling into the margin fades out instead of stopping at a hard edge.
-    const fade = ctx.createLinearGradient(G, 0, G + 28, 0);
-    fade.addColorStop(0, ground.rgba(1));
-    fade.addColorStop(1, ground.rgba(0));
-    ctx.fillStyle = fade;
-    ctx.fillRect(G, STAFF_RULER_HEIGHT_PX, 28, height - STAFF_RULER_HEIGHT_PX);
+    // Music scrolling into the margin fades out instead of stopping at a hard edge. On paper the
+    // whole left of the stage lies in the box's shadow (D53): the staves and the music sink into it
+    // continuously, from the reading line's approach to under the voices; only the clefs, keys and
+    // names lie on top (drawn after it).
+    const shadowed = this.theme.material.surface === 'paper';
+    if (shadowed) {
+      const end = this.marginFadeEnd();
+      // The stage's shadow, as the stage behind the canvas shows it.
+      const shade = this.theme.color('print-stage-shadow');
+      // Never quite dark: the staves and notes stay faintly there until they pass under the voices.
+      const fall = ctx.createLinearGradient(0, 0, end, 0);
+      for (let i = 0; i <= 10; i++) fall.addColorStop(i / 10, shade.rgba(Number((0.78 * (1 - (i / 10) ** 1.4)).toFixed(3))));
+      ctx.fillStyle = fall;
+      ctx.fillRect(0, STAFF_RULER_HEIGHT_PX, end, height - STAFF_RULER_HEIGHT_PX);
+    } else {
+      const fade = ctx.createLinearGradient(G, 0, G + 28, 0);
+      fade.addColorStop(0, ground.rgba(1));
+      fade.addColorStop(1, ground.rgba(0));
+      ctx.fillStyle = fade;
+      ctx.fillRect(G, STAFF_RULER_HEIGHT_PX, 28, height - STAFF_RULER_HEIGHT_PX);
+    }
 
     const measure = this.measureAtOrBefore(startBeat);
     const fifths = measure ? this.transposedFifths(measure.fifths) : 0;
@@ -1437,12 +1461,15 @@ export class StaffView {
     ctx.rect(0, STAFF_RULER_HEIGHT_PX, this.cssWidth, height - STAFF_RULER_HEIGHT_PX);
     ctx.clip();
     ctx.translate(0, STAFF_RULER_HEIGHT_PX - this.scrollY);
+    // The margin's staves, clefs and names are printed too, into its own still paper.
+    const ink = typeof document !== 'undefined' && printsMusic(this.theme) ? (this.marginInk ??= new InkLayer()) : null;
+    if (ink) ctx = ink.begin(onto, { x: 0, y: -1e6, w: this.cssWidth, h: 2e6 });
     for (const layout of layouts) {
       const bottomLineY = layout.topY + STAFF_HEIGHT_PX;
       const dimmed = this.dimmedParts.has(layout.partId);
       ctx.globalAlpha = dimmed ? 0.5 : 1;
       ctx.fillStyle = paper(0.22);
-      for (let i = 0; i < 5; i++) ctx.fillRect(0, Math.round(layout.topY + i * SP), G + 28, 1);
+      if (!shadowed) for (let i = 0; i < 5; i++) ctx.fillRect(0, Math.round(layout.topY + i * SP), G + 28, 1);
       ctx.fillStyle = paper(0.8);
       ctx.font = `${SP * 4}px ${this.theme.fonts.music}`;
       ctx.textBaseline = 'alphabetic';
@@ -1462,7 +1489,7 @@ export class StaffView {
       }
       if (layout.staff > 1) continue;
       const part = this.score.parts.find((p) => p.id === layout.partId);
-      const name = part ? voiceLabel(part) : '';
+      const name = part?.name ?? '';
       // Above the treble clef's top curl (the G clef reaches ~10px above the top line).
       const labelY = layout.topY - 21;
       ctx.fillStyle = this.partColor(layout.partId);
@@ -1475,6 +1502,10 @@ export class StaffView {
       ctx.fillText(name, 25, labelY + 0.5);
     }
     ctx.globalAlpha = 1;
+    if (ink) {
+      ink.press(onto, { x: 0, y: 0 }, this.theme, 'source-over');
+      ctx = onto;
+    }
     ctx.restore();
   }
 
@@ -1494,7 +1525,7 @@ export class StaffView {
     this.drawRulerGround(ctx);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(G, 0, this.cssWidth - G, STAFF_RULER_HEIGHT_PX);
+    ctx.rect(this.musicLeft(), 0, this.cssWidth - this.musicLeft(), STAFF_RULER_HEIGHT_PX);
     ctx.clip();
     this.drawRulerLabels(ctx, displayBeat, startBeat, endBeat);
     ctx.restore();

@@ -120,3 +120,13 @@ retained parity variants, guard exceptions and verification limitations.
 **D46 A.** Keep the existing 2× canvas backing resolution cap for playback performance; no renderer resolution change.
 
 **D47 B.** The library menu title is “Settings” / “Einstellungen”; language remains one setting within it.
+
+**D50 (owner, supersedes D42's visible numbers).** Voices are known by name and colour again, as in the prototype: no number badges in voice rows, chips, the mixer, staff labels, roll notes or overview callouts, and no separate voice key. `formatDefaults.voiceNumbers` is still stored; it keeps the colours of voices 9–16 stable through rename, reorder and removal. On wide screens worked with a mouse alone (the `desk` variant, the complement of `touch`) a voice row is one line again: light, name, M, S, ⋯ (`voice-compact` / `voice-actions` columns, 14px · 1fr · 34px · 34px · 28px). Touch devices and widths ≤900px keep the two-line rows with 44px targets.
+
+**D51 (owner).** Druck & Papier: the paper families print their type, solids, fields and library cards as material under one lamp. Ink is worn and pressed, solids have pinholes in a bed, cards are deckle-edged sheets, gold is foil with a moving sheen, covers are gouache on night paper, and the sheet view's music is printed into the paper. All values are theme tokens (`--ds-print-*`); velvet is unchanged. Live inputs come from `printMaterial.ts`, recipes from `recipes/print.ts`.
+
+**D52 (owner, amends D03).** The library heading names the ensemble and is a named title: Baltimore Title in capitals with heading tracking, as in the prototype; the ensemble switch inherits its case and tracking. Instructional headings remain Atkinson.
+
+**D53 (owner).** Light and paper: only the voices' light, the reading-line lamp and the live dot glow; paper, ink, gold and embossing reflect the one lamp. Floating sheets are thin paper that lets only glows shimmer through; controls on the card are blind-embossed; gold is stamped in; the roll and the sheet lie recessed in a box.
+
+**D54 (owner, prototype).** The voice light: practising alone, the microphone draws the singer's own pitch on the roll as a light in front of the paper -- a bead at the reading line, an afterglow that settles into a thin line in the voice's colour, notes sung in tune lit from the front. Theme roles `score-voice-light-*`; no calibration (the music's clock and the reported latencies).

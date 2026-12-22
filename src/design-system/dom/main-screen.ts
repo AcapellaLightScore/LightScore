@@ -46,6 +46,7 @@ interface MainCopy {
       | "stop"
       | "tempo"
       | "view"
+      | "voiceLight"
       | "voices"
       | "wholePiece"
       | "zoomIn"
@@ -65,6 +66,7 @@ interface MainCopy {
       | "fork"
       | "loop"
       | "metronome"
+      | "mic"
       | "minus"
       | "mixer"
       | "more"
@@ -215,7 +217,7 @@ export function createMainScreen(copy: MainCopy) {
           append(
             shell("span", { "aria-label": "LightScore", class: "wordmark" }, brandRecipe().wordmark),
             append(shell("span", { class: "ls-l" }, brandRecipe().script), "Light"),
-            "Score",
+            append(shell("span", { class: "ls-s" }, brandRecipe().score), "Score"),
           ),
         ),
         append(
@@ -730,6 +732,20 @@ export function createMainScreen(copy: MainCopy) {
               pressed: false,
             }),
             copy.icon("fork"),
+          ),
+          append(
+            createButton({
+              variant: "player-preference",
+              intent: "secondary",
+              text: "",
+              attrs: {
+                "data-action": "voice-light",
+                "aria-label": `${copy.t("voiceLight")}`,
+                title: `${copy.t("voiceLight")}`,
+              },
+              pressed: false,
+            }),
+            copy.icon("mic"),
           ),
         ),
         append(

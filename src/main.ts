@@ -1,6 +1,5 @@
 import { shouldHandlePlayerShortcut } from './player-shortcuts';
-import { createVoiceKey } from './design-system/dom/player';
-import { assignVoiceNumbers, voiceColor, voiceLabel } from './voiceIdentity';
+import { assignVoiceNumbers, voiceColor } from './voiceIdentity';
 import { themeRegistry } from './design-system/theme';
 import { appShellRecipe, landingRecipe } from "./design-system/recipes/shell";
 import { createMainScreen, createPanelPart, createSectionMark, createOffsetControl, createCheckbox, createPlayerPart, createVoiceRow, createVoiceChip, createMixerVolume, createPlayerGlyph, createButton, updateButton, updateField, createLoading, createEmptyState, createSwitch, updateSwitch, createStatus, createAccountPart, createIconButton, createInput, createField, createCard, createBadge, createLibraryPart, updateLibraryBanner, createDialog, createSheet, createMenu, createMenuOverlay, toast } from './design-system/dom';
@@ -28,6 +27,7 @@ import { pt, domainError } from './i18n';
 import { parseMusicXML, splitStaves } from './musicxml';
 import { parseMIDI } from './midi';
 import { AudioEngine, onAudioStateChange, startTonesLeadSec, unlockAudio, type PartMixState, type Sound } from './audioEngine';
+import { VoiceLight, type VoiceSource } from './voice/voiceLight';
 import { PianoRoll, RULER_HEIGHT_PX, type LoopRegion } from './pianoRoll';
 import { StaffView } from './staffView';
 import { OverviewStrip } from './overview';
@@ -42,6 +42,7 @@ import { subscribeRendererTheme } from './rendererTheme';
 import { canvasFontsReady } from './theme';
 import { WaveBackdrop } from './backdrop';
 import { DESIGN_CHOICE, PAPER_DESIGN, PARCHMENT, setDesignChoice, START_DRAFT, START_STAFF, START_STAGE, type DesignChoice } from './design';
+import { initPrintMaterial } from './printMaterial';
 import { initPaper, paintSwatch, PAPER_KINDS, paperKind, setPaperKind, type PaperKind } from './paper';
 import { applyPercussion } from './percussion';
 import { lightScoreName, type TitleName } from './lightName';
@@ -282,6 +283,8 @@ let currentScore: Score | null = null;
 let currentPartColor: ((partId: string) => string) | null = null;
 let audioEngine: AudioEngine | null = null;
 let pianoRoll: PianoRoll | null = null;
+/** The voice light (D54): the singer's pitch from the microphone, on the roll; practising alone only. */
+let voiceLight: VoiceLight | null = null;
 let staffView: StaffView | null = null;
 let overview: OverviewStrip | null = null;
 // Which view is currently visible -- a personal display preference like zoom, not synced across
@@ -563,6 +566,9 @@ function renderModeControls() {
   if(sessionMode==='ensemble')modeBadge.append(createPlayerPart('i','live-dot',{attrs:{'aria-hidden':true}}));
   modeBadge.hidden = !serverLibraryEnabled || inPublicFolder();
   fillBindings(modeBadge);
+  // The voice light listens only while practising alone: together, the room is full of sound.
+  if (sessionMode !== 'solo' && voiceLight?.active) voiceLight.stop();
+  syncVoiceLightButton();
 }
 
 // Follow the music (piano roll rows zoom to what's being sung): on by default, remembered per
@@ -1583,6 +1589,7 @@ async function loadSongLocally(song: SongEntry, replaceAt?:number) {
   // Shown first so the canvases have a real layout size when the views measure themselves.
   setViewMode('player');
   pianoRoll = new PianoRoll(canvas, played, partColor);
+  pianoRoll.setVoiceLight(voiceLight);
   pianoRoll.setLoopRegion(null);
   pianoRoll.setAutoFit(followActive());
   staffView = new StaffView(staffCanvas, score, partColor);
@@ -1798,6 +1805,7 @@ async function applyPlaybackStateNow(state: PlaybackState) {
   };
   if (!state.playing) {
     audioEngine.stop();
+    voiceLight?.playbackStopped();
     audioEngine.setPausedBeat(state.originBeat);
     customStartBeat = state.originBeat > 0 ? state.originBeat : null;
     travel();
@@ -1810,6 +1818,7 @@ async function applyPlaybackStateNow(state: PlaybackState) {
   // no shared instant to translate, so AudioEngine.play() falls back to its own "now" default.
   const startAtEpochMs = state.originServerTimeMs > 0 ? state.originServerTimeMs - sync.getServerTimeOffsetMs() : undefined;
   audioEngine.play(state.originBeat, state.bpm, state.transpose, startAtEpochMs, state.countInBeats, state.countInPulseBeats, state.startTones);
+  voiceLight?.playbackStarted(state.originBeat);
   travel();
   syncPlayButtons(true);
   startRenderLoop();
@@ -1904,16 +1913,13 @@ document.addEventListener('visibilitychange', () => {
 // ---------------------------------------------------------------------------------------------
 
 function voiceRow(partId: string, name: string, color: string): HTMLLIElement {
-  const voiceNumber = currentScore?.parts.find(p => p.id === partId)?.voiceNumber;
-  return createVoiceRow({partId,voiceNumber,name,color,onlyHint:t('onlyVoice',{name}),muteLabel:t('mute',{name}),soloLabel:t('soloVoice',{name}),
+  return createVoiceRow({partId,name,color,onlyHint:t('onlyVoice',{name}),muteLabel:t('mute',{name}),soloLabel:t('soloVoice',{name}),
     moreLabel:currentSong?.imported && editable()?t('voiceMenu',{name}):undefined,moreIcon:libraryIcon('more')});
 }
 
 function buildVoiceControls(score: Score) {
   voiceListEl.replaceChildren(...score.parts.map((p, i) => voiceRow(p.id, p.name, voiceColor(p, score))));
-  chipsEl.replaceChildren(...score.parts.map((p,i)=>createVoiceChip({partId:p.id,voiceNumber:p.voiceNumber,name:p.name,color:voiceColor(p,score),title:t('onlyVoice',{name:p.name})})));
-  document.querySelector('[data-voice-key]')?.remove();
-  overviewCanvas.parentElement!.after(createVoiceKey(t('voices'), score.parts.map(p => ({...p,color:voiceColor(p,score)})), id => { toggleTrueSolo(id); scheduleRender(); }));
+  chipsEl.replaceChildren(...score.parts.map((p,i)=>createVoiceChip({partId:p.id,name:p.name,color:voiceColor(p,score),title:t('onlyVoice',{name:p.name})})));
   renderChipTitles();
 }
 
@@ -1985,7 +1991,7 @@ function renderChipTitles() {
   document.querySelectorAll<HTMLElement>('.chip[data-part]').forEach((chip) => {
     const part = currentScore?.parts.find(part => part.id === chip.dataset.part);
     if (!part) return;
-    const name = voiceLabel(part);
+    const name = part.name;
     chip.title = singAlong ? t('voiceOnOff', { name }) : t('onlyVoice', { name });
   });
 }
@@ -2028,13 +2034,12 @@ async function renameVoice(partId: string) {
   const setName = (name: string) => {
     part.name = name;
     document.querySelectorAll<HTMLElement>(`.voice-row[data-part="${CSS.escape(partId)}"] .voice-name`).forEach((el) => {
-      const badge = el.querySelector('[data-voice-number]');
-      el.replaceChildren(...(badge ? [badge] : []), document.createTextNode(name));
+      el.replaceChildren(document.createTextNode(name));
       updateButton(el as HTMLButtonElement,{variant:name.length>13?'player-voice-name-long':'player-voice-name'});
     });
     document.querySelectorAll<HTMLElement>(`.chip[data-part="${CSS.escape(partId)}"]`).forEach((chip) => {
-      const dot = chip.querySelector('i'), badge = chip.querySelector('[data-voice-number]');
-      chip.replaceChildren(...(dot ? [dot] : []), ...(badge ? [badge] : []), document.createTextNode(name));
+      const dot = chip.querySelector('i');
+      chip.replaceChildren(...(dot ? [dot] : []), document.createTextNode(name));
     });
   };
   // Applied immediately, rolled back on failure -- see applySongTitle.
@@ -2363,7 +2368,7 @@ function sectionsBlock(): HTMLElement | null {
   return block;
 }
 
-function playerPreferenceBlock(action:'metronome'|'start-tones',label:string,hint:string):HTMLElement {
+function playerPreferenceBlock(action:'metronome'|'start-tones'|'voice-light',label:string,hint:string):HTMLElement {
   const block=createPlayerPart('div','switch-block'),copy=createPlayerPart('span','switch-copy');
   const name=document.createElement('b');name.textContent=label;
   copy.append(name,createPlayerPart('span','note',{text:hint}));
@@ -2372,10 +2377,17 @@ function playerPreferenceBlock(action:'metronome'|'start-tones',label:string,hin
 }
 function metronomeBlock(): HTMLElement { return playerPreferenceBlock('metronome',t('metronome'),t('countInHint')); }
 function startTonesBlock(): HTMLElement { return playerPreferenceBlock('start-tones',t('startTones'),t('startTonesHint')); }
+/** The voice light's switch in the controls sheet (phones show it there): practising alone only. */
+function voiceLightBlock(): HTMLElement {
+  const block=playerPreferenceBlock('voice-light',t('voiceLight'),t('voiceLightHeadphones'));
+  block.dataset.voiceLight='';block.hidden=sessionMode!=='solo';
+  return block;
+}
 
 function openControlsSheet(opener: HTMLElement) {
   const body = createPanelPart('div','sheet-body');
-  body.append(tempoBlock(), keyBlock(), metronomeBlock(), startTonesBlock());
+  body.append(tempoBlock(), keyBlock(), metronomeBlock(), startTonesBlock(), voiceLightBlock());
+  syncVoiceLightButton();
   if(syncEnabled()){const count=createButton({text:'',variant:'landing-mode'});count.dataset.bind='count-in';count.textContent=t('syncCountIn',{bars:sharedState?.countIn.bars??0});count.onclick=()=>sendShared({type:'setCountIn',bars:sharedState?.countIn.bars?0:1});body.append(count);}
   const sections = sectionsBlock();
   if (sections) body.appendChild(sections);
@@ -2780,6 +2792,9 @@ document.addEventListener('click', (e) => {
       break;
     case 'start-tones':
       pushState({ startTonesOn: !startTonesOn });
+      break;
+    case 'voice-light':
+      void toggleVoiceLight();
       break;
     case 'bpm-down':
       applyBpm(bpm - (bpm > 60 ? 5 : 2));
@@ -3315,6 +3330,7 @@ function updateVoiceLights(beat: number) {
 
 /** Renders only whichever view is currently visible -- the hidden one costs nothing per frame. */
 function renderActiveView(displayBeatValue: number, playheadBeatValue: number) {
+  if (voiceLight?.active) updateVoiceTarget();
   if (activeView === 'staff') staffView?.render(displayBeatValue, playheadBeatValue);
   else {
     pianoRoll?.render(displayBeatValue, playheadBeatValue);
@@ -3323,6 +3339,72 @@ function renderActiveView(displayBeatValue: number, playheadBeatValue: number) {
   }
   overview?.render(playheadBeatValue);
   updateVoiceLights(playheadBeatValue);
+}
+
+/**
+ * The voice the singer sings, as the mix says it: the one voice soloed; else the one voice left
+ * audible ("only this voice"); else the one voice muted (sung oneself, the rest accompanying). With
+ * none of these the light is neutral and nothing is judged.
+ */
+function sungPart(): string | null {
+  const parts = currentScore?.parts ?? [];
+  const state = (id: string) => partMix.get(id) ?? 'normal';
+  const solo = parts.filter((p) => state(p.id) === 'solo');
+  if (solo.length === 1) return solo[0].id;
+  const heard = parts.filter((p) => state(p.id) !== 'muted');
+  if (heard.length === 1 && parts.length > 1) return heard[0].id;
+  const muted = parts.filter((p) => state(p.id) === 'muted');
+  if (muted.length === 1) return muted[0].id;
+  return null;
+}
+
+function updateVoiceTarget() {
+  if (!voiceLight || !pianoRoll) return;
+  const part = sungPart();
+  voiceLight.setTarget(part ? pianoRoll.partNotes(part) : [], transpose, part ? currentPartColor?.(part) ?? null : null);
+}
+
+function syncVoiceLightButton() {
+  const on = !!voiceLight?.active;
+  document.querySelectorAll<HTMLElement>('[data-action=voice-light]').forEach((el) => {
+    if (el.getAttribute('role') === 'switch') updateSwitch(el, { variant: 'player-preference', label: t('voiceLight'), checked: on });
+    else {
+      el.hidden = sessionMode !== 'solo';
+      updateButton(el as HTMLButtonElement, { pressed: on });
+    }
+  });
+  document.querySelectorAll<HTMLElement>('[data-voice-light]').forEach((el) => (el.hidden = sessionMode !== 'solo'));
+}
+
+/** Switches the voice light on (the microphone, or a recording standing in for it) or off. */
+async function toggleVoiceLight(source?: VoiceSource) {
+  if (sessionMode !== 'solo' || !audioEngine) return;
+  const engine = audioEngine;
+  voiceLight ??= new VoiceLight({
+    context: () => engine.context,
+    beatAt: (time) => audioEngine?.beatAtContextTime(time) ?? null,
+    timeAt: (beat) => audioEngine?.contextTimeAtBeat(beat) ?? null,
+    secPerBeat: () => audioEngine?.secondsPerBeat ?? 0.6,
+    outputDelay: () => audioEngine?.outputDelay() ?? 0,
+    // While the music plays the render loop draws every frame anyway; standing still, a new reading asks for one.
+    changed: () => { if (rafId == null) scheduleRender(); },
+  });
+  pianoRoll?.setVoiceLight(voiceLight);
+  if (voiceLight.active && !source) {
+    voiceLight.stop();
+    syncVoiceLightButton();
+    return;
+  }
+  unlockAudio();
+  try {
+    await voiceLight.start(source ?? { kind: 'microphone' });
+    updateVoiceTarget();
+    if (audioEngine?.isPlaying()) voiceLight.playbackStarted(audioEngine.getCurrentBeat());
+    if (!source) toast(activeView === 'staff' ? t('voiceLightRollOnly') : t('voiceLightHeadphones'));
+  } catch {
+    toast(t('voiceLightNoMic'));
+  }
+  syncVoiceLightButton();
 }
 
 function renderNow() {
@@ -3353,12 +3435,14 @@ function audioTick() {
 
   if (loopEnabled) {
     audioEngine.play(loopRegion ? loopRegion.start : 0, bpm, transpose);
+    voiceLight?.playbackStarted(loopRegion ? loopRegion.start : 0);
     return;
   }
 
   const resetBeat = loopRegion ? loopRegion.start : 0;
   viewOffsetBeats += beat - resetBeat;
   audioEngine.stop();
+  voiceLight?.playbackStopped();
   audioEngine.setPausedBeat(resetBeat);
   recenterSmoothly();
   syncPlayButtons(false);
@@ -3508,6 +3592,7 @@ window.addEventListener('resize', () => {
 // The paper design's paper (paper.ts): on the CSS surfaces from the start; another one chosen on
 // this device is painted everywhere at once.
 initPaper();
+initPrintMaterial();
 subscribeRendererTheme({ score: () => currentScore, repaint: repaintForTheme, resize: resizeCanvasMetrics });
 window.addEventListener('paperchange', () => {
   pianoRoll?.repaint();

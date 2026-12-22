@@ -74,7 +74,7 @@ try {
    const targets=touch?await page.evaluate(auditTouchTargets):{targets:[],failures:[]};
    const geometry=await page.evaluate(()=>({switches:[...document.querySelectorAll('dialog[open] .ds-player-switch')].map(el=>({label:el.getAttribute('aria-label'),width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height})),canvases:[...document.querySelectorAll('#app canvas')].filter(el=>el.checkVisibility()).map(el=>({id:el.id,width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height}))}));
    if(touch)assert.ok(targets.targets.length,screen+' enumerates actual controls');
-   if(screen==='controls')assert.equal(geometry.switches.length,2,'Both rehearsal preferences are audited');
+   if(screen==='controls')assert.equal(geometry.switches.length,3,'All rehearsal preferences are audited: metronome, starting tones and (practising alone) the voice light');
    if(screen==='controls')for(const track of geometry.switches){assert.equal(track.width,52,'Specialized switch track width preserved');assert.equal(track.height,32,'Specialized switch track height preserved');}
    const record={geometry,kind:'touch',screen,theme,lang,width,height,hasTouch,...targets,errors};records.push(record);failures.push(...targets.failures.map(f=>({...record,targets:undefined,failures:undefined,target:f})));
    if([1440,768,390,844].includes(width)&&lang==='en'&&!(width===1440&&hasTouch))await page.screenshot({path:`${evidence}/${theme}-${lang}-${width}x${height}-${screen}.png`});
