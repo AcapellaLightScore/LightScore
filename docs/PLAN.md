@@ -3499,7 +3499,7 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
      music21 draws in every run; the worker stores and imports four real results (up to 2.3 MB) byte for
      byte; all 49 stored results checked pass the app's score check.
    - Not measured: whether pages from the app's renderer (normalised contrast, Poppler) read as well as the
-     harness's own preparation. That needs a paid run (step 5 or 8).
+     harness's own preparation. Prepared, paid: `eval/scan/experiments/2026-12-22_app-pages/compare.py run`.
    - The sandbox tests only run on Linux; on a Mac use a container with `python3 libseccomp2 poppler-utils`.
 5. **Worker image with Python, homr pinned, models baked in.** Measured: one piece in the
    container reaches the accuracy of the same piece outside it (two runs of one state differ by
