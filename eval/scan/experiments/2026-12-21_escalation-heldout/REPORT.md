@@ -33,10 +33,11 @@ run (`before_after.py`, free). No rule was changed because of these pieces.
 
 ## The spots looked at (for the report only, no rule changed)
 
-- **The one error left is probably none.** Words photo, T1 m59/60: the print on the photo has an arc from the
+- **The one error left is not a scan error.** Words photo, T1 m59/60: the print on the photo has an arc from the
   A natural at the end of the line, so the whole note after it is A natural, which is what we read. The ground
   truth has no tie there and A flat, and the PDF, made from it, prints it that way. At the four similar spots
-  (m51, 53, 55, 61) the ground truth does have the tie. Open for the owner; the photo would then be at 100 %.
+  (m51, 53, 55, 61) the ground truth does have the tie. The owner confirmed on 2026-12-22 that
+  the tie is missing in the ground truth. The ground truth is unchanged so far, so the scoring still counts one error.
 - **Half notes without heads.** On the printed page of the photo the heads of all ten half notes in m57 and
   m58 are missing (stems and stray dots only; the PDF has them). The run's reading had eight of ten right, the
   marks named six of the seven cells concerned (the seventh was right), and the escalation corrected both wrong

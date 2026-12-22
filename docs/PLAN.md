@@ -3563,7 +3563,7 @@ owner.
   six jobs (1.41 instead of 1.21 ct per system), the cap was never reached. Too few errors to confirm the size of
   the gain, but nothing against it as the default. Owner decides.
   Looked at more closely: the one error left (Words photo, T1 m60) follows an arc the print has and the ground truth
-  does not; probably a gap in the ground truth, open for the owner.
+  does not. Not a scan error: the tie is missing in the ground truth (owner, 2026-12-22), which is unchanged so far.
 - **E6 on hold (owner, 2026-12-21), to be thought over:** no escalation for PDFs; for photos an estimator of how
   likely errors are without it, which suggests the escalation, and the user (or a plan) has to unlock it.
   First free look, on the stored runs: the share of marked cells after the reading is such an estimator for photos.
