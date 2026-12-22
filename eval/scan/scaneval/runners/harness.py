@@ -52,7 +52,7 @@ from .. import homr as homr_mod
 from .base import RunOutput, Runner
 from .llm_solo import SYSTEM as SOLO_SYSTEM
 
-HARNESS_VERSION = "harness-v36"  # v36: +escalate asks only as many systems as an estimated 15 ct per piece allow (+esccap=<ct>, 0 = all), and cells the stronger model read the same way lose their mark; v35: option +escalate: the systems with marked cells go to a stronger model (default gpt-6.2-sol, effort high), which may change only the marked cells (scaneval.escalate, escalate-v3 rules), before the output files are written; off unless asked for; v34: plain-treble measures after homr's treble8 in the same system move down with the change when the part wrote them an octave high too (Daft Punk p9s1 m71-m72, run 2026-12-18_v33-daft); an octave shift moves a grace note too, to the octave nearer its main note (arbiter.shift_octave); v33: a change to a treble clef with an 8 below inside a part, read from homr system by system (overview treble, homr treble8, the notes an octave above homr's): moved down, clef written; where homr's 8 begins the arbiter is asked on a crop of the clef; HARNESS_SYSTEM_CLEFS=0 off; arbiter and clef questions given up after 120 s per attempt and asked again (HARNESS_ARBITER_TIME_LIMIT); v32: percussion staves listed by the overview and read in a job of their own (one call per system, PercText), written in the standard (scaneval.percussion: Vocal Percussion / Body Percussion), HARNESS_PERC=0 off; v31: homr's piano (a braced two-staff part under the voices) added to the output as part "Piano", HARNESS_PIANO=0 off; v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
+HARNESS_VERSION = "harness-v37"  # v37: a plain treble clef inside a treble8 part (Human Heart, lead m23-m30) from homr, only with the model's answer on the opening clef and the printed changes found in the staff before and in the last staff (_plain_clefs_from_second_reading); v36: +escalate asks only as many systems as an estimated 15 ct per piece allow (+esccap=<ct>, 0 = all), and cells the stronger model read the same way lose their mark; v35: option +escalate: the systems with marked cells go to a stronger model (default gpt-6.2-sol, effort high), which may change only the marked cells (scaneval.escalate, escalate-v3 rules), before the output files are written; off unless asked for; v34: plain-treble measures after homr's treble8 in the same system move down with the change when the part wrote them an octave high too (Daft Punk p9s1 m71-m72, run 2026-12-18_v33-daft); an octave shift moves a grace note too, to the octave nearer its main note (arbiter.shift_octave); v33: a change to a treble clef with an 8 below inside a part, read from homr system by system (overview treble, homr treble8, the notes an octave above homr's): moved down, clef written; where homr's 8 begins the arbiter is asked on a crop of the clef; HARNESS_SYSTEM_CLEFS=0 off; arbiter and clef questions given up after 120 s per attempt and asked again (HARNESS_ARBITER_TIME_LIMIT); v32: percussion staves listed by the overview and read in a job of their own (one call per system, PercText), written in the standard (scaneval.percussion: Vocal Percussion / Body Percussion), HARNESS_PERC=0 off; v31: homr's piano (a braced two-staff part under the voices) added to the output as part "Piano", HARNESS_PIANO=0 off; v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
 PREP_VERSION = "prep-v2"
 
 _ABS_ACC = scoretext.SPEC[scoretext.SPEC.index("            accidentals:"):scoretext.SPEC.index("  rest ")]
@@ -705,19 +705,10 @@ def _homr_measure_positions(path: Path) -> list[list[list[tuple[float, float]]]]
     return out
 
 
-def clef_crop(image: Path, positions: list, staff: int, li: int) -> bytes | None:
-    """The place where a clef of staff `staff` stands before measure `li`: the start of the staff
-    (brace, clef, key signature) for li == 0, else the gap between the last note of measure li-1 and
-    the first of measure li. Height: the staff's lines found in the image and 3.5 spaces above and
-    below (room for a small 8), at most halfway to the neighbouring staves; without lines, halfway to
-    the neighbouring staves by the notes' heights. Enlarged, as a PNG.
-    The notes alone do not place the staff: in Daft Punk p5s1-p6s2 the alto sings high above its lines
-    and the crop cut off the 8 below the clef (2026-12-17)."""
+def _staff_band(img, positions: list, staff: int) -> tuple[int, int]:
+    """Top and bottom of the strip that holds staff `staff` of a system image, see clef_crop."""
     import numpy as np
     from ..preprocess import find_staves
-    img = cv2.imread(str(image), cv2.IMREAD_GRAYSCALE)
-    if img is None or staff >= len(positions) or li >= len(positions[staff]) or not positions[staff][li]:
-        return None
     centers = [float(np.median([y for m in st for _, y in m])) if any(st) else None for st in positions]
     c = centers[staff]
     try:
@@ -744,6 +735,21 @@ def clef_crop(image: Path, positions: list, staff: int, li: int) -> bytes | None
         up = next((c - o for o in reversed(centers[:staff]) if o is not None), gap)
         down = next((o - c for o in centers[staff + 1:] if o is not None), gap)
         y0, y1 = int(max(0, c - 0.5 * up)), int(min(img.shape[0], c + 0.5 * down))
+    return y0, y1
+
+
+def clef_crop(image: Path, positions: list, staff: int, li: int) -> bytes | None:
+    """The place where a clef of staff `staff` stands before measure `li`: the start of the staff
+    (brace, clef, key signature) for li == 0, else the gap between the last note of measure li-1 and
+    the first of measure li. Height: the staff's lines found in the image and 3.5 spaces above and
+    below (room for a small 8), at most halfway to the neighbouring staves; without lines, halfway to
+    the neighbouring staves by the notes' heights. Enlarged, as a PNG.
+    The notes alone do not place the staff: in Daft Punk p5s1-p6s2 the alto sings high above its lines
+    and the crop cut off the 8 below the clef (2026-12-17)."""
+    img = cv2.imread(str(image), cv2.IMREAD_GRAYSCALE)
+    if img is None or staff >= len(positions) or li >= len(positions[staff]) or not positions[staff][li]:
+        return None
+    y0, y1 = _staff_band(img, positions, staff)
     first = min(x for x, _ in positions[staff][li])
     if li == 0:
         x0, x1 = 0, first
@@ -824,9 +830,10 @@ def _system_clefs_from_second_reading(units: list, hdir: Path, parts: list[dict]
     m25 (back at m71), and those measures came out an octave high (555 octave errors). homr reads the
     clef of every staff, also inside a system. Where the overview says treble and homr reads treble8,
     and the part's notes there are homr's an octave higher (read as if under a plain treble clef),
-    the measures are moved an octave down and get a treble8 clef. One direction only: a plain treble
+    the measures are moved an octave down and get a treble8 clef. This direction only: a plain treble
     where the overview says treble8 is mostly a male voice whose 8 homr missed (photos); moving those
-    broke 7 of 61 stored readings, this direction changed none of them (experiments/2026-12-17_clefs).
+    broke 7 of 61 stored readings, this direction changed none of them (experiments/2026-12-17_clefs);
+    since v37 _plain_clefs_from_second_reading does it with more proof.
     With `call` (the arbiter's model call), every place where homr's treble8 begins (a system start or
     a change inside it) is shown to the model as a crop (clef_crop) and taken only if the model sees
     the 8 too: homr took Daft Punk's courtesy clef at the end of system p3s2 for its opening clef
@@ -911,6 +918,254 @@ def _system_clefs_from_second_reading(units: list, hdir: Path, parts: list[dict]
                     fm = [re.match(r"m(\S+)", ml[li]).group(1) for li in sorted(follow[pid])]
                     notes.append(f"{u.label} {pid}: also an octave high after the clef change in m{fm[0]}-m{fm[-1]} "
                                  f"(plain treble, second reading an octave lower), written an octave lower")
+    return notes, changes
+
+
+def _homr_items(path: Path, staff: int) -> list[tuple[float, int, bool]] | None:
+    """homr's notes and rests of one staff in reading order as (x, measure index, is a note); a chord
+    once, grace notes left out. None if the file cannot be read or a position is missing."""
+    try:
+        parts = re.findall(r'<part id="[^"]+">(.*?)</part>', path.read_text(), re.S)
+    except OSError:
+        return None
+    if staff >= len(parts):
+        return None
+    out = []
+    for li, mm in enumerate(re.findall(r"<measure[^>]*>(.*?)</measure>", parts[staff], re.S)):
+        for n in re.findall(r"<note\b.*?</note>", mm, re.S):
+            if "<chord" in n or "<grace" in n:
+                continue
+            pos = re.search(r"imgpos:\s*([\d.]+)", n)
+            if pos is None:
+                return None
+            out.append((float(pos.group(1)), li, "<rest" not in n))
+    return out
+
+
+def _items_left_of(items: list, x: float) -> int:
+    """How many of the items stand left of x. homr's positions are rough and single ones far off
+    (Human Heart p2s1: a note at 1123 between 1382 and 1551), so: the split with the fewest items on
+    the wrong side; among equal ones the split whose neighbours lie most evenly around x."""
+    def cost(i: int) -> tuple:
+        wrong = sum(it[0] >= x for it in items[:i]) + sum(it[0] < x for it in items[i:])
+        near = [it[0] for it in items[max(0, i - 1):i + 1]]
+        return wrong, abs(sum(near) / len(near) - x)
+    return min(range(len(items) + 1), key=cost)
+
+
+RULER = 40  # image px between two numbers of the ruler
+
+
+def clef_strip(image: Path, positions: list, staff: int) -> list[bytes] | None:
+    """One whole staff in a few overlapping pieces, enlarged, with a numbered ruler above it: the model
+    names the place of a clef by the number over it."""
+    import numpy as np
+    img = cv2.imread(str(image), cv2.IMREAD_GRAYSCALE)
+    if img is None or staff >= len(positions) or not any(positions[staff]):
+        return None
+    y0, y1 = _staff_band(img, positions, staff)
+    if y1 - y0 < 10:
+        return None
+    z = 330 / (y1 - y0)
+    strip = cv2.resize(img[y0:y1], None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC if z >= 1 else cv2.INTER_AREA)
+    ruler = np.full((56, strip.shape[1]), 255, np.uint8)
+    for i in range(1, img.shape[1] // RULER + 1):
+        x, s = int(i * RULER * z), str(i)
+        w = cv2.getTextSize(s, cv2.FONT_HERSHEY_SIMPLEX, 0.9, 2)[0][0]
+        cv2.putText(ruler, s, (x - w // 2, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.9, 0, 2, cv2.LINE_AA)
+        cv2.line(ruler, (x, 38), (x, 55), 0, 2)
+    strip = np.vstack([ruler, strip])
+    n = max(1, -(-strip.shape[1] // 1500))
+    step, out = strip.shape[1] / n, []
+    for k in range(n):  # 200 px on both sides are shown twice: no clef is cut in half
+        x0, x1 = int(max(0, k * step - 200)), int(min(strip.shape[1], (k + 1) * step + 200))
+        ok, buf = cv2.imencode(".png", strip[:, x0:x1])
+        if not ok:
+            return None
+        out.append(buf.tobytes())
+    return out
+
+
+STRIP_PROMPT = ("The images show one staff of a choir score from left to right, enlarged, in {n} overlapping pieces. "
+                "Above the staff is a ruler with numbers, the same numbers in every piece. The staff begins with a "
+                "clef. Does another clef stand further on, between the notes or at the end of the staff? Often there "
+                "is none. A clef inside a staff is often printed a little smaller. \"treble8\" is a treble "
+                "clef with a small 8 right under its tail, \"treble\" one without an 8. Reply with JSON only: every clef "
+                "after the first one, each once, from left to right, with the ruler number over its middle: "
+                '{{"clefs": [{{"clef": "treble8" | "treble" | "other", "at": <number>}}]}}, or {{"clefs": []}} if '
+                'there is none.')
+
+
+def _ask_clef_places(call, calls, hdir: Path, label: str, staff: int) -> tuple[list[tuple[str, int]], list]:
+    """The clefs the model sees inside a staff as (clef, number of homr's items left of it), and those
+    items. An answer that cannot be read counts as none seen."""
+    path = hdir / f"{label}.musicxml"
+    items = _homr_items(path, staff)
+    pngs = clef_strip(hdir / f"{label}.jpg", _homr_measure_positions(path) or [], staff)
+    if not items or not pngs:
+        return [], []
+    try:
+        res = call(CLEF_SYSTEM, [("image/png", p) for p in pngs], STRIP_PROMPT.format(n=len(pngs)))
+    except (llm.FatalLLMError, llm.Stopped):
+        raise
+    except Exception:
+        return [], items
+    if calls is not None and res is not None:
+        calls.append(res)
+    m = re.search(r"\{.*\}", getattr(res, "text", "") or "", re.S)
+    try:
+        seen = [(str(c["clef"]), _items_left_of(items, float(c["at"]) * RULER)) for c in json.loads(m.group(0))["clefs"]]
+    except Exception:
+        return [], items
+    return [(c, n) for c, n in seen if n > 0], items  # n == 0: the staff's first clef after all
+
+
+def _cell_heads(cell: str) -> list[tuple[int, set[int]]]:
+    """Every main note of a cell: where its token begins and its pitches as staff steps."""
+    return [(m.start(), {7 * int(o) + "CDEFGAB".index(s.upper())
+                         for s, _, o in re.findall(r"([A-Ga-g])(##|bb|#|b|n)?(-?\d)", m.group("body"))})
+            for m in scoretext._TOKEN.finditer(cell)
+            if m.group("body") and not m.group("body").startswith(("r", "g"))]
+
+
+def _plain_clefs_from_second_reading(units: list, hdir: Path, parts: list[dict], n_perc: int = 0,
+                                     share: float = 0.8, min_notes: int = 4, call=None,
+                                     calls: list | None = None) -> tuple[list[str], dict]:
+    """harness-v37: the other direction of _system_clefs_from_second_reading. The overview says treble8
+    (a treble clef with an 8 below), but for some measures the part has a plain treble clef; they came
+    out an octave low (Human Heart, the lead in m23-m30). homr alone is no proof here: on photos it
+    often misses the small 8. A run of systems is moved up only if all of this holds:
+      - homr reads the 8 in at least as many of the part's systems as not (a tenor printed without any
+        8, as in Everybody Wants to Be a Cat, is left alone and costs no question);
+      - in each system of the run homr reads a plain treble and the part's notes an octave higher;
+      - the model sees no 8 in the clef at the start of each of them (clef_crop);
+      - the change is printed: the model finds a plain treble clef inside or at the end of the system
+        before the run, and a treble8 clef in the last one of the run (both unless the piece begins or
+        ends there). homr often misses these small clefs; they also tell where the change is.
+    Anything unclear (no picture, no answer, no such clef) leaves the text as it is; without `call`
+    nothing is done. Returns notes and the clef changes per part as [(measure label, clef)]."""
+    changes: dict[str, list[tuple[str, str]]] = {}
+    notes: list[str] = []
+    if call is None or os.environ.get("HARNESS_SYSTEM_CLEFS", "1") == "0":
+        return notes, changes
+    ids = [p["id"] for p in parts]
+    label_of = lambda ln: re.match(r"m(\S+)", ln).group(1)
+    lines = [_measure_lines(u.text) for u in units]
+    readings = [_homr_clefs(hdir / f"{u.label}.musicxml") for u in units]
+    for pi, part in enumerate(parts):
+        pid = part["id"]
+        if str(part.get("clef", "")).strip().lower() != "treble8":
+            continue
+        cell = lambda k, li: arbiter.split_line(lines[k][li])[1].get(pid, "")
+
+        def offsets(k: int, li: int) -> list[int] | None:
+            """The part's notes minus homr's in a measure, in steps; None if they do not pair up."""
+            heads, hom = _cell_heads(cell(k, li)), readings[k][staff[k]][1][li]
+            if len(heads) != len(hom):
+                return None
+            return [min((p - h for p in ps), key=lambda d: (d not in (0, -7, 7), abs(d))) for (_, ps), h in zip(heads, hom)]
+
+        # the part's staff in each system: as in the other direction, percussion staves may stand above
+        staff: dict[int, int] = {}
+        plain, with8 = [], 0
+        for k, hc in enumerate(readings):
+            if not hc or not lines[k] or len(hc) not in (len(ids), len(ids) + n_perc):
+                continue
+            best = None
+            for off in sorted({0, len(hc) - len(ids)}):
+                if len(hc[pi + off][0]) != len(lines[k]):
+                    continue
+                staff[k] = pi + off
+                d = [x for li in range(len(lines[k])) for x in offsets(k, li) or []]
+                fit = sum(x in (0, -7) for x in d)
+                if best is None or fit > best[0]:
+                    best = (fit, pi + off, d)
+            if best is None:
+                continue
+            staff[k] = best[1]
+            clefs, d = hc[best[1]][0], best[2]
+            if clefs[0] == "G-1":
+                with8 += 1
+            elif clefs[0] == "G":
+                plain.append((k, sum(x == -7 for x in d) >= max(min_notes, share * len(d))))
+        if not plain or with8 < len(plain):
+            continue
+        sure = []
+        for k, low in plain:
+            if not low:
+                continue
+            png = clef_crop(hdir / f"{units[k].label}.jpg",
+                            _homr_measure_positions(hdir / f"{units[k].label}.musicxml") or [], staff[k], 0)
+            seen, res = _ask_clef(call, png, True) if png else (None, None)
+            if calls is not None and res is not None:
+                calls.append(res)
+            if seen == "treble":
+                sure.append(k)
+        runs: list[list[int]] = []
+        for k in sure:
+            if runs and k == runs[-1][1] + 1:
+                runs[-1][1] = k
+            else:
+                runs.append([k, k])
+        for a, b in runs:
+            # where the plain clef begins and ends: (system, measure, notes of it before the clef)
+            begin, end = (a, 0, 0), (b, len(lines[b]), 0)
+            missing = None
+            for k, want in ([(a - 1, "treble")] if a > 0 else []) + ([(b, "treble8")] if b < len(units) - 1 else []):
+                seen, items = _ask_clef_places(call, calls, hdir, units[k].label, staff[k]) if k in staff else ([], [])
+                # into the plain clef: the last one of the system before; back: the first one with an 8
+                hit = (seen[-1:] if want == "treble" else [s for s in seen if s[0] == want][:1])
+                if not hit or hit[0][0] != want:
+                    missing = f"no {want} clef found in {units[k].label}"
+                    break
+                li = items[hit[0][1] - 1][1]
+                left = [it for it in items[:hit[0][1]] if it[1] == li]
+                whole = [it for it in items if it[1] == li]
+                if len(left) == len(whole):
+                    at = (k, li + 1, 0)
+                else:
+                    n = sum(it[2] for it in left)
+                    if n and (" & " in cell(k, li) or sum(it[2] for it in whole) != len(_cell_heads(cell(k, li)))):
+                        missing = f"the notes beside the {want} clef in {units[k].label} do not pair up"
+                        break
+                    at = (k, li, n)
+                begin, end = (at, end) if want == "treble" else (begin, at)
+            if missing:
+                notes.append(f"{units[a].label} {pid}: plain treble clef at the start (second reading and crop), "
+                             f"but {missing}: not taken")
+                continue
+            moved = []
+            for k in range(begin[0], end[0] + 1):
+                for li in range(len(lines[k])):
+                    if (k, li) < begin[:2] or (k, li) > end[:2] or ((k, li) == end[:2] and not end[2]):
+                        continue
+                    h, cells = arbiter.split_line(lines[k][li])
+                    body = cells.get(pid, "")
+                    heads = _cell_heads(body)
+                    if not heads:
+                        continue
+                    # already as under the plain clef? (homr's notes, one octave up where it read an 8)
+                    d = offsets(k, li)
+                    right = 7 if readings[k][staff[k]][0][li] == "G-1" else 0
+                    if d and sum(x == right for x in d) >= share * len(d):
+                        continue
+                    i = heads[begin[2]][0] if (k, li) == begin[:2] and 0 < begin[2] < len(heads) else 0
+                    j = heads[end[2]][0] if (k, li) == end[:2] and 0 < end[2] < len(heads) else len(body)
+                    cells[pid] = body[:i] + arbiter.shift_octave(body[i:j], 1) + body[j:]
+                    lines[k][li] = arbiter.join_line(h, cells, ids)
+                    moved.append(label_of(lines[k][li]))
+            # shown per measure: a change inside one is written at the next (the pitches are right either way)
+            for (k, li, n), clef in ((begin, "treble"), (end, "treble8")):
+                li += n > 0
+                if li >= len(lines[k]):
+                    k, li = k + 1, 0
+                if k < len(units) and lines[k]:
+                    changes.setdefault(pid, []).append((label_of(lines[k][li]), clef))
+            for k in range(begin[0], end[0] + 1):
+                units[k].text = "\n".join(lines[k])
+            if moved:
+                notes.append(f"{units[a].label} {pid}: plain treble clef (second reading, crop and the printed "
+                             f"changes) in m{moved[0]}-m{moved[-1]}, written an octave higher")
     return notes, changes
 
 
@@ -1921,6 +2176,11 @@ class HarnessRunner(Runner):
                                                                      len(ov.get("percussion") or []),
                                                                      call=arb_call, calls=calls)
                 fix_notes += cn
+                pn, plain_changes = _plain_clefs_from_second_reading(units, workdir / "homr", parts,
+                                                                     len(ov.get("percussion") or []),
+                                                                     call=arb_call, calls=calls)
+                fix_notes += pn
+                clef_changes.update(plain_changes)  # other parts than above: those start as treble8
             except Exception as e:
                 for u, tx in zip(units, keep):
                     u.text = tx

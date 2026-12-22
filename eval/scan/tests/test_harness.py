@@ -1,5 +1,6 @@
 """Harness checks and merging, offline (no model calls)."""
 
+import re
 from scaneval.runners.harness import HarnessRunner, Unit
 
 IMG = ("image/jpeg", b"")
@@ -569,3 +570,102 @@ def test_measures_after_the_clef_change_follow_when_the_part_wrote_them_an_octav
     notes, changes = harness._system_clefs_from_second_reading([u2], hdir, parts)
     assert [ln.split("| A: ")[1].split()[0] for ln in u2.text.splitlines()] == ["D4/4", "E4/4", "C4/4", "D4/4"]
     assert not any("after the clef change" in n for n in notes)
+
+
+def _lead_with_a_plain_clef(tmp_path, first8="G-1"):
+    """Two parts, three systems of two measures. The lead T has a treble clef with an 8 below; a plain
+    treble clef stands before m2 (end of p1s1), one with an 8 after the first note of m4 (p1s2). homr
+    misses both small clefs and reads p1s2 as plain; the reading wrote m2-m4 an octave low."""
+    import cv2
+    import numpy as np
+    from types import SimpleNamespace
+    hdir = tmp_path / "homr"
+    hdir.mkdir(exist_ok=True)
+
+    def xml(clef, octaves):
+        staves = _homr_xml([[("G", [("G", 4)] * 4), (None, [("G", 4)] * 4)],
+                            [(clef, [("D", o) for o in octaves[:4]]), (None, [("D", o) for o in octaves[4:]])]])
+        out = []
+        for i, part in enumerate(staves.split("<part ")):
+            k = [0]
+
+            def pos(m, i=i):
+                k[0] += 1
+                return f"<note><!-- imgpos: {120 + 80 * k[0]}, {200 * i - 76} -->"
+            out.append(re.sub(r"<note>", pos, part))
+        return "<part ".join(out)
+    img = np.full((420, 900), 255, np.uint8)
+    for top in (100, 300):
+        for j in range(5):
+            cv2.line(img, (20, top + 12 * j), (880, top + 12 * j), 0, 2)
+    for lab, clef, octs in (("p1s1", first8, [3] * 8), ("p1s2", "G", [4] * 8), ("p1s3", "G-1", [3] * 8)):
+        (hdir / f"{lab}.musicxml").write_text(xml(clef, octs))
+        cv2.imwrite(str(hdir / f"{lab}.jpg"), img)
+    units = [SimpleNamespace(label=f"p1s{s + 1}", text="\n".join(
+                 f"m{m} | S: G4/4 G4/4 G4/4 G4/4 | T: D3/4\"la\" D3/4 D3/4 D3/4" for m in (2 * s + 1, 2 * s + 2)))
+             for s in range(3)]
+    return hdir, units, [{"id": "S", "clef": "treble"}, {"id": "T", "clef": "treble8"}]
+
+
+def _answers(*texts):
+    from types import SimpleNamespace
+    left, asked = list(texts), []
+
+    def call(system, images, user):
+        asked.append(("ruler" in user, len(images)))
+        return SimpleNamespace(text=left.pop(0), cost_usd=0.001)
+    return call, asked
+
+
+def test_a_plain_treble_clef_inside_a_treble8_part_is_taken_where_it_is_printed(tmp_path):
+    """Human Heart, 2026-12-22: the lead's plain treble clef in m23-m30 (39 notes an octave low)."""
+    from scaneval.runners import harness
+    hdir, units, parts = _lead_with_a_plain_clef(tmp_path)
+    # items at x = 200, 280, ... 760: the clef before m2 at 480 (no. 12), the one in m4 at 560 (no. 14)
+    call, asked = _answers('{"clef": "treble"}', '{"clefs": [{"clef": "treble", "at": 12}]}',
+                           '{"clefs": [{"clef": "treble8", "at": 14}]}')
+    calls = []
+    notes, changes = harness._plain_clefs_from_second_reading(units, hdir, parts, call=call, calls=calls)
+    assert [a[0] for a in asked] == [False, True, True] and len(calls) == 3
+    t = [ln.split("| T: ")[1] for u in units for ln in u.text.splitlines()]
+    low, high = 'D3/4"la" D3/4 D3/4 D3/4', 'D4/4"la" D4/4 D4/4 D4/4'
+    assert t == [low, high, high, 'D4/4"la" D3/4 D3/4 D3/4', low, low]
+    assert all("S: G4/4 G4/4 G4/4 G4/4" in ln for u in units for ln in u.text.splitlines())
+    assert changes == {"T": [("2", "treble"), ("5", "treble8")]}
+    assert any("m2-m4" in n for n in notes)
+
+
+def test_a_plain_treble_clef_needs_every_proof(tmp_path, monkeypatch):
+    from scaneval.runners import harness
+    go = lambda *texts, **kw: _run_plain(harness, tmp_path, texts, **kw)
+    # the opening clef has its 8 after all, or no readable answer: homr missed it, nothing more is asked
+    assert go('{"clef": "treble8"}') == (True, {}, 1)
+    assert go("I cannot tell") == (True, {}, 1)
+    # no plain clef found in the staff before
+    assert go('{"clef": "treble"}', '{"clefs": []}') == (True, {}, 2)
+    # no way back found in the last staff
+    assert go('{"clef": "treble"}', '{"clefs": [{"clef": "treble", "at": 12}]}', "none") == (True, {}, 3)
+    # a part printed without an 8 more often than with one costs no question
+    assert go(first8="G") == (True, {}, 0)
+    # without a model, or switched off, nothing is done
+    hdir, units, parts = _lead_with_a_plain_clef(tmp_path)
+    assert harness._plain_clefs_from_second_reading(units, hdir, parts) == ([], {})
+    monkeypatch.setenv("HARNESS_SYSTEM_CLEFS", "0")
+    assert go() == (True, {}, 0)
+
+
+def _run_plain(harness, tmp_path, texts, **kw):
+    hdir, units, parts = _lead_with_a_plain_clef(tmp_path, **kw)
+    if kw:  # p1s3 too: homr sees no 8 anywhere
+        (hdir / "p1s3.musicxml").write_text((hdir / "p1s2.musicxml").read_text())
+    before = [u.text for u in units]
+    call, asked = _answers(*texts)
+    _, changes = harness._plain_clefs_from_second_reading(units, hdir, parts, call=call, calls=[])
+    return [u.text for u in units] == before, changes, len(asked)
+
+
+def test_the_place_of_a_clef_survives_a_note_position_that_is_far_off():
+    from scaneval.runners.harness import _items_left_of
+    items = [(x, 0, True) for x in (1382, 1419, 1123, 1604, 1700)]
+    assert _items_left_of(items, 1550) == 3 and _items_left_of(items, 1650) == 4
+    assert _items_left_of(items, 1900) == 5 and _items_left_of(items, 1000) == 0

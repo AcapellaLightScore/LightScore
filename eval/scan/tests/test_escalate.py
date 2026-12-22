@@ -68,6 +68,17 @@ def test_prompt_lists_the_cells_and_the_clefs(tmp_path):
     assert "m3 | S: G5/2 G5/2" in p
 
 
+def test_prompt_names_a_clef_change_only_where_the_image_has_it(tmp_path):
+    job = _job(tmp_path, [{"first": 1, "last": 2, "part": 0}])
+    s = escalate.systems(job, escalate.marked_cells(job))[0]
+    plain = escalate.build_prompt(job, s)
+    job.final = job.final.replace("\n", "\nCLEFS: S=treble8; S@2=treble; S@9=treble8\n", 1)
+    p = escalate.build_prompt(job, s)
+    assert "S has another clef in m2-m3: treble clef, pitches as written" in p
+    job.final = job.final.replace("S@2=treble; S@9", "S@8=treble; S@9")
+    assert escalate.build_prompt(job, s) == plain  # the key of stored answers stays
+
+
 def test_escalate_job_calls_once_per_system_and_reuses_the_stored_answer(tmp_path):
     job = _job(tmp_path, [{"first": 1, "last": 3, "part": 0}])
     calls = []

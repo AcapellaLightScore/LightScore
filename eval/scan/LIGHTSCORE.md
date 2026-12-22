@@ -326,7 +326,7 @@ In der Reihenfolge ihrer Wirkung auf den Fotos dieser Sammlung:
 2. **Begradigung** jeder Notenzeile, auch über Falten und bei schräger Aufnahme ([scaneval/staffwarp.py](scaneval/staffwarp.py), [scaneval/perspective.py](scaneval/perspective.py)).
 3. **Systemweise lesen** statt seitenweise.
 4. **Zweite Lesung mit Schiedsrichter** ([scaneval/arbiter.py](scaneval/arbiter.py)).
-5. **Prüfungen gegen die zweite Lesung:** Anfangstonart, Taktzahl je System, Oktavlage einer Stimme, Schlüssel je Stimme.
+5. **Prüfungen gegen die zweite Lesung:** Anfangstonart, Taktzahl je System, Oktavlage einer Stimme, Schlüssel je Stimme. Ein Schlüsselwechsel innerhalb einer Stimme (Violinschlüssel mit und ohne 8) wird seit harness-v33 in die eine, seit v37 in die andere Richtung übernommen, jeweils nur nach einer Kontrollfrage am Bildausschnitt; ein Wechsel hin und zurück innerhalb eines Systems wird in der Richtung von v37 nicht erkannt.
 
 ## Abhängigkeiten
 

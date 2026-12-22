@@ -268,6 +268,33 @@ def _ranges(cells: list[tuple[int, str]], part_ids: list[str]) -> str:
     return "\n".join(out)
 
 
+def _clef_changes(job: Job, lines: list[str]) -> str:
+    """Where a part has another clef in this image than the one named for the whole piece (CLEFS: V@23=treble):
+    said to the stronger model, which would else write those measures in the wrong octave. Empty
+    without such a change, so the prompt (and the key of stored answers) of all other readings stays."""
+    from .runners.harness import _CLEF_HINT
+
+    base, at = {}, {}
+    for ln in job.head:
+        if ln.startswith("CLEFS:"):
+            for item in ln[6:].split(";"):
+                pid, _, clef = item.strip().partition("=")
+                name, _, m = pid.partition("@")
+                if m:
+                    at.setdefault(name, []).append((mnum("m" + m), clef.strip()))
+                else:
+                    base[name] = clef.strip()
+    out = []
+    for pid, changes in at.items():
+        now = {m: next((c for n, c in reversed(changes) if n <= m), base.get(pid)) for m in map(mnum, lines)}
+        for clef in dict.fromkeys(now.values()):
+            ms = [m for m, c in now.items() if c == clef]
+            if clef != base.get(pid) and clef in _CLEF_HINT:
+                hint = _CLEF_HINT[clef].strip(" ()").removesuffix(", in every system")
+                out.append(f"{pid} has another clef in m{ms[0]}-m{ms[-1]}: {hint}")
+    return "".join(f". {x}" for x in out)
+
+
 def build_prompt(job: Job, s: System) -> str:
     from .runners.harness import _clef_hint
 
@@ -285,6 +312,7 @@ def build_prompt(job: Job, s: System) -> str:
     parts = (job.log.get("overview") or {}).get("parts") or [{"id": p} for p in job.part_ids]
     parts_txt = "; ".join(f"{p['id']}={p.get('name', p['id'])}{_clef_hint(p)}" for p in parts)
     lines = measure_lines(s.unit["text"] or "")
+    parts_txt += _clef_changes(job, lines)
     return USER.format(what=what, parts=parts_txt, first=mnum(lines[0]), last=mnum(lines[-1]),
                        cells=_ranges(s.cells, job.part_ids), text="\n".join(lines))
 
