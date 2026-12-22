@@ -1,0 +1,51 @@
+# Design chat: start here
+
+Written 2026-12-22 by the singing chat, for a separate chat that works only on how LightScore looks and draws:
+piano roll, staff view, print/PDF look, library, menus, themes, voice light. Update this file at the end of a
+piece of work: what changed, what the owner decided, what is open.
+
+## Read first
+1. `AGENTS.md` (guardrails, binding), then `docs/agents/design-system.md`, `design-primitives.md`,
+   `renderer-themes.md`, `playback-performance.md`.
+2. `docs/adr/0004-shared-design-system.md`, D50 to D54: the owner's latest design decisions.
+3. The design section of `docs/CHANGES-2026-12.md`: what changed and why, and what was tried and dropped.
+   It is on another branch: `git show origin/design-scan:docs/CHANGES-2026-12.md`.
+4. `docs/PLAN.md` is a long log: search it, do not read it whole.
+
+## The owner's design language (details in D50 to D54)
+- Voices by name and colour, no number badges. Printed paper lit by one warm lamp from the upper left.
+- Only the voices' light, the reading-line lamp and the live dot glow; everything else reflects the lamp.
+- Menus are thin paper, controls blind-embossed, roll and sheet lie in a recessed box. Velvet stays as it is.
+- Tried and dropped: hairline lips and cast shadows at controls, grained edges on floating sheets, printing the
+  sounding stretch every frame, a blurred inner light on the ruler (the last two for the frame rate).
+- Not verified: Safari, Firefox, a real phone, the voice light with a real microphone.
+
+## Branches
+- Work on **`gesang`** and push there: it holds the whole app, including all design work so far, and it is what
+  the owner's desktop icon "LightScore Gesang" pulls and starts (app on http://localhost:3000).
+- The singing chat pushes to `gesang` too. Commit small, `git fetch` and merge `origin/gesang` before each push;
+  never force-push or rewrite its history.
+- Leave alone: `design-scan` and `singing-draft` (heads of the pull requests open with Daniel), `unsere-version`,
+  `scan` (scan chat), `stimme-training` (voice model and render service). Never touch Emanorick/AI-Capella.
+  No pull requests unless the owner asks.
+
+## Who does what
+- Design chat: `src/pianoRoll.ts`, `staffView.ts`, `paper.ts`, `printMaterial.ts`, `theme.ts`, `artwork.ts`,
+  `title*.ts`, `library.ts`, `exportPdf.ts` (look), recipes, tokens and stylesheets, `docs/agents/design-*`.
+- Singing chat: `src/singing.ts`, `singing-setup.ts`, `audioEngine.ts`, and everything on `stimme-training`.
+- Shared, so keep changes small: `src/main.ts`, `src/i18n.ts`, `docs/PLAN.md`, `package.json`.
+- If one needs something from the other, write it under "Open" below and tell the owner.
+
+## Before each push
+`npm test`, `npm run check:design-tokens`, `npx tsc --noEmit -p .`. After changes to the roll, the sheet or the
+render loop, also `scripts/perf-playback.mjs` before and after. Look at the result in the browser (Playwright)
+in the themes concerned, wide and phone size, and show the owner screenshots before larger changes.
+
+## Working with the owner
+German, casual "du", short answers without jargon. Not at home in the terminal: the desktop icon is the way to
+see a change, otherwise one command per block. Design questions with pictures, not descriptions.
+
+## Open
+- The sung word is not coloured while it sounds (needs a design-system extension).
+- Imported lyrics without hyphens ("re gar ded"): fixed at import, not in the drawing; see PLAN.md, "Open".
+- The menu "Stimmen und Klang" (`openSingingSetup` in `src/main.ts`) has not had a design pass.
