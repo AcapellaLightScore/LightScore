@@ -121,6 +121,9 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   bell at 2.9 kHz, gentle compressor, make-up gain), Matteo only, applied per phrase before the score's dynamics.
   On the same notes he had about 9 dB less than Frederick at 2-4 kHz (his recording too); plain loudness was nearly
   equal in Evening Rise. "Stark" was +7 dB, ratio 2.5, +2 dB. Use the same field to match later voices' microphones.
+- Starting tones for the app ("du" per semitone, Frederick, voices-v2): `voice-training/du.py`; private bucket
+  `starttones-v1`; `serve.sh` puts them into `~/LightScore-gesang/public/samples/du`. The app repository is PUBLIC:
+  never commit voice recordings or renderings there. render.py needs several GB: one process at a time here.
 - Fast scat is "etwas unsauber geschliffen" (owner). One held-out scat take: vocoder on the real spectrogram keeps
   0.99 of the frame-to-frame change, the acoustic model's own spectrogram 0.90 (0.89 with its own timing, which is
   5 ms off on average). So the acoustic model smooths, not the vocoder or timing; more sampling steps (10 vs 20)
