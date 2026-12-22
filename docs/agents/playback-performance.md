@@ -70,6 +70,11 @@ switched every two seconds), `roll-dense-gel` (gel notes instead of the lantern)
   filters are processed, sounding or not. The lookahead is four seconds for that reason; eight
   overloaded the audio thread with the sung voice. Making many nodes in one task also stalls
   frames: the schedule is topped up a little on every tick.
+- **The picture's clock must never jump.** Even frames still hitch when the position does: the clock
+  that follows the sound once jumped back up 2-4 ms every 15-40 frames (seen on a Mac as a small,
+  regular hitch). It now only runs up to 1% faster or slower (`src/pictureClock.ts`, with a test);
+  the frame's own delay (`frameLag` in `main.ts`) is smoothed slowly for the same reason. Frame rates
+  do not show this: compare each frame's step in `beat` with the frame's timestamp.
 - **Allocation per frame becomes garbage-collection pauses.** At x4 a major collection took
   80-95 ms. Keep gradients, arrays and closures out of the per-frame path where the inputs repeat.
 

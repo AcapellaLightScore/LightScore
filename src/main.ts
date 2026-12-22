@@ -3735,8 +3735,9 @@ function renderLoop(frameMs: number) {
   }
   // The position for this frame, on an even clock (see AudioEngine.visualBeat): the picture moves
   // the same distance every frame. Taken at the frame's own time plus the usual delay before it is
-  // drawn (smoothed): on a slow device that delay is long, and the picture would trail the sound.
-  frameLag += (Math.min(100, Math.max(0, performance.now() - frameMs)) - frameLag) * 0.1;
+  // drawn (smoothed slowly: one late frame must not shift the picture): on a slow device that
+  // delay is long, and the picture would trail the sound.
+  frameLag += (Math.min(100, Math.max(0, performance.now() - frameMs)) - frameLag) * 0.02;
   const beat = audioEngine.visualBeat(frameMs + frameLag);
   const shown = beat + viewOffsetBeats + glideResidual();
   const t0 = performance.now();

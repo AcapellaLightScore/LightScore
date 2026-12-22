@@ -49,3 +49,7 @@ see a change, otherwise one command per block. Design questions with pictures, n
 - The sung word is not coloured while it sounds (needs a design-system extension).
 - Imported lyrics without hyphens ("re gar ded"): fixed at import, not in the drawing; see PLAN.md, "Open".
 - The menu "Stimmen und Klang" (`openSingingSetup` in `src/main.ts`) has not had a design pass.
+- Playback hitch (22 Dec): the picture's clock jumped; fixed in `src/pictureClock.ts`, called from `visualBeat` in
+  `audioEngine.ts` (singing chat: only the picture reads it, the sound is untouched). Owner's check on the Mac is
+  pending. Not covered: playing together, where the picture still follows the raw audio clock.
+- Roll, wide window: the second slice of each stretch painted ahead takes about 30 ms (measured without a GPU).
