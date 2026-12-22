@@ -357,7 +357,7 @@ these, `printMaterial.ts` generates one seeded wear tile per theme and publishes
 they are removed and all `material-paper:` print utilities resolve to `none`. Canvas:
 `InkLayer`/`printInPlace` print the sheet view's music once per pre-painted slice (and the live
 stretch and the cached margin). `gouache()` paints the paper covers once. The playback profile
-before and after is in the D51 pull request.
+before and after is in `docs/CHANGES-2026-12.md`.
 
 SVG fill/stroke and style paint are scanned, including named colors. `currentColor` and native
 non-paints are allowed. Fixed brand SVG artwork needs a reviewed path/SHA-256 entry in
