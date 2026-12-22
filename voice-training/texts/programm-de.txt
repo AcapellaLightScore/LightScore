@@ -1,0 +1,26 @@
+# Recording programme, German lines 1 to 24, in the order of the sheet the singers get. Own texts.
+# Picked for phone coverage with g2p.py: nearly every phone at least 6 times per pass.
+Zwölf Kö-che kön-nen köst-lich ko-chen, | öff-nen Töp-fe, lö-schen Kno-chen.
+Pfau und Pferd am Pfad, sie pfei-fen, | Pflau-men pflü-cken, Äp-fel grei-fen.
+Tschüss, ihr Kut-scher, klatscht und quatscht, | wer im Matsch steht, wird be-klatscht.
+Er-zähl mir spät noch Mär-chen, | von Bä-ren, Krä-hen, Schä-fern.
+Neu-e Freun-de, treu-e Leu-te, | Feu-er leuch-ten, heu-te, heu-te.
+Acht-zehn Dra-chen la-chen noch, | flie-gen nachts durchs Kel-ler-loch.
+Fünf hüb-sche Müt-zen, fünf Früch-te, | Glück in der Hüt-te, Müt-ter und Töch-ter.
+Schö-ne Vö-gel, mü-de Kü-he, | bö-se Lö-wen, grü-ne Frü-he.
+Ja, je-des Jahr im Ju-ni | ju-beln Jung und Jä-ger.
+Lan-ge Schlan-gen fan-gen Din-ge, | hän-gen, sprin-gen, sin-gen, klin-gen.
+Nicht auf die Eins, son-dern kurz da-nach, | so bleibt der Groo-ve und die Mu-sik wach.
+Höchs-te Zeit, nach Hau-se zu ge-hen.
+Wo-hin geht der Weg? | Ge-ra-de-aus, ge-ra-de-aus!
+Stopp. Hör zu. | Jetzt. Und du.
+Wie ein Ap-fel-baum im Mai | blüht uns-re Hoff-nung.
+Tschüss, du al-ter Quatsch-kopf, | sagt der deut-sche Freund.
+Jetzt ist die Zeit, die Stim-me zu er-he-ben.
+Poch, poch, Tür auf, | rein, raus, Trep-pe rauf.
+Die Brü-cke spannt sich ü-ber dunk-les Was-ser.
+Tick, tack, Uhr, | Takt, Puls, Spur.
+Im Tal er-klingt ein E-cho vom Berg.
+Fröh-lich zieht der Chor durch die Stra-ßen.
+Sprich nicht so laut, der Mond schläft schon.
+Tief im Dschun-gel | singt der Dschin-ni lei-se.

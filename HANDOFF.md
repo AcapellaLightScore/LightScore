@@ -139,6 +139,17 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   setting per voice, or styles set automatically from: lead (Mel.) vs backing voices, the score's dynamics,
   vocalises/scat vs sung text. To try then: wider ranges (render.py CURVES, tone 0.4) with the finished model.
 
+## Recording programme for the six voices to come (2026-12-22)
+- For the owner and the singers, as a doc: https://claude.ai/artifact/YHwxP3AHVevDjXgApJvk6D (private; the owner may
+  edit it, read it before relying on this summary). Lines: voice-training/texts/programm-{de,en}.txt.
+- Recommendation: ONE model for men and women, separate speaker ids; the gate is a listening test after Bass 2 and
+  Alt 1 were added by fine-tuning (estimate $5-10). If women suffer, or the men do, the women get their own.
+- 60 min of singing per voice in 8 blocks (texts de/en, long notes, 4+4 songs, scat at 2/4/6 syllables per second,
+  rhythm, free field). Targets from the gaps measured in the sets: singing at 4+ syllables/s bass 12.7 min, Matteo
+  3.5 min (goal 10); notes over 2 s bass 34, Matteo 5 (goal 50).
+- The singers sing from the sheet in its order, so the text is known: no transcription, align to the sheet directly.
+  To build then: splitting a block's file at its lines (repeats and retakes included).
+
 ## Training bass-v1 (done 2026-12-10)
 - HF Jobs, a10g-large, job 6b1923216c8590431153adf1 (attempt 2; attempt 1 was canceled when the prepaid
   credit ran out, resumed from checkpoint 8000). 16.8 h, about $28 in total incl. smoke test.
