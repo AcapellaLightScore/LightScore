@@ -7,17 +7,20 @@ piece of work: what changed, what the owner decided, what is open.
 ## Read first
 1. `AGENTS.md` (guardrails, binding), then `docs/agents/design-system.md`, `design-primitives.md`,
    `renderer-themes.md`, `playback-performance.md`.
-2. `docs/adr/0004-shared-design-system.md`, D50 to D55: the owner's latest design decisions.
+2. `docs/adr/0004-shared-design-system.md`, D50 to D56: the owner's latest design decisions.
 3. The design section of `docs/CHANGES-2026-12.md`: what changed and why, and what was tried and dropped.
    It is on another branch: `git show origin/design-scan:docs/CHANGES-2026-12.md`.
 4. `docs/PLAN.md` is a long log: search it, do not read it whole.
 
-## The owner's design language (details in D50 to D55)
+## The owner's design language (details in D50 to D56)
 - Voices by name and colour, no number badges. Printed paper lit by one warm lamp from the upper left.
 - Only the voices' light, the reading-line lamp and the live dot glow; everything else reflects the lamp.
-- Menus are thin paper, controls blind-embossed, roll and sheet lie in a recessed box. Velvet stays as it is.
+- Menus are thin paper, controls embossed, roll and sheet lie in a window cut into thick card. Velvet stays as it is.
+- The edges of the areas make it real (owner, D56): cut by hand, a little uneven, rounded; the wall toward the lamp
+  lit, the others dark with a soft shadow. Relief comes from `src/relief.ts`, never from hand-made box-shadows.
 - One look, dark (night paper). No light mode: parchment was given up on 22 Dec (D55), don't design for it.
-- Tried and dropped: hairline lips and cast shadows at controls, grained edges on floating sheets, printing the
+- Tried and dropped: hairline lips at controls, a stronger letterpress on type (looks blurred), voice colour on the
+  walls of the slots, much calmer light in the notes (the owner wants it nearly white), grained edges on floating sheets, printing the
   sounding stretch every frame, a blurred inner light on the ruler (the last two for the frame rate).
 - Not verified: Safari, Firefox, a real phone, the voice light with a real microphone.
 
@@ -57,3 +60,5 @@ see a change, otherwise one command per block. Design questions with pictures, n
 - Notes went dark abruptly (owner): their light now fades over 0.6 beats, `--ds-score-note-release`. Owner's check pending.
 - Owner, 23 Dec: strong hitch about once a bar on the Mac after the fade. Not reproduced here (drawing costs the same as
   before). Fixed one possible cause, the picture's clock following single odd readings; waiting for the `?fps=1` numbers. After it: still a slight stutter.
+- D56 (23 Dec) is built; the owner's look at the real app is pending. Chromium only: border images, masks and the
+  windows are not checked in Safari. "Read sheet music" (scan dialog) and sign-in still have thin drawn lines as edges.

@@ -53,8 +53,8 @@ export const printStyles = {
   levelRight: "tw:material-paper:[:root:root_&]:relative tw:material-paper:[:root:root_&]:[z-index:var(--ds-layer-content)] tw:material-paper:[:root:root_&]:border-r-transparent tw:material-paper:[:root:root_&]:[box-shadow:var(--ds-print-fold-lip)]",
   /** A level lying over a page that scrolls beneath it (the library's header): its hand-cut lower edge is generated content (library.css). */
   board: "tw:material-paper:[:root:root_&]:relative tw:material-paper:[:root:root_&]:[z-index:var(--ds-layer-stage)] tw:material-paper:[:root:root_&]:border-b-transparent tw:material-paper:[:root:root_&]:[box-shadow:none]",
-  /** A sheet lying over the page where nothing glows beneath it: the paper itself, opaque. */
-  sheet: "tw:material-paper:[:root:root_&]:[background:var(--ds-print-sheet-surface)] tw:material-paper:[:root:root_&]:[backdrop-filter:none] tw:material-paper:[:root:root_&]:[-webkit-backdrop-filter:none] tw:material-paper:[:root:root_&]:[box-shadow:var(--ds-print-sheet-shadow)]",
+  /** The same sheet over the library, where nothing glows beneath it (D56): the paper itself, opaque. In the player it stays thin. */
+  sheet: "tw:material-paper:[:root:root:has(#app.mode-library)_&]:[background:var(--ds-print-sheet-surface)] tw:material-paper:[:root:root:has(#app.mode-library)_&]:[backdrop-filter:none] tw:material-paper:[:root:root:has(#app.mode-library)_&]:[-webkit-backdrop-filter:none] tw:material-paper:[:root:root_&]:[box-shadow:var(--ds-print-sheet-shadow)]",
   /** Such a sheet ends in its own worn edge, not in a line (a warning keeps its red one). */
   sheetEdge: "tw:material-paper:[:root:root_&]:border-transparent",
   /** Below another level (transport): the score's lip. */
