@@ -80,6 +80,9 @@ switched every two seconds), `roll-dense-gel` (gel notes instead of the lantern)
   pixels (`moving`; at rest it is snapped and crisp). Blending costs nothing on a graphics chip but
   about 5 ms a frame drawn in software, so below about 40 fps `keepsUp` in `main.ts` turns it off for
   the visit. The profile above runs in that slow mode.
+- **Don't believe one odd clock reading.** `PictureClock` once set itself anew at a single audio-clock reading 50 ms
+  late, or an output delay 20 ms off: the picture jumped back and forth (22 Dec). A change must last 0.3 s.
+  `?fps=1` shows the longest frame gap, the largest jump and the range of the output delay over 10 s.
 - **Lay light over the print, don't redraw around it.** The sheet view once redrew the stretch around
   each sounding note, unworn; everything near it flickered between printed and clean. Now only the
   light is drawn (`paintLight`), and in both views it fades over `score-note-release` beats

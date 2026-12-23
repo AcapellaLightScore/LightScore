@@ -35,8 +35,29 @@ test('it stays with the sound, and finds it again after a short stall', () => {
   }
 });
 
-test('a long stall sets it anew at once', () => {
+test('a long stall sets it anew once it has lasted', () => {
   const clock = new PictureClock();
   clock.heardAt(1, 1, 0, 1);
-  expect(clock.heardAt(1.1, 1.3, 0, 1.3)).toBeCloseTo(1.1, 9);
+  let at = 0;
+  for (let t = 1.3; t < 1.7; t += 1 / 60) at = clock.heardAt(t - 0.2, t, 0, t) - (t - 0.2);
+  expect(at).toBeCloseTo(0, 9);
+});
+
+test('a few late readings or a flickering output delay do not move the picture', () => {
+  const clock = new PictureClock();
+  let last = 0;
+  for (let i = 0; i < 1200; i++) {
+    const t = 10 + i / 60;
+    const odd = i % 60 >= 30 && i % 60 < 34;
+    const at = clock.heardAt(t - (odd ? 0.08 : 0), t, odd ? 0.06 : 0.02, t);
+    if (i) expect(Math.abs(at - last - 1 / 60)).toBeLessThan(0.00025);
+    last = at;
+  }
+});
+
+test('a lasting change of the output delay is followed', () => {
+  const clock = new PictureClock();
+  let at = 0;
+  for (let i = 0; i < 180; i++) at = clock.heardAt(10 + i / 60, 10 + i / 60, i < 60 ? 0.02 : 0.2, 10 + i / 60) - (10 + i / 60);
+  expect(at).toBeCloseTo(-0.2, 3);
 });

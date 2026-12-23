@@ -3693,7 +3693,9 @@ if (import.meta.env.DEV) (window as unknown as { __repaintRoll: () => void }).__
   renderNow();
 };
 // A frame-rate probe for finding out what a device really shows (?fps=1 in the address, this visit
-// only): frames per second, how long drawing a frame takes, and how many frames came late.
+// only): frames per second, how long drawing a frame takes, how many frames came late -- and over the
+// last ten seconds the longest wait for a frame, the furthest the picture jumped off its even course
+// (its clock) and the range of the delay the sound output reports.
 const fpsProbe = new URLSearchParams(location.search).has('fps')
   ? (() => {
       const el = createPanelPart('div','fps-probe');
@@ -3701,7 +3703,15 @@ const fpsProbe = new URLSearchParams(location.search).has('fps')
       const stamps: number[] = [];
       const draws: number[] = [];
       let shownAt = 0;
-      return (frameMs: number, drawMs: number) => {
+      let last: { ms: number; beat: number } | null = null;
+      const moves: { ms: number; gap: number; jump: number; delay: number }[] = [];
+      return (frameMs: number, drawMs: number, beat: number) => {
+        const gap = last ? frameMs - last.ms : 0;
+        const moved = last ? (beat - last.beat) * 60_000 / bpm : 0;
+        // (A pause, a seek or the count-in is not a jump.)
+        if (last && gap > 0 && gap < 1000 && moved !== 0 && Math.abs(moved) < 1000) moves.push({ ms: frameMs, gap, jump: Math.abs(moved - gap), delay: (audioEngine?.outputDelay() ?? 0) * 1000 });
+        last = { ms: frameMs, beat };
+        while (moves.length && moves[0].ms < frameMs - 10_000) moves.shift();
         stamps.push(frameMs);
         draws.push(drawMs);
         while (stamps.length && stamps[0] < frameMs - 2000) {
@@ -3717,6 +3727,10 @@ const fpsProbe = new URLSearchParams(location.search).has('fps')
         const fps = (gaps.length / (stamps[stamps.length - 1] - stamps[0])) * 1000;
         const avgDraw = draws.reduce((a, b) => a + b, 0) / draws.length;
         el.textContent = `${fps.toFixed(0)} Bilder/s · Abstand ${typical.toFixed(1)} ms · zu spät ${late} in 2 s · Zeichnen ⌀ ${avgDraw.toFixed(1)} ms, max ${Math.max(...draws).toFixed(1)} ms · ${window.devicePixelRatio}×`;
+        if (moves.length) {
+          const most = (k: 'gap' | 'jump' | 'delay') => Math.max(...moves.map((m) => m[k])).toFixed(0);
+          el.textContent += ` · 10 s: längste Pause ${most('gap')} ms, größter Sprung ${most('jump')} ms, Tonverzögerung ${Math.min(...moves.map((m) => m.delay)).toFixed(0)}–${most('delay')} ms`;
+        }
       };
     })()
   : null;
@@ -3757,7 +3771,7 @@ function renderLoop(frameMs: number) {
   renderActiveView(shown, beat, keepsUp(frameMs), true);
   updatePositionDisplay(shown);
   const drawMs = performance.now() - t0;
-  fpsProbe?.(frameMs, drawMs);
+  fpsProbe?.(frameMs, drawMs, beat);
   powerHint(frameMs, drawMs);
   if (import.meta.env.DEV) frameLog?.push({ t: t0, beat: shown, ms: performance.now() - t0, heard: audioEngine.getCurrentBeat() + viewOffsetBeats + glideResidual(), ...(pianoRoll?.debugInfo() ?? {}) });
   rafId = requestAnimationFrame(renderLoop);
