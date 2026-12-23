@@ -109,7 +109,7 @@ export function createControlRecipes(extensions: {
 
 const parityButtonShapes = {
   "domain-language": "tw:min-h-panel tw:min-w-heading tw:px-flush tw:py-compact tw:rounded-card tw:border-0 tw:bg-transparent tw:font-auth-mono tw:font-weight-body tw:text-small tw:leading-leading-admin tw:text-center",
-  tile: "tw:flex-1 tw:min-w-flush tw:min-h-upload-tile-height tw:max-score:min-h-upload-tile-phone-height tw:flex-col tw:px-inline tw:py-action tw:whitespace-normal tw:rounded-tile tw:bg-surface tw:text-ink tw:border-rule-strong tw:text-button tw:font-weight-label tw:font-auth-body tw:leading-leading-body",
+  tile: "tw:flex-1 tw:min-w-flush tw:min-h-upload-tile-height tw:max-score:min-h-upload-tile-phone-height tw:flex-col tw:px-inline tw:py-action tw:whitespace-normal tw:rounded-tile tw:bg-surface tw:text-ink tw:border-rule-strong tw:text-button tw:font-weight-label tw:font-auth-body tw:leading-leading-body " + printStyles.raised + " " + printStyles.press + " tw:material-paper:[&[aria-pressed='true']_.ic]:text-transcription-accent",
   "review-item": "tw:min-h-control-height tw:w-full tw:mb-compact tw:justify-start tw:items-baseline tw:text-left tw:whitespace-normal tw:py-control tw:px-flush tw:border-0 tw:border-b-(length:--ds-stroke-thin) tw:rounded-field tw:border-rule-strong tw:bg-transparent tw:text-ink tw:font-auth-body tw:font-weight-body tw:text-body-small tw:leading-leading-field",
   "transcription-language": "tx-language-chip tw:min-h-toolbar-dense tw:rounded-field tw:px-flush tw:py-compact tw:border-0 tw:bg-transparent tw:font-auth-mono tw:font-weight-body tw:text-small tw:leading-leading-field",
 } as const;
@@ -145,7 +145,7 @@ function actionRecipe(intent: ButtonIntent, pressed: boolean, variant: "standard
     actionDisabled, "tw:leading-leading-body tw:border-(length:--ds-stroke-thin) tw:border-solid tw:whitespace-nowrap tw:cursor-pointer tw:items-center tw:justify-center",
     landing ? "tw:block tw:rounded-card tw:text-button tw:font-weight-label tw:font-control tw:mx-auto tw:mt-action tw:text-center " + controlSizeRecipe() : "tw:inline-flex " + ordinaryShape + " " + controlSizeRecipe(),
     colors[intent], pressed ? "tw:shadow-emboss-pressed" : "",
-    intent === "primary" ? printStyles.solid : intent === "secondary" ? printStyles.raised : "", printStyles.press,
+    intent === "primary" ? printStyles.solid : intent === "secondary" ? printStyles.raised : intent === "danger" ? printStyles.danger : "", printStyles.press,
     variant === "library" ? "tw:text-center" : variant === "scan-go" || variant === "scan-ok" ? "ds-panel-scan-button tw:flex-1 tw:text-center" + (variant === "scan-ok" ? " ds-panel-scan-quiet" : "") : "",
   ].join(" ");
 }
@@ -167,7 +167,7 @@ function buttonRecipeStyles({
       "tw:border-0 tw:bg-transparent tw:text-ink-secondary tw:cursor-pointer",
       variant === "account-link"
         ? "tw:inline-block tw:leading-(--ds-leading-account-links) tw:hover:text-ink tw:hover:underline"
-        : "tw:block tw:absolute tw:right-flush tw:bottom-inline tw:leading-leading-admin tw:normal-case tw:tracking-(--ds-tracking-default)",
+        : "tw:block tw:absolute tw:right-flush tw:bottom-inline tw:leading-leading-admin tw:normal-case tw:tracking-(--ds-tracking-default) tw:material-paper:[:root:root_&]:bottom-flush",
     ].join(" ");
   if (variant in parityButtonShapes) {
     const shape = parityButtonShapes[variant as keyof typeof parityButtonShapes];
@@ -181,6 +181,7 @@ function buttonRecipeStyles({
     "tw:inline-flex tw:items-center tw:justify-center tw:border-(length:--ds-stroke-thin) tw:border-solid tw:whitespace-nowrap tw:cursor-pointer tw:leading-leading-body",
     ordinaryShape, controlSizeRecipe(size === "full-width" ? "standard" : size),
     size === "full-width" ? "tw:w-full" : "", buttonIntents[intent],
+    intent === "primary" ? printStyles.solid : intent === "secondary" ? printStyles.raised : intent === "danger" ? printStyles.danger : "", printStyles.press,
     pressed ? "tw:shadow-emboss-pressed" : "",
   ].join(" ");
 }
@@ -222,7 +223,7 @@ function fieldRecipeStyles(
     root: "tw:normal-case " + (variant === "domain-create" ? "tw:flex tw:flex-wrap tw:items-center tw:gap-(--ds-domain-label-gap) tw:min-w-flush" : variant === "ruled-account" ? "tw:block tw:mt-group tw:min-w-flush tw:font-auth-body " + (invalid ? "tw:mb-content" : "tw:mb-group")  : "tw:grid tw:gap-snug tw:min-w-flush " + (variant === "ruled" || variant === "transcription" ? "tw:font-auth-body" : "tw:font-body")),
     label:
       variant === "domain-create" ? "tw:font-body tw:text-body tw:leading-leading-body tw:text-ink" : variant === "domain" ? "tw:font-auth-mono tw:text-caption tw:font-weight-medium tw:uppercase tw:tracking-(--ds-tracking-label) tw:leading-leading-admin tw:text-ink-secondary" : ruled
-        ? (variant === "ruled-account" ? "tw:block " : "") + "tw:font-auth-mono tw:text-caption tw:font-weight-medium tw:uppercase tw:tracking-tracking-auth-label tw:leading-leading-field tw:text-ink-secondary"
+        ? (variant === "ruled-account" ? "tw:block tw:material-paper:[:root:root_&]:mb-small " : "") + "tw:font-auth-mono tw:text-caption tw:font-weight-medium tw:uppercase tw:tracking-tracking-auth-label tw:leading-leading-field tw:text-ink-secondary"
          : "tw:text-label tw:font-body tw:leading-leading-body tw:text-ink-secondary",
     control: [
       variant === "ruled" || variant === "transcription" ? unfocusedControlBase : prompt ? unfocusedControlBase + " tw:outline-none tw:outline-offset-(--ds-space-micro)" : controlBase,
@@ -242,6 +243,7 @@ function fieldRecipeStyles(
               : "tw:border-rule-strong tw:focus:border-ink-secondary",
       ruled && !domain ? "tw:focus:shadow-focus" : "",
       "tw:focus:outline-none",
+      ruled && !domain ? printStyles.hollow + (invalid ? " " + printStyles.hollowInvalid : "") : "",
     ].join(" "),
     hint: "tw:m-flush tw:text-label tw:font-body tw:leading-leading-body tw:text-ink-secondary",
     error: "tw:m-flush tw:text-label tw:font-control tw:leading-leading-body tw:text-danger",
@@ -281,8 +283,8 @@ function switchRecipeStyles({
   return {
     label: "tw:relative tw:inline-flex tw:items-center tw:font-control tw:text-label tw:leading-leading-body tw:text-ink tw:cursor-pointer " + controlSizeRecipe(density),
     input: "tw:sr-only tw:peer",
-    root: controlBase + " " + disabledRecipe + " tw:relative tw:inline-flex tw:items-center tw:shrink-0 tw:w-switch tw:min-w-control-target-touch tw:rounded-pill tw:border-(length:--ds-stroke-thin) tw:border-solid tw:px-compact tw:py-flush tw:cursor-pointer tw:peer-focus-visible:outline-solid tw:peer-focus-visible:outline-(length:--ds-stroke-focus) tw:peer-focus-visible:outline-focus tw:peer-focus-visible:outline-offset-(--ds-space-compact) tw:peer-disabled:opacity-(--ds-opacity-disabled) " + (density === "compact" ? "tw:min-h-control-height-compact tw:touch:min-h-control-target-touch " : "tw:min-h-control-target-touch ") + (checked ? "tw:bg-accent tw:border-accent" : "tw:bg-surface-hover tw:border-rule-strong"),
-    thumb: "tw:block tw:size-section tw:rounded-round tw:shrink-0 tw:transition-transform tw:duration-switch tw:motion-reduce:transition-none " + (checked ? "tw:bg-on-accent tw:translate-x-group" : "tw:bg-ink-secondary"),
+    root: controlBase + " " + disabledRecipe + " tw:relative tw:inline-flex tw:items-center tw:shrink-0 tw:w-switch tw:min-w-control-target-touch tw:rounded-pill tw:border-(length:--ds-stroke-thin) tw:border-solid tw:px-compact tw:py-flush tw:cursor-pointer tw:peer-focus-visible:outline-solid tw:peer-focus-visible:outline-(length:--ds-stroke-focus) tw:peer-focus-visible:outline-focus tw:peer-focus-visible:outline-offset-(--ds-space-compact) tw:peer-disabled:opacity-(--ds-opacity-disabled) " + (density === "compact" ? "tw:min-h-control-height-compact tw:touch:min-h-control-target-touch " : "tw:min-h-control-target-touch ") + (checked ? "tw:bg-accent tw:border-accent" : "tw:bg-surface-hover tw:border-rule-strong " + printStyles.switchOff) + " " + printStyles.switchTrack,
+    thumb: "tw:block tw:size-section tw:rounded-round tw:shrink-0 tw:transition-transform tw:duration-switch tw:motion-reduce:transition-none " + (checked ? "tw:bg-on-accent tw:translate-x-group" : "tw:bg-ink-secondary") + " " + printStyles.switchThumb,
   };
 }
 function buttonRecipe(

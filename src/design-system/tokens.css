@@ -536,6 +536,8 @@
   --ds-material-intro-dots-i-on-background: #a9823c;
   --ds-waves-display: none;
   --ds-ground-texture: var(--ds-print-lamp), var(--ds-material-fibre);
+  /* The pages around the app (sign-in): the same ground, plain until its paper is laid (lay-paper.ts). */
+  --ds-account-ground: var(--ds-print-lamp), var(--ds-material-fibre-live, none);
   --ds-landing-texture-display: block;
   /* Complete themed materials, effects and renderer paints. Equal existing values preserve parity. */
   --ds-material-paper-swatch-glow: var(--pigment-material-paper-swatch-glow);
@@ -893,6 +895,15 @@
   --ds-print-field-filter: none;
   --ds-print-field-bed: inset 0 calc(var(--ds-space-hairline) * 1.5) 2.5px rgb(3 2 6 / 0.65), inset 0 calc(-1 * var(--ds-space-hairline)) 0 rgb(255 240 220 / 0.04), 0 var(--ds-space-hairline) 0 rgb(255 240 220 / 0.07), 0 calc(-1 * var(--ds-space-hairline)) 0 rgb(3 2 6 / 0.35);
   --ds-print-field-focus: inset 0 calc(var(--ds-space-hairline) * 1.5) 2.5px rgb(3 2 6 / 0.65), inset 0 0 0 var(--ds-space-hairline) rgb(255 226 190 / 0.16), 0 var(--ds-space-hairline) 0 rgb(255 240 220 / 0.09), 0 calc(-1 * var(--ds-space-hairline)) 0 rgb(3 2 6 / 0.35);
+  /* The hollow a form is written in (D56), its rim warm while it is being written in; a line scored
+     into a sheet; and a slip of the cards' paper lying on the page. */
+  --ds-print-hollow-surface: rgb(8 5 11 / 0.42);
+  --ds-print-hollow-focus: inset 0 0 0 calc(var(--ds-space-hairline) * 1.5) var(--ds-focus);
+  --ds-print-hollow-filled: inset 0 0 0 100vmax #110d15;
+  --ds-print-hollow-filled-focus: var(--ds-print-hollow-focus), var(--ds-print-hollow-filled);
+  --ds-print-hollow-invalid: inset 0 0 0 calc(var(--ds-space-hairline) * 1.5) var(--ds-danger);
+  --ds-print-score-lip: 0 var(--ds-space-hairline) 0 rgb(255 238 214 / 0.07);
+  --ds-print-slip-shadow: var(--ds-print-card-bevel), var(--ds-space-hairline) var(--ds-space-micro) var(--ds-space-tight) rgb(3 2 6 / 0.7), var(--ds-space-tight) var(--ds-space-small) var(--ds-space-content) rgb(3 2 6 / 0.45);
   /* The voices' colours as gouache: lit toward the lamp, a body that casts a small shadow. */
   --ds-print-dab-light: #fff6e8;
   --ds-print-dab-dark: #0a070d;
@@ -1128,6 +1139,7 @@
   --ds-material-intro-dots-i-on-background: #a9823c;
   --ds-waves-display: block;
   --ds-ground-texture: var(--ds-material-velvet-noise);
+  --ds-account-ground: none;
   --ds-landing-texture-display: none;
   /* Complete themed materials, effects and renderer paints. Equal existing values preserve parity. */
   --ds-material-paper-swatch-glow: var(--pigment-material-paper-swatch-glow);
@@ -1476,6 +1488,13 @@
   --ds-print-field-filter: var(--ds-material-filter);
   --ds-print-field-bed: var(--ds-shadow-material-highlight);
   --ds-print-field-focus: var(--ds-shadow-material-highlight);
+  --ds-print-hollow-surface: none;
+  --ds-print-hollow-focus: none;
+  --ds-print-hollow-filled: none;
+  --ds-print-hollow-filled-focus: none;
+  --ds-print-hollow-invalid: none;
+  --ds-print-score-lip: none;
+  --ds-print-slip-shadow: none;
   --ds-print-dab-light: #ffffff;
   --ds-print-dab-dark: #000000;
   --ds-print-dab-mix: 100%;
@@ -2200,8 +2219,16 @@
   --surface-print-mute-on-surface: var(--ds-print-mute-on-surface);
   --shadow-print-field-bed: var(--ds-print-field-bed);
   --shadow-print-field-focus: var(--ds-print-field-focus);
+  --shadow-print-groove-shadow: var(--ds-print-groove-shadow);
+  --shadow-print-hollow-focus: var(--ds-print-hollow-focus);
+  --shadow-print-hollow-filled: var(--ds-print-hollow-filled);
+  --shadow-print-hollow-filled-focus: var(--ds-print-hollow-filled-focus);
+  --shadow-print-hollow-invalid: var(--ds-print-hollow-invalid);
+  --shadow-print-score-lip: var(--ds-print-score-lip);
   --shadow-print-dab-shadow: var(--ds-print-dab-shadow);
   --surface-print-field-surface: var(--ds-print-field-surface);
+  --surface-print-groove-surface: var(--ds-print-groove-surface);
+  --surface-print-hollow-surface: var(--ds-print-hollow-surface);
   --color-print-field-edge: var(--ds-print-field-edge);
   --color-print-field-focus-edge: var(--ds-print-field-focus-edge);
   --surface-material-clear: var(--ds-material-clear);

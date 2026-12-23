@@ -1,6 +1,7 @@
 import { accountStageRecipe, brandRecipe } from "./design-system/recipes/auth";
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Lang } from './i18n';
+import { layPaper } from './lay-paper';
 import { ToggleGroup } from './design-system/react';
 
 export function LanguageToggle({ language, onChange }: { language: Lang; onChange: (language: Lang) => void }) {
@@ -8,6 +9,7 @@ export function LanguageToggle({ language, onChange }: { language: Lang; onChang
 }
 export function AccountStage({ language, onLanguage, children }: { language: Lang; onLanguage: (language: Lang) => void; children: ReactNode }) {
   useEffect(() => { document.documentElement.lang = language; }, [language]);
+  useEffect(() => { void layPaper(); }, []);
   const name = useRef<HTMLHeadingElement>(null);
   const ribbons = useRef<HTMLCanvasElement>(null);
   useEffect(() => {

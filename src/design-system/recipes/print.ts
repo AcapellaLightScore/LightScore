@@ -57,6 +57,28 @@ export const printStyles = {
   sheet: "tw:material-paper:[:root:root:has(#app.mode-library)_&]:[background:var(--ds-print-sheet-surface)] tw:material-paper:[:root:root:has(#app.mode-library)_&]:[backdrop-filter:none] tw:material-paper:[:root:root:has(#app.mode-library)_&]:[-webkit-backdrop-filter:none] tw:material-paper:[:root:root_&]:[box-shadow:var(--ds-print-sheet-shadow)]",
   /** Such a sheet ends in its own worn edge, not in a line (a warning keeps its red one). */
   sheetEdge: "tw:material-paper:[:root:root_&]:border-transparent",
+  /** A window over the page (scan, confirmations): the same thick card, opaque, ending in its worn edge (D56). */
+  panel: "tw:material-paper:[:root:root_&]:[background:var(--ds-print-sheet-surface)] tw:material-paper:[:root:root_&]:[box-shadow:var(--ds-print-sheet-shadow)]",
+  /**
+   * Where a form asks for something, the card is hollowed out to write in: the wall toward the lamp
+   * in shade, the lower lip lit. What a password manager fills in keeps the hollow's floor: the
+   * browser's own colour can't be overridden, only covered (an inset shadow lies above it).
+   */
+  hollow: "tw:material-paper:[:root:root_&]:rounded-card tw:material-paper:[:root:root_&]:relief-tray tw:material-paper:[:root:root_&]:surface-print-hollow-surface tw:material-paper:[:root:root_&]:[&:focus]:shadow-print-hollow-focus tw:material-paper:[:root:root_&]:[&:autofill]:shadow-print-hollow-filled tw:material-paper:[:root:root_&]:[&:autofill]:bg-clip-padding tw:material-paper:[:root:root_&]:[&:autofill]:[-webkit-text-fill-color:var(--ds-ink)] tw:material-paper:[:root:root_&]:[&:autofill:focus]:shadow-print-hollow-filled-focus",
+  /** What was written there is not right: its rim in the warning's red. */
+  hollowInvalid: "tw:material-paper:[:root:root_&]:[&:not(:focus)]:shadow-print-hollow-invalid",
+  /** The one thing that can't be undone: a piece of the warning's red card, standing like the others. */
+  danger: "tw:material-paper:[:root:root_&]:relief-raised tw:material-paper:[:root:root_&]:[&:active]:relief-pressed",
+  /** A switch: a disc of ivory in a groove; on, the groove's floor is gold (D56). */
+  switchTrack: "tw:material-paper:[:root:root_&]:border-transparent tw:material-paper:[:root:root_&]:shadow-print-groove-shadow",
+  switchOff: "tw:material-paper:[:root:root_&]:surface-print-groove-surface",
+  switchThumb: "tw:material-paper:[:root:root_&]:[background:var(--ds-print-disc-surface)] tw:material-paper:[:root:root_&]:[box-shadow:var(--ds-print-disc-shadow)]",
+  /** How far something has come: a groove in the card, filled as it goes. */
+  progress: "tw:material-paper:[:root:root_&]:[&_progress]:appearance-none tw:material-paper:[:root:root_&]:[&_progress]:rounded-pill tw:material-paper:[:root:root_&]:[&_progress]:overflow-hidden tw:material-paper:[:root:root_&]:[&_progress]:surface-print-groove-surface tw:material-paper:[:root:root_&]:[&_progress]:shadow-print-groove-shadow tw:material-paper:[:root:root_&]:[&_progress::-webkit-progress-bar]:bg-transparent tw:material-paper:[:root:root_&]:[&_progress::-webkit-progress-value]:bg-transcription-accent tw:material-paper:[:root:root_&]:[&_progress::-moz-progress-bar]:bg-transcription-accent",
+  /** A line between two parts of a sheet is scored into it, its far lip lit. */
+  scored: "tw:material-paper:[:root:root_&]:[border-bottom-color:var(--ds-print-fold-shade)] tw:material-paper:[:root:root_&]:shadow-print-score-lip",
+  /** A sheet lying on the page that is no song (a scan at work): the cards' paper, straight cut. */
+  slip: "tw:material-paper:[:root:root_&]:border-transparent tw:material-paper:[:root:root_&]:[background:var(--ds-print-card-surface)] tw:material-paper:[:root:root_&]:[box-shadow:var(--ds-print-slip-shadow)]",
   /** Below another level (transport): the score's lip. */
   litTop: "tw:material-paper:[:root:root_&]:[border-top-color:var(--ds-print-fold-shade)] tw:material-paper:[:root:root_&]:[box-shadow:var(--ds-print-fold-lip)]",
   /** A tray pressed into the card (tempo, key): its upper wall in shade, its lower lip lit. */

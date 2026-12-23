@@ -61,4 +61,5 @@ see a change, otherwise one command per block. Design questions with pictures, n
 - Owner, 23 Dec: strong hitch about once a bar on the Mac after the fade. Not reproduced here (drawing costs the same as
   before). Fixed one possible cause, the picture's clock following single odd readings; waiting for the `?fps=1` numbers. After it: still a slight stutter.
 - D56 (23 Dec) is built; the owner's look at the real app is pending. Chromium only: border images, masks and the
-  windows are not checked in Safari. "Read sheet music" (scan dialog) and sign-in still have thin drawn lines as edges.
+  windows are not checked in Safari; the cover over a password manager's own colour (`:autofill`) only by imitation.
+- The list of running scans in the library ("In Arbeit") is wider than the song cards below it (it was before D56 too).

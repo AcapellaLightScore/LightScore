@@ -1,6 +1,7 @@
 import { ToggleGroup } from "./design-system/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { layPaper } from "./lay-paper";
 import { AdminDataTable, type AdminColumn } from "./admin-data-table";
 import { AdminToolbar } from "./admin-toolbar";
 import { EnsembleDetail, PieceDetail, UserDetail } from "./admin-detail";
@@ -34,6 +35,7 @@ export function AdminPage({ splat, query: search }: { splat?: string; query: Que
   useEffect(() => { setLanguage(localStorage.getItem("ai-capella-lang") === "de" ? "de" : "en"); }, []);
   // MOB-11: assistive technology follows the visible administration language.
   useEffect(() => { document.documentElement.lang = language; }, [language]);
+  useEffect(() => { void layPaper(); }, []);
   const t = adminUiMessages[language];
   const context = useMemo(() => ({ language, zone, setZone }), [language, zone]);
   const setQuery = (next: Query) => {

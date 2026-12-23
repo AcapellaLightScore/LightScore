@@ -1,5 +1,6 @@
 import { normalizeRecipe } from "./normalize";
 import { controlBase, disabledRecipe, buttonRecipe } from "./controls";
+import { printStyles } from "./print";
 
 /** D12 centers forms/panels; D48 anchors small desktop menus. */
 export const dialogVariants = [
@@ -51,7 +52,7 @@ function dialogRecipeStyles({ variant = "dialog", destructive = false, presentat
   };
   const admin = variant === "admin-detail";
   return {
-    panel: dialogPanel + " " + dialogPresentationRecipe(presentation) + (presentation === "anchored" ? "" : (variant === "domain-sheet" || variant === "sheet" || admin ? " tw:w-width-sheet" : variant === "transcription" ? " tw:w-width-transcription" : " tw:w-width-dialog")) + (admin ? " tw:tabular-nums" : "") + (destructive ? " tw:border-danger" : " tw:border-rule-strong"),
+    panel: dialogPanel + " " + dialogPresentationRecipe(presentation) + (presentation === "anchored" ? "" : (variant === "domain-sheet" || variant === "sheet" || admin ? " tw:w-width-sheet" : variant === "transcription" ? " tw:w-width-transcription" : " tw:w-width-dialog")) + (admin ? " tw:tabular-nums" : "") + (destructive ? " tw:border-danger" : " tw:border-rule-strong " + printStyles.sheetEdge) + " " + printStyles.panel,
     content: "tw:grid tw:gap-row tw:min-w-flush",
     header: "tw:flex tw:items-center tw:justify-between tw:gap-group",
     title: "tw:m-flush tw:font-body tw:text-dialog tw:font-weight-strong tw:leading-leading-label tw:wrap-anywhere",
