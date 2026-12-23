@@ -872,7 +872,7 @@
   --ds-print-fold-shade: rgb(3 2 6 / 0.62);
   --ds-print-fold-lip: inset 0 var(--ds-space-hairline) 0 rgb(255 238 214 / 0.07);
   /* Ivory: the one thing to do (Play, the filled button). Its word is engraved, the cut dark. */
-  --ds-print-ivory-surface: repeating-linear-gradient(1.2deg, rgb(120 88 48 / 0.035) 0 0.5px, transparent 0.5px 1.7px, rgb(255 252 240 / 0.07) 1.7px 2.1px, transparent 2.1px 3.4px), radial-gradient(120% 130% at 28% 12%, #fdf6e9 0, #ece2ce 46%, #d3c5aa 100%);
+  --ds-print-ivory-surface: repeating-linear-gradient(1.2deg, rgb(120 88 48 / 0.035) 0 0.5px, transparent 0.5px 1.7px, rgb(255 252 240 / 0.07) 1.7px 2.1px, transparent 2.1px 3.4px), radial-gradient(120% 130% at 28% 12%, #fdf6e9 0, #ece2ce 46%, #d3c5aa 100%), #e6dbc6;
   --ds-print-ivory-hover: brightness(1.04);
   /* The song cards: rough, a little darker than the levels, worn round at the edges. */
   --ds-print-sheet-surface: var(--ds-material-fibre), linear-gradient(180deg, #2a2331, #231d2a);
@@ -1549,6 +1549,8 @@
   --ds-print-relief-ivory-round-reach: -25%;
   --ds-print-window-slice: 80;
   --ds-print-window-depth: 40px;
+  /* How far its edge (3 px short of the card, then the wall) lies on the card around it. */
+  --ds-print-window-reach: calc(-1 * (var(--ds-space-compact) + var(--ds-space-hairline)));
   --ds-print-overview-inset: var(--ds-space-micro) var(--ds-space-snug) var(--ds-space-tight);
   --ds-print-groove-height: 7px;
   --ds-print-disc-size: var(--ds-space-section);

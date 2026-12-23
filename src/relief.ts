@@ -33,7 +33,10 @@ export interface Relief {
   face?: number;
   /** The width of a cut wall (CSS px), drawn in `paints.wall`: the card's own thickness, seen. */
   wall?: number;
-  /** Fill what lies outside a cut in the card's own paint (a window's rounded corners). */
+  /**
+   * Fill what lies outside a cut, in its lower half, in the card's own paint: there the card's edge
+   * comes up into the picture. (Above and beside it the picture lies on the card itself.)
+   */
   sheet?: boolean;
   /** Only what lies outside the outline, solid: to cut a picture to the same uneven edge. */
   outside?: boolean;
@@ -150,7 +153,7 @@ export function reliefPicture(shape: Relief, scale: number, paints: ReliefPaints
         a += (1 - a) * on;
       }
       if (shape.outside) a = 0;
-      if ((shape.sheet || shape.outside) && sheet && inside < 1) {
+      if (((shape.sheet && y > h / 2) || shape.outside) && sheet && inside < 1) {
         const on = 1 - inside;
         f = on / Math.max(on + a * (1 - on), 1e-6);
         red += (sheet.r - red) * f;

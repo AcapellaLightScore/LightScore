@@ -44,17 +44,19 @@
     /* D56: the stage is a window cut into the thick card around it (header, voices, transport): its
        hand-cut edge, the wall of the cut and the shadow it throws, as a border image; and the
        ruler's shadow on the music. Generated content over the canvases, never repainted. The window
-       runs on past the right side of the screen (and past the left, where no voices stand). */
+       runs on past the right side of the screen (and past the left, where no voices stand). Its edge
+       lies on the card above and beside the stage, over that card's own edge, so it covers no music. */
     .stage::after {
         content: var(--ds-content-empty);
         position: absolute;
-        inset: 0;
+        inset: var(--ds-print-window-reach) 0 0 var(--ds-print-window-reach);
+        z-index: var(--ds-layer-transcription);
         pointer-events: none;
-        background: var(--ds-print-ruler-cast) 0 var(--ds-print-ruler-height) / 100% var(--ds-print-ruler-cast-depth) no-repeat;
+        background: var(--ds-print-ruler-cast) calc(-1 * var(--ds-print-window-reach)) calc(var(--ds-print-ruler-height) - var(--ds-print-window-reach)) / 100% var(--ds-print-ruler-cast-depth) no-repeat;
         border-image: var(--ds-print-window-source) var(--ds-print-window-slice) / var(--ds-print-window-depth) 0 var(--ds-print-window-depth) var(--ds-print-window-depth) / 0 round
     }
     .stage:has(> #staff:not([hidden]))::after {
-        background-position: 0 var(--ds-print-staff-ruler-live, var(--ds-print-ruler-height))
+        background-position: calc(-1 * var(--ds-print-window-reach)) calc(var(--ds-print-staff-ruler-live, var(--ds-print-ruler-height)) - var(--ds-print-window-reach))
     }
     @media (width < theme(--breakpoint-panel)) {
         .stage::after {

@@ -358,7 +358,7 @@ export const RELIEFS: Record<string, Relief> = {
   ivory: control(12, { ...ivory, shoulder: 4 }),
   'ivory-round': { w: 56, h: 56, r: 28, pad: PAD, ...ivory },
   // The windows the levels are cut out to: thick card, its edge cut by hand.
-  window: { w: EDGE_REPEAT + 74, h: EDGE_REPEAT + 74, r: 13, pad: 3, sunk: true, height: 1.4, shoulder: 2, wobble: 1, light: 0.3, dark: 1, cast: 10, castAlpha: 0.56, wall: 5, sheet: true },
+  window: { w: EDGE_REPEAT + 74, h: EDGE_REPEAT + 74, r: 13, pad: 3, sunk: true, height: 1.4, shoulder: 2, wobble: 1, light: 0.3, dark: 1, cast: 10, castAlpha: 0.48, wall: 5, sheet: true },
 };
 export const RELIEF_SCALE = 2; // device px per CSS px in the pictures
 
@@ -522,7 +522,7 @@ export function initPrintMaterial() {
 
 const MARKER_W = 14; // CSS px
 const MARKER_H = 10;
-const MARKER_TOP = 5; // below the wall of the window's upper edge (D56)
+const MARKER_TOP = 1; // just below the wall of the window's upper edge (D56)
 const MARKER_PAD = 4;
 const GLINT_REACH = 110; // CSS px either side of the line
 const GLINT_H = 10;

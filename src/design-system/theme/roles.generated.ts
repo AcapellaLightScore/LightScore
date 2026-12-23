@@ -790,6 +790,7 @@ export const themeRoleNames = [
   "print-voids",
   "print-voids-size",
   "print-window-depth",
+  "print-window-reach",
   "print-window-slice",
   "print-window-source",
   "radius-card",
