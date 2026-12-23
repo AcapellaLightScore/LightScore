@@ -124,6 +124,11 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 - Starting tones for the app ("du" per semitone, Frederick, voices-v2): `voice-training/du.py`; private bucket
   `starttones-v1`; `serve.sh` puts them into `~/LightScore-gesang/public/samples/du`. The app repository is PUBLIC:
   never commit voice recordings or renderings there. render.py needs several GB: one process at a time here.
+- Memory (2026-12-23): the vocoder on the CPU grew by about 0.3 GB per phrase (oneDNN keeps compiled kernels for
+  every new length) until Linux killed it at 15 GB. Now without oneDNN: levels off at 2 GB over 18 phrases, about
+  three times faster, same sound (difference 101 dB down). Concerns CPU rendering (this container, a CPU server, the
+  Mac's fallback); on the Mac's GPU and on a rented NVIDIA GPU NOT measured: each phrase logs its worker's peak
+  ("memory at most", `.local/cache/worker-N.log`), it should level off there too.
 - Fast scat is "etwas unsauber geschliffen" (owner). One held-out scat take: vocoder on the real spectrogram keeps
   0.99 of the frame-to-frame change, the acoustic model's own spectrogram 0.90 (0.89 with its own timing, which is
   5 ms off on average). So the acoustic model smooths, not the vocoder or timing; more sampling steps (10 vs 20)

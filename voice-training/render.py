@@ -449,6 +449,12 @@ class Singer:
         return wav * gain_curve(loudness, len(wav)), seq, mel, f0, loudness
 
 
+def most_memory() -> float:
+    """The most memory this process has held, in GB (for the worker's log: it should level off)."""
+    import resource
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (1 if sys.platform == 'darwin' else 1024) / 1e9
+
+
 def serve(a):
     """Requests on stdin, answers on stdout; everything else printed (model loading, warnings) goes to
     stderr, so the answers stay readable."""
@@ -467,6 +473,7 @@ def serve(a):
             wav = singer.sing(lang, items, float(req.get('keyShift', 0)), req.get('speaker'), req.get('style'))[0]
             sf.write(req['out'], wav.astype(np.float32), RATE, subtype='FLOAT')
             answer = {'ok': True, 'seconds': round(len(wav) / RATE, 3)}
+            print(f'{answer["seconds"]} s sung, memory at most {most_memory():.1f} GB', file=sys.stderr, flush=True)
         except Exception as e:  # noqa: BLE001  (the service reports it for this score)
             answer = {'error': f'{type(e).__name__}: {e}'[-500:]}
         answers.write(json.dumps(answer) + '\n')
@@ -882,7 +889,9 @@ class Vocoder:
             except Exception as e:  # noqa: BLE001
                 print(f'vocoder on the GPU failed ({e}); again on the CPU', file=sys.stderr)
             self.gen, self.device = self.gen.to('cpu'), 'cpu'
-        with torch.no_grad():
+        # Without oneDNN: it compiles its kernels for every new length and keeps them. Phrases all differ in
+        # length, so that cost about 0.3 GB and several seconds each (15 GB in 30 phrases: killed).
+        with torch.no_grad(), torch.backends.mkldnn.flags(enabled=False):
             y = self.gen(torch.from_numpy(mel).transpose(1, 2), torch.from_numpy(f0))
         return y.view(-1).numpy()
 
