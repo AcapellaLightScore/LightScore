@@ -363,7 +363,7 @@
   --ds-score-key-nose: #3c2818;
   --ds-score-key-ebony: #141016;
   --ds-score-key-ebony-lit: #4a424c;
-  --ds-score-hole-wall: rgb(101 88 96 / 0.94);
+  --ds-score-hole-wall: rgb(101 88 96 / 1);
   /* The lamp and the shade every relief is worked out with (relief.ts). */
   --ds-print-relief-light: #ffeed4;
   --ds-print-relief-dark: #030206;

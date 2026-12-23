@@ -1798,7 +1798,7 @@ function slotStamp(kind: SlotKind, w: number, h: number, dpr: number): HTMLCanva
     const k = Math.min(1, h / 13); // a low row's slots have thinner walls
     stamp = reliefPicture(
       kind === 'cut'
-        ? { w, h, r, pad: SLOT_PAD, sunk: true, height: 0, shoulder: 1, cast: 3.4 * k * depth, castAlpha: 0.78, face: 0.03, wall: 1.7 * k * depth }
+        ? { w, h, r, pad: SLOT_PAD, sunk: true, height: 0, shoulder: 1, cast: 3.4 * k * depth, castAlpha: 0.92, face: 0.03, wall: 1.7 * k * depth }
         : { w, h, r, pad: SLOT_PAD, sunk: true, height: 1.1 * k * depth, shoulder: 2 * k, cast: 2 * k, castAlpha: 0.3, light: 0.55 },
       dpr, paints);
     stamps.set(key, stamp);
