@@ -347,12 +347,26 @@
   --ds-library-overlay-backdrop: rgb(8 6 14 / 0.45);
   /* Renderer intensity inputs; retain the historical light/dark appearance exactly. */
   --ds-material-lantern-through-stops: 0 0, .2 0, .5 .22, .8 .38, 1 .46;
-  --ds-material-lantern-hot-stops: .3 .82 .4;
+  --ds-material-lantern-hot-stops: .26 .74 .34;
   --ds-material-lantern-paper-glow-alpha: .11;
-  --ds-material-lantern-hole-boost: 1.3;
+  --ds-material-lantern-hole-boost: 1.12;
   --ds-score-row-shadow-lantern-alpha: .13;
   --ds-score-row-shadow-gel-alpha: .26;
   --ds-score-hole-edge-alpha: .35;
+  /* D56: the card has a thickness. A slot shows its cut wall (bare paper) and the shadow it throws. */
+  --ds-score-hole-depth: 1;
+  --ds-score-key-depth: 1;
+  --ds-score-key-ivory: #ece2ce;
+  --ds-score-key-ivory-worn: #cfc3ad;
+  --ds-score-key-gloss: #fffdf4;
+  --ds-score-key-grain: #785830;
+  --ds-score-key-nose: #3c2818;
+  --ds-score-key-ebony: #141016;
+  --ds-score-key-ebony-lit: #4a424c;
+  --ds-score-hole-wall: rgb(101 88 96 / 0.94);
+  /* The lamp and the shade every relief is worked out with (relief.ts). */
+  --ds-print-relief-light: #ffeed4;
+  --ds-print-relief-dark: #030206;
   --ds-material-reading-strip-alpha: .1;
   --ds-score-overview-past: var(--ds-canvas-surface);
   --ds-score-overview-past-alpha: .55;
@@ -458,7 +472,7 @@
   --ds-component-menu-check: #e2c48c;
   --ds-component-overlay-shadow: 0 var(--ds-size-transcription-title) 80px rgba(0, 0, 0, 0.6);
   --ds-component-toast-shadow: 0 var(--ds-space-content) var(--ds-space-toolbar) rgba(0, 0, 0, 0.5);
-  --ds-library-card-surface: var(--ds-material-sheet);
+  --ds-library-card-surface: var(--ds-print-card-surface);
   --ds-library-song-card-border-color: rgb(255 244 228 / 0.07);
   --ds-library-song-card-box-shadow: inset 0 var(--ds-space-hairline) 0 rgb(255 244 228 / 0.07),
     0 var(--ds-space-hairline) 0 rgb(0 0 0 / 0.4),
@@ -646,8 +660,8 @@
     --ds-player-badge-is-leading-border-color: rgb(255 214 150 / 0.45);
     --ds-player-badge-is-leading-background: linear-gradient(180deg, rgb(255 214 150 / 0.14), rgb(255 214 150 / 0.05));
     --ds-player-badge-is-leading-box-shadow: 0 0 var(--ds-size-headline-small) rgb(255 200 130 / 0.18);
-    --ds-player-play-button-background-paper: var(--ds-material-fibre), #2c2535;
-    --ds-player-play-button-icon-filter: drop-shadow(var(--ds-space-hairline) var(--ds-space-hairline) 0 rgb(0 0 0 / 0.5));
+    --ds-player-play-button-background-paper: var(--ds-print-ivory-surface);
+    --ds-player-play-button-icon-filter: var(--ds-print-engraved-filter);
     --ds-transport-active-surface: rgb(0 0 0 / 0.2);
     --ds-player-chip-border-color: rgb(255 244 228 / 0.07);
     --ds-player-chip-box-shadow: inset 0 var(--ds-space-hairline) 0 rgb(255 244 228 / 0.07), 0 var(--ds-space-hairline) var(--ds-space-micro) rgb(0 0 0 / 0.5);
@@ -827,6 +841,10 @@
   /* Print and paper (printMaterial.ts; paper.ts relief): dark card printed in opaque ink, seen by
      one warm lamp from the upper left. Strengths are fractions; shadows put the paper's bend
      around an impression away from the lamp above a stroke, toward it below. */
+  /* The felt of the paper in raking light, and how much rougher the song cards are. */
+  --ds-material-paper-felt-light: .05;
+  --ds-material-paper-felt-dark: .2;
+  --ds-material-paper-card-strength: .9;
   --ds-material-paper-relief-light: .045;
   --ds-material-paper-relief-dark: .06;
   --ds-print-type-wear: .8;
@@ -841,14 +859,33 @@
   --ds-print-type-shadow: 0 0 0.5px currentColor, 0 -0.7px 0.4px rgb(3 2 6 / 0.75), 0 0.9px 0.2px rgb(255 240 220 / 0.07);
   --ds-print-type-shadow-fine: 0 0 0.3px currentColor, 0 -0.5px 0.3px rgb(3 2 6 / 0.6), 0 0.6px 0 rgb(255 240 220 / 0.05);
   --ds-print-icon-filter: drop-shadow(0 -0.5px 0.3px rgb(3 2 6 / 0.6)) drop-shadow(0 0.6px 0 rgb(255 240 220 / 0.05));
-  --ds-print-card-filter: drop-shadow(-0.6px -0.7px 0.45px rgb(255 236 212 / 0.16)) drop-shadow(0 var(--ds-space-hairline) 0.6px rgb(3 2 6 / 0.7)) drop-shadow(0 var(--ds-space-control) var(--ds-space-row) rgb(3 2 6 / 0.45));
-  --ds-print-card-lifted-filter: drop-shadow(-0.6px -0.7px 0.45px rgb(255 236 212 / 0.2)) drop-shadow(0 var(--ds-space-micro) var(--ds-space-hairline) rgb(3 2 6 / 0.6)) drop-shadow(0 var(--ds-space-section) var(--ds-space-section) rgb(3 2 6 / 0.5));
+  --ds-print-card-filter: drop-shadow(-0.6px -0.8px 0.8px rgb(255 236 212 / 0.15)) drop-shadow(var(--ds-space-hairline) 1.6px 1.4px rgb(3 2 6 / 0.8)) drop-shadow(var(--ds-space-snug) var(--ds-space-inline) var(--ds-space-inline) rgb(3 2 6 / 0.6));
+  --ds-print-card-lifted-filter: drop-shadow(-0.6px -0.8px 0.8px rgb(255 236 212 / 0.2)) drop-shadow(var(--ds-space-hairline) var(--ds-space-micro) var(--ds-space-micro) rgb(3 2 6 / 0.65)) drop-shadow(var(--ds-space-small) var(--ds-space-section) var(--ds-space-action) rgb(3 2 6 / 0.55));
   --ds-print-under-surface: var(--ds-material-fibre), linear-gradient(180deg, #17121c, #130f17);
   --ds-print-lamp: radial-gradient(130% 80% at 12% -18%, rgb(255 212 160 / 0.085), rgb(255 212 160 / 0.025) 45%, transparent 72%), radial-gradient(90% 70% at 100% 118%, rgb(0 0 0 / 0.32), transparent 70%);
+  /* D56: the levels around the stage are one thick card. Its relief (relief.ts), the paint of its cut
+     edge, the card itself where a window's hand-cut edge falls short, and where two levels meet the
+     score between them: a dark line whose far lip catches the lamp. */
+  --ds-print-relief: 1;
+  --ds-print-card-cut: #6d5f66;
+  --ds-print-card-sheet: #241e2a;
+  --ds-print-fold-shade: rgb(3 2 6 / 0.62);
+  --ds-print-fold-lip: inset 0 var(--ds-space-hairline) 0 rgb(255 238 214 / 0.07);
+  /* Ivory: the one thing to do (Play, the filled button). Its word is engraved, the cut dark. */
+  --ds-print-ivory-surface: repeating-linear-gradient(1.2deg, rgb(120 88 48 / 0.035) 0 0.5px, transparent 0.5px 1.7px, rgb(255 252 240 / 0.07) 1.7px 2.1px, transparent 2.1px 3.4px), radial-gradient(120% 130% at 28% 12%, #fdf6e9 0, #ece2ce 46%, #d3c5aa 100%);
+  --ds-print-ivory-hover: brightness(1.04);
+  /* The song cards: rough, a little darker than the levels, worn round at the edges. */
+  --ds-print-sheet-surface: var(--ds-material-fibre), linear-gradient(180deg, #2a2331, #231d2a);
+  --ds-print-sheet-shadow: var(--ds-print-card-bevel), var(--ds-space-hairline) var(--ds-space-micro) var(--ds-space-tight) rgb(3 2 6 / 0.75), var(--ds-space-small) var(--ds-space-section) var(--ds-space-page) rgb(3 2 6 / 0.65);
+  --ds-print-card-surface: linear-gradient(150deg, rgb(255 236 212 / 0.035), rgb(255 236 212 / 0.01) 60%, rgb(3 2 6 / 0.1)), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), linear-gradient(180deg, #27202f, #1f1927);
+  --ds-print-card-bevel: inset var(--ds-space-hairline) 1.4px 2.4px rgb(255 238 214 / 0.13), inset -1.6px -2.4px var(--ds-space-compact) rgb(3 2 6 / 0.5);
+  --ds-print-engraved-ink: #2a2027;
+  --ds-print-engraved-shadow: 0 0.8px 0 rgb(255 255 255 / 0.6);
+  --ds-print-engraved-filter: drop-shadow(0 0.8px 0 rgb(255 255 255 / 0.7));
+  --ds-print-slide-surface: var(--ds-material-fibre), linear-gradient(180deg, #3a3141, #312937);
+  --ds-print-raised-hover-surface: linear-gradient(rgb(255 238 214 / 0.05), rgb(255 238 214 / 0.05));
   --ds-print-foil-band: linear-gradient(105deg, rgb(255 238 196 / 0) 40%, rgb(255 246 218 / 0.9) 50%, rgb(255 238 196 / 0) 60%);
   /* D51 print: a solid of opaque ink lies in a bed pressed into the card; pressed, it sinks deeper. */
-  --ds-print-solid-bed: inset 0 calc(var(--ds-space-hairline) * 1.5) calc(var(--ds-space-hairline) * 1.5) -0.5px rgb(3 2 6 / 0.55), inset 0 calc(-1 * var(--ds-space-hairline)) 0 rgb(255 252 244 / 0.35), 0 calc(-1 * var(--ds-space-hairline)) 0 rgb(3 2 6 / 0.5), 0 var(--ds-space-hairline) 0 rgb(255 240 220 / 0.08);
-  --ds-print-solid-pressed: inset 0 var(--ds-space-micro) var(--ds-space-compact) rgb(3 2 6 / 0.55), inset 0 calc(-1 * var(--ds-space-hairline)) 0 rgb(255 252 244 / 0.2), 0 var(--ds-space-hairline) 0 rgb(255 240 220 / 0.06);
   /* A field is a hollow in the card: its upper wall in shade, its lower lip catching the lamp. */
   --ds-print-field-surface: var(--ds-material-fibre), rgb(10 7 13 / 0.5);
   --ds-print-field-edge: transparent;
@@ -856,9 +893,6 @@
   --ds-print-field-filter: none;
   --ds-print-field-bed: inset 0 calc(var(--ds-space-hairline) * 1.5) 2.5px rgb(3 2 6 / 0.65), inset 0 calc(-1 * var(--ds-space-hairline)) 0 rgb(255 240 220 / 0.04), 0 var(--ds-space-hairline) 0 rgb(255 240 220 / 0.07), 0 calc(-1 * var(--ds-space-hairline)) 0 rgb(3 2 6 / 0.35);
   --ds-print-field-focus: inset 0 calc(var(--ds-space-hairline) * 1.5) 2.5px rgb(3 2 6 / 0.65), inset 0 0 0 var(--ds-space-hairline) rgb(255 226 190 / 0.16), 0 var(--ds-space-hairline) 0 rgb(255 240 220 / 0.09), 0 calc(-1 * var(--ds-space-hairline)) 0 rgb(3 2 6 / 0.35);
-  /* The card's "…": a small tab of the card's own paper, embossed. */
-  --ds-print-tab-surface: var(--ds-material-fibre), linear-gradient(180deg, rgb(43 36 50 / 0.94), rgb(34 28 41 / 0.94));
-  --ds-print-tab-shadow: -0.5px -0.5px 0 rgb(255 244 228 / 0.08), 0.5px calc(var(--ds-space-hairline) * 1.5) var(--ds-space-tight) rgb(3 2 6 / 0.6), inset 0.5px 0.5px 0 rgb(255 244 228 / 0.1);
   /* The voices' colours as gouache: lit toward the lamp, a body that casts a small shadow. */
   --ds-print-dab-light: #fff6e8;
   --ds-print-dab-dark: #0a070d;
@@ -869,17 +903,12 @@
   --ds-print-dab-shape-c: 50% 47% 54% 46% / 50% 54% 47% 50%;
   /* Mute and solo are small tabs embossed out of the card; muted, a solid of ink in its bed. */
   --ds-print-mix-surface: var(--ds-print-raised-surface);
-  --ds-print-mix-edge: transparent;
-  --ds-print-mix-hover-edge: transparent;
-  --ds-print-mix-shadow: var(--ds-shadow-emboss-raised);
-  --ds-print-mute-on-surface: var(--ds-print-voids) 0 0 / var(--ds-print-voids-size), linear-gradient(180deg, #e9dfcc, #e2d6c1);
-  --ds-print-mute-on-edge: transparent;
-  --ds-print-mute-on-shadow: inset 0 calc(var(--ds-space-hairline) * 1.5) var(--ds-space-micro) rgb(3 2 6 / 0.6), 0 var(--ds-space-hairline) 0 rgb(255 240 220 / 0.07);
+  --ds-print-mute-on-surface: linear-gradient(180deg, rgb(3 2 6 / 0.3), rgb(3 2 6 / 0.18));
   /* The slider: a groove cut into the card, a disc of ivory board in it. */
-  --ds-print-groove-surface: rgb(6 4 9 / 0.7);
-  --ds-print-groove-shadow: inset 0 var(--ds-space-hairline) calc(var(--ds-space-hairline) * 1.5) rgb(0 0 0 / 0.8), 0 var(--ds-space-hairline) 0 rgb(255 240 220 / 0.07);
-  --ds-print-disc-surface: radial-gradient(circle at 36% 30%, #fbf3e6 0, #e9dfcb 55%, #cdbfa6 100%);
-  --ds-print-disc-shadow: inset 0 calc(-1 * var(--ds-space-hairline)) var(--ds-space-hairline) rgb(90 68 40 / 0.35), 0 calc(var(--ds-space-hairline) * 1.5) calc(var(--ds-space-hairline) * 1.5) rgb(3 2 6 / 0.7), 0 var(--ds-space-control-dense) var(--ds-space-segment-dense) rgb(3 2 6 / 0.45);
+  --ds-print-groove-surface: linear-gradient(180deg, #040306, #0f0b12);
+  --ds-print-groove-shadow: inset var(--ds-space-hairline) var(--ds-space-micro) 2.5px #000, 0.4px var(--ds-space-hairline) 0 rgb(255 238 214 / 0.2);
+  --ds-print-disc-surface: radial-gradient(circle at 50% 50%, rgb(90 64 34 / 0.16) 0 26%, rgb(90 64 34 / 0.42) 29%, rgb(255 253 246 / 0.9) 33%, transparent 38%), radial-gradient(circle at 62% 66%, rgb(255 253 246 / 0.55) 0 16%, transparent 26%), radial-gradient(circle at 32% 24%, #fffaf0 0, #ebe1cd 50%, #bfae90 100%);
+  --ds-print-disc-shadow: inset 0.8px var(--ds-space-hairline) 0.8px rgb(255 255 255 / 0.9), inset -1.4px -1.8px var(--ds-space-micro) rgb(80 56 28 / 0.55), 1.4px var(--ds-space-micro) 1.6px rgb(3 2 6 / 0.85), var(--ds-space-compact) 7px var(--ds-space-small) rgb(3 2 6 / 0.6);
   /* Entwurf Praegung: the card's tooth breaks the ink into specks; gold is pressed into the card;
      controls are embossed out of it. */
   --ds-print-tooth: .55;
@@ -905,14 +934,9 @@
   /* Level 1 (header, sidebar, chips, transport, overview) over the stage: the edges facing away from
      the lamp darken and cast a soft shadow onto it; those facing the lamp catch it. Tempo and key
      sit in trays pressed into the card. */
-  --ds-print-level-cast-down: 0 var(--ds-space-compact) var(--ds-space-inline) calc(-1 * var(--ds-space-micro)) rgb(3 2 6 / 0.6), inset 0 calc(-1 * var(--ds-space-hairline)) 0 rgb(3 2 6 / 0.55);
-  --ds-print-level-cast-right: var(--ds-space-compact) 0 var(--ds-space-inline) calc(-1 * var(--ds-space-micro)) rgb(3 2 6 / 0.6), inset calc(-1 * var(--ds-space-hairline)) 0 0 rgb(3 2 6 / 0.5);
-  --ds-print-level-lit-top: inset 0 var(--ds-space-hairline) 0 rgb(255 238 214 / 0.12);
-  --ds-print-tray: inset 0 var(--ds-space-compact) var(--ds-space-small) calc(-1 * var(--ds-space-hairline)) rgb(3 2 6 / 0.85), inset var(--ds-space-micro) 0 var(--ds-space-snug) calc(-1 * var(--ds-space-micro)) rgb(3 2 6 / 0.55), inset 0 calc(-1 * var(--ds-space-hairline)) 0 rgb(255 238 214 / 0.06), 0 var(--ds-space-hairline) 0 rgb(255 238 214 / 0.13), 0 calc(-1 * var(--ds-space-hairline)) 0 rgb(3 2 6 / 0.5);
   --ds-print-tray-surface: var(--ds-material-fibre), rgb(10 7 13 / 0.68);
   --ds-print-raised-surface: radial-gradient(140% 140% at 20% 15%, rgb(255 240 220 / 0.04), rgb(255 240 220 / 0) 50%, rgb(3 2 6 / 0.05));
   --ds-print-sunk-surface: linear-gradient(160deg, rgb(3 2 6 / 0.34), rgb(3 2 6 / 0.08) 60%, rgb(255 240 220 / 0.03));
-  --ds-print-raised-hover: inset var(--ds-space-compact) var(--ds-space-compact) var(--ds-space-segment) calc(-1 * var(--ds-space-compact)) rgb(255 238 214 / 0.26), inset calc(-1 * var(--ds-space-compact)) calc(-1 * var(--ds-space-compact)) var(--ds-space-small) calc(-1 * var(--ds-space-compact)) rgb(3 2 6 / 0.65), var(--ds-space-micro) var(--ds-space-compact) var(--ds-space-snug) calc(-1 * var(--ds-space-micro)) rgb(3 2 6 / 0.42), calc(-1 * var(--ds-space-micro)) calc(-1 * var(--ds-space-micro)) var(--ds-space-snug) calc(-1 * var(--ds-space-micro)) rgb(255 238 214 / 0.07);
 }
 
 :root[data-theme="velvet"] {
@@ -930,6 +954,18 @@
   --ds-score-row-shadow-lantern-alpha: .13;
   --ds-score-row-shadow-gel-alpha: .26;
   --ds-score-hole-edge-alpha: .35;
+  --ds-score-hole-depth: 0;
+  --ds-score-key-depth: 0;
+  --ds-score-key-ivory: #ece2ce;
+  --ds-score-key-ivory-worn: #cfc3ad;
+  --ds-score-key-gloss: #fffdf4;
+  --ds-score-key-grain: #785830;
+  --ds-score-key-nose: #3c2818;
+  --ds-score-key-ebony: #141016;
+  --ds-score-key-ebony-lit: #4a424c;
+  --ds-score-hole-wall: #5b4e58;
+  --ds-print-relief-light: #ffeed4;
+  --ds-print-relief-dark: #030206;
   --ds-material-reading-strip-alpha: .1;
   --ds-score-overview-past: var(--ds-canvas-surface);
   --ds-score-overview-past-alpha: .55;
@@ -1395,6 +1431,9 @@
   --ds-material-gold-leaf: linear-gradient(180deg, var(--ds-gold-ink-light), var(--ds-gold-ink) 55%, var(--ds-gold-ink-deep));
   --ds-material-velvet-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .92  0 0 0 0 1  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   /* Print and paper: Velvet is glass and light, not paper -- nothing is printed. */
+  --ds-material-paper-felt-light: 0;
+  --ds-material-paper-felt-dark: 0;
+  --ds-material-paper-card-strength: 0;
   --ds-material-paper-relief-light: 0;
   --ds-material-paper-relief-dark: 0;
   --ds-print-type-wear: 0;
@@ -1413,18 +1452,30 @@
   --ds-print-card-lifted-filter: none;
   --ds-print-under-surface: none;
   --ds-print-lamp: none;
+  --ds-print-relief: 0;
+  --ds-print-card-cut: #6d5f66;
+  --ds-print-card-sheet: #0c0a14;
+  --ds-print-fold-shade: var(--ds-rule);
+  --ds-print-fold-lip: none;
+  --ds-print-ivory-surface: none;
+  --ds-print-ivory-hover: none;
+  --ds-print-sheet-surface: none;
+  --ds-print-sheet-shadow: none;
+  --ds-print-card-surface: none;
+  --ds-print-card-bevel: none;
+  --ds-print-engraved-ink: var(--ds-ink);
+  --ds-print-engraved-shadow: none;
+  --ds-print-engraved-filter: none;
+  --ds-print-slide-surface: none;
+  --ds-print-raised-hover-surface: none;
   --ds-print-foil-band: none;
   /* D51 print: velvet is not paper -- nothing is printed. */
-  --ds-print-solid-bed: none;
-  --ds-print-solid-pressed: none;
   --ds-print-field-surface: var(--ds-material-vellum);
   --ds-print-field-edge: var(--ds-material-edge);
   --ds-print-field-focus-edge: var(--ds-ink-secondary);
   --ds-print-field-filter: var(--ds-material-filter);
   --ds-print-field-bed: var(--ds-shadow-material-highlight);
   --ds-print-field-focus: var(--ds-shadow-material-highlight);
-  --ds-print-tab-surface: var(--ds-library-song-more-background);
-  --ds-print-tab-shadow: none;
   --ds-print-dab-light: #ffffff;
   --ds-print-dab-dark: #000000;
   --ds-print-dab-mix: 100%;
@@ -1433,12 +1484,7 @@
   --ds-print-dab-shape-b: 50%;
   --ds-print-dab-shape-c: 50%;
   --ds-print-mix-surface: transparent;
-  --ds-print-mix-edge: var(--ds-rule-strong);
-  --ds-print-mix-hover-edge: var(--ds-ink-secondary);
-  --ds-print-mix-shadow: none;
   --ds-print-mute-on-surface: var(--ds-ink);
-  --ds-print-mute-on-edge: var(--ds-ink);
-  --ds-print-mute-on-shadow: var(--ds-player-mute-button-pressed-box-shadow);
   --ds-print-groove-surface: var(--ds-surface-hover);
   --ds-print-groove-shadow: none;
   --ds-print-disc-surface: var(--ds-ink);
@@ -1463,14 +1509,9 @@
   /* Level 1 (header, sidebar, chips, transport, overview) over the stage: the edges facing away from
      the lamp darken and cast a soft shadow onto it; those facing the lamp catch it. Tempo and key
      sit in trays pressed into the card. */
-  --ds-print-level-cast-down: none;
-  --ds-print-level-cast-right: none;
-  --ds-print-level-lit-top: none;
-  --ds-print-tray: none;
   --ds-print-tray-surface: none;
   --ds-print-raised-surface: none;
   --ds-print-sunk-surface: none;
-  --ds-print-raised-hover: none;
 }
 
 /* Print and paper: the generated textures (printMaterial.ts publishes the live inputs on paper
@@ -1484,6 +1525,33 @@
   --ds-print-voids-size: 96px 96px;
   --ds-print-crinkle: var(--ds-print-crinkle-live, none);
   --ds-print-crinkle-size: 56px 56px;
+  /* D56: the reliefs as nine-slice border images. The numbers are printMaterial.ts's (RELIEFS): the
+     corners in the picture's own pixels (two to one), the same in CSS px, and the room outside the
+     control its shadow takes. The transparent frame is only there to carry them. */
+  --ds-print-relief-frame: var(--ds-space-hairline) solid transparent;
+  --ds-print-relief-raised: var(--ds-print-relief-raised-live, none) 58 fill / 29px / var(--ds-space-row);
+  --ds-print-relief-pressed: var(--ds-print-relief-pressed-live, none) 58 fill / 29px / var(--ds-space-row);
+  --ds-print-relief-tray: var(--ds-print-relief-tray-live, none) 60 fill / calc(var(--ds-space-row) + var(--ds-space-content)) / var(--ds-space-row);
+  --ds-print-relief-slide: var(--ds-print-relief-slide-live, none) 54 fill / calc(var(--ds-space-row) + var(--ds-space-control) + var(--ds-space-hairline)) / var(--ds-space-row);
+  --ds-print-relief-ivory: var(--ds-print-relief-ivory-live, none) 60 fill / calc(var(--ds-space-row) + var(--ds-space-content)) / var(--ds-space-row);
+  --ds-print-relief-pill: var(--ds-print-relief-pill-raised-live, none) 72 fill / 36px / var(--ds-space-row);
+  --ds-print-relief-pill-pressed: var(--ds-print-relief-pill-pressed-live, none) 72 fill / 36px / var(--ds-space-row);
+  --ds-print-relief-ivory-round: var(--ds-print-relief-ivory-round-live, none) center / 100% 100% no-repeat;
+  /* The cards' corners, no two alike; the window's place in the card; where the "…" is printed. */
+  --ds-print-card-radius: calc(var(--ds-space-content) * 1.4) calc(var(--ds-space-content) * 1.2) calc(var(--ds-space-content) * 1.5) calc(var(--ds-space-content) * 1.3) / calc(var(--ds-space-content) * 1.25) calc(var(--ds-space-content) * 1.45) calc(var(--ds-space-content) * 1.3) calc(var(--ds-space-content) * 1.5);
+  --ds-print-cover-gap: calc(var(--ds-space-control) + var(--ds-space-hairline));
+  --ds-print-cover-margin: var(--ds-print-cover-gap) var(--ds-print-cover-gap) var(--ds-space-none);
+  --ds-print-cover-width: calc(100% - 2 * var(--ds-print-cover-gap));
+  --ds-print-card-more-inset: auto var(--ds-space-small) var(--ds-space-small) auto;
+  --ds-print-card-more-inset-phone: 50% var(--ds-library-phone-song-more-right) auto auto;
+  --ds-print-board-edge-top: calc(100% - var(--ds-space-tight));
+  --ds-print-window-source: var(--ds-print-relief-window-live, none);
+  --ds-print-relief-ivory-round-reach: -25%;
+  --ds-print-window-slice: 80;
+  --ds-print-window-depth: 40px;
+  --ds-print-overview-inset: var(--ds-space-micro) var(--ds-space-snug) var(--ds-space-tight);
+  --ds-print-groove-height: 7px;
+  --ds-print-disc-size: var(--ds-space-section);
   --ds-print-deckle-card: var(--ds-print-deckle-card-top-live, none) top left / 256px 2000px repeat-x intersect, var(--ds-print-deckle-card-bottom-live, none) bottom left / 256px 2000px repeat-x intersect, var(--ds-print-deckle-card-left-live, none) top left / 2000px 256px repeat-y intersect, var(--ds-print-deckle-card-right-live, none) top right / 2000px 256px repeat-y intersect;
   --ds-print-deckle-under: var(--ds-print-deckle-under-top-live, none) 97px top / 256px 2000px repeat-x intersect, var(--ds-print-deckle-under-bottom-live, none) 41px bottom / 256px 2000px repeat-x intersect, var(--ds-print-deckle-under-left-live, none) left 63px / 2000px 256px repeat-y intersect, var(--ds-print-deckle-under-right-live, none) right 150px / 2000px 256px repeat-y intersect;
   --ds-print-under-offset: calc(var(--ds-space-compact) + var(--ds-space-hairline)) var(--ds-space-snug);
@@ -1496,6 +1564,11 @@
   --ds-print-under-turn-low: -0.35deg;
   /* D51 print: where a gouache dab is lit and how its body falls off. */
   --ds-print-dab-light-at: 38% 34%;
+  /* The lamp in a soloed voice's pit (D56): its light in the middle, falling off toward the wall. */
+  --ds-print-solo-at: 50% 56%;
+  --ds-print-solo-core: 92%;
+  --ds-print-solo-body: 64%;
+  --ds-print-solo-edge: 34%;
   --ds-print-dab-light-stop: 0%;
   --ds-print-dab-body-stop: 55%;
   --ds-print-dab-edge-stop: 100%;
@@ -2120,27 +2193,13 @@
   --ds-delay-dedication-write: 0.25s;
 }
 @theme inline {
-  --elevation-print-level-cast-down: var(--ds-print-level-cast-down);
-  --elevation-print-level-cast-right: var(--ds-print-level-cast-right);
-  --elevation-print-level-lit-top: var(--ds-print-level-lit-top);
-  --elevation-print-tray: var(--ds-print-tray);
   --surface-print-tray-surface: var(--ds-print-tray-surface);
-  --elevation-print-raised-hover: var(--ds-print-raised-hover);
-  --shadow-print-mix-shadow: var(--ds-print-mix-shadow);
-  --shadow-print-mute-on-shadow: var(--ds-print-mute-on-shadow);
   --surface-print-mix-surface: var(--ds-print-mix-surface);
   --surface-print-mute-on-surface: var(--ds-print-mute-on-surface);
-  --color-print-mix-edge: var(--ds-print-mix-edge);
-  --color-print-mix-hover-edge: var(--ds-print-mix-hover-edge);
-  --color-print-mute-on-edge: var(--ds-print-mute-on-edge);
-  --shadow-print-solid-bed: var(--ds-print-solid-bed);
-  --shadow-print-solid-pressed: var(--ds-print-solid-pressed);
   --shadow-print-field-bed: var(--ds-print-field-bed);
   --shadow-print-field-focus: var(--ds-print-field-focus);
-  --shadow-print-tab-shadow: var(--ds-print-tab-shadow);
   --shadow-print-dab-shadow: var(--ds-print-dab-shadow);
   --surface-print-field-surface: var(--ds-print-field-surface);
-  --surface-print-tab-surface: var(--ds-print-tab-surface);
   --color-print-field-edge: var(--ds-print-field-edge);
   --color-print-field-focus-edge: var(--ds-print-field-focus-edge);
   --surface-material-clear: var(--ds-material-clear);
@@ -2215,6 +2274,13 @@
   --color-transcription-backdrop: var(--ds-transcription-backdrop);
   --color-transcription-warning: var(--ds-transcription-warning);
   --color-warning: var(--ds-warning);
+  --relief-raised: var(--ds-print-relief-raised);
+  --relief-pressed: var(--ds-print-relief-pressed);
+  --relief-tray: var(--ds-print-relief-tray);
+  --relief-slide: var(--ds-print-relief-slide);
+  --relief-ivory: var(--ds-print-relief-ivory);
+  --relief-pill: var(--ds-print-relief-pill);
+  --relief-pill-pressed: var(--ds-print-relief-pill-pressed);
   --elevation-emboss-pressed: var(--ds-shadow-emboss-pressed);
   --elevation-emboss-raised: var(--ds-shadow-emboss-raised);
   --elevation-material-highlight: var(--ds-shadow-material-highlight);

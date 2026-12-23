@@ -130,6 +130,8 @@ interface Recipe {
   laid?: { period: number; chains: number };
   fibres: (rnd: () => number) => Fibre[];
   flecks: number;
+  /** A felted sheet (D56): this many long fibres rise out of it and are seen in raking light. */
+  felt?: number;
 }
 
 /** A short fibre: a few points along a gently bending line. */
@@ -149,6 +151,48 @@ function strand(rnd: () => number, length: number, angle: number, bend: number, 
 }
 
 const pick = (rnd: () => number, lo: number, hi: number) => lo + rnd() * (hi - lo);
+
+/**
+ * The surface of a felted sheet: one height, made of soft formation and long fibres lying over each
+ * other, seen in light that rakes across it from the upper left. (D56: the older recipe drew its
+ * strands one by one, light or dark; here only the slope toward the lamp decides.)
+ */
+function felt(count: number, lightMax: number, darkMax: number): HTMLCanvasElement {
+  const rnd = random(61);
+  const h = fbm([[20, 26, 0.9], [44, 52, 1], [96, 104, 0.7], [210, 220, 0.42]], rnd);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = N;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = readTheme().color('canvas-mask').css; // (only its coverage counts)
+  for (let i = 0; i < count; i++) {
+    const pts = strand(rnd, pick(rnd, 16, 74), rnd() * Math.PI * 2, 0.55, 6);
+    const alpha = pick(rnd, 0.25, 0.8);
+    const width = pick(rnd, 0.8, 1.7);
+    wrapped(ctx, pts, () => {
+      path(ctx, pts);
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    });
+  }
+  const fibre = ctx.getImageData(0, 0, N, N).data;
+  const z = new Float32Array(N * N);
+  for (let i = 0; i < z.length; i++) z[i] = h[i] * 0.62 + (fibre[i * 4 + 3] / 255) * 0.42;
+  const at = (x: number, y: number) => z[((y + N) % N) * N + ((x + N) % N)];
+  const slope = new Float32Array(N * N);
+  let sq = 0;
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const v = at(x - 1, y - 1) + 0.6 * at(x, y - 1) + 0.4 * at(x - 1, y) - (at(x + 1, y + 1) + 0.6 * at(x, y + 1) + 0.4 * at(x + 1, y));
+      slope[y * N + x] = v;
+      sq += v * v;
+    }
+  }
+  const k = 1 / (2.3 * Math.sqrt(sq / slope.length) || 1);
+  for (let i = 0; i < slope.length; i++) slope[i] = slope[i] * k + h[i] * 0.1;
+  return fieldTile(slope, channels('material-paper-fibre-light'), lightMax, darkMax);
+}
 
 const RECIPES: Record<PaperKind, Recipe> = {
   // Machine-made night paper: fine fibres lying along the roll, a soft formation.
@@ -197,6 +241,7 @@ const RECIPES: Record<PaperKind, Recipe> = {
         return { pts: strand(rnd, pick(rnd, 6, 26), rnd() * Math.PI * 2, 0.6, 3), width: pick(rnd, 0.6, 1.1), shade: light ? pick(rnd, 0.5, 1.1) : -pick(rnd, 0.5, 1.1), block: pick(rnd, 0.15, 0.3) };
       }),
     flecks: 30,
+    felt: 520,
   },
   // Japanese paper: a thin, even sheet with long fibres in it, silky on the surface, dark strands
   // against the light.
@@ -387,7 +432,7 @@ function make(k: PaperKind) {
     });
   }
   // Seen by a lamp, the paper is a relief (print and paper): drawn before the flecks, which lie on it.
-  relief(sctx, fibres, tooth, laid, Number(theme.roles['material-paper-relief-light']), Number(theme.roles['material-paper-relief-dark']));
+  if (!r.felt) relief(sctx, fibres, tooth, laid, Number(theme.roles['material-paper-relief-light']), Number(theme.roles['material-paper-relief-dark']));
   // Flecks: specks of something else caught in the pulp.
   for (let i = 0; i < r.flecks; i++) {
     const pts: [number, number][] = [[rnd() * N, rnd() * N]];
@@ -405,7 +450,8 @@ function make(k: PaperKind) {
     wrapped(lctx, pts, draw(lctx, 0.8));
     lctx.globalCompositeOperation = 'source-over';
   }
-  return { surface, light };
+  // (The light tile keeps the mould's lines and the fibres that hold the light back.)
+  return { surface: r.felt ? felt(r.felt, Number(theme.roles['material-paper-felt-light']), Number(theme.roles['material-paper-felt-dark'])) : surface, light };
 }
 
 let deferredTexture = false;
@@ -430,9 +476,12 @@ function tilesOf(k: PaperKind = kind): Tiles {
 
 /** The paper for CSS surfaces: --ds-material-fibre, a 256 px tile (the same paper as on the canvases). */
 let appliedFibre = '';
+function clearLiveFibre() {
+  for (const name of ['--ds-material-fibre-live', '--ds-material-fibre-rough-live']) document.documentElement.style.removeProperty(name);
+}
 function applyCss() {
   if (readTheme().material.surface !== 'paper') {
-    appliedFibre = ''; document.documentElement.style.removeProperty('--ds-material-fibre-live'); return;
+    appliedFibre = ''; clearLiveFibre(); return;
   }
   const small = document.createElement('canvas');
   small.width = small.height = N * TS;
@@ -443,6 +492,10 @@ function applyCss() {
   if (appliedFibre !== value) {
     appliedFibre = value;
     document.documentElement.style.setProperty('--ds-material-fibre-live', value);
+    // The song cards are a rougher sheet of the same paper (D56): the tile laid over itself.
+    ctx.globalAlpha = Number(readTheme().roles['material-paper-card-strength']);
+    ctx.drawImage(tilesOf().surface, 0, 0, small.width, small.height);
+    document.documentElement.style.setProperty('--ds-material-fibre-rough-live', `url(${small.toDataURL('image/png')})`);
     // Generated fibre is a CSS output, not a new semantic input/revision.
   }
 }
@@ -634,7 +687,7 @@ let textureJob = 0;
 function scheduleTexture(theme: ThemeSnapshot) {
   deferredTexture = true;
   appliedFibre = '';
-  document.documentElement.style.removeProperty('--ds-material-fibre-live');
+  clearLiveFibre();
   const job = ++textureJob, revision = theme.revision;
   const generate = () => {
     if (job !== textureJob || revision !== getThemeRevision()) return;

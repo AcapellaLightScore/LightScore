@@ -41,20 +41,37 @@
             var(--ds-print-stage-vignette-y) 0 var(--ds-print-staff-ruler-live, var(--ds-print-ruler-height)) / 100% calc(100% - var(--ds-print-staff-ruler-live, var(--ds-print-ruler-height))) no-repeat intersect,
             var(--ds-print-staff-vignette-x) 0 var(--ds-print-staff-ruler-live, var(--ds-print-ruler-height)) / 100% calc(100% - var(--ds-print-staff-ruler-live, var(--ds-print-ruler-height))) no-repeat
     }
-    /* The ruler's shadow on the music: generated content over the canvases. */
+    /* D56: the stage is a window cut into the thick card around it (header, voices, transport): its
+       hand-cut edge, the wall of the cut and the shadow it throws, as a border image; and the
+       ruler's shadow on the music. Generated content over the canvases, never repainted. The window
+       runs on past the right side of the screen (and past the left, where no voices stand). */
     .stage::after {
         content: var(--ds-content-empty);
         position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: calc(var(--ds-print-ruler-height) + var(--ds-print-ruler-cast-depth));
+        inset: 0;
         pointer-events: none;
-        background: var(--ds-print-ruler-cast) 0 var(--ds-print-ruler-height) / 100% var(--ds-print-ruler-cast-depth) no-repeat
+        background: var(--ds-print-ruler-cast) 0 var(--ds-print-ruler-height) / 100% var(--ds-print-ruler-cast-depth) no-repeat;
+        border-image: var(--ds-print-window-source) var(--ds-print-window-slice) / var(--ds-print-window-depth) 0 var(--ds-print-window-depth) var(--ds-print-window-depth) / 0 round
     }
     .stage:has(> #staff:not([hidden]))::after {
-        height: calc(var(--ds-print-staff-ruler-live, var(--ds-print-ruler-height)) + var(--ds-print-ruler-cast-depth));
         background-position: 0 var(--ds-print-staff-ruler-live, var(--ds-print-ruler-height))
+    }
+    @media (width < theme(--breakpoint-panel)) {
+        .stage::after {
+            border-image-width: var(--ds-print-window-depth) 0
+        }
+    }
+    /* The overview lies in a shallow tray of its own. */
+    :root:root .overview {
+        border-top-color: transparent;
+        box-shadow: none
+    }
+    .overview::after {
+        content: var(--ds-content-empty);
+        position: absolute;
+        inset: var(--ds-print-overview-inset);
+        pointer-events: none;
+        border-image: var(--ds-print-relief-tray)
     }
 }
 /* The piano roll advertises its drag affordance before gesture handling starts. */

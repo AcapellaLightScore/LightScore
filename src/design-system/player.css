@@ -45,19 +45,36 @@
    passes its own track and thumb through). */
 @container style(--ds-material-family: paper) {
 :root:root .ds-player-volume::-webkit-slider-runnable-track {
+  height: var(--ds-print-groove-height);
   background: var(--ds-print-groove-surface);
   box-shadow: var(--ds-print-groove-shadow);
 }
 :root:root .ds-player-volume::-moz-range-track {
+  height: var(--ds-print-groove-height);
   background: var(--ds-print-groove-surface);
   box-shadow: var(--ds-print-groove-shadow);
 }
 :root:root .ds-player-volume::-webkit-slider-thumb {
+  width: var(--ds-print-disc-size);
+  height: var(--ds-print-disc-size);
+  margin-top: calc((var(--ds-print-groove-height) - var(--ds-print-disc-size)) / 2);
   background: var(--ds-print-disc-surface);
   box-shadow: var(--ds-print-disc-shadow);
 }
 :root:root .ds-player-volume::-moz-range-thumb {
+  width: var(--ds-print-disc-size);
+  height: var(--ds-print-disc-size);
   background: var(--ds-print-disc-surface);
   box-shadow: var(--ds-print-disc-shadow);
+}
+/* D56: Play is a disc of ivory standing on the card. Its rounding and shadow (generated content
+   behind the icon) scale with the button, whatever its size. */
+:root:root .ds-player-play-btn::before {
+  content: var(--ds-content-empty);
+  position: absolute;
+  inset: var(--ds-print-relief-ivory-round-reach);
+  z-index: var(--ds-layer-behind);
+  background: var(--ds-print-relief-ivory-round);
+  pointer-events: none;
 }
 }

@@ -1,5 +1,5 @@
 import { Afterglow } from './afterglow';
-import { readTheme, subscribeTheme, type ThemeSnapshot } from './design-system/theme';
+import { memoizeByTheme, readTheme, subscribeTheme, type ThemeSnapshot } from './design-system/theme';
 import { backingSize } from './pixels';
 import type { NoteEvent, Score, SlurArc } from './score';
 import { getBeatMarkers } from './score';
@@ -8,6 +8,8 @@ import { backlight, BACKLIGHT_REACH, NIGHT_PAPER, paintPaper, type PaperFrame } 
 import { Lantern, type Flare } from './lantern';
 import { deviceChoice } from './design';
 import { drawRulerSignature, signatureChanges, transposeFifths, type SignatureChange } from './signatures';
+import { reliefPicture } from './relief';
+import { KEYS_PAD, pianoKeys } from './pianoKeys';
 import { drawPlayheadMarker, printInPlace, printsMusic, RULER_WEAR } from './printMaterial';
 import type { VoiceLight } from './voice/voiceLight';
 import { drawHitNote, drawVoiceLight } from './voice/voiceLightRender';
@@ -1456,8 +1458,8 @@ export class PianoRoll {
       // turned-down voice's are only marked); gel: beads with threads over them.
       if (LANTERN) {
         this.paintSlurThreads(ctx, partId, localBeatToX, slurLo, slurHi, rowHeight, color, dimmed, clear);
-        if (dimmed) markHoles(ctx, pills, pillH, color);
-        else cutHoles(ctx, pills, pillH);
+        if (dimmed) markHoles(ctx, pills, pillH, color, this.dpr);
+        else cutHoles(ctx, pills, pillH, this.dpr);
       }
       ctx.globalAlpha = dimmed ? DIMMED_ALPHA : 1;
       if (!LANTERN) for (const [px, py, pw] of pills) gelPill(ctx, px, py, pw, pillH, color);
@@ -1615,9 +1617,14 @@ export class PianoRoll {
    */
   private paintKeyboard(ctx: CanvasRenderingContext2D, x0: number, lo: number, hi: number, rowHeight: number) {
     // (Its black keys start 3 px before it, its shadow falls 10 px after it.)
-    if (x0 + KEYBOARD_WIDTH_PX + 10 < lo || x0 - 3 > hi) return;
+    if (x0 + KEYBOARD_WIDTH_PX + KEYS_PAD < lo || x0 - 3 > hi) return;
     const rowTop = (midi: number) => this.rowY(midi) - rowHeight;
     const yTop = rowTop(this.maxMidi);
+    if (Number(this.theme.roles['score-key-depth'])) {
+      const keys = pianoKeys({ lo: this.minMidi, hi: this.maxMidi, rowHeight, width: KEYBOARD_WIDTH_PX, dpr: this.dpr, label: midiName });
+      ctx.drawImage(keys, x0 - KEYS_PAD, yTop - KEYS_PAD, keys.width / this.dpr, keys.height / this.dpr);
+      return;
+    }
     const yBottom = rowTop(this.minMidi) + rowHeight;
     ctx.fillStyle = this.theme.color('score-key-light').css;
     ctx.fillRect(x0, yTop, KEYBOARD_WIDTH_PX, yBottom - yTop);
@@ -1745,9 +1752,10 @@ function spindle(path: Path2D, p0: Point, p1: Point, p2: Point, p3: Point) {
 
 /**
  * Lantern style: cuts round holes out of the paper in the content buffer (transparent there, so
- * the lamp behind shows through), with a faint dark line along each cut edge.
+ * the lamp behind shows through). Where the theme gives the card a thickness (D56) the cut shows
+ * its wall and the shadow it throws; otherwise a faint dark line along each cut edge.
  */
-function cutHoles(ctx: CanvasRenderingContext2D, pills: [number, number, number][], h: number) {
+function cutHoles(ctx: CanvasRenderingContext2D, pills: [number, number, number][], h: number, dpr: number) {
   if (!pills.length) return;
   const holes = new Path2D();
   for (const [x, y, w] of pills) holes.roundRect(x, y, w, h, Math.min(h / 2, w / 2));
@@ -1758,10 +1766,65 @@ function cutHoles(ctx: CanvasRenderingContext2D, pills: [number, number, number]
   ctx.fillStyle = theme.color('canvas-mask').css; // any opaque colour: it's the coverage that cuts
   ctx.fill(holes);
   ctx.globalCompositeOperation = 'source-over';
-  ctx.strokeStyle = theme.color('score-hole-edge').rgba(Number(theme.roles['score-hole-edge-alpha']));
-  ctx.lineWidth = 1;
-  ctx.stroke(holes);
+  if (Number(theme.roles['score-hole-depth'])) stampSlots(ctx, pills, h, dpr, 'cut');
+  else {
+    ctx.strokeStyle = theme.color('score-hole-edge').rgba(Number(theme.roles['score-hole-edge-alpha']));
+    ctx.lineWidth = 1;
+    ctx.stroke(holes);
+  }
   ctx.restore();
+}
+
+// ---- the depth of the slots (D56) ----------------------------------------------------------------
+// The wall of the cut and its shadow are the same for every slot of a height, whatever the voice:
+// worked out once (relief.ts) and stamped, the round ends as they are and the straight part between
+// them drawn out. The wall is bare paper -- the voice's colour lies behind it and only reaches it
+// where the lamp shines through (the lantern's glow, laid over the roll near the reading line).
+const SLOT_PAD = 2; // CSS px of the stamp around the slot
+const SLOT_MIDDLE = 6; // CSS px of straight slot between its ends in the stamp
+type SlotKind = 'cut' | 'pressed';
+const slotStamps = memoizeByTheme(() => new Map<string, HTMLCanvasElement>());
+
+function slotStamp(kind: SlotKind, w: number, h: number, dpr: number): HTMLCanvasElement {
+  const stamps = slotStamps();
+  const key = `${kind}|${w.toFixed(2)}|${h.toFixed(2)}|${dpr}`;
+  let stamp = stamps.get(key);
+  if (!stamp) {
+    if (stamps.size > 200) stamps.clear(); // (a long zoom goes through many heights)
+    const theme = readTheme();
+    const depth = Number(theme.roles['score-hole-depth']);
+    const paints = { light: theme.color('print-relief-light'), dark: theme.color('print-relief-dark'), wall: theme.color('score-hole-wall') };
+    const r = Math.min(h / 2, w / 2);
+    const k = Math.min(1, h / 13); // a low row's slots have thinner walls
+    stamp = reliefPicture(
+      kind === 'cut'
+        ? { w, h, r, pad: SLOT_PAD, sunk: true, height: 0, shoulder: 1, cast: 3.4 * k * depth, castAlpha: 0.78, face: 0.03, wall: 1.7 * k * depth }
+        : { w, h, r, pad: SLOT_PAD, sunk: true, height: 1.1 * k * depth, shoulder: 2 * k, cast: 2 * k, castAlpha: 0.3, light: 0.55 },
+      dpr, paints);
+    stamps.set(key, stamp);
+  }
+  return stamp;
+}
+
+function stampSlots(ctx: CanvasRenderingContext2D, pills: [number, number, number][], h: number, dpr: number, kind: SlotKind) {
+  const end = Math.ceil(h / 2) + 3; // a round end and what its wall throws
+  const whole = 2 * end + SLOT_MIDDLE;
+  const H = h + 2 * SLOT_PAD;
+  for (const [x, y, w] of pills) {
+    const left = x - SLOT_PAD;
+    const top = y - SLOT_PAD;
+    if (w <= whole) {
+      ctx.drawImage(slotStamp(kind, w, h, dpr), left, top, w + 2 * SLOT_PAD, H);
+      continue;
+    }
+    const stamp = slotStamp(kind, whole, h, dpr);
+    const s = stamp.width / (whole + 2 * SLOT_PAD);
+    const cap = SLOT_PAD + end;
+    // (The straight part a hair wider than its place: no seam where the three meet.)
+    ctx.drawImage(stamp, cap * s, 0, SLOT_MIDDLE * s, stamp.height, x + end, top, w - 2 * end, H);
+    ctx.drawImage(stamp, 0, 0, cap * s, stamp.height, left, top, cap, H);
+    ctx.drawImage(stamp, stamp.width - cap * s, 0, cap * s, stamp.height, x + w - end, top, cap, H);
+  }
 }
 
 /**
@@ -1841,8 +1904,8 @@ function throughClips(ctx: CanvasRenderingContext2D, clips: Path2D[] | null, alp
   }
 }
 
-/** Lantern style, a turned-down voice: its holes only marked on the paper, not cut -- no light. */
-function markHoles(ctx: CanvasRenderingContext2D, pills: [number, number, number][], h: number, color: string) {
+/** Lantern style, a turned-down voice: its holes only pressed into the paper, not cut -- no light. */
+function markHoles(ctx: CanvasRenderingContext2D, pills: [number, number, number][], h: number, color: string, dpr: number) {
   if (!pills.length) return;
   const marks = new Path2D();
   for (const [x, y, w] of pills) marks.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, Math.min(h / 2, w / 2));
@@ -1850,8 +1913,11 @@ function markHoles(ctx: CanvasRenderingContext2D, pills: [number, number, number
   ctx.globalAlpha = 1;
   ctx.fillStyle = withAlpha(color, Number(readTheme().roles['score-muted-hole-fill-alpha']));
   ctx.fill(marks);
-  ctx.strokeStyle = withAlpha(color, Number(readTheme().roles['score-muted-hole-stroke-alpha']));
-  ctx.lineWidth = 1;
-  ctx.stroke(marks);
+  if (Number(readTheme().roles['score-hole-depth'])) stampSlots(ctx, pills, h, dpr, 'pressed');
+  else {
+    ctx.strokeStyle = withAlpha(color, Number(readTheme().roles['score-muted-hole-stroke-alpha']));
+    ctx.lineWidth = 1;
+    ctx.stroke(marks);
+  }
   ctx.restore();
 }

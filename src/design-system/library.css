@@ -30,6 +30,7 @@
     translate: var(--ds-print-under-offset);
     rotate: var(--ds-print-under-turn);
     background: var(--ds-print-under-surface);
+    border-radius: var(--ds-print-card-radius);
     mask: var(--ds-print-deckle-under);
     pointer-events: none;
   }
@@ -47,6 +48,19 @@
   }
   /* The spotlight falls on the card's own sheet: cut to the same edge. */
   :root:root .ds-library-song-card:not(.skeleton)::after {
+    border-radius: var(--ds-print-card-radius);
     mask: var(--ds-print-deckle-card);
+  }
+  /* D56: the header is thick card lying over the page. Its lower edge is the upper edge of the
+     player's window: cut by hand, facing away from the lamp, its shadow on what scrolls beneath. */
+  :root:root .lib-top::after {
+    content: var(--ds-content-empty);
+    position: absolute;
+    top: var(--ds-print-board-edge-top);
+    left: 0;
+    right: 0;
+    height: var(--ds-print-window-depth);
+    pointer-events: none;
+    border-image: var(--ds-print-window-source) var(--ds-print-window-slice) / var(--ds-print-window-depth) 0 0 / 0 round;
   }
 }

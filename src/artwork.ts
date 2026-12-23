@@ -1,4 +1,4 @@
-import { readTheme, subscribeTheme } from './design-system/theme';
+import { memoizeByTheme, readTheme, subscribeTheme } from './design-system/theme';
 import type { Score } from './score';
 import { colorForPart } from './palette';
 import { withAlpha } from './theme';
@@ -7,6 +7,7 @@ import { LOGO_DRAFT, type LogoDraft } from './design';
 import { drawLightRibbons, RibbonField } from './lightRibbons';
 import { broadNib, pointAlong, pointedPen, type Pt } from './pen';
 import { gouache, paintsGouache } from './printMaterial';
+import { reliefPicture } from './relief';
 
 export interface RibbonOptions {
   voices: number;
@@ -341,6 +342,36 @@ function drawPenCover(ctx: CanvasRenderingContext2D, w: number, h: number, data:
   };
   if (body) gouache(ctx, write, theme);
   else write(ctx);
+  if (Number(theme.roles['print-relief'])) cutWindow(ctx, w, h);
+}
+
+/**
+ * The song card is thick paper with a window cut into it, and the lines are painted on the sheet
+ * behind (D56): the wall of the cut and the shadow it throws, its corners as round and its edge as
+ * uneven as a knife leaves them. The same picture for every cover of a size.
+ */
+const windowCuts = memoizeByTheme(() => new Map<string, { relief: HTMLCanvasElement; outside: HTMLCanvasElement }>());
+function cutWindow(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const { a, b } = ctx.getTransform();
+  const scale = Math.hypot(a, b);
+  const cuts = windowCuts();
+  const key = `${w}|${h}|${scale}`;
+  let cut = cuts.get(key);
+  if (!cut) {
+    if (cuts.size > 12) cuts.clear(); // (a window being resized goes through many)
+    const theme = readTheme();
+    const paints = { light: theme.color('print-relief-light'), dark: theme.color('print-relief-dark'), wall: theme.color('print-card-cut'), sheet: theme.color('canvas-mask') };
+    const small = Math.min(1, h / 110); // the phone's little windows: a finer cut
+    const pad = 2;
+    const shape = { w: w - 2 * pad, h: h - 2 * pad, r: 10 * Math.max(0.7, small), pad, sunk: true, height: 2.4 * small, shoulder: 3.2 * small, wobble: 1, light: 0.4, dark: 0.9, cast: 9 * small, castAlpha: 0.6, wall: 3.4 * Math.max(0.6, small) };
+    cut = { relief: reliefPicture(shape, scale, paints), outside: reliefPicture({ ...shape, outside: true }, scale, paints) };
+    cuts.set(key, cut);
+  }
+  ctx.drawImage(cut.relief, 0, 0, w, h);
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.drawImage(cut.outside, 0, 0, w, h);
+  ctx.restore();
 }
 
 /**

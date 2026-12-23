@@ -15,6 +15,7 @@
 // theme's `print-*` roles; a theme without paper (Velvet) publishes nothing.
 
 import { readTheme, subscribeTheme, type ThemeSnapshot } from './design-system/theme';
+import { EDGE_REPEAT, reliefPicture, type Relief } from './relief';
 
 const TILE = 256; // device pixels; repeats unnoticed at this size
 // The wear's statistics: on average, how blotchy, how grainy; voids and fibres per tile.
@@ -310,14 +311,14 @@ function deckleProfile(random: () => number): number[] {
   const wave = periodic(6);
   const ripple = periodic(37);
   const fray = periodic(128);
-  return Array.from({ length: DECKLE_LEN + 1 }, (_, x) => 3.2 + wave(x % DECKLE_LEN) * 2.4 + ripple(x % DECKLE_LEN) * 1.1 + fray(x % DECKLE_LEN) * 0.7);
+  return Array.from({ length: DECKLE_LEN + 1 }, (_, x) => 3.2 + wave(x % DECKLE_LEN) * 2.6 + ripple(x % DECKLE_LEN) * 0.9 + fray(x % DECKLE_LEN) * 0.25);
 }
 
 /** The four half-planes of a sheet, as CSS url()s: top, bottom, left, right. */
 function deckleSides(seed: number, fill: string): Record<'top' | 'bottom' | 'left' | 'right', string> {
   const random = seeded(seed);
   const svg = (w: number, h: number, d: string) =>
-    `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><filter id='s'><feGaussianBlur stdDeviation='0.35'/></filter><path filter='url(#s)' fill='${fill}' d='${d}'/></svg>`)}")`;
+    `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><filter id='s'><feGaussianBlur stdDeviation='0.6'/></filter><path filter='url(#s)' fill='${fill}' d='${d}'/></svg>`)}")`;
   const side = () => deckleProfile(random).map((v) => v.toFixed(2));
   const [top, bottom, left, right] = [side(), side(), side(), side()];
   const L = DECKLE_LEN;
@@ -337,7 +338,36 @@ function deckleSides(seed: number, fill: string): Record<'top' | 'bottom' | 'lef
 
 // ---- the live CSS inputs ------------------------------------------------------------------------
 
-const LIVE = ['wear-display', 'wear-fine', 'voids', 'crinkle', ...['card', 'under'].flatMap((s) => ['top', 'bottom', 'left', 'right'].map((side) => `deckle-${s}-${side}`))];
+/**
+ * D56: the shapes in the card, worked out as real relief (relief.ts) and published as nine-slice
+ * border images: `slice` CSS px from each side are the corners and edges, what lies between is drawn
+ * out (or repeated, where the edge is uneven). tokens.css cuts them with the same numbers.
+ */
+const PAD = 14; // room around a control for the shadow it casts
+const control = (r: number, more: Omit<Relief, 'w' | 'h' | 'r' | 'pad'>): Relief => ({ w: 2 * (r + 4) + 20, h: 2 * (r + 4) + 20, r, pad: PAD, ...more });
+const raised = { height: 2.6, shoulder: 3.6, light: 0.5, dark: 1.15, cast: 5, castAlpha: 0.62, face: 0.018 };
+const pit = { sunk: true, height: 2.4, shoulder: 2.6, light: 0.4, dark: 1.1, cast: 6, castAlpha: 0.66 };
+const ivory = { height: 2.2, shoulder: 4.6, light: 0.7, dark: 0.8, cast: 5, castAlpha: 0.66 };
+export const RELIEFS: Record<string, Relief> = {
+  raised: control(11, raised),
+  pressed: control(11, { ...pit, face: 0.24 }),
+  tray: control(12, { ...pit, height: 2.6, shoulder: 2.4, cast: 7 }),
+  slide: control(9, { ...raised, height: 2.4, shoulder: 3, castAlpha: 0.75, face: 0 }),
+  'pill-raised': { w: 60, h: 44, r: 22, pad: PAD, ...raised },
+  'pill-pressed': { w: 60, h: 44, r: 22, pad: PAD, ...pit, face: 0.24 },
+  ivory: control(12, { ...ivory, shoulder: 4 }),
+  'ivory-round': { w: 56, h: 56, r: 28, pad: PAD, ...ivory },
+  // The windows the levels are cut out to: thick card, its edge cut by hand.
+  window: { w: EDGE_REPEAT + 74, h: EDGE_REPEAT + 74, r: 13, pad: 3, sunk: true, height: 1.4, shoulder: 2, wobble: 1, light: 0.3, dark: 1, cast: 10, castAlpha: 0.56, wall: 5, sheet: true },
+};
+export const RELIEF_SCALE = 2; // device px per CSS px in the pictures
+
+function reliefUrls(theme: ThemeSnapshot): Record<string, string> {
+  const paints = { light: theme.color('print-relief-light'), dark: theme.color('print-relief-dark'), wall: theme.color('print-card-cut'), sheet: theme.color('print-card-sheet') };
+  return Object.fromEntries(Object.entries(RELIEFS).map(([name, shape]) => [name, `url(${reliefPicture(shape, RELIEF_SCALE, paints).toDataURL('image/png')})`]));
+}
+
+const LIVE = [...Object.keys(RELIEFS).map((name) => `relief-${name}`), 'wear-display', 'wear-fine', 'voids', 'crinkle', ...['card', 'under'].flatMap((s) => ['top', 'bottom', 'left', 'right'].map((side) => `deckle-${s}-${side}`))];
 let appliedKey = '';
 
 /** A tile of the wear at `strength` (of its alpha), as a CSS url(). */
@@ -414,8 +444,8 @@ function deboss(theme: ThemeSnapshot) {
 function applyCss(theme: ThemeSnapshot) {
   const root = document.documentElement.style;
   const strengths = ['print-type-wear', 'print-type-wear-fine', 'print-solid-voids', 'print-foil-crinkle'].map((r) => role(theme, r));
-  const extra = ['print-tooth', 'print-gold-deboss'].map((r) => role(theme, r));
-  const key = JSON.stringify([theme.material.surface, strengths, extra, theme.color('canvas-mask').css, theme.color('page-background').css, theme.color('score-row-shadow').css, theme.color('material-light-warm').css]);
+  const extra = ['print-tooth', 'print-gold-deboss', 'print-relief'].map((r) => role(theme, r));
+  const key = JSON.stringify([theme.material.surface, strengths, extra, theme.color('canvas-mask').css, theme.color('page-background').css, theme.color('score-row-shadow').css, theme.color('material-light-warm').css, ...(['print-relief-light', 'print-relief-dark', 'print-card-cut', 'print-card-sheet'] as const).map((r) => theme.color(r).css)]);
   if (key === appliedKey) return;
   appliedKey = key;
   if (theme.material.surface !== 'paper' || strengths.every((s) => !s)) {
@@ -428,6 +458,7 @@ function applyCss(theme: ThemeSnapshot) {
   root.setProperty('--ds-print-wear-fine-live', keepUrl(theme, fine));
   root.setProperty('--ds-print-voids-live', wearUrl(theme, voids, theme.color('page-background').css));
   root.setProperty('--ds-print-crinkle-live', wearUrl(theme, crinkle));
+  if (extra[2]) for (const [name, url] of Object.entries(reliefUrls(theme))) root.setProperty(`--ds-print-relief-${name}-live`, url);
   // Two sheets: the card, and the one lying under it in the stack -- each with its own edge.
   for (const [name, seed] of [['card', 1907], ['under', 2213]] as const) {
     const sides = deckleSides(seed, theme.color('canvas-mask').css);
@@ -491,9 +522,11 @@ export function initPrintMaterial() {
 
 const MARKER_W = 14; // CSS px
 const MARKER_H = 10;
+const MARKER_TOP = 5; // below the wall of the window's upper edge (D56)
 const MARKER_PAD = 4;
 const GLINT_REACH = 110; // CSS px either side of the line
 const GLINT_H = 10;
+const GLINT_ABOVE = 7; // CSS px: on the floor just before the lit wall of the window's lower edge
 const GLINT_BOTTOM = 1; // (the box already shades the stage's lower edge a little)
 let markerSprites: { key: string; marker: HTMLCanvasElement; glint: HTMLCanvasElement } | null = null;
 
@@ -590,8 +623,8 @@ export function drawPlayheadMarker(ctx: CanvasRenderingContext2D, x: number, rul
   ctx.drawImage(glint, x - GLINT_REACH, rulerBottom - GLINT_H / 2, 2 * GLINT_REACH, GLINT_H);
   const alpha = ctx.globalAlpha;
   ctx.globalAlpha = alpha * GLINT_BOTTOM;
-  // (Just inside the stage: the edge itself is the level below's own lit hairline.)
-  ctx.drawImage(glint, x - GLINT_REACH, bottom - GLINT_H / 2 - 2, 2 * GLINT_REACH, GLINT_H);
+  // (Just inside the stage: the edge itself is the wall of the window it lies in, D56.)
+  ctx.drawImage(glint, x - GLINT_REACH, bottom - GLINT_H / 2 - GLINT_ABOVE, 2 * GLINT_REACH, GLINT_H);
   ctx.globalAlpha = alpha;
-  ctx.drawImage(marker, x - MARKER_W / 2 - MARKER_PAD, 1 - MARKER_PAD, MARKER_W + 2 * MARKER_PAD, MARKER_H + 2 * MARKER_PAD);
+  ctx.drawImage(marker, x - MARKER_W / 2 - MARKER_PAD, MARKER_TOP - MARKER_PAD, MARKER_W + 2 * MARKER_PAD, MARKER_H + 2 * MARKER_PAD);
 }

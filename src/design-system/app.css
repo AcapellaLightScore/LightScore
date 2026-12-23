@@ -37,6 +37,8 @@
 @utility frame-right-* { --tw-sort:border-right-width; border-right: --value(--frame-right-*); }
 @utility surface-* { --tw-sort:background-color; background: --value(--surface-*); }
 @utility motion-* { transition: --value(--motion-*); }
+/* D56: a relief (tokens.css, --ds-print-relief-*) as a nine-slice picture on a transparent frame. */
+@utility relief-* { border: var(--ds-print-relief-frame); border-image: --value(--relief-*); box-shadow: none; }
 @utility elevation-* { box-shadow: --value(--elevation-*); }
 @custom-variant material-paper { @container style(--ds-material-family: paper) { @slot; } }
 @custom-variant short-landscape { @media (width < theme(--breakpoint-panel)) and (max-height: theme(--viewport-short-landscape-height)) and (orientation: landscape) { @slot; } }

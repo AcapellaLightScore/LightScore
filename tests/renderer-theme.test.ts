@@ -278,10 +278,15 @@ it('preserves the historical per-theme intensity inputs and separates screen/pri
     'title-name-glow-layers': [[.45,.22],[.18,.3],[.06,.45]],
     'ribbon-highlight-alpha': [[.55]],
   };
+  // D56, the owner's choice: on night paper the light through the slots a touch less white.
+  const chosen: Record<string, Record<string, number[][]>> = { 'night-paper': {
+    'material-lantern-hot-stops': [[.26,.74,.34]],
+    'material-lantern-hole-boost': [[1.12]],
+  } };
   for (const theme of ['night-paper', 'velvet']) {
     const roles = new Map<string,string>();
     css.walkRules(rule => { if (rule.selectors.includes(`:root[data-theme="${theme}"]`)) rule.walkDecls(d => { roles.set(d.prop, d.value); }); });
-    for (const [role, values] of Object.entries(expected)) {
+    for (const [role, values] of Object.entries({ ...expected, ...chosen[theme] })) {
       const actual = roles.get('--ds-' + role);
       expect(actual, `${theme} supplies ${role}`).toBeDefined();
       expect(actual!.split(',').map(row => row.trim().split(/\s+/).map(Number)), `${theme}: ${role}`).toEqual(values);
@@ -324,4 +329,25 @@ it('keeps canvas alpha and pigment mixing strengths in numeric theme roles', asy
     }
     visit(ast);
   }
+});
+
+it('cuts the reliefs with the numbers they are drawn with (D56)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { RELIEFS, RELIEF_SCALE } = await import('../src/printMaterial');
+  const css = readFileSync('src/design-system/tokens.css', 'utf8');
+  const cuts = [...css.matchAll(/--ds-print-relief-[a-z-]+: var\(--ds-print-relief-([a-z-]+)-live, none\) (\d+) fill/g)];
+  expect(cuts.map((c) => c[1]).sort()).toEqual(['ivory', 'pill-pressed', 'pill-raised', 'pressed', 'raised', 'slide', 'tray']);
+  for (const [, name, slice] of cuts) {
+    const { w, r, pad } = RELIEFS[name];
+    // The corner holds the whole rounding, and the two corners leave a middle to draw out.
+    expect(Number(slice) / RELIEF_SCALE, name).toBeGreaterThanOrEqual(pad + r);
+    expect(Number(slice) / RELIEF_SCALE, name).toBeLessThan(pad + w / 2);
+  }
+  const { w, r, cast = 0, pad } = RELIEFS.window;
+  const slice = Number(css.match(/--ds-print-window-slice: (\d+);/)![1]) / RELIEF_SCALE;
+  expect(css).toContain(`--ds-print-window-depth: ${slice}px;`);
+  expect(slice).toBeGreaterThanOrEqual(pad + r + cast);
+  // What repeats along the window's edge is one whole repeat of its unevenness: no seam.
+  const { EDGE_REPEAT } = await import('../src/relief');
+  expect(w + 2 * pad - 2 * slice).toBeCloseTo(EDGE_REPEAT, 5);
 });
