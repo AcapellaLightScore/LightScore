@@ -169,6 +169,8 @@ from that same source. `/app` SSR links it eagerly after the foundation, before 
 offline shell links both in that order and the finalized service-worker manifest precaches both.
 Common utilities repeat in the app output to retain Tailwind’s global ordering when primitive
 and area classes compete. Development `app.css` remains the full catalog entry. See ADR 0005.
+`recipes/print.ts` belongs to that foundation (D56): sign-in and administration are made of the paper too. The dev
+server doesn't split, so check a new recipe on these pages in a build.
 
 Base controls/display/overlay factories accept pure typed extensions. `app-*` recipe modules
 compose those factories with the area recipes. React’s default adapter uses base recipes; DOM
