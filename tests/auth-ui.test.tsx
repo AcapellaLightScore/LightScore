@@ -99,4 +99,9 @@ describe('account screen contracts', () => {
     expect(localStorage.getItem('ai-capella-lang')).toBe('de');
     expect(host.querySelector('h2')?.textContent).toBe('Prüfe dein Postfach');
   });
+
+  it('keeps the frame-rate probe asked for before signing in for the app', async () => {
+    await mount('?fps=1');
+    expect(sessionStorage.getItem('lightscore-fps')).toBe('1');
+  });
 });

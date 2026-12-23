@@ -35,6 +35,8 @@ export function AuthPage() {
         : "en",
     );
     const params = new URLSearchParams(location.search);
+    // The frame-rate probe (main.ts), asked for before signing in: kept for the app.
+    if (params.has("fps")) sessionStorage.setItem("lightscore-fps", "1");
     const invitation =
       params.get("invite") || sessionStorage.getItem("lightscore-invite");
     if (params.get("mode") === "signup") setMode("signup");

@@ -56,4 +56,4 @@ see a change, otherwise one command per block. Design questions with pictures, n
 - Roll, wide window: the second slice of each stretch painted ahead takes about 30 ms (measured without a GPU).
 - Notes went dark abruptly (owner): their light now fades over 0.6 beats, `--ds-score-note-release`. Owner's check pending.
 - Owner, 23 Dec: strong hitch about once a bar on the Mac after the fade. Not reproduced here (drawing costs the same as
-  before). Fixed one possible cause, the picture's clock following single odd readings; waiting for the `?fps=1` numbers.
+  before). Fixed one possible cause, the picture's clock following single odd readings; waiting for the `?fps=1` numbers. After it: still a slight stutter.

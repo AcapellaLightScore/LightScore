@@ -3692,24 +3692,42 @@ if (import.meta.env.DEV) (window as unknown as { __repaintRoll: () => void }).__
   (pianoRoll as unknown as { invalidateBuffers(): void } | null)?.invalidateBuffers();
   renderNow();
 };
-// A frame-rate probe for finding out what a device really shows (?fps=1 in the address, this visit
-// only): frames per second, how long drawing a frame takes, how many frames came late -- and over the
+// A frame-rate probe for finding out what a device really shows (?fps=1 in the address, also before
+// signing in; for this tab, until ?fps=0): frames per second, how long drawing a frame takes, how many frames came late -- and over the
 // last ten seconds the longest wait for a frame, the furthest the picture jumped off its even course
-// (its clock) and the range of the delay the sound output reports.
-const fpsProbe = new URLSearchParams(location.search).has('fps')
+// (its clock), the range of the delay the sound output reports, and how many of the late frames came
+// right after music was painted ahead.
+function fpsAsked(): boolean {
+  const asked = new URLSearchParams(location.search).get('fps');
+  try {
+    if (asked === '0') sessionStorage.removeItem('lightscore-fps');
+    else if (asked !== null) sessionStorage.setItem('lightscore-fps', '1');
+    return sessionStorage.getItem('lightscore-fps') !== null;
+  } catch {
+    return asked !== null && asked !== '0';
+  }
+}
+const fpsProbe = fpsAsked()
   ? (() => {
       const el = createPanelPart('div','fps-probe');
       document.body.appendChild(el);
+      el.textContent = 'Messanzeige: jetzt etwas abspielen';
       const stamps: number[] = [];
       const draws: number[] = [];
       let shownAt = 0;
       let last: { ms: number; beat: number } | null = null;
-      const moves: { ms: number; gap: number; jump: number; delay: number }[] = [];
+      const moves: { ms: number; gap: number; jump: number; delay: number; painted: boolean }[] = [];
+      let work = '';
+      let sincePainting = 9; // frames
       return (frameMs: number, drawMs: number, beat: number) => {
         const gap = last ? frameMs - last.ms : 0;
         const moved = last ? (beat - last.beat) * 60_000 / bpm : 0;
+        const roll = activeView === 'roll' ? pianoRoll?.debugInfo() : null;
+        const now = roll ? `${roll.rebuilds} ${roll.swaps} ${roll.next}` : `${staffView?.debugInfo().slices}`;
+        sincePainting = now === work ? sincePainting + 1 : 0;
+        work = now;
         // (A pause, a seek or the count-in is not a jump.)
-        if (last && gap > 0 && gap < 1000 && moved !== 0 && Math.abs(moved) < 1000) moves.push({ ms: frameMs, gap, jump: Math.abs(moved - gap), delay: (audioEngine?.outputDelay() ?? 0) * 1000 });
+        if (last && gap > 0 && gap < 1000 && moved !== 0 && Math.abs(moved) < 1000) moves.push({ ms: frameMs, gap, jump: Math.abs(moved - gap), delay: (audioEngine?.outputDelay() ?? 0) * 1000, painted: sincePainting <= 2 });
         last = { ms: frameMs, beat };
         while (moves.length && moves[0].ms < frameMs - 10_000) moves.shift();
         stamps.push(frameMs);
@@ -3729,7 +3747,8 @@ const fpsProbe = new URLSearchParams(location.search).has('fps')
         el.textContent = `${fps.toFixed(0)} Bilder/s · Abstand ${typical.toFixed(1)} ms · zu spät ${late} in 2 s · Zeichnen ⌀ ${avgDraw.toFixed(1)} ms, max ${Math.max(...draws).toFixed(1)} ms · ${window.devicePixelRatio}×`;
         if (moves.length) {
           const most = (k: 'gap' | 'jump' | 'delay') => Math.max(...moves.map((m) => m[k])).toFixed(0);
-          el.textContent += ` · 10 s: längste Pause ${most('gap')} ms, größter Sprung ${most('jump')} ms, Tonverzögerung ${Math.min(...moves.map((m) => m.delay)).toFixed(0)}–${most('delay')} ms`;
+          const lateOnes = moves.filter((m) => m.gap > typical * 1.5);
+          el.textContent += ` · 10 s: zu spät ${lateOnes.length}, davon beim Vorausmalen ${lateOnes.filter((m) => m.painted).length} (gemalt bei ${moves.filter((m) => m.painted).length} von ${moves.length} Bildern), längste Pause ${most('gap')} ms, größter Sprung ${most('jump')} ms, Tonverzögerung ${Math.min(...moves.map((m) => m.delay)).toFixed(0)}–${most('delay')} ms · ${activeView === 'roll' ? 'Pianoroll' : 'Noten'}, ${playbackSound}, fein ${evenMotion ? 'an' : 'aus'}`;
         }
       };
     })()
