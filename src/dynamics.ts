@@ -39,7 +39,9 @@ export function dynamicLevels(score: Score): (partId: string, beat: number) => n
       const to = next ? next.level : from * (w.text === 'crescendo' ? CRESC_STEP : DIM_STEP);
       points.push({ beat: w.beat, level: from }, { beat: w.endBeat, level: to, ramp: true });
     }
-    return points.sort((a, b) => a.beat - b.beat);
+    // Where a hairpin ends right on a printed dynamic (as they mostly do), its ramp comes first:
+    // otherwise the level would stay put through the whole hairpin and jump at its end.
+    return points.sort((a, b) => a.beat - b.beat || Number(b.ramp ?? false) - Number(a.ramp ?? false));
   };
   const byPart = new Map<string, typeof marks>();
   for (const m of marks) {
