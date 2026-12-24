@@ -6,7 +6,6 @@ export const themeCases = [
   { name: 'auto-dark', scheme: 'dark', design: null },
   { name: 'auto-light', scheme: 'light', design: null },
   { name: 'papier', scheme: 'light', design: 'papier' },
-  { name: 'samt', scheme: 'light', design: 'samt' },
 ];
 
 export async function assertPlayerContrast(page, selectors = ['#song-title', '.voice-name', '.pos'], requireAll = true) {

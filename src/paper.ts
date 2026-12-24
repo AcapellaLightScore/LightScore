@@ -480,9 +480,6 @@ function clearLiveFibre() {
   for (const name of ['--ds-material-fibre-live', '--ds-material-fibre-rough-live']) document.documentElement.style.removeProperty(name);
 }
 function applyCss() {
-  if (readTheme().material.surface !== 'paper') {
-    appliedFibre = ''; clearLiveFibre(); return;
-  }
   const small = document.createElement('canvas');
   small.width = small.height = N * TS;
   const ctx = small.getContext('2d')!;
@@ -702,7 +699,7 @@ function scheduleTexture(theme: ThemeSnapshot) {
 }
 subscribeTheme(theme => {
   NIGHT_PAPER = theme.color('material-paper-ground').css;
-  const key = JSON.stringify([theme.material, (['material-paper-fibre-ink', 'material-paper-fibre-light', 'material-paper-lamp', 'material-paper-strand-shadow', 'material-paper-strand-light', 'material-paper-warm-fleck', 'canvas-mask'] as const).map(role => theme.color(role).css),
+  const key = JSON.stringify([(['material-paper-fibre-ink', 'material-paper-fibre-light', 'material-paper-lamp', 'material-paper-strand-shadow', 'material-paper-strand-light', 'material-paper-warm-fleck', 'canvas-mask'] as const).map(role => theme.color(role).css),
     ['material-paper-surface-light', 'material-paper-surface-dark', 'material-paper-light-bright', 'material-paper-light-base', 'material-paper-relief-light', 'material-paper-relief-dark'].map(role => theme.roles[role])]);
   if (materialKey === key) {
     if (deferredTexture) scheduleTexture(theme);

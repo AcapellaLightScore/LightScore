@@ -36,7 +36,7 @@ export async function draw(next) {
   stopVoice();
   mode = next; seed();
   const [theme, , , , , art, , , , , , , paper] = p2.modules;
-  const custom = ['paper', 'gel', 'stage-fill', 'ribbons', 'backdrop'].includes(mode);
+  const custom = ['paper', 'gel', 'stage-fill', 'ribbons'].includes(mode);
   await p2.draw(custom ? 'overview' : mode, 16);
   if (custom) document.body.replaceChildren();
   if (mode === 'paper') {
@@ -57,10 +57,6 @@ export async function draw(next) {
     const dispose = art.animateRibbons(c, (w, h) => ({ voices: 16, x0: 20, x1: w - 20, cy: h / 2, gap: 20, amp: 30 }));
     stopAnimation = dispose;
     repaint = () => {};
-  } else if (mode === 'backdrop') {
-    const { WaveBackdrop } = await import('/src/backdrop.ts');
-    const backdrop = new WaveBackdrop();
-    backdrop.setShown(true); repaint = () => { backdrop.setShown(true); };
   } else if (['roll', 'staff', 'overview'].includes(mode)) repaint = () => p2.repaint();
   else if (['stage', 'title-staff'].includes(mode)) repaint = () => {};
   else {
@@ -97,7 +93,7 @@ export async function verifyLifecycle() {
   const completed = () => textureCompletions++;
   window.addEventListener('paperchange', completed);
   const revision = api.getThemeRevision();
-  api.setThemePreference('velvet');
+  api.setThemePreference('test-aurora');
   assert(paints === 1 && resizes === 0, 'm2 one repaint with loaded fonts');
   assert(window.textureJobs.length > 0 && textureCompletions === 0, 'm2 paper regeneration deferred');
   assert(api.getThemeRevision() === revision + 1, 'm2 no synchronous nested material revision');
@@ -136,7 +132,7 @@ export async function frozenPdf(swapped) {
     if (swapped && step === 'engraver') {
       document.documentElement.style.setProperty('--ds-print-ink', 'rgb(255,255,255)');
       document.documentElement.style.setProperty('--ds-print-paper', 'rgb(120,160,180)');
-      api.setThemePreference('velvet');
+      api.setThemePreference('test-aurora');
     }
   });
   return new Promise(resolve => { const r = new FileReader(); r.onload = () => resolve(r.result.split(',')[1]); r.readAsDataURL(blob); });

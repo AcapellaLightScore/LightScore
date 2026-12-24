@@ -70,16 +70,6 @@ button:disabled {
         transition-duration: var(--ds-before-after-transition-duration) !important
     }
 }
-/* The backdrop canvas is installed before the app; its visibility comes from the material roles. */
-#bg-waves {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 0;
-    pointer-events: none;
-    display: var(--ds-waves-display)
-}
 /* The paper texture is a document pseudo-element, so there is no recipe-owned node for its paint. */
 body::after {
     content: var(--ds-body-after-content);

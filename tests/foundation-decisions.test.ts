@@ -4,6 +4,7 @@ import postcss from 'postcss';
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { normalizeColor } from '../src/design-system/theme/color';
+import { testTheme } from './theme-extension-fixture.mjs';
 
 function tokens(theme: string) {
   const css = postcss.parse(readFileSync(process.env.FOUNDATION_TOKEN_SOURCE ?? 'src/design-system/tokens.css', 'utf8'));
@@ -29,7 +30,7 @@ function contrast(a: string,b: string) {
 }
 
 describe('owner foundation decisions', () => {
-  it.each(['night-paper','velvet'])('%s has one accent, paper and gold family with readable text', theme => {
+  it.each(['night-paper'])('%s has one accent, paper and gold family with readable text', theme => {
     const value = tokens(theme);
     for (const role of ['transcription-accent','accent-offline','accent-invitation','material-domain-gold-color','score-query']) expect(value(role)).toBe(value('accent'));
     for (const [alias,role] of [['canvas-surface','surface'],['canvas-surface-raised','surface-raised'],['canvas-surface-overlay','surface-overlay']]) expect(value(alias)).toBe(value(role));
@@ -59,6 +60,8 @@ describe('owner foundation decisions', () => {
     const media={matches:false,addEventListener:(_:string,fn:()=>void)=>listeners.push(fn)};
     for(const [key,value] of Object.entries({window:dom.window,document:dom.window.document,localStorage:dom.window.localStorage,location:dom.window.location,MutationObserver:dom.window.MutationObserver,Event:dom.window.Event,matchMedia:()=>media,getComputedStyle:()=>({getPropertyValue:()=>''})}))vi.stubGlobal(key,value);
     try {
+      // Swapping needs a second look: the test-only one, never registered in the app.
+      ((await import('../src/design-system/theme/bootstrap')).themeRegistry as unknown as object[]).push(testTheme);
       const api=await import('../src/design-system/theme');api.initializeTheme();
       const root=document.documentElement;
       api.setAppearanceRehearsing(true);
@@ -76,15 +79,15 @@ describe('owner foundation decisions', () => {
       window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-schrift',newValue:'bodoni'}));
       window.localStorage.setItem('ai-capella-start','zeile');
       window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-start',newValue:'zeile'}));
-      window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-design',newValue:'samt'}));
+      window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-design',newValue:testTheme.storage}));
       expect(root.dataset.theme).toBe('night-paper');expect(root.dataset.title).toBeUndefined();
       api.setAppearanceRehearsing(false);
-      expect(root.dataset.theme).toBe('velvet');expect(root.dataset.type).toBeUndefined();expect(root.dataset.title).toBeUndefined(); // Velvet keeps the earlier title.
+      expect(root.dataset.theme).toBe(testTheme.id);expect(root.dataset.type).toBeUndefined();expect(root.dataset.title).toBe('zeile');
       expect(root.dataset.experimental).toContain('bodoni-type');
-      api.setAppearanceRehearsing(true);api.setThemePreference('night-paper');api.setThemePreference('velvet');
-      api.setAppearanceRehearsing(false);expect(root.dataset.theme).toBe('velvet');
+      api.setAppearanceRehearsing(true);api.setThemePreference('night-paper');api.setThemePreference(testTheme.id as never);
+      api.setAppearanceRehearsing(false);expect(root.dataset.theme).toBe(testTheme.id);
       api.setAppearanceRehearsing(true);api.setThemePreference('system');media.matches=false;listeners.forEach(fn=>fn());
-      expect(root.dataset.theme).toBe('velvet');api.setAppearanceRehearsing(false);expect(root.dataset.theme).toBe('night-paper');expect(root.dataset.title).toBe('zeile');
+      expect(root.dataset.theme).toBe(testTheme.id);api.setAppearanceRehearsing(false);expect(root.dataset.theme).toBe('night-paper');expect(root.dataset.title).toBe('zeile');
     } finally {dom.window.close();vi.unstubAllGlobals();vi.resetModules();}
   });
 });
@@ -169,7 +172,7 @@ describe('D42 approved extended voice palette', () => {
   const rgb = (v:string) => {const c=normalizeColor(v);return [c.r,c.g,c.b].map(n=>n/255);};
   const lab = (v:number[]) => multiply([[.2104542553,.7936177850,-.0040720468],[1.9779984951,-2.4285922050,.4505937099],[.0259040371,.7827717662,-.8086757660]],multiply([[.4122214708,.5363325363,.0514459929],[.2119034982,.6806995451,.1073969566],[.0883024619,.2817188376,.6299787005]],v.map(decode)).map(Math.cbrt));
   const distance = (a:number[],b:number[]) => Math.hypot(...a.map((n,i)=>n-b[i]))*100;
-  it.each(['night-paper','velvet'])('%s retains the first eight and meets the approved contrast/CVD bounds', theme => {
+  it.each(['night-paper'])('%s retains the first eight and meets the approved contrast/CVD bounds', theme => {
     const value=tokens(theme),expected=proposal.themes[theme];
     const colors=Array.from({length:16},(_,i)=>value(`voice-${i+1}`));
     colors.forEach((c,i)=>expect(normalizeColor(c).css).toBe(normalizeColor(expected.tokens[`--ds-voice-${i+1}`]).css));

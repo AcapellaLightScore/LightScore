@@ -44,8 +44,7 @@ import { icon } from './icons';
 import { countLabel, keyName, lang, setLang, t, type MessageKey } from './i18n';
 import { subscribeRendererTheme } from './rendererTheme';
 import { canvasFontsReady } from './theme';
-import { WaveBackdrop } from './backdrop';
-import { DESIGN_CHOICE, PAPER_DESIGN, setDesignChoice, START_DRAFT, START_STAFF, START_STAGE, type DesignChoice } from './design';
+import { DESIGN_CHOICE, setDesignChoice, START_DRAFT, START_STAFF, START_STAGE, type DesignChoice } from './design';
 import { initPrintMaterial } from './printMaterial';
 import { initPaper, paintSwatch, PAPER_KINDS, paperKind, setPaperKind, type PaperKind } from './paper';
 import { applyPercussion } from './percussion';
@@ -259,7 +258,6 @@ function inPublicFolder(): boolean {
 function importEnsemble(): string {
   return currentEnsemble;
 }
-const backdrop = new WaveBackdrop();
 app.replaceChildren(createMainScreen({t,pt,tr,modeName,icon:libraryIcon}));
 
 const libraryEl = document.querySelector<HTMLElement>('#library')!;
@@ -374,8 +372,6 @@ function setViewMode(mode: 'landing' | 'library' | 'player') {
   app.classList.toggle('mode-library', mode === 'library');
   app.classList.toggle('mode-player', mode === 'player');
   setAppearanceRehearsing(mode === 'player');
-  // The title screen keeps its plain ground: only the voice ribbons move there.
-  backdrop.setShown(mode !== 'landing');
   closeOverlay();
   // Back in the repertoire: a look the device turned to meanwhile can be shown now.
   if (mode === 'landing' && !stopLandingRibbons && START_STAGE && titleName) {
@@ -1134,7 +1130,7 @@ function appearanceItems() {
     checked: DESIGN_CHOICE === aliases[0],
     onSelect: choose(aliases[0]),
   }));
-  if (options.length < 2 && PAPER_DESIGN) return [];
+  if (options.length < 2) return [];
   return [{ label: hasExperimentalAppearance() ? t('experimentalAppearance') : t('appearance'), icon: 'sheet' as const, value: options.find((o) => o.checked)?.label ?? '', options, onSelect: () => {} }];
 }
 
@@ -1160,7 +1156,7 @@ document.querySelector<HTMLButtonElement>('#lib-menu-btn')!.addEventListener('cl
 
 /** The paper design's paper, to choose on this device (paper.ts). */
 function paperItems(anchor: HTMLElement) {
-  return PAPER_DESIGN ? [{ label: t('paperMenu'), icon: 'sheet' as const, onSelect: () => openPaperSheet(anchor) }] : [];
+  return [{ label: t('paperMenu'), icon: 'sheet' as const, onSelect: () => openPaperSheet(anchor) }];
 }
 
 function openPaperSheet(opener: HTMLElement | null) {
@@ -3775,7 +3771,6 @@ let frameLag = 0; // ms from a frame's timestamp to its drawing, smoothed
 function renderLoop(frameMs: number) {
   if (!audioEngine || !pianoRoll || !currentScore || !audioEngine.isPlaying()) {
     rafId = null; // stopped (e.g. by audioTick's own boundary check) since this frame was requested
-    backdrop.setPlaying(false);
     return;
   }
   // The position for this frame, on an even clock (see AudioEngine.visualBeat): the picture moves
@@ -3796,12 +3791,10 @@ function renderLoop(frameMs: number) {
 }
 function startRenderLoop() {
   pianoRoll?.resumeAutoFit();
-  backdrop.setPlaying(true);
   startAudioTick();
   if (rafId == null) rafId = requestAnimationFrame(renderLoop);
 }
 function stopRenderLoop() {
-  backdrop.setPlaying(false);
   stopAudioTick();
   if (rafId != null) {
     cancelAnimationFrame(rafId);

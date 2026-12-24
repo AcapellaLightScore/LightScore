@@ -157,3 +157,6 @@ what it said that helps is written in plain sentences.
 **D61 (owner, 24 Dec).** Voices on one pitch share one hole in the roll, and their colours run softly into each other, the higher voice on
 top; holes are never cut into holes, and no lines are drawn in one (a first draft with ribs of paper between panes looked restless).
 Their words: one if they are the same, otherwise above and below the hole. A word that lights up is one that was printed.
+
+**D62 (owner, 24 Dec, amends D04 and D55).** Velvet is removed; night paper is the only look. Its tokens, the wave
+backdrop and all drawing for a ground that is not paper went with it; a device that kept it shows night paper.

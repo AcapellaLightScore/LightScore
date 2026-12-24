@@ -32,7 +32,7 @@ try {
   }
  });
  const cdp=await page.context().newCDPSession(page);await cdp.send('DOM.enable');await cdp.send('CSS.enable');
- for(const theme of ['night-paper','velvet']){
+ for(const theme of ['night-paper']){
   await page.evaluate(async theme=>(await import('/src/design-system/theme/index.ts')).setThemePreference(theme),theme);
   for(const id of await page.locator('button').evaluateAll(els=>els.map(e=>e.id)))for(const state of [[],['hover'],['active'],['focus'],['focus','focus-visible'],['hover','active'],['hover','focus','focus-visible']]){
    const {root}=await cdp.send('DOM.getDocument');const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'#'+id});await cdp.send('CSS.forcePseudoState',{nodeId,forcedPseudoClasses:state});
@@ -51,7 +51,7 @@ try {
   await page.screenshot({path:`${evidence}/${theme}-button-hover.png`});await cdp.send('CSS.forcePseudoState',{nodeId,forcedPseudoClasses:[]});
  }
  await page.close();
- for(const theme of ['night-paper','velvet'])for(const lang of ['en','de'])for(const [width,height,hasTouch] of [[1440,900,false],[900,1024,false],[768,1024,true],[390,844,true],[844,390,true],[1440,900,true]]){
+ for(const theme of ['night-paper'])for(const lang of ['en','de'])for(const [width,height,hasTouch] of [[1440,900,false],[900,1024,false],[768,1024,true],[390,844,true],[844,390,true],[1440,900,true]]){
   if(process.env.RESPONSIVE_CASE&&process.env.RESPONSIVE_CASE!==`${theme}-${lang}-${width}-${hasTouch}`)continue;
   const context=await browser.newContext({viewport:{width,height},hasTouch,reducedMotion:'reduce'}),page=await context.newPage();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));

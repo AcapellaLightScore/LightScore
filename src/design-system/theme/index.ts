@@ -25,9 +25,7 @@ export const colorRoles = [
   'score-key-ivory', 'score-key-ivory-worn', 'score-key-gloss', 'score-key-grain', 'score-key-nose', 'score-key-ebony', 'score-key-ebony-lit',
   'score-key-separator', 'score-key-shadow', 'material-lantern-occlusion',
   'material-lantern-glow', 'material-paper-strand-shadow', 'material-paper-strand-light', 'material-paper-warm-fleck',
-  'artwork-cover-ground', 'brand-mark-tile', 'backdrop-wave-1', 'backdrop-wave-2',
-  'backdrop-wave-3', 'backdrop-wave-4', 'backdrop-wave-5', 'backdrop-wave-6',
-  'backdrop-ground-top', 'backdrop-ground-bottom', 'page-background', 'surface',
+  'brand-mark-tile', 'page-background', 'surface',
   'surface-sunken', 'surface-raised', 'surface-overlay', 'surface-hover',
   'ink', 'ink-secondary', 'ink-muted', 'rule',
   'rule-strong', 'accent', 'focus', 'danger',
@@ -35,7 +33,7 @@ export const colorRoles = [
   'backdrop', 'transcription-accent', 'transcription-warning', 'accent-offline',
   'accent-invitation', 'feedback-wish', 'feedback-idea', 'feedback-note',
   'feedback-survey', 'browser-chrome', 'score-query', 'score-paper',
-  'score-past', 'score-key-light', 'score-key-dark', 'score-key-light-ink',
+  'score-key-light', 'score-key-dark', 'score-key-light-ink',
   'score-key-dark-ink', 'score-lyric', 'score-ruler', 'canvas-surface-sunken',
   'canvas-surface', 'canvas-surface-raised', 'canvas-surface-overlay', 'score-stage-top',
   'score-stage-middle', 'score-stage-bottom', 'material-gold-deep', 'material-gold-mid',
@@ -52,7 +50,6 @@ export type ThemeSnapshot = Readonly<{
   spectrum: readonly Color[];
   extendedSpectrum: readonly Color[];
   fallback: Readonly<{ hueStep: number; saturation: number; lightness: number }>;
-  material: Readonly<{ surface: 'paper' | 'waves' }>;
   print: Readonly<{ paper: Color; ink: Color; textFont: string; musicFont: string; notationScale: number }>;
   /** All semantic role values, including material/filter recipes and dimensional scales. */
   roles: Readonly<Record<string, string>>;
@@ -209,7 +206,6 @@ export function readTheme(): ThemeSnapshot {
   snapshot = Object.freeze({
     revision, id: root.dataset.theme as ThemeId, preference: root.dataset.themePreference as ThemePreference, type: root.dataset.type ?? 'bodoni', titleDraft: root.dataset.start === 'neu' ? 'current' : 'earlier',
     color: (role: typeof colorRoles[number]) => colors[role],
-    material: Object.freeze({ surface: value('material-fibre') === 'none' ? 'waves' : 'paper' }),
     colors, fonts, spectrum: Object.freeze(Array.from({ length: 8 }, (_, i) => concreteColor(value(`voice-${i + 1}`)))),
     extendedSpectrum: Object.freeze(Array.from({ length: 16 }, (_, i) => concreteColor(value(`voice-${i + 1}`)))),
     fallback: Object.freeze({ hueStep: number('voice-fallback-hue-step'), saturation: number('voice-fallback-saturation'), lightness: number('voice-fallback-lightness') }),

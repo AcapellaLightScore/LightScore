@@ -15,7 +15,7 @@ subscribeTheme(theme => {
 }, { immediate: true });
 
 /**
- * The stage the score sits on: velvet, a touch lighter at the top like fabric catching light,
+ * The stage the score sits on: a touch lighter at the top like fabric catching light,
  * instead of flat ink. Cached per height (a gradient object per frame would be wasted work).
  */
 

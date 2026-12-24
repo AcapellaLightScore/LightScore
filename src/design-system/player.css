@@ -41,8 +41,7 @@
   display: none;
 }
 /* D51: on paper the volume slider is a groove cut into the card with a disc of ivory board in it.
-   Its native subparts have no recipe-owned node; the values are theme tokens (velvet
-   passes its own track and thumb through). */
+   Its native subparts have no recipe-owned node; the values are theme tokens. */
 @container style(--ds-material-family: paper) {
 :root:root .ds-player-volume::-webkit-slider-runnable-track {
   height: var(--ds-print-groove-height);

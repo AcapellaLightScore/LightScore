@@ -1,11 +1,9 @@
 /* Canonical pre-paint resolver. This exact source also runs inline; keep it self-contained. */
 export const themeRegistry = /** @type {const} */ ([
-    { id: 'night-paper', menuLabel: 'designNight', label: 'Night paper', aliases: ['papier'], storage: 'papier', defaultStart: null, system: 'dark' },
-    { id: 'velvet', menuLabel: null, label: 'Velvet (experimental)', aliases: ['samt'], storage: 'samt', defaultStart: 'heute', system: null },
+    { id: 'night-paper', menuLabel: 'designNight', label: 'Night paper', aliases: ['papier'], storage: 'papier', system: 'dark' },
 ]);
 /** Retained only as named experimental device presets; never main appearance choices. */
 export const experimentalPresets = /** @type {const} */ ([
-    { id: 'velvet', label: 'Velvet', parameter: 'design', value: 'samt' },
     { id: 'earlier-title', label: 'Earlier title', parameter: 'start', value: 'heute' },
     { id: 'staff-title', label: 'Staff title draft', parameter: 'start', value: 'zeile' },
     { id: 'stage-title', label: 'Stage title draft', parameter: 'start', value: 'buehne' },
@@ -40,7 +38,7 @@ export default function bootstrapTheme(next) {
     try { light = matchMedia('(prefers-color-scheme: light)').matches; } catch { /* Dark default. */ }
     const theme = themeRegistry.find(theme => selected === 'system' ? theme.system === (light ? 'light' : 'dark') : theme.id === selected) ?? themeRegistry[0];
     const type = choice('schrift', 'ai-capella-schrift', ['neu', 'bodoni', 'heute', 'test'], 'neu');
-    const start = theme.defaultStart ?? choice('start', 'ai-capella-start', ['neu', 'heute', 'zeile', 'buehne'], 'neu');
+    const start = choice('start', 'ai-capella-start', ['neu', 'heute', 'zeile', 'buehne'], 'neu');
     root.dataset.theme = theme.id;
     // tokens.css owns the scheme; a stale inline value would override theme edits.
     root.style.removeProperty('color-scheme');
@@ -53,7 +51,7 @@ export default function bootstrapTheme(next) {
     if (start === 'zeile' || start === 'buehne') root.dataset.title = start;
     else delete root.dataset.title;
     const choicesByParameter = {
-        design: theme.aliases[0], start, schrift: type === 'heute' ? 'bodoni' : type,
+        start, schrift: type === 'heute' ? 'bodoni' : type,
         logo: choice('logo', 'ai-capella-logo', ['1', '2'], '2'),
         papier: choice('papier', 'ai-capella-papier', ['verge', 'nacht', 'buetten', 'washi'], 'verge'),
         roll: choice('roll', 'ai-capella-roll', ['lantern', 'gel'], 'lantern'),
