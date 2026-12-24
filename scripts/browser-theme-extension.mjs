@@ -49,7 +49,7 @@ try{
  await page.evaluate(async()=>{(await import('/src/design-system/theme/index.ts')).setAppearanceRehearsing(false);});
  // Every renderer uses the same extended roles and real canvas/font resources.
  await page.evaluate(fixture);await page.evaluate(async()=>{window.checks=await import('/scripts/renderer-theme-checks.mjs');});
- for(const mode of ['roll','staff','overview','cover','light','stage','title-staff','paper','gel','stage-fill','ribbons']) {
+ for(const mode of ['roll','staff','overview','cover','light','title','paper','ribbons']) {
   const pixels=await page.evaluate(async({mode,id})=>{
    const api=await import('/src/design-system/theme/index.ts');
    api.setThemePreference('night-paper');await checks.draw(mode);

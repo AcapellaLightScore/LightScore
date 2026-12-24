@@ -1,10 +1,8 @@
 import { themeRegistry, themePreference, bootstrapTheme } from './design-system/theme/bootstrap';
 import { initializeTheme, setThemePreference, systemTheme, subscribeTheme } from './design-system/theme';
-// Which look this device shows. The default is what the whole choir sees; a device can switch to
-// another by opening the app with ?logo=1 or ?roll=gel, and keeps it until opened with the default
-// again. There is one look, dark, whatever the device's light or dark
-// mode: the light one, parchment, was given up in December 2026 (D55).
-// Velvet ('samt') went the same way (D63).
+// Which look this device shows: night paper, for everyone. There is one look, dark, whatever the
+// device's light or dark mode: the light one, parchment, was given up in December 2026 (D55), and
+// velvet, the earlier title screens, the gel roll and the Bodoni type after it (D63, D64).
 //
 // 'papier': night paper everywhere, vellum overlays, embossed buttons, the punched roll lit from
 //           behind, and the title screen's voice lines written by a pen ("Papier & Feder").
@@ -42,42 +40,8 @@ export let DESIGN: Design = appearance ? legacyDesign(appearance.id) : 'papier';
 export function setDesignChoice(next: DesignChoice) {
   return setThemePreference(themePreference(next));
 }
-/** The two drafts of the pen-written title animation (see artwork.ts drawPenRibbons); '2' was chosen. */
-export type LogoDraft = '1' | '2';
-export const LOGO_DRAFT: LogoDraft = deviceChoice('logo', 'ai-capella-logo', ['1', '2'] as const, '2');
-
-/**
- * The title screen of the paper design (default; ?start=heute brings back the earlier one): the
- * voice lines as figures of light drawn toward a click, the name written in ink floating over the
- * paper, the choices embossed paper tabs.
- */
-const START_CHOICE = appearance?.start ?? 'neu';
-export const START_DRAFT = START_CHOICE !== 'heute';
-/**
- * Draft (?start=zeile): "Die erste Zeile" -- instead of the swaying voice lines, a staff ruled across
- * the paper, "Score" set into it, "Light" written across it by the pen of light with the reading
- * line following, the five lines taking on the voices' colours (titleStaff.ts).
- */
-export const START_STAFF = START_CHOICE === 'zeile';
-/**
- * Draft (?start=buehne): "Die Bühne" -- black paper, "Score" alone in the dark until a spotlight
- * comes on and "Light" lights up in it, dust in the beam, the staff and the voices lit after
- * (titleStage.ts).
- */
-export const START_STAGE = START_CHOICE === 'buehne';
-
-/**
- * The faces from Font Revival (assets/fonts/revival), everyone's since October 2026 -- headings in
- * Baltimore Title, song titles in Modern Antique, rehearsal letters in Baltimore Bold, text and
- * controls in Atkinson Hyperlegible, the "Score" of the name in Baltimore Black Slope (tokens.css).
- * ?schrift=bodoni brings back the earlier ones (Bodoni Moda, Atkinson Hyperlegible) on a device
- * ('heute' as it was called while the new ones were a test), ?schrift=neu the new ones.
- */
-export let REVIVAL_TYPE = appearance?.revival ?? true;
-
 // Thin compatibility facade; renderers choose typed material strategies from the snapshot.
 subscribeTheme(theme => {
   DESIGN_CHOICE = theme.preference === 'system' ? 'auto' : legacyDesign(theme.preference);
   DESIGN = legacyDesign(theme.id);
-  REVIVAL_TYPE = theme.type === 'revival';
 }, { immediate: true });

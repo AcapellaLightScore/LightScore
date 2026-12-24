@@ -89,7 +89,6 @@ it('preserves renderer materials while D02 unifies cover and brand paper layers'
   const css = postcss.parse(readFileSync('src/design-system/tokens.css', 'utf8'));
   const expected: Record<string, string> = {
     'canvas-mask': '#ffffff',
-    'material-gel-gloss-color': '#ffffff',
     'material-paper-ground': '#1b1621',
     'title-name-ink': 'rgb(255,252,244)',
     'title-name-glow': 'rgb(255,190,112)',
@@ -101,35 +100,6 @@ it('preserves renderer materials while D02 unifies cover and brand paper layers'
     'ribbon-highlight': 'rgb(255,250,242)',
     'ribbon-nib': 'rgb(255,250,242)',
     'ribbon-spark': 'rgb(255,250,242)',
-    'stage-mote-core': 'rgb(255,246,228)',
-    'stage-mote-edge': 'rgb(255,222,170)',
-    'stage-beam-core': 'rgb(255,236,200)',
-    'stage-beam-middle': 'rgb(255,214,150)',
-    'stage-beam-outer': 'rgb(250,196,120)',
-    'stage-beam-edge': 'rgb(255,200,140)',
-    'stage-pool-core': 'rgb(255,214,160)',
-    'stage-pool-edge': 'rgb(255,200,140)',
-    'stage-haze-core': 'rgb(255,240,214)',
-    'stage-haze-edge': 'rgb(255,220,170)',
-    'stage-grain-strand': 'rgb(255,232,200)',
-    'stage-grain-fleck': 'rgb(255,236,210)',
-    'stage-halo-core': 'rgb(255,244,222)',
-    'stage-halo-middle': 'rgb(255,226,180)',
-    'stage-halo-edge': 'rgb(255,220,170)',
-    'stage-staff-light': 'rgb(239,228,210)',
-    'stage-dust': 'rgb(255,248,232)',
-    'stage-note-highlight': 'rgb(255,250,240)',
-    'title-staff-lamp-core': 'rgb(255,214,166)',
-    'title-staff-lamp-edge': 'rgb(255,200,150)',
-    'title-staff-reading-line': 'rgb(255,240,214)',
-    'title-staff-note-highlight': 'rgb(255,250,240)',
-    'title-staff-ink': 'rgb(239,231,218)',
-    'title-staff-afterglow': 'rgb(255,232,200)',
-    'title-staff-nib': 'rgb(255,246,230)',
-    'title-staff-flare-core': 'rgb(255,244,224)',
-    'title-staff-flare-edge': 'rgb(255,230,190)',
-    'artwork-nib': 'rgb(255,250,242)',
-    'material-gel-deep': 'rgb(20,12,30)',
     'material-wordmark-rim': 'rgb(255,252,246)',
     'score-lantern-cavity': '#08060c',
     'score-row-shadow': 'rgb(0,0,0)',
@@ -260,7 +230,6 @@ it('preserves the historical per-theme intensity inputs and separates screen/pri
     'material-lantern-paper-glow-alpha': [[.11]],
     'material-lantern-hole-boost': [[1.3]],
     'score-row-shadow-lantern-alpha': [[.13]],
-    'score-row-shadow-gel-alpha': [[.26]],
     'score-hole-edge-alpha': [[.35]],
     'material-reading-strip-alpha': [[.1]],
     'score-overview-past-alpha': [[.55]],
@@ -281,7 +250,7 @@ it('preserves the historical per-theme intensity inputs and separates screen/pri
       expect(actual!.split(',').map(row => row.trim().split(/\s+/).map(Number)), `${theme}: ${role}`).toEqual(values);
     }
   }
-  for (const file of ['theme', 'pianoRoll', 'paper', 'lightName', 'titleStage', 'titleStaff', 'artwork', 'inkWordmark', 'lantern']) {
+  for (const file of ['theme', 'pianoRoll', 'paper', 'lightName', 'artwork', 'inkWordmark', 'lantern']) {
     expect(readFileSync(`src/${file}.ts`, 'utf8'), `${file} screen inputs`).not.toContain('.print.paper');
   }
 });
@@ -292,7 +261,7 @@ it('keeps canvas alpha and pigment mixing strengths in numeric theme roles', asy
   const { default: postcss } = await import('postcss');
   const css=postcss.parse(readFileSync('src/design-system/tokens.css','utf8'));
   const declared=new Map<string,string>();css.walkDecls(d=>{declared.set(d.prop,d.value);});
-  for(const name of ['lightName','titleStage','titleStaff','artwork','theme','pianoRoll','overview','lightRibbons','lantern','inkWordmark']) {
+  for(const name of ['lightName','artwork','theme','pianoRoll','overview','lightRibbons','lantern','inkWordmark']) {
     const source=readFileSync(`src/${name}.ts`,'utf8');
     for(const match of source.matchAll(/roles\['([^']+(?:alpha|mix|factor)(?:-[a-z]+)?)'\]/g)) {
       expect(themeRoleNames,`${name}: ${match[1]}`).toContain(match[1]);

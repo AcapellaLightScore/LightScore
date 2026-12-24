@@ -1,5 +1,5 @@
 import { readTheme } from './design-system/theme';
-// The title screen's voice lines (design.ts START_DRAFT), written by the pen and then turned into
+// The title screen's voice lines, written by the pen and then turned into
 // figures of light -- a thin bright core in each voice's colour inside a soft glow that fades out
 // gently (composed at a quarter of the resolution and scaled up, so it has no hard edge). A click or
 // tap draws them toward it for a moment, with a brief flare of light where it landed.

@@ -4,15 +4,9 @@ export const themeRegistry = /** @type {const} */ ([
 ]);
 /** Retained only as named experimental device presets; never main appearance choices. */
 export const experimentalPresets = /** @type {const} */ ([
-    { id: 'earlier-title', label: 'Earlier title', parameter: 'start', value: 'heute' },
-    { id: 'staff-title', label: 'Staff title draft', parameter: 'start', value: 'zeile' },
-    { id: 'stage-title', label: 'Stage title draft', parameter: 'start', value: 'buehne' },
-    { id: 'ribbon-draft', label: 'Earlier ribbon draft', parameter: 'logo', value: '1' },
     { id: 'night-fibres', label: 'Night fibres', parameter: 'papier', value: 'nacht' },
     { id: 'handmade-paper', label: 'Handmade paper', parameter: 'papier', value: 'buetten' },
     { id: 'washi-paper', label: 'Washi paper', parameter: 'papier', value: 'washi' },
-    { id: 'bodoni-type', label: 'Bodoni type', parameter: 'schrift', value: 'bodoni' },
-    { id: 'gel-roll', label: 'Gel roll override', parameter: 'roll', value: 'gel' },
 ]);
 /** @param {string | null} value */
 export function themePreference(value) {
@@ -37,24 +31,13 @@ export default function bootstrapTheme(next) {
     let light = false;
     try { light = matchMedia('(prefers-color-scheme: light)').matches; } catch { /* Dark default. */ }
     const theme = themeRegistry.find(theme => selected === 'system' ? theme.system === (light ? 'light' : 'dark') : theme.id === selected) ?? themeRegistry[0];
-    const type = choice('schrift', 'ai-capella-schrift', ['neu', 'bodoni', 'heute', 'test'], 'neu');
-    const start = choice('start', 'ai-capella-start', ['neu', 'heute', 'zeile', 'buehne'], 'neu');
     root.dataset.theme = theme.id;
     // tokens.css owns the scheme; a stale inline value would override theme edits.
     root.style.removeProperty('color-scheme');
     root.style.colorScheme = getComputedStyle(root).getPropertyValue('--ds-color-scheme').trim();
     root.dataset.themePreference = selected;
-    if (type !== 'bodoni' && type !== 'heute') root.dataset.type = 'revival';
-    else delete root.dataset.type;
-    if (start !== 'heute') root.dataset.start = 'neu';
-    else delete root.dataset.start;
-    if (start === 'zeile' || start === 'buehne') root.dataset.title = start;
-    else delete root.dataset.title;
     const choicesByParameter = {
-        start, schrift: type === 'heute' ? 'bodoni' : type,
-        logo: choice('logo', 'ai-capella-logo', ['1', '2'], '2'),
         papier: choice('papier', 'ai-capella-papier', ['verge', 'nacht', 'buetten', 'washi'], 'verge'),
-        roll: choice('roll', 'ai-capella-roll', ['lantern', 'gel'], 'lantern'),
     };
     const experiments = experimentalPresets.filter(preset => choicesByParameter[preset.parameter] === preset.value).map(preset => preset.id);
     if (experiments.length) root.dataset.experimental = experiments.join(' ');
@@ -67,5 +50,5 @@ export default function bootstrapTheme(next) {
         document.head.append(meta);
     }
     if (chrome) meta.setAttribute('content', chrome);
-    return { id: theme.id, preference: selected, revival: type !== 'bodoni' && type !== 'heute', start, experiments };
+    return { id: theme.id, preference: selected, experiments };
 }

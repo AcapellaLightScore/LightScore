@@ -149,7 +149,7 @@ export function createMainScreen(copy: MainCopy) {
           shell("p", {
             id: "landing-dedication",
             hidden: true,
-            class: "landing-dedication tw:[--ded-wait:var(--ds-duration-dedication)] tw:[:root[data-title=zeile]_&]:[--ded-wait:var(--ds-duration-dedication-staff)] tw:[:root[data-title=buehne]_&]:[--ded-wait:var(--ds-duration-dedication-night)]",
+            class: "landing-dedication tw:[--ded-wait:var(--ds-duration-dedication)]",
           }, landingRecipe().dedication),
         ),
         append(

@@ -13,17 +13,13 @@ const mutant = process.env.P2_MUTANT;
 const mutations = {
   staff: ['/src/staffView.ts', '|${this.theme.revision}|${fontEpoch}|${this.pixelsPerBeat}`', '|${fontEpoch}|${this.pixelsPerBeat}`'],
   roll: ['/src/pianoRoll.ts', 'this.themeRevision !== this.theme.revision', 'this.themeRevision === -1'],
-  lantern: ['/src/pianoRoll.ts', 'if (LANTERN) this.lantern ??= new Lantern();\n    else this.lantern = null;', '/* construction-only Lantern */'],
   paper: ['/src/paper.ts', 'made.clear(); composed.clear(); patterns = new WeakMap();', '/* stale paper tiles */'],
   overview: ['/src/overview.ts', 'this.themeRevision !== theme.revision', 'false'],
-  stage: ['/src/theme.ts', ' && stageCache.revision === theme.revision', ''],
   print: ['/src/exportPdf.ts', 'Object.freeze({ ...(req.print ?? readTheme().print) })', 'new Proxy({ ...(req.print ?? readTheme().print) }, { get: (_target, key) => readTheme().print[key] })'],
-  gloss: ['/src/theme.ts', "shine: theme.color('material-gel-gloss-color')", 'shine: theme.print.paper'],
+  gloss: ['/src/theme.ts', "PAPER = theme.color('score-paper').css", 'PAPER = theme.print.paper.css'],
   idle: ['/src/paper.ts', 'if (job !== textureJob || revision !== getThemeRevision()) return;', '/* late texture may apply */'],
-  gelcache: ['/src/theme.ts', 'gelShades.clear();', '/* stale gel shades */'],
-  ribbon: ['/src/artwork.ts', "const current = readTheme().titleDraft === 'current';", 'const current = START_DRAFT;'],
 };
-const mutantMode = { staff: 'staff', roll: 'roll', lantern: 'roll', paper: 'paper', overview: 'overview', stage: 'stage-fill', gelcache: 'gel', ribbon: 'ribbons' };
+const mutantMode = { staff: 'staff', roll: 'roll', paper: 'paper', overview: 'overview' };
 if (mutant && !mutations[mutant]) throw Error('Unknown P2_MUTANT ' + mutant);
 let mutated = false;
 const evidence = path.resolve(process.env.BROWSER_EVIDENCE || '.review-evidence/renderer-themes');
@@ -45,12 +41,7 @@ const server = await createServer({
       assert.ok(code.includes(mutation[1]), 'Mutant target changed: ' + mutant);
       mutated = true;
       const changed = code.replace(mutation[1], mutation[2]);
-      if (mutant === 'lantern') {
-        const constructor = /(?:private )?lantern(?:: Lantern \| null)? = null;/;
-        assert.ok(constructor.test(changed), 'Lantern constructor mutant target changed');
-        return changed.replace(constructor, 'lantern = LANTERN ? new Lantern() : null;');
-      }
-      return mutant === 'ribbon' ? changed.replace('LOGO_DRAFT, type LogoDraft', 'LOGO_DRAFT, START_DRAFT, type LogoDraft') : changed;
+      return changed;
     },
   }],
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null,
@@ -100,7 +91,7 @@ try {
     results.push({ label, canvases: actual.length, sha256: digest(actual.join('|')) });
   }
   const themes = ['night-paper', 'test-aurora'];
-  const modes = (process.env.P2_MODES?.split(',') || ['roll', 'staff', 'overview', 'paper', 'gel', 'stage-fill', 'cover', 'light', 'stage', 'title-staff', 'ribbons']);
+  const modes = (process.env.P2_MODES?.split(',') || ['roll', 'staff', 'overview', 'paper', 'cover', 'light', 'title', 'ribbons']);
   for (const from of themes) for (const to of themes) {
     if (from === to) continue;
     for (const mode of modes) {
@@ -116,11 +107,9 @@ try {
       } finally { await actual.close(); await fresh.close(); }
     }
   }
-  // Same-kind token edits expose paper/shade caches even when two themes share a palette.
+  // Same-kind token edits expose paper caches even when two themes share a palette.
   for (const [mode, overrides] of [
     ['paper', { 'material-paper-strand-shadow': 'rgb(240,180,100)' }],
-    ['gel', { 'material-gel-gloss': '0.1', 'material-gel-deep': 'rgb(50,80,100)' }],
-    ['stage-fill', { 'score-stage-top': 'rgb(50,80,100)' }],
   ]) {
     if (mutant && mode !== mutantMode[mutant]) continue;
     const actual = await pageFor('night-paper'), fresh = await pageFor('night-paper', overrides);

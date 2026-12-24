@@ -2,7 +2,6 @@
    Preserve the order: lazy base used to override the panel grounds. */
 @layer theme, fonts, tokens, native, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme) prefix(tw);
-@import '@fontsource-variable/bodoni-moda/opsz.css' layer(fonts);
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css' layer(fonts);
 @import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css' layer(fonts);
 @import '@fontsource/italianno/index.css' layer(fonts);

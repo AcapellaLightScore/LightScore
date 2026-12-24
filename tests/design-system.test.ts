@@ -47,14 +47,10 @@ describe('one early appearance resolver', () => {
     expect(system.window.document.documentElement.dataset.theme).toBe('night-paper');
     system.window.close();
   });
-  it('resolves the retained type and title presets before hydration', () => {
-    const dom = boot('?schrift=bodoni&start=zeile');
-    expect(dom.window.document.documentElement.dataset.type).toBeUndefined();
-    expect(dom.window.document.documentElement.dataset.title).toBe('zeile');
+  it.each(['schrift=bodoni','start=heute','start=zeile','start=buehne','logo=1','roll=gel'])('a link to the given-up %s shows the usual look (D64)', query => {
+    const dom = boot('?'+query);
+    expect({...dom.window.document.documentElement.dataset}).toEqual({theme:'night-paper',themePreference:'system'});
     dom.window.close();
-    const revival = boot();
-    expect(revival.window.document.documentElement.dataset.type).toBe('revival');
-    revival.window.close();
   });
   it('has no document access at module import on the server', async () => {
     const api = await import('../src/design-system/theme');
@@ -199,10 +195,10 @@ describe('client theme lifecycle API', () => {
       api.matchBreakpoint('panel','below');expect(query).toHaveBeenCalledWith('(width < 900px)');
       // Swapping needs a second look: the test-only one, never registered in the app.
       ((await import('../src/design-system/theme/bootstrap')).themeRegistry as unknown as object[]).push(testTheme);
-      dom.window.history.replaceState(null,'','/?design=papier&schrift=bodoni');
+      dom.window.history.replaceState(null,'','/?design=papier&zeichen=aus');
       dom.window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-design',newValue:testTheme.storage}));
       expect(new URL(dom.window.location.href).searchParams.has('design')).toBe(false);
-      expect(new URL(dom.window.location.href).searchParams.get('schrift')).toBe('bodoni');
+      expect(new URL(dom.window.location.href).searchParams.get('zeichen')).toBe('aus');
       expect(api.readTheme().id).toBe(testTheme.id);
       api.setThemePreference('night-paper');
       expect(api.readTheme().id).toBe('night-paper');
@@ -300,7 +296,7 @@ it('runs acceptance and adapter parity with reusable keyboard, auth and admin ch
 });
 it('uses named toast, title intensity and print viewport roles at their consumers', async () => {
   const { readFileSync } = await import('node:fs');
-  for(const [file,roles] of Object.entries({lightName:['light-name-letter-spacing','title-name-flare-core-alpha','title-name-flare-edge-alpha'],titleStage:['stage-beam-core-alpha','stage-grain-strand-alpha-min','stage-staff-dark-alpha'],exportPdf:['print-export-viewport-width']})){
+  for(const [file,roles] of Object.entries({lightName:['title-name-flare-core-alpha','title-name-flare-edge-alpha'],exportPdf:['print-export-viewport-width']})){
     const source=readFileSync(`src/${file}.ts`,'utf8');
     for(const role of roles)expect(source,`${file}: ${role}`).toContain(`roles['${role}']`);
   }

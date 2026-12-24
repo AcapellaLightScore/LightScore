@@ -69,49 +69,6 @@
   }
 }
 
-/* The written title briefly peaks in brightness and returns to its settled filter. */
-@keyframes ls-flare {
-  0% {
-    filter: var(--ds-title-flare-filter);
-  }
-  28% {
-    filter: var(--ds-title-flare-filter-peak);
-  }
-  100% {
-    filter: var(--ds-title-flare-filter);
-  }
-}
-/* The stage ignition uses several timed opacity/filter stops rather than a state transition. */
-@keyframes stage-ignite {
-  0% {
-    opacity: var(--ds-stage-ignite-opacity-start);
-    filter: var(--ds-stage-ignite-filter-start);
-  }
-  4% {
-    opacity: var(--ds-stage-ignite-opacity-rise);
-    filter: var(--ds-stage-ignite-filter-rise);
-  }
-  9% {
-    opacity: var(--ds-stage-ignite-opacity-dip);
-    filter: var(--ds-stage-ignite-filter-dip);
-  }
-  14% {
-    opacity: var(--ds-stage-ignite-opacity-surge);
-    filter: var(--ds-stage-ignite-filter-surge);
-  }
-  19% {
-    opacity: var(--ds-stage-ignite-opacity-settle);
-    filter: var(--ds-stage-ignite-filter-settle);
-  }
-  26% {
-    opacity: var(--ds-stage-ignite-opacity-peak);
-    filter: var(--ds-stage-ignite-filter-peak);
-  }
-  100% {
-    opacity: var(--ds-stage-ignite-opacity-end);
-    filter: var(--ds-stage-ignite-filter-end);
-  }
-}
 /* Verovio creates these SVG label nodes; retain their typography before review getBBox measurement. */
 .tx-score-page svg .label {
   font: var(--ds-player-label-font);

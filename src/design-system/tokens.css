@@ -21,7 +21,6 @@
   --ds-width-library: 1240px;
   --ds-leading-none: 0;
   --ds-score-staff-glow-blur: 12;
-  --ds-score-roll-glow-blur: 18;
   --ds-score-note-release: 0.6; /* beats a note's light takes to fade once it has sounded */
   --ds-scale-card-lift: 1.03;
   --ds-compositor-opacity: opacity;
@@ -41,35 +40,6 @@
   --pigment-ribbon-highlight-night: rgb(255,250,242);
   --pigment-ribbon-nib-night: rgb(255,250,242);
   --pigment-ribbon-spark: rgb(255,250,242);
-  --pigment-stage-mote-core: rgb(255,246,228);
-  --pigment-stage-mote-edge: rgb(255,222,170);
-  --pigment-stage-beam-core: rgb(255,236,200);
-  --pigment-stage-beam-middle: rgb(255,214,150);
-  --pigment-stage-beam-outer: rgb(250,196,120);
-  --pigment-stage-beam-edge: rgb(255,200,140);
-  --pigment-stage-pool-core: rgb(255,214,160);
-  --pigment-stage-pool-edge: rgb(255,200,140);
-  --pigment-stage-haze-core: rgb(255,240,214);
-  --pigment-stage-haze-edge: rgb(255,220,170);
-  --pigment-stage-grain-strand: rgb(255,232,200);
-  --pigment-stage-grain-fleck: rgb(255,236,210);
-  --pigment-stage-halo-core: rgb(255,244,222);
-  --pigment-stage-halo-middle: rgb(255,226,180);
-  --pigment-stage-halo-edge: rgb(255,220,170);
-  --pigment-stage-staff-light: rgb(239,228,210);
-  --pigment-stage-dust: rgb(255,248,232);
-  --pigment-stage-note-highlight: rgb(255,250,240);
-  --pigment-title-staff-lamp-core: rgb(255,214,166);
-  --pigment-title-staff-lamp-edge: rgb(255,200,150);
-  --pigment-title-staff-reading-line: rgb(255,240,214);
-  --pigment-title-staff-note-highlight: rgb(255,250,240);
-  --pigment-title-staff-ink: rgb(239,231,218);
-  --pigment-title-staff-afterglow: rgb(255,232,200);
-  --pigment-title-staff-nib: rgb(255,246,230);
-  --pigment-title-staff-flare-core: rgb(255,244,224);
-  --pigment-title-staff-flare-edge: rgb(255,230,190);
-  --pigment-artwork-nib: rgb(255,250,242);
-  --pigment-material-gel-deep: rgb(20,12,30);
   --pigment-material-wordmark-rim: rgb(255,252,246);
   --pigment-score-lantern-cavity-night: #08060c;
   --pigment-score-row-shadow-night: rgb(0,0,0);
@@ -124,7 +94,6 @@
   --pigment-shadow-emboss-raised-night-edge: rgb(255 244 228 / 0.13);
   --pigment-shadow-emboss-raised-night-depth: rgb(0 0 0 / 0.35);
   --pigment-canvas-mask: #ffffff;
-  --pigment-gel-gloss: #ffffff;
   --pigment-print-paper: #ffffff;
   --pigment-print-ink: #000000;
   --pigment-voice-1: #F4879B;
@@ -175,34 +144,34 @@
   --pigment-voice-7: #9A9CF5;
   --ds-font-canvas-text: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible Next", system-ui, sans-serif;
   --ds-font-canvas-mono: "Atkinson Hyperlegible Mono Variable", "Atkinson Hyperlegible Mono", ui-monospace, monospace;
-  --ds-font-canvas-display: "Bodoni Moda Variable", "Bodoni Moda", Didot, Georgia, serif;
-  --ds-font-mark: var(--ds-font-canvas-display);
-  --ds-font-brand: var(--ds-font-canvas-display);
+  --ds-font-canvas-display: Didot, Georgia, serif;
+  --ds-font-mark: "Baltimore Bold 1832", var(--ds-font-canvas-display);
+  --ds-font-brand: "Baltimore Black Slope 1832", var(--ds-font-canvas-display);
   --ds-font-script: "Italianno", cursive;
   --ds-material-grain-strength: .065;
-  --ds-type-library-heading-font-size: clamp(var(--ds-control-height-tour), 5vw, 54px);
-  --ds-type-library-heading-line-height: 1;
-  --ds-type-library-heading-letter-spacing: normal;
-  --ds-type-tour-title-font-size: var(--ds-size-song);
-  --ds-type-tour-title-line-height: var(--ds-leading-label);
-  --ds-type-tour-title-letter-spacing: normal;
-  --ds-type-library-song-font-size: var(--ds-size-position);
-  --ds-type-library-song-line-height: var(--ds-leading-song-player);
-  --ds-type-library-song-letter-spacing: normal;
-  --ds-type-library-meta-font-size: var(--ds-size-note);
-  --ds-type-library-prompt-font-size: var(--ds-size-transcription-title-phone);
-  --ds-type-library-prompt-line-height: var(--ds-leading-label);
-  --ds-type-library-prompt-letter-spacing: normal;
-  --ds-type-player-song-font-size: var(--ds-size-auth-title);
-  --ds-type-player-song-line-height: 1.1;
-  --ds-type-player-song-letter-spacing: normal;
-  --ds-type-library-song-phone-size: var(--ds-size-section);
-  --ds-type-player-song-phone-size: var(--ds-size-position);
+  --ds-type-library-heading-font-size: var(--ds-size-library-title);
+  --ds-type-library-heading-line-height: var(--ds-leading-heading);
+  --ds-type-library-heading-letter-spacing: var(--ds-tracking-heading);
+  --ds-type-tour-title-font-size: var(--ds-size-tour-title);
+  --ds-type-tour-title-line-height: var(--ds-leading-dialog);
+  --ds-type-tour-title-letter-spacing: var(--ds-tracking-heading);
+  --ds-type-library-song-font-size: var(--ds-size-song);
+  --ds-type-library-song-line-height: var(--ds-leading-label);
+  --ds-type-library-song-letter-spacing: var(--ds-tracking-song);
+  --ds-type-library-meta-font-size: var(--ds-size-small);
+  --ds-type-library-prompt-font-size: var(--ds-size-dialog);
+  --ds-type-library-prompt-line-height: var(--ds-leading-dialog);
+  --ds-type-library-prompt-letter-spacing: var(--ds-tracking-heading);
+  --ds-type-player-song-font-size: var(--ds-size-song-player);
+  --ds-type-player-song-line-height: var(--ds-leading-song-player);
+  --ds-type-player-song-letter-spacing: var(--ds-tracking-song);
+  --ds-type-library-song-phone-size: var(--ds-size-song);
+  --ds-type-player-song-phone-size: var(--ds-size-song-player);
 }
 
 /* Theme-independent roles, authored once. */
 :root {
-  --ds-font-display: 'Bodoni Moda Variable', 'Bodoni 72', Didot, Georgia, serif;
+  --ds-font-display: var(--ds-font-body);
   --ds-font-body: 'Atkinson Hyperlegible Next Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ds-font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
   --ds-radius-control: 9px;
@@ -211,19 +180,19 @@
   --ds-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ds-duration-fast: 140ms;
   --ds-duration-normal: 240ms;
-  --ds-font-heading: var(--ds-font-display);
-  --ds-font-song-title: var(--ds-font-display);
+  --ds-font-heading: var(--ds-font-body);
+  --ds-font-song-title: 'Modern Antique 1889', var(--ds-font-display);
   --ds-font-control: var(--ds-font-body);
   --ds-font-auth-body: 'Atkinson Hyperlegible Next Variable',sans-serif;
-  --ds-font-auth-display: 'Bodoni Moda Variable',serif;
+  --ds-font-auth-display: var(--ds-font-body);
   --ds-font-auth-mono: 'Atkinson Hyperlegible Mono Variable',monospace;
   --ds-font-music: "LightScore Engraving", Bravura;
   --ds-weight-body: 400;
   --ds-weight-medium: 500;
   --ds-weight-label: 600;
   --ds-weight-strong: 700;
-  --ds-weight-mark: 700;
-  --ds-weight-brand: 600;
+  --ds-weight-mark: 400;
+  --ds-weight-brand: 400;
   --ds-leading-body: 1.45;
   --ds-leading-label: 1.2;
   --ds-leading-song-player: 1.15;
@@ -250,19 +219,15 @@
   --ds-layer-toast: 1200;
   --ds-duration-switch: 150ms;
   --ds-duration-dedication: 1.1s;
-  --ds-duration-dedication-staff: 3.2s;
-  --ds-duration-dedication-night: 3.1s;
   --ds-opacity-disabled: .4;
   --ds-opacity-disabled-auth: .6;
   --ds-opacity-disabled-offline: .45;
-  --ds-score-stage-middle-stop: .55;
   --ds-voice-fallback-hue-step: 47;
   --ds-material-gold-mid-stop: .45;
   --ds-material-paper-surface-light: .055;
   --ds-material-paper-surface-dark: .085;
   --ds-material-paper-light-bright: .3;
   --ds-material-paper-light-base: .35;
-  --ds-material-gel-gloss: .75;
   /* Theme-independent print contract (D18): exported paper and engraving ink do not follow the display theme. */
   --ds-print-paper: var(--pigment-print-paper);
   /* Theme-independent print contract (D18): exported paper and engraving ink do not follow the display theme. */
@@ -332,7 +297,6 @@
   --ds-material-lantern-glass-soft: .3;
   --ds-material-lantern-glass-loud: .85;
   --ds-score-row-shadow-lantern-alpha: .13;
-  --ds-score-row-shadow-gel-alpha: .26;
   --ds-score-hole-edge-alpha: .35;
   /* D56: the card has a thickness. A slot shows its cut wall (bare paper) and the shadow it throws. */
   --ds-score-hole-depth: 1;
@@ -412,9 +376,6 @@
   --ds-canvas-surface: var(--ds-surface);
   --ds-canvas-surface-raised: var(--ds-surface-raised);
   --ds-canvas-surface-overlay: var(--ds-surface-overlay);
-  --ds-score-stage-top: var(--ds-surface-raised);
-  --ds-score-stage-middle: var(--ds-surface);
-  --ds-score-stage-bottom: var(--ds-surface-sunken);
   --ds-voice-fallback-saturation: 70;
   --ds-voice-fallback-lightness: 72;
   --ds-material-gold-deep: var(--ds-gold-ink-deep);
@@ -463,13 +424,6 @@
   --ds-library-tilt-shadow: inset 0 var(--ds-space-hairline) 0 rgb(255 244 228 / 0.08),
       var(--ds-space-control-dense) var(--ds-space-snug) 0 calc(-1 * var(--ds-space-micro)) #19141f,
       0 var(--ds-size-admin-mobile) var(--ds-space-voice-row) calc(-1 * var(--ds-size-transcription-title)) rgb(0 0 0 / 0.95);
-  --ds-library-mode-surface: var(--ds-material-vellum);
-  --ds-library-mode-btn-text-shadow: none;
-  --ds-library-mode-btn-box-shadow: var(--ds-shadow-material-highlight);
-  --ds-library-mode-btn-ic-filter: none;
-  --ds-library-mode-btn-hover-background: var(--ds-surface-overlay);
-  --ds-library-mode-btn-hover-box-shadow: var(--ds-library-mode-btn-box-shadow);
-  --ds-library-mode-btn-last-used-box-shadow: var(--ds-library-mode-btn-box-shadow);
   --ds-library-card-hover-edge: rgb(255 244 230 / 0.2);
   --ds-library-loading-surface: var(--ds-material-sheet);
   --ds-library-song-card-lifted-box-shadow: 0 var(--ds-space-section-dense) var(--ds-space-page) rgb(0 0 0 / 0.55);
@@ -487,10 +441,6 @@
   --ds-choice-hover-surface: var(--ds-material-fibre), linear-gradient(180deg, #2e2735, #251f2c);
   --ds-choice-hover-shadow: var(--ds-shadow-emboss-raised), 0 var(--ds-space-content) var(--ds-space-heading) calc(-1 * var(--ds-space-row)) rgb(0 0 0 / 0.9);
   --ds-choice-recent-shadow: var(--ds-shadow-emboss-raised), 0 var(--ds-space-control) var(--ds-space-section) calc(-1 * var(--ds-space-row)) rgb(0 0 0 / 0.85), inset 0 calc(-1 * var(--ds-space-micro)) 0 rgb(255 210 158 / 0.35), 0 var(--ds-space-snug) var(--ds-space-content) calc(-1 * var(--ds-space-small)) rgb(255 200 140 / 0.25);
-  --ds-stage-choice-recent-shadow: inset 0 var(--ds-space-hairline) 0 rgb(255 246 222 / 0.6),
-    inset 0 calc(-1 * var(--ds-space-hairline)) 0 rgb(90 60 20 / 0.4),
-    0 0 var(--ds-space-sheet-dense) calc(-1 * var(--ds-space-compact)) rgb(255 200 120 / 0.45),
-    0 var(--ds-space-control) var(--ds-space-section) calc(-1 * var(--ds-space-row)) rgb(0 0 0 / 0.9);
   --ds-range-thumb-shadow: var(--ds-volume-thumb-shadow);
   --ds-material-stage-background: var(--ds-material-fibre), #1b1621;
   --ds-material-domain-gold-color: var(--ds-accent);
@@ -529,35 +479,6 @@
   --ds-ribbon-flare-core: var(--pigment-ribbon-flare-core);
   --ds-ribbon-flare-edge: var(--pigment-ribbon-flare-edge);
   --ds-ribbon-spark: var(--pigment-ribbon-spark);
-  --ds-stage-mote-core: var(--pigment-stage-mote-core);
-  --ds-stage-mote-edge: var(--pigment-stage-mote-edge);
-  --ds-stage-beam-core: var(--pigment-stage-beam-core);
-  --ds-stage-beam-middle: var(--pigment-stage-beam-middle);
-  --ds-stage-beam-outer: var(--pigment-stage-beam-outer);
-  --ds-stage-beam-edge: var(--pigment-stage-beam-edge);
-  --ds-stage-pool-core: var(--pigment-stage-pool-core);
-  --ds-stage-pool-edge: var(--pigment-stage-pool-edge);
-  --ds-stage-haze-core: var(--pigment-stage-haze-core);
-  --ds-stage-haze-edge: var(--pigment-stage-haze-edge);
-  --ds-stage-grain-strand: var(--pigment-stage-grain-strand);
-  --ds-stage-grain-fleck: var(--pigment-stage-grain-fleck);
-  --ds-stage-halo-core: var(--pigment-stage-halo-core);
-  --ds-stage-halo-middle: var(--pigment-stage-halo-middle);
-  --ds-stage-halo-edge: var(--pigment-stage-halo-edge);
-  --ds-stage-staff-light: var(--pigment-stage-staff-light);
-  --ds-stage-dust: var(--pigment-stage-dust);
-  --ds-stage-note-highlight: var(--pigment-stage-note-highlight);
-  --ds-title-staff-lamp-core: var(--pigment-title-staff-lamp-core);
-  --ds-title-staff-lamp-edge: var(--pigment-title-staff-lamp-edge);
-  --ds-title-staff-reading-line: var(--pigment-title-staff-reading-line);
-  --ds-title-staff-note-highlight: var(--pigment-title-staff-note-highlight);
-  --ds-title-staff-ink: var(--pigment-title-staff-ink);
-  --ds-title-staff-afterglow: var(--pigment-title-staff-afterglow);
-  --ds-title-staff-nib: var(--pigment-title-staff-nib);
-  --ds-title-staff-flare-core: var(--pigment-title-staff-flare-core);
-  --ds-title-staff-flare-edge: var(--pigment-title-staff-flare-edge);
-  --ds-artwork-nib: var(--pigment-artwork-nib);
-  --ds-material-gel-deep: var(--pigment-material-gel-deep);
   --ds-material-wordmark-rim: var(--pigment-material-wordmark-rim);
   --ds-score-key-separator: var(--pigment-score-key-separator);
   --ds-score-key-shadow: var(--pigment-score-key-shadow);
@@ -580,12 +501,10 @@
   --ds-material-wordmark-gold-light: var(--ds-gold-ink-light);
   --ds-material-light-warm: var(--pigment-material-light-warm);
   --ds-canvas-mask: var(--pigment-canvas-mask);
-  --ds-material-gel-gloss-color: var(--pigment-gel-gloss);
   --ds-action-hover: #fff8ee;
   --ds-table-row-hover: color-mix(in srgb,var(--ds-accent) 8%,transparent);
   --ds-transcription-backdrop: #0009;
   --ds-transcription-selected: inset 0 0 0 var(--ds-space-hairline) var(--ds-transcription-accent);
-  --ds-library-mode-btn-border: var(--ds-space-hairline) solid var(--ds-rule-strong);
   --ds-library-search-border: var(--ds-space-hairline) solid var(--ds-rule-strong);
   --ds-library-banner-border: var(--ds-space-hairline) solid var(--ds-rule-strong);
   --ds-library-song-card-border: var(--ds-space-hairline) solid var(--ds-rule);
@@ -593,9 +512,6 @@
   --ds-library-paper-option-border: var(--ds-space-hairline) solid var(--ds-rule);
   --ds-paper-selected-surface: rgb(255 244 228 / 0.04);
   --ds-library-paper-swatch-background: #1b1621;
-  --ds-stage-choice-recent-surface: linear-gradient(180deg, #e6c98a, #c9a05a 55%, #b48a48);
-  --ds-stage-choice-recent-ink: #2a2016;
-  --ds-stage-choice-recent-text-shadow: 0 var(--ds-space-hairline) 0 rgb(255 240 210 / 0.35);
   --ds-library-song-card-lifted-border: var(--ds-space-hairline) solid var(--ds-rule-strong);
     --ds-player-segment-border: var(--ds-space-hairline) solid var(--ds-rule);
     --ds-player-live-dot-box-shadow: 0 0 var(--ds-space-small) var(--ds-success);
@@ -673,10 +589,6 @@
   --ds-library-top-border-bottom: var(--ds-space-hairline) solid var(--ds-rule);
   --ds-drop-veil-border: var(--ds-space-micro) dashed var(--ds-ink-secondary);
   --ds-overview-border-top: var(--ds-space-hairline) solid var(--ds-rule);
-  --ds-landing-name-title-score-filter: drop-shadow(0 var(--ds-space-hairline) 0 rgb(255 236 200 / 0.07)) drop-shadow(0 calc(-1 * var(--ds-space-hairline)) var(--ds-space-hairline) rgb(0 0 0 / 0.55));
-  --ds-landing-ground: #0c0a0e;
-  --ds-landing-name-title-score-filter-stage: brightness(0.62) drop-shadow(0 calc(-1 * var(--ds-space-hairline)) var(--ds-space-hairline) rgb(0 0 0 / 0.6));
-  --ds-landing-lit-filter: brightness(1.06) drop-shadow(0 0 var(--ds-space-section-dense) rgb(255 200 120 / 0.16)) drop-shadow(0 calc(-1 * var(--ds-space-hairline)) var(--ds-space-hairline) rgb(0 0 0 / 0.5));
   --ds-drop-slot-border: var(--ds-stroke-mark) dashed var(--ds-rule-strong);
   --ds-member-row-border-bottom: var(--ds-space-hairline) solid var(--ds-rule-strong);
   --ds-domain-heading-border-top: var(--ds-space-hairline) solid var(--ds-rule-strong);
@@ -688,10 +600,6 @@
   --ds-job-focus-outline: var(--ds-space-micro) solid var(--ds-transcription-accent);
   --ds-transcription-glyph-warning-border: var(--ds-space-hairline) solid currentColor;
   --ds-transcription-review-panel-border-top: var(--ds-space-hairline) solid var(--ds-rule-strong);
-  --ds-title-flare-filter: brightness(1) drop-shadow(0 0 0 rgb(255 210 150 / 0));
-  --ds-title-flare-filter-peak: brightness(1.45) drop-shadow(0 0 var(--ds-space-action) rgb(255 210 150 / 0.75));
-  --ds-stage-ignite-filter-peak: brightness(1.7) drop-shadow(0 0 var(--ds-space-section) rgb(255 210 150 / 0.8));
-  --ds-stage-ignite-filter-end: brightness(1) drop-shadow(0 0 0 rgb(255 210 150 / 0));
   --ds-icon-ground: var(--ds-page-background);
   --ds-icon-voice-1: var(--ds-voice-1);
   --ds-icon-voice-3: var(--ds-voice-3);
@@ -700,72 +608,16 @@
   --ds-writing-mask-ink: #000;
   --ds-title-name-flare-core-alpha: 0.8;
   --ds-title-name-flare-edge-alpha: 0.25;
-  --ds-stage-mote-edge-alpha: 0.35;
-  --ds-stage-beam-core-alpha: 0.55;
-  --ds-stage-beam-middle-alpha: 0.3;
-  --ds-stage-beam-outer-alpha: 0.16;
-  --ds-stage-pool-core-alpha: 0.12;
-  --ds-stage-pool-edge-alpha: 0.05;
-  --ds-stage-haze-core-alpha: 0.35;
-  --ds-stage-grain-strand-alpha-min: 0.05;
-  --ds-stage-grain-strand-alpha-range: 0.09;
-  --ds-stage-grain-fleck-alpha-min: 0.04;
-  --ds-stage-grain-fleck-alpha-range: 0.1;
-  --ds-stage-halo-core-alpha: 0.1;
-  --ds-stage-halo-middle-alpha: 0.05;
-  --ds-stage-dust-alpha: 0.8;
-  --ds-stage-note-highlight-alpha: 0.55;
-  --ds-stage-staff-dark-alpha: 0.07;
-  --ds-stage-staff-near-alpha: 0.12;
-  --ds-stage-staff-pool-edge-alpha: 0.18;
-  --ds-stage-staff-pool-core-alpha: 0.34;
-  --ds-stage-staff-far-edge-alpha: 0.2;
-  --ds-stage-staff-far-alpha: 0.14;
-  --ds-artwork-glint-alpha: .85;
-  --ds-artwork-ribbon-shadow-alpha: .07;
-  --ds-artwork-ribbon-ink-alpha: .92;
-  --ds-artwork-ribbon-flare-alpha: .5;
-  --ds-artwork-nib-alpha: .9;
   --ds-artwork-cover-voice-alpha: .95;
-  --ds-title-staff-lamp-core-alpha: .2;
-  --ds-title-staff-lamp-edge-alpha: .09;
-  --ds-title-staff-reading-line-alpha: .6;
-  --ds-title-staff-note-highlight-alpha: .8;
-  --ds-title-staff-ink-alpha: .34;
-  --ds-title-staff-nib-alpha: .9;
-  --ds-title-staff-flare-core-alpha: .75;
-  --ds-title-staff-note-shadow-alpha: .1;
-  --ds-title-staff-note-ink-alpha: .85;
-  --ds-material-gel-top-mix: .28;
-  --ds-material-gel-bottom-mix: .26;
-  --ds-material-gel-lit-top-mix: .5;
-  --ds-material-gel-lit-middle-mix: .3;
-  --ds-material-gel-shine-alpha: .5;
-  --ds-material-gel-edge-alpha: .16;
-  --ds-material-playhead-alpha: .12;
   --ds-score-key-separator-alpha: .3;
   --ds-score-key-shadow-alpha: .45;
   --ds-score-lyric-tint-mix: .62;
   --ds-score-lyric-paper-alpha: .8;
-  --ds-score-key-highlight-mix: .6;
   --ds-score-key-tint-mix: .18;
   --ds-score-muted-hole-fill-alpha: .12;
   --ds-score-muted-hole-stroke-alpha: .3;
   --ds-score-overview-voice-dim-alpha: .3;
   --ds-score-overview-voice-active-alpha: .95;
-  --ds-stage-note-dark-alpha: .07;
-  --ds-stage-note-lit-alpha-range: .08;
-  --ds-stage-note-glow-alpha: .75;
-  --ds-stage-note-ink-alpha: .85;
-  --ds-stage-note-glow-blur-factor: 1.6;
-  --ds-stage-dust-twinkle-base: .55;
-  --ds-stage-dust-twinkle-range: .45;
-  --ds-stage-dust-glint-alpha: .9;
-  --ds-stage-dust-mote-alpha: .6;
-  --ds-title-staff-reading-base-alpha: 0.34;
-  --ds-title-staff-reading-peak-alpha: 0.6;
-  --ds-title-staff-afterglow-base-alpha: 0.34;
-  --ds-title-staff-afterglow-peak-alpha: 0.16;
   --ds-ribbon-flare-core-alpha: 0.75;
   --ds-ribbon-flare-edge-alpha: 0.22;
   --ds-ribbon-ink-alpha: 0.85;
@@ -793,9 +645,6 @@
   --ds-score-octave-edge-alpha: 0.08;
   --ds-score-grid-beat-alpha: 0.05;
   --ds-score-end-bar-alpha: 0.3;
-  --ds-score-tie-shadow-alpha: 0.3;
-  --ds-score-tie-ink-alpha: 0.95;
-  --ds-score-tie-dot-alpha: 0.95;
   --ds-score-articulation-alpha: 0.85;
   --ds-score-overview-bar-alpha: 0.06;
   --ds-score-overview-edge-alpha: 0.09;
@@ -989,62 +838,6 @@
   --pigment-paper-lamp-night: rgb(255,204,150);
 }
 /* Orthogonal type preset. Auth/admin/canvas text intentionally retain their shorter stacks. */
-:root[data-type="revival"] {
-  /* D03: display-sized instructions remain modern; only named brand/title roles are antique. */
-  --ds-font-display: var(--ds-font-body);
-  --ds-font-auth-display: var(--ds-font-body);
-  --ds-font-heading: var(--ds-font-body);
-  --ds-font-song-title: 'Modern Antique 1889', var(--ds-font-display);
-  --ds-weight-mark: 400;
-  --ds-weight-brand: 400;
-  --ds-type-wordmark-font-family: var(--ds-wordmark-font-family);
-  --ds-type-wordmark-font-weight: var(--ds-weight-body);
-  --ds-type-wordmark-font-synthesis: none;
-  /* D52: the ensemble's name is a named title (as D03's piece titles): Baltimore Title, in capitals. */
-  --ds-type-library-heading-font-family: 'Baltimore Title 1832', var(--ds-font-heading);
-  --ds-type-library-heading-font-weight: var(--ds-weight-body);
-  --ds-type-library-heading-text-transform: uppercase;
-  --ds-type-library-heading-font-synthesis: none;
-  --ds-type-tour-title-font-family: var(--ds-font-heading);
-  --ds-type-tour-title-font-weight: var(--ds-weight-body);
-  --ds-type-tour-title-text-transform: none;
-  --ds-type-tour-title-font-synthesis: none;
-  --ds-type-library-song-font-family: var(--ds-font-song-title);
-  --ds-type-library-song-font-weight: var(--ds-weight-body);
-  --ds-type-library-song-font-synthesis: none;
-  --ds-type-library-meta-white-space: nowrap;
-  --ds-type-library-prompt-font-family: var(--ds-font-heading);
-  --ds-type-library-prompt-font-weight: var(--ds-weight-body);
-  --ds-type-library-prompt-text-transform: none;
-  --ds-type-library-prompt-font-synthesis: none;
-  --ds-type-player-song-font-family: var(--ds-font-song-title);
-  --ds-type-player-song-font-weight: var(--ds-weight-body);
-  --ds-type-player-song-font-synthesis: none;
-  --ds-type-section-mark-font-family: var(--ds-panel-section-mark-font-family);
-  --ds-type-section-mark-font-weight: var(--ds-weight-body);
-  --ds-type-section-mark-font-synthesis: none;
-  --ds-font-mark: "Baltimore Bold 1832", var(--ds-font-canvas-display);
-  --ds-font-brand: "Baltimore Black Slope 1832", var(--ds-font-canvas-display);
-  --ds-type-library-heading-font-size: var(--ds-size-library-title);
-  --ds-type-library-heading-line-height: var(--ds-leading-heading);
-  --ds-type-library-heading-letter-spacing: var(--ds-tracking-heading);
-  --ds-type-tour-title-font-size: var(--ds-size-tour-title);
-  --ds-type-tour-title-line-height: var(--ds-leading-dialog);
-  --ds-type-tour-title-letter-spacing: var(--ds-tracking-heading);
-  --ds-type-library-song-font-size: var(--ds-size-song);
-  --ds-type-library-song-line-height: var(--ds-leading-label);
-  --ds-type-library-song-letter-spacing: var(--ds-tracking-song);
-  --ds-type-library-meta-font-size: var(--ds-size-small);
-  --ds-type-library-prompt-font-size: var(--ds-size-dialog);
-  --ds-type-library-prompt-line-height: var(--ds-leading-dialog);
-  --ds-type-library-prompt-letter-spacing: var(--ds-tracking-heading);
-  --ds-type-player-song-font-size: var(--ds-size-song-player);
-  --ds-type-player-song-line-height: var(--ds-leading-song-player);
-  --ds-type-player-song-letter-spacing: var(--ds-tracking-song);
-  --ds-type-library-song-phone-size: var(--ds-size-song);
-  --ds-type-player-song-phone-size: var(--ds-size-song-player);
-}
-
 /* Component dimensions retain legacy roles pending D08–D17. */
 :root {
   --ds-space-sheet-dense: calc(var(--ds-space-section) + var(--ds-space-micro));
@@ -1147,9 +940,6 @@
 
 /* Library parity roles: keep distinct pending owner decisions. */
 :root {
-  --ds-library-mode-btn-padding: var(--ds-space-none) var(--ds-space-section) var(--ds-space-none) var(--ds-space-group);
-  --ds-library-mode-btn-transition: border-color var(--ds-duration-fast), background var(--ds-duration-fast), transform var(--ds-duration-fast);
-  --ds-library-mode-btn-active-transform: scale(0.98);
   --ds-library-search-padding: var(--ds-space-none) var(--ds-space-control);
   --ds-library-banner-margin: var(--ds-space-none) auto var(--ds-space-section-dense);
   --ds-library-banner-padding: var(--ds-space-row) var(--ds-space-content);
@@ -1457,24 +1247,10 @@
   --ds-title-name-animation: ink-float 7s ease-in-out 5s infinite;
   --ds-landing-score-entry: ls-appear 0.5s ease-out both;
   --ds-landing-score-aside: transform 1.3s cubic-bezier(0.65, 0, 0.35, 1);
-  --ds-landing-staff-entry: ls-appear 0.9s ease-out 0.55s both;
-  --ds-landing-modes-animation-delay: 3.6s;
-  --ds-landing-gap-written: clamp(96px, 16vh, 170px);
-  --ds-landing-padding-bottom: calc(6vh + var(--ds-safe-bottom));
-  --ds-title-written-motion: ls-flare 1.1s ease-out both;
-  --ds-title-settled-flare: ls-flare 1.1s ease-out both,
-    ls-breathe 6s ease-in-out 1.1s infinite;
   --ds-landing-dedication-margin: var(--ds-space-none) var(--ds-space-none) var(--ds-space-compact);
   --ds-landing-dedication-column-gap: 0.4em;
   --ds-landing-dedication-font: 400 clamp(var(--ds-size-admin-mobile), 4.8vw, var(--ds-size-title-cap))/1.05 'Italianno', cursive;
   --ds-ded-name-padding: var(--ds-space-none) 0.12em;
-  --ds-landing-name-title-score-transition: filter 1.6s ease-out;
-  --ds-landing-stage-entry: ls-appear 1.4s ease-out 0.2s both;
-  --ds-title-settled-opacity: 0.07;
-  --ds-title-settled-filter: grayscale(1) brightness(0.5);
-  --ds-title-name-lit-title-light-animation: stage-ignite 1.2s linear both,
-    ls-breathe 6s ease-in-out 1.2s infinite;
-  --ds-landing-modes-animation-delay-stage: 3.5s;
   --ds-power-hint-p-margin: var(--ds-space-compact) var(--ds-space-none) var(--ds-space-small);
   --ds-power-hint-p-line-height: 1.4;
   --ds-intro-z-index: 1200;
@@ -1588,18 +1364,6 @@
   --ds-ink-write-written-end: 108%;
   --ds-ink-float-transform: translateY(0);
   --ds-ink-float-transform-peak: translateY(calc(-1 * var(--ds-space-compact)));
-  --ds-stage-ignite-opacity-start: 0.07;
-  --ds-stage-ignite-filter-start: grayscale(1) brightness(0.5);
-  --ds-stage-ignite-opacity-rise: 0.6;
-  --ds-stage-ignite-filter-rise: brightness(1.3);
-  --ds-stage-ignite-opacity-dip: 0.15;
-  --ds-stage-ignite-filter-dip: brightness(0.8);
-  --ds-stage-ignite-opacity-surge: 0.75;
-  --ds-stage-ignite-filter-surge: brightness(1.4);
-  --ds-stage-ignite-opacity-settle: 0.4;
-  --ds-stage-ignite-filter-settle: brightness(1);
-  --ds-stage-ignite-opacity-peak: 1;
-  --ds-stage-ignite-opacity-end: 1;
 }
 
 /* Installed browser artwork uses the stable default-theme roles, generated at the CSS boundary. */
@@ -1636,14 +1400,9 @@
   --animate-landing-name-ink-animation: var(--ds-landing-name-ink-animation);
   --animate-landing-name-ink-animation-write: var(--ds-landing-name-ink-animation-write);
   --animate-landing-score-entry: var(--ds-landing-score-entry);
-  --animate-landing-staff-entry: var(--ds-landing-staff-entry);
-  --animate-landing-stage-entry: var(--ds-landing-stage-entry);
   --animate-library-song-card-skeleton-animation: var(--ds-library-song-card-skeleton-animation);
   --animate-title-name-animation: var(--ds-title-name-animation);
   --animate-title-settled-motion: var(--ds-title-settled-motion);
-  --animate-title-settled-flare: var(--ds-title-settled-flare);
-  --animate-title-written-motion: var(--ds-title-written-motion);
-  --animate-title-name-lit-title-light-animation: var(--ds-title-name-lit-title-light-animation);
   --aspect-library-cover-aspect-ratio: var(--ds-library-cover-aspect-ratio);
   --color-account-link: var(--ds-account-link);
   --color-accent: var(--ds-accent);
@@ -1664,7 +1423,6 @@
   --color-ink-muted: var(--ds-ink-muted);
   --color-ink-secondary: var(--ds-ink-secondary);
   --color-material-edge: var(--ds-material-edge);
-  --color-stage-choice-recent-ink: var(--ds-stage-choice-recent-ink);
   --color-choice-ink: var(--ds-choice-ink);
   --color-rule-strong: var(--ds-rule-strong);
   --color-library-song-card-border-color: var(--ds-library-song-card-border-color);
@@ -1754,7 +1512,6 @@
   --frame-all-drop-slot-border: var(--ds-drop-slot-border);
   --frame-all-drop-veil-border: var(--ds-drop-veil-border);
   --frame-all-library-banner-border: var(--ds-library-banner-border);
-  --frame-all-library-mode-btn-border: var(--ds-library-mode-btn-border);
   --frame-all-library-overlay-border: var(--ds-library-overlay-border);
   --frame-all-library-paper-option-border: var(--ds-library-paper-option-border);
   --frame-all-library-search-border: var(--ds-library-search-border);
@@ -1811,10 +1568,8 @@
   --motion-intro-spot-transition: var(--ds-intro-spot-transition);
   --motion-intro-spot-transition-reduced: var(--ds-intro-spot-transition-reduced);
   --motion-landing-score-aside: var(--ds-landing-score-aside);
-  --motion-landing-name-title-score-transition: var(--ds-landing-name-title-score-transition);
   --motion-library-menu-item-transition: var(--ds-library-menu-item-transition);
   --motion-library-menu-item-transition-phone: var(--ds-library-menu-item-transition-phone);
-  --motion-library-mode-btn-transition: var(--ds-library-mode-btn-transition);
   --motion-choice-motion: var(--ds-choice-motion);
   --motion-library-paper-option-transition: var(--ds-library-paper-option-transition);
   --motion-library-tilt-motion: var(--ds-library-tilt-motion);
@@ -1842,7 +1597,6 @@
   --opacity-opacity-disabled: var(--ds-opacity-disabled);
   --opacity-opacity-disabled-offline: var(--ds-opacity-disabled-offline);
   --opacity-opacity-half: var(--ds-opacity-half);
-  --opacity-title-settled-opacity: var(--ds-title-settled-opacity);
   --opacity-transcription-wash-opacity: var(--ds-transcription-wash-opacity);
   --opacity-transcription-wash-opacity-selected: var(--ds-transcription-wash-opacity-selected);
   --opacity-opacity-visible: var(--ds-opacity-visible);
@@ -1869,10 +1623,6 @@
   --shadow-emboss-pressed: var(--ds-shadow-emboss-pressed);
   --shadow-focus: var(--ds-shadow-focus);
   --shadow-material-highlight: var(--ds-shadow-material-highlight);
-  --shadow-stage-choice-recent-shadow: var(--ds-stage-choice-recent-shadow);
-  --shadow-library-mode-btn-box-shadow: var(--ds-library-mode-btn-box-shadow);
-  --shadow-library-mode-btn-hover-box-shadow: var(--ds-library-mode-btn-hover-box-shadow);
-  --shadow-library-mode-btn-last-used-box-shadow: var(--ds-library-mode-btn-last-used-box-shadow);
   --shadow-choice-shadow: var(--ds-choice-shadow);
   --shadow-choice-hover-shadow: var(--ds-choice-hover-shadow);
   --shadow-choice-recent-shadow: var(--ds-choice-recent-shadow);
@@ -1938,10 +1688,8 @@
   --spacing-landing-dedication-column-gap: var(--ds-landing-dedication-column-gap);
   --spacing-landing-dedication-margin: var(--ds-landing-dedication-margin);
   --spacing-landing-gap: var(--ds-landing-gap);
-  --spacing-landing-gap-written: var(--ds-landing-gap-written);
   --spacing-landing-modes-max-width: var(--ds-landing-modes-max-width);
   --spacing-landing-padding: var(--ds-landing-padding);
-  --spacing-landing-padding-bottom: var(--ds-landing-padding-bottom);
   --spacing-library-banner-margin: var(--ds-library-banner-margin);
   --spacing-library-banner-max-width: var(--ds-library-banner-max-width);
   --spacing-library-banner-padding: var(--ds-library-banner-padding);
@@ -1957,7 +1705,6 @@
   --spacing-library-link-padding: var(--ds-library-link-padding);
   --spacing-library-menu-item-padding: var(--ds-library-menu-item-padding);
   --spacing-library-mode-btn-height-neu: var(--ds-library-mode-btn-height-neu);
-  --spacing-library-mode-btn-padding: var(--ds-library-mode-btn-padding);
   --spacing-choice-padding: var(--ds-choice-padding);
   --spacing-library-paper-swatch-height: var(--ds-library-paper-swatch-height);
   --spacing-library-paper-swatch-width: var(--ds-library-paper-swatch-width);
@@ -2095,10 +1842,7 @@
   --surface-ink: var(--ds-ink);
   --surface-ink-secondary: var(--ds-ink-secondary);
   --surface-material-vellum: var(--ds-material-vellum);
-  --surface-stage-choice-recent-surface: var(--ds-stage-choice-recent-surface);
   --surface-library-cover-overlay: var(--ds-library-cover-overlay);
-  --surface-library-mode-surface: var(--ds-library-mode-surface);
-  --surface-library-mode-btn-hover-background: var(--ds-library-mode-btn-hover-background);
   --surface-choice-surface: var(--ds-choice-surface);
   --surface-choice-hover-surface: var(--ds-choice-hover-surface);
   --surface-surface-raised: var(--ds-surface-raised);
@@ -2234,29 +1978,29 @@
 /* Orthogonal typography preset boundary; component recipes do not select a theme identifier. */
 
 :root {
-  --ds-type-wordmark-font-family: var(--ds-font-display);
-  --ds-type-wordmark-font-weight: var(--ds-weight-label);
-  --ds-type-wordmark-font-synthesis: auto;
-  --ds-type-library-heading-font-family: var(--ds-font-display);
-  --ds-type-library-heading-font-weight: var(--ds-weight-medium);
-  --ds-type-library-heading-text-transform: none;
-  --ds-type-library-heading-font-synthesis: auto;
-  --ds-type-tour-title-font-family: var(--ds-font-display);
-  --ds-type-tour-title-font-weight: var(--ds-weight-medium);
+  --ds-type-wordmark-font-family: var(--ds-wordmark-font-family);
+  --ds-type-wordmark-font-weight: var(--ds-weight-body);
+  --ds-type-wordmark-font-synthesis: none;
+  --ds-type-library-heading-font-family: 'Baltimore Title 1832', var(--ds-font-heading);
+  --ds-type-library-heading-font-weight: var(--ds-weight-body);
+  --ds-type-library-heading-text-transform: uppercase;
+  --ds-type-library-heading-font-synthesis: none;
+  --ds-type-tour-title-font-family: var(--ds-font-heading);
+  --ds-type-tour-title-font-weight: var(--ds-weight-body);
   --ds-type-tour-title-text-transform: none;
-  --ds-type-tour-title-font-synthesis: auto;
-  --ds-type-library-song-font-family: var(--ds-font-display);
-  --ds-type-library-song-font-weight: var(--ds-weight-medium);
-  --ds-type-library-song-font-synthesis: auto;
-  --ds-type-library-meta-white-space: normal;
-  --ds-type-library-prompt-font-family: var(--ds-font-display);
-  --ds-type-library-prompt-font-weight: var(--ds-weight-medium);
+  --ds-type-tour-title-font-synthesis: none;
+  --ds-type-library-song-font-family: var(--ds-font-song-title);
+  --ds-type-library-song-font-weight: var(--ds-weight-body);
+  --ds-type-library-song-font-synthesis: none;
+  --ds-type-library-meta-white-space: nowrap;
+  --ds-type-library-prompt-font-family: var(--ds-font-heading);
+  --ds-type-library-prompt-font-weight: var(--ds-weight-body);
   --ds-type-library-prompt-text-transform: none;
-  --ds-type-library-prompt-font-synthesis: auto;
-  --ds-type-player-song-font-family: var(--ds-font-display);
-  --ds-type-player-song-font-weight: var(--ds-weight-medium);
-  --ds-type-player-song-font-synthesis: auto;
-  --ds-type-section-mark-font-family: var(--ds-font-display);
-  --ds-type-section-mark-font-weight: var(--ds-weight-strong);
-  --ds-type-section-mark-font-synthesis: auto;
+  --ds-type-library-prompt-font-synthesis: none;
+  --ds-type-player-song-font-family: var(--ds-font-song-title);
+  --ds-type-player-song-font-weight: var(--ds-weight-body);
+  --ds-type-player-song-font-synthesis: none;
+  --ds-type-section-mark-font-family: var(--ds-panel-section-mark-font-family);
+  --ds-type-section-mark-font-weight: var(--ds-weight-body);
+  --ds-type-section-mark-font-synthesis: none;
 }

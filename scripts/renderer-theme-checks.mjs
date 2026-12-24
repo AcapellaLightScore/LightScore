@@ -21,7 +21,7 @@ function canvas(h = 200) {
   document.body.append(c); return c;
 }
 function voices() {
-  const parts = p2.modules[13].parseMusicXML(p2.fixtures[16]).parts;
+  const parts = p2.modules[11].parseMusicXML(p2.fixtures[16]).parts;
   for (const part of parts) {
     const el = document.createElement('div'); el.dataset.part = part.id; document.body.append(el);
   }
@@ -35,30 +35,20 @@ export async function draw(next) {
   stopAnimation(); stopAnimation = () => {};
   stopVoice();
   mode = next; seed();
-  const [theme, , , , , art, , , , , , , paper] = p2.modules;
-  const custom = ['paper', 'gel', 'stage-fill', 'ribbons'].includes(mode);
+  const [, , , , , art, , , , , paper] = p2.modules;
+  const custom = ['paper', 'ribbons'].includes(mode);
   await p2.draw(custom ? 'overview' : mode, 16);
   if (custom) document.body.replaceChildren();
   if (mode === 'paper') {
     const c = canvas();
     repaint = () => paper.paintSwatch(c, paper.paperKind(), 1200, 200);
-  } else if (mode === 'gel') {
-    const c = canvas(), ctx = c.getContext('2d');
-    // The same voice value in both themes exercises cached shades independently of voice changes.
-    repaint = () => {
-      ctx.clearRect(0, 0, c.width, c.height);
-      for (const [i, lit] of [false, true].entries()) theme.gelPill(ctx, 20 + i * 300, 40, 250, 50, 'hsl(47, 70%, 72%)', lit);
-    };
-  } else if (mode === 'stage-fill') {
-    const c = canvas(), ctx = c.getContext('2d');
-    repaint = () => { ctx.fillStyle = theme.stageFill(ctx, 200); ctx.fillRect(0, 0, 1200, 200); };
   } else if (mode === 'ribbons') {
     const c = canvas(400);
     const dispose = art.animateRibbons(c, (w, h) => ({ voices: 16, x0: 20, x1: w - 20, cy: h / 2, gap: 20, amp: 30 }));
     stopAnimation = dispose;
     repaint = () => {};
   } else if (['roll', 'staff', 'overview'].includes(mode)) repaint = () => p2.repaint();
-  else if (['stage', 'title-staff'].includes(mode)) repaint = () => {};
+  else if (mode === 'title') repaint = () => {};
   else {
     // Covers and the light sample are stateless draw functions; repaint existing canvas data.
     repaint = async () => {
@@ -86,7 +76,7 @@ export function verifyVoices() {
   });
 }
 export async function verifyLifecycle() {
-  const [theme, , , , , , , , , , , , paper] = p2.modules;
+  const [theme, , , , , , , , , , paper] = p2.modules;
   await theme.canvasFontsReady(); await document.fonts.ready; paper.initPaper();
   let paints = 0, resizes = 0, textureCompletions = 0;
   const dispose = subscribeRendererTheme({ score: () => null, repaint: () => paints++, resize: () => resizes++ });
@@ -105,9 +95,9 @@ export async function verifyLifecycle() {
   for (const job of window.textureJobs.splice(0)) job();
   assert(textureCompletions === 1 && paints === 2 && resizes === 0, 'm2 CSS texture output causes no listener cascade');
   assert(api.getThemeRevision() === currentRevision, 'm2 texture completion preserves semantic revision');
-  await draw('gel'); const gel = images();
+  await draw('roll'); const roll = images();
   await changeInputs({ 'print-paper': 'rgba(40, 80, 120, 0.2)' });
-  assert(JSON.stringify(images()) === JSON.stringify(gel), 'm5 print paper cannot recolor screen gloss/masks');
+  assert(JSON.stringify(images()) === JSON.stringify(roll), 'm5 print paper cannot recolor the screen');
   dispose(); window.removeEventListener('paperchange', completed);
   // Cached snapshots must not even touch data attributes on these drawing paths.
   for (const view of ['staff', 'roll']) {
@@ -126,7 +116,7 @@ export async function verifyLifecycle() {
 export async function frozenPdf(swapped) {
   // Change all print colors after makePdf's synchronous job-start capture. White-on-white
   // mid-job inputs would erase the notation if the job read the current theme again.
-  const pdf = p2.modules[14], xml = p2.modules[13];
+  const pdf = p2.modules[12], xml = p2.modules[11];
   const score = xml.parseMusicXML(p2.fixtures[4]);
   const blob = await pdf.makePdf({ xml: p2.fixtures[4], title: score.title, semitones: 0, voices: score.parts.map(p => ({ ...p, include: true })) }, step => {
     if (swapped && step === 'engraver') {
@@ -139,7 +129,7 @@ export async function frozenPdf(swapped) {
 }
 
 export function paperLayers() {
-  const paper = p2.modules[12];
+  const paper = p2.modules[10];
   const c = document.createElement('canvas'); c.width=1200; c.height=200;
   const ctx=c.getContext('2d'); const values={};
   for (const which of ['surface','light']) {

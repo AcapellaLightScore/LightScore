@@ -48,10 +48,11 @@ describe('owner foundation decisions', () => {
   });
   it('canonicalizes A01 and A02 and keeps modern instructional lettering', () => {
         const source=readFileSync(process.env.FOUNDATION_TOKEN_SOURCE ?? 'src/design-system/tokens.css','utf8');
-    const revival=postcss.parse(source).nodes.find(n=>n.type==='rule'&&n.selector===':root[data-type="revival"]');
-    expect(revival?.toString()).not.toMatch(/--ds-font-(body|control|mono):/);
-    expect(revival?.toString()).toContain("'Modern Antique 1889'");
-    expect(revival?.toString()).toContain('Baltimore Black Slope 1832');
+    const values=new Map<string,string>();postcss.parse(source).walkDecls(d=>{values.set(d.prop,d.value);});
+    for(const role of ['body','control','mono'])expect(values.get('--ds-font-'+role),role).not.toMatch(/Antique|Baltimore/);
+    for(const role of ['display','heading','auth-display'])expect(values.get('--ds-font-'+role),role).toBe('var(--ds-font-body)');
+    expect(values.get('--ds-font-song-title')).toContain("'Modern Antique 1889'");
+    expect(values.get('--ds-font-brand')).toContain('Baltimore Black Slope 1832');
   });
   it('holds explicit, OS, cross-tab, type/title and material requests until repertoire, including reselection', async () => {
     vi.resetModules();
@@ -75,19 +76,14 @@ describe('owner foundation decisions', () => {
       api.setAppearanceRehearsing(false);
       expect(root.dataset.theme).toBe('night-paper');expect(paper).toHaveBeenCalledOnce();expect(oldPaper).not.toHaveBeenCalled();
       api.setAppearanceRehearsing(true);
-      window.localStorage.setItem('ai-capella-schrift','bodoni');
-      window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-schrift',newValue:'bodoni'}));
-      window.localStorage.setItem('ai-capella-start','zeile');
-      window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-start',newValue:'zeile'}));
       window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-design',newValue:testTheme.storage}));
-      expect(root.dataset.theme).toBe('night-paper');expect(root.dataset.title).toBeUndefined();
+      expect(root.dataset.theme).toBe('night-paper');
       api.setAppearanceRehearsing(false);
-      expect(root.dataset.theme).toBe(testTheme.id);expect(root.dataset.type).toBeUndefined();expect(root.dataset.title).toBe('zeile');
-      expect(root.dataset.experimental).toContain('bodoni-type');
+      expect(root.dataset.theme).toBe(testTheme.id);
       api.setAppearanceRehearsing(true);api.setThemePreference('night-paper');api.setThemePreference(testTheme.id as never);
       api.setAppearanceRehearsing(false);expect(root.dataset.theme).toBe(testTheme.id);
       api.setAppearanceRehearsing(true);api.setThemePreference('system');media.matches=false;listeners.forEach(fn=>fn());
-      expect(root.dataset.theme).toBe(testTheme.id);api.setAppearanceRehearsing(false);expect(root.dataset.theme).toBe('night-paper');expect(root.dataset.title).toBe('zeile');
+      expect(root.dataset.theme).toBe(testTheme.id);api.setAppearanceRehearsing(false);expect(root.dataset.theme).toBe('night-paper');
     } finally {dom.window.close();vi.unstubAllGlobals();vi.resetModules();}
   });
 });
@@ -110,8 +106,8 @@ it.each(['landing','library'])('D05 releases queued appearance when the player e
   const setView = await mainFunction('setViewMode', {
     app:dom.window.document.querySelector('#app'), transcriptionPreviewMode:undefined,
     renderLanding:vi.fn(), setAppearanceRehearsing:(next:boolean)=>{held=next;if(!held)apply();},
-    backdrop:{setShown:vi.fn()}, closeOverlay:vi.fn(), stopLandingRibbons:undefined,
-    START_STAGE:false, START_STAFF:false, titleName:null, animateRibbons:()=>vi.fn(),
+    closeOverlay:vi.fn(), stopLandingRibbons:undefined,
+    titleName:null, animateRibbons:()=>vi.fn(),
     document:dom.window.document, stopIntro:vi.fn(), offerIntro:vi.fn(), requestAnimationFrame:vi.fn(),
     drawAllCovers:vi.fn(), drawMarks:vi.fn(), resizeCanvases:vi.fn(), releaseWakeLock:vi.fn(),
   });
@@ -176,7 +172,7 @@ describe('D42 approved extended voice palette', () => {
     const value=tokens(theme),expected=proposal.themes[theme];
     const colors=Array.from({length:16},(_,i)=>value(`voice-${i+1}`));
     colors.forEach((c,i)=>expect(normalizeColor(c).css).toBe(normalizeColor(expected.tokens[`--ds-voice-${i+1}`]).css));
-    for (const c of colors.slice(8)) for (const bg of ['page-background','surface-sunken','surface-raised','surface-overlay','material-paper-ground','canvas-surface','score-stage-top','score-stage-middle','score-stage-bottom']) expect(contrast(c,value(bg)),`${theme} ${c} against ${bg}`).toBeGreaterThanOrEqual(3);
+    for (const c of colors.slice(8)) for (const bg of ['page-background','surface-sunken','surface-raised','surface-overlay','material-paper-ground','canvas-surface']) expect(contrast(c,value(bg)),`${theme} ${c} against ${bg}`).toBeGreaterThanOrEqual(3);
     for (const c of colors.slice(8)) expect(distance(lab(rgb(c)),lab(rgb(value('score-paper'))))).toBeGreaterThanOrEqual(10.5);
     for (const mode of ['normal','protanopia','deuteranopia','tritanopia']) {
       const simulated=colors.map(c=>lab(mode==='normal'?rgb(c):multiply(proposal.matrices[mode],rgb(c).map(decode)).map(v=>encode(Math.max(0,Math.min(1,v))))));

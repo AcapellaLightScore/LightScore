@@ -4,11 +4,10 @@ import { memoizeByTheme, readTheme, subscribeTheme } from './design-system/theme
 import { backingSize } from './pixels';
 import type { NoteEvent, Score, SlurArc } from './score';
 import { getBeatMarkers } from './score';
-import { MARK_WEIGHT, INK0, INK1, PAPER, brighter, paper, towardInk, towardPaper, withAlpha, stageFill, gelPill, playheadBeam, drawQueryMark } from './theme';
+import { MARK_WEIGHT, INK0, INK1, PAPER, brighter, paper, towardInk, towardPaper, withAlpha, drawQueryMark } from './theme';
 import { backlight, BACKLIGHT_REACH, NIGHT_PAPER, paintPaper, type PaperFrame } from './paper';
 import { HOT_REACH, Lantern, type Flare, type Hole } from './lantern';
 import { loudnessLight, type LoudnessLight } from './loudnessLight';
-import { deviceChoice } from './design';
 import { drawRulerSignature, signatureChanges, transposeFifths, type SignatureChange } from './signatures';
 import { reliefPicture } from './relief';
 import { placeWords, type WordPlace } from './rollWords';
@@ -44,14 +43,11 @@ const LYRIC_MAX_PX = 15;
 // word and an extender line under a held syllable, as printed in choral scores. 'plain': neutral
 // syllables only.
 const LYRIC_STYLE: 'score' | 'plain' = 'score';
-// 'lantern': the roll as paper with round holes, a lamp behind it shining through them (see
-// lantern.ts) -- the piano roll's origin, the perforated player-piano roll. 'gel': glossy beads on
-// the stage. The paper design (design.ts) comes with the lantern; a device can also pick either with
-// ?roll=lantern or ?roll=gel.
-const noteStyle = () => deviceChoice('roll', 'ai-capella-roll', ['lantern', 'gel'] as const, 'lantern');
-let LANTERN: boolean, LANTERN_PAPER: string, LANTERN_VOID: string;
+// The roll is paper with round holes, a lamp behind it shining through them (see lantern.ts) -- the
+// piano roll's origin, the perforated player-piano roll.
+let LANTERN_PAPER: string, LANTERN_VOID: string;
 subscribeTheme(theme => {
-  LANTERN = noteStyle() === 'lantern'; LANTERN_PAPER = theme.color('material-paper-ground').css;
+  LANTERN_PAPER = theme.color('material-paper-ground').css;
   LANTERN_VOID = theme.color('score-lantern-cavity').css;
 }, { immediate: true });
 // How strongly the lamp shows the paper's inside around the reading line (paper.ts backlight).
@@ -110,7 +106,7 @@ export function shareLyrics(notes: NoteEvent[]): NoteEvent[] {
 type Sounding = Flare & { note: NoteEvent; row: number };
 // A word under the notes as painted: a syllable's bitmap, or a hyphen or extender line (no bitmap).
 type Word = { bmp?: { canvas: HTMLCanvasElement }; x: number; y: number; w: number; h: number; color: string };
-type LaidPart = { partId: string; dimmed: boolean; color: string; pills: [number, number, number][]; beads: [number, number, number, number][]; words: Word[] } | null;
+type LaidPart = { partId: string; dimmed: boolean; color: string; pills: [number, number, number][]; words: Word[] } | null;
 type Box = { x0: number; y0: number; x1: number; y1: number };
 // Slurs fade out toward the words they pass (clearOfWords): fully clear right at a word, at their
 // full strength beyond the last of these distances from it (px) -- in rounded steps fine enough
@@ -238,7 +234,7 @@ export class PianoRoll {
   // Lantern style: the voices' colour filters, one per hole, on transparent (same span as the
   // content buffer, at GLASS_SCALE), and the lamp behind the paper.
   private glassBuffer: HTMLCanvasElement | null = null;
-  private lantern: Lantern | null = null;
+  private lantern = new Lantern();
   // How brightly the voices and the whole surface shine, by the printed dynamics (null: none printed).
   private readonly loudness: LoudnessLight | null;
   private breath: HTMLElement | null = null; // the surface's own veil, beside the canvas
@@ -741,8 +737,6 @@ export class PianoRoll {
       this.lyricBitmaps.clear();
       this.invalidateBuffers();
     }
-    if (LANTERN) this.lantern ??= new Lantern();
-    else this.lantern = null;
     // Cached in resize() rather than read from getBoundingClientRect() here: this runs every
     // animation frame (and on every wheel/pointer event), and a layout read interleaved with the
     // position-display text write each frame forces the browser into synchronous layout thrashing.
@@ -763,13 +757,8 @@ export class PianoRoll {
     // red line sits right at anchorX) exactly when the view hasn't been panned away from it.
     const beatToX = (beat: number) => anchorX + (beat - displayBeat) * this.pixelsPerBeat;
 
-    if (LANTERN) {
-      ctx.fillStyle = LANTERN_VOID;
-      ctx.fillRect(0, 0, width, height);
-    } else {
-      ctx.fillStyle = stageFill(ctx, height);
-      ctx.fillRect(0, 0, width, height);
-    }
+    ctx.fillStyle = LANTERN_VOID;
+    ctx.fillRect(0, 0, width, height);
 
     // Ruler: the only clickable strip for setting the playback start point or a loop region (see
     // RULER_HEIGHT_PX). Fixed at the top, never scrolls vertically, but shares the same horizontal
@@ -823,9 +812,6 @@ export class PianoRoll {
       ctx.fillRect(Math.round(x1), 0, 1, contentAreaHeight);
       ctx.fillRect(Math.round(x2), 0, 1, contentAreaHeight);
     };
-    // Under the notes -- except with the lantern's opaque paper, where it goes on top (below).
-    if (!LANTERN) drawLoopRegion();
-
     // Scrolling content (rows, gridlines, notes, lyrics, slurs): pre-rendered, blitted each frame.
     // Self-correcting: a dropped frame or a tab returning from the background can let the beat
     // jump further than the incremental rebuild check expects -- verify the blit will really cover
@@ -860,7 +846,7 @@ export class PianoRoll {
       const destTop = (srcTop - scrollYSnapped) * scale;
       const srcHeightCss = Math.min(contentAreaHeight / scale, contentH - srcTop);
       if (srcWidthCss > 0 && srcHeightCss > 0) {
-        if (this.lantern && this.glassBuffer) {
+        if (this.glassBuffer) {
           // Behind the paper: each hole's colour filter, lit by the lamp...
           const glass = this.glassBuffer;
           const lampX = beatToX(playheadBeat);
@@ -871,17 +857,15 @@ export class PianoRoll {
         }
         // ...and the paper with its holes on top.
         ctx.drawImage(this.contentBuffer, srcStartCss * this.dpr, srcTop * this.dpr, srcWidthCss * this.dpr, srcHeightCss * this.dpr, destX + srcStartCss, destTop, srcWidthCss, srcHeightCss * scale);
-        if (LANTERN) {
-          // Paper also where the roll's content doesn't reach (above/below its pitch range).
-          const covered = destTop + srcHeightCss * scale;
-          const frame = this.paperFrame(destX - this.contentBufferOriginBeat * this.pixelsPerBeat, -scrollYSnapped * scale, rowHeight * scale);
-          if (destTop > 0) paintPaper(ctx, 0, 0, width, destTop, frame, 'surface', LANTERN_PAPER);
-          if (covered < contentAreaHeight) paintPaper(ctx, 0, covered, width, contentAreaHeight - covered, frame, 'surface', LANTERN_PAPER);
-          lampPaper = { frame, destX, destTop, srcStartCss: 0, srcTop, srcHeightCss, scale };
-        }
+        // Paper also where the roll's content doesn't reach (above/below its pitch range).
+        const covered = destTop + srcHeightCss * scale;
+        const frame = this.paperFrame(destX - this.contentBufferOriginBeat * this.pixelsPerBeat, -scrollYSnapped * scale, rowHeight * scale);
+        if (destTop > 0) paintPaper(ctx, 0, 0, width, destTop, frame, 'surface', LANTERN_PAPER);
+        if (covered < contentAreaHeight) paintPaper(ctx, 0, covered, width, contentAreaHeight - covered, frame, 'surface', LANTERN_PAPER);
+        lampPaper = { frame, destX, destTop, srcStartCss: 0, srcTop, srcHeightCss, scale };
       }
     }
-    if (LANTERN) drawLoopRegion();
+    drawLoopRegion(); // on top of the opaque paper
 
     const playheadXPos = this.snapToDevicePx(beatToX(playheadBeat));
     // Played music steps back: it fades continuously into the stage's shadow toward the left
@@ -901,7 +885,7 @@ export class PianoRoll {
       });
     }
     // In front of the paper: the lamp's glow and the light spilling from its holes.
-    if (lit) this.lantern!.over(ctx);
+    if (lit) this.lantern.over(ctx);
     this.drawSoundingNotes(ctx, sounding, rowHeight, scale);
     if (this.voiceLight?.active) this.drawVoice(ctx, beatToX, bufferBeatToX, playheadXPos, playheadBeat, rowHeight, scale, width, contentAreaHeight);
 
@@ -930,13 +914,11 @@ export class PianoRoll {
     // this keeps tracking where the piece is/will resume from. Drawn last, full height.
     if (playheadXPos >= -36 && playheadXPos <= width + 36) {
       // The lantern's reading line is lit by the lamp behind it -- the line itself only a fine mark.
-      if (!LANTERN) playheadBeam(ctx, playheadXPos, 0, height);
       // On paper the line starts on the note ground (the ruler lies above it, D53); its marker is a
       // fold of paper, and the lamp catches the edges facing it (the ruler's, the level's below).
       const top = RULER_HEIGHT_PX;
-      ctx.fillStyle = LANTERN ? paper(Number(readTheme().roles['score-lantern-playhead-alpha'])) : PAPER;
-      if (LANTERN) ctx.fillRect(playheadXPos - 0.5, top, 1, height - top);
-      else ctx.fillRect(playheadXPos - 1, top, 2, height - top);
+      ctx.fillStyle = paper(Number(readTheme().roles['score-lantern-playhead-alpha']));
+      ctx.fillRect(playheadXPos - 0.5, top, 1, height - top);
       drawPlayheadMarker(ctx, playheadXPos, RULER_HEIGHT_PX, height, this.theme);
     }
   }
@@ -1044,8 +1026,6 @@ export class PianoRoll {
   /** The pane a note shines through at a beat, if it shares its hole. */
   private paneAt(note: NoteEvent, beat: number): Pane | undefined {
     const panes = this.sharing().of.get(note)?.panes.filter((p) => p.note === note);
-    // A bead (gel) is one piece: as slim all along as where most voices lie beside it.
-    if (!LANTERN) return panes?.reduce((slim, p) => (p.bottom - p.top < slim.bottom - slim.top ? p : slim));
     return panes?.find((p) => beat < p.to) ?? panes?.[panes.length - 1];
   }
 
@@ -1103,15 +1083,6 @@ export class PianoRoll {
     const places = this.wordPlaces(lyricFontPx(rowHeight));
     const lane = new Map<number, [number, number][]>();
     for (const s of sounding) {
-      if (!LANTERN) {
-        // Lit gel, glowing in the voice's colour.
-        ctx.save();
-        ctx.globalAlpha = s.level * (1 + Math.min(0, s.loud ?? 0) * (1 - Number(this.theme.roles['material-lantern-halo-soft'])));
-        ctx.shadowColor = s.color;
-        ctx.shadowBlur = Number(this.theme.roles['score-roll-glow-blur']);
-        gelPill(ctx, s.x, s.y, s.w, s.h, s.color, true);
-        ctx.restore();
-      }
       // The syllable being sung lights up in its lane (drawn over the buffer's quieter copy).
       const place = s.note.lyric && places.get(s.note);
       if (place) {
@@ -1164,7 +1135,7 @@ export class PianoRoll {
       // Nothing of it is painted yet: what is in view follows right below, the rest over the next
       // frames. Painting all of it here -- several screens' width, most of it out of view -- held
       // one frame up for as long as that took (on a phone-class CPU a quarter of a second to a
-      // second, with gel notes more), at every change: a voice switched, follow-the-music choosing
+      // second), at every change: a voice switched, follow-the-music choosing
       // another row height, a jump.
       this.bufferSlices = Math.max(2, Math.ceil(set.content.width / NEXT_SLICE_DEVICE_PX));
       this.bufferPainted = new Uint8Array(this.bufferSlices);
@@ -1246,11 +1217,8 @@ export class PianoRoll {
     };
     const content = set.content ?? document.createElement('canvas');
     size(content, Math.max(1, Math.round(bufCssWidth * this.dpr)), Math.max(1, Math.round(contentH * this.dpr)));
-    let glass: HTMLCanvasElement | null = null;
-    if (LANTERN) {
-      glass = set.glass ?? document.createElement('canvas');
-      size(glass, Math.max(1, Math.round(bufCssWidth * GLASS_SCALE)), Math.max(1, Math.round(contentH * GLASS_SCALE)));
-    }
+    const glass = set.glass ?? document.createElement('canvas');
+    size(glass, Math.max(1, Math.round(bufCssWidth * GLASS_SCALE)), Math.max(1, Math.round(contentH * GLASS_SCALE)));
     const ruler = set.ruler ?? document.createElement('canvas');
     size(ruler, content.width, Math.max(1, Math.round(RULER_HEIGHT_PX * this.dpr)));
     return { content, glass, ruler };
@@ -1417,12 +1385,10 @@ export class PianoRoll {
     const lo = slice ? slice.x0 : 0;
     const hi = slice ? slice.x1 : widthCss;
     ctx.clearRect(0, 0, widthCss, heightCss);
-    if (LANTERN) {
-      // Anchored to the music (beat 0, the top row), not to where this buffer starts, and
-      // stretched with it: the holes keep their place in the paper when the roll scrolls, the next
-      // buffer is swapped in, the roll is zoomed or its rows grow.
-      paintPaper(ctx, 0, 0, widthCss, heightCss, this.paperFrame(-originBeat * this.pixelsPerBeat, 0, rowHeight), 'surface', LANTERN_PAPER);
-    }
+    // Anchored to the music (beat 0, the top row), not to where this buffer starts, and
+    // stretched with it: the holes keep their place in the paper when the roll scrolls, the next
+    // buffer is swapped in, the roll is zoomed or its rows grow.
+    paintPaper(ctx, 0, 0, widthCss, heightCss, this.paperFrame(-originBeat * this.pixelsPerBeat, 0, rowHeight), 'surface', LANTERN_PAPER);
 
     // Rows shaded like piano keys: black-key rows a touch darker, and a hairline under every C, so
     // intervals and octaves can be read at a glance without a persistent keyboard.
@@ -1430,7 +1396,7 @@ export class PianoRoll {
       const pc = ((midi % 12) + 12) % 12;
       const y = this.rowY(midi) - rowHeight;
       if (BLACK_KEY_PITCH_CLASSES.has(pc)) {
-        ctx.fillStyle = this.theme.color('score-row-shadow').rgba(Number(this.theme.roles[LANTERN ? 'score-row-shadow-lantern-alpha' : 'score-row-shadow-gel-alpha']));
+        ctx.fillStyle = this.theme.color('score-row-shadow').rgba(Number(this.theme.roles['score-row-shadow-lantern-alpha']));
         ctx.fillRect(0, y, widthCss, rowHeight);
       }
       if (pc === 0) {
@@ -1471,7 +1437,6 @@ export class PianoRoll {
       const dimmed = this.dimmedParts.has(partId);
       const color = this.partColor(partId);
       const pills: [number, number, number][] = [];
-      const beads: [number, number, number, number][] = []; // gel, on a pitch shared with another voice
       const lyricNotes: { note: NoteEvent; x: number; y: number; index: number }[] = [];
       for (let index = 0; index < notes.length; index++) {
         const note = notes[index];
@@ -1482,9 +1447,7 @@ export class PianoRoll {
         const y = this.rowY(midi) - rowHeight + BAR_PAD_PX;
         // (A pill's edge line and a lit one's glow reach a little past it.)
         if (x + Math.max(w - 3, 7) + 1 >= lo - SLICE_PILL_REACH_PX && x + 1 <= hi + SLICE_PILL_REACH_PX) {
-          const pane = sharedOf.has(note) && !LANTERN ? this.paneAt(note, note.startBeat) : undefined;
-          if (pane) beads.push([x + 1, y + paneY(pane.top, pillH) + (pane.top ? 0.5 : 0), Math.max(w - 3, 7), paneY(pane.bottom, pillH) - paneY(pane.top, pillH) - 0.5]);
-          else if (!sharedOf.has(note)) pills.push([x + 1, y, Math.max(w - 3, 7)]);
+          if (!sharedOf.has(note)) pills.push([x + 1, y, Math.max(w - 3, 7)]);
         }
         if (!dimmed && note.lyric) lyricNotes.push({ note, x, y, index });
       }
@@ -1535,35 +1498,28 @@ export class PianoRoll {
           if (end > x2 + 6) words.push({ x: x2 + 3, y: Math.round(base), w: end - x2 - 3, h: 1, color: wordColor });
         }
       }
-      return { partId, dimmed, color, pills, beads, words };
+      return { partId, dimmed, color, pills, words };
     };
     const laid: LaidPart[] = [];
     for (const part of this.score.parts) if (!this.hiddenParts.has(part.id) && this.dimmedParts.has(part.id)) laid.push(layOut(part.id)!);
     for (const part of this.score.parts) if (!this.hiddenParts.has(part.id) && !this.dimmedParts.has(part.id)) laid.push(layOut(part.id)!);
     const clear = clearOfWords(laid.flatMap((l) => l?.words ?? []));
     // The slurs that can reach into what is painted: one runs from its first note into its last, by
-    // up to slurReach (see paintSlurSpindles; the gel threads reach less).
+    // up to slurReach (see paintSlurSpindles).
     const slurReach = slice ? Math.max(60, rowHeight * 3 + 24) : 60;
     const slurLo = lo - slurReach;
     const slurHi = hi + slurReach;
 
     for (const part of laid) {
       if (!part) continue;
-      const { partId, dimmed, color, pills, beads } = part;
-      // Lantern: slurs are print on the paper, under the holes, which are then cut out of it (a
-      // turned-down voice's are only marked); gel: beads with threads over them.
-      if (LANTERN) {
-        this.paintSlurThreads(ctx, partId, localBeatToX, slurLo, slurHi, rowHeight, color, dimmed, clear);
-        if (dimmed) markHoles(ctx, pills, pillH, color, this.dpr);
-        else cutHoles(ctx, pills, pillH, this.dpr);
-      }
-      ctx.globalAlpha = dimmed ? DIMMED_ALPHA : 1;
-      if (!LANTERN) for (const [px, py, pw] of pills) gelPill(ctx, px, py, pw, pillH, color);
-      if (!LANTERN) for (const [px, py, pw, ph] of beads) gelPill(ctx, px, py, pw, ph, color);
-      if (!LANTERN) this.paintSlurThreads(ctx, partId, localBeatToX, slurLo, slurHi, rowHeight, color, dimmed, clear);
-      ctx.globalAlpha = 1;
+      const { partId, dimmed, color, pills } = part;
+      // Slurs are print on the paper, under the holes, which are then cut out of it (a turned-down
+      // voice's are only marked).
+      this.paintSlurs(ctx, partId, localBeatToX, slurLo, slurHi, rowHeight, color, dimmed, clear);
+      if (dimmed) markHoles(ctx, pills, pillH, color, this.dpr);
+      else cutHoles(ctx, pills, pillH, this.dpr);
     }
-    if (LANTERN) cutHoles(ctx, this.sharedPills(zero, rowHeight, lo, hi).map((s) => s.pill), pillH, this.dpr);
+    cutHoles(ctx, this.sharedPills(zero, rowHeight, lo, hi).map((s) => s.pill), pillH, this.dpr);
     for (const part of laid) {
       for (const w of part?.words ?? []) {
         if (w.x + w.w < lo || w.x > hi) continue;
@@ -1682,60 +1638,11 @@ export class PianoRoll {
     return color;
   }
 
-  /**
-   * Slurs as threads in the logo's style: a glowing line in a light tint of the voice's colour,
-   * running from inside the tail of each slurred note into the head of the next, a small dot where
-   * it lands on each note. On top of the notes (lyrics are drawn over it), since back-to-back notes
-   * leave no room between them for a bow of any real shape.
-   */
-  private paintSlurThreads(ctx: CanvasRenderingContext2D, partId: string, localBeatToX: (beat: number) => number, lo: number, hi: number, rowHeight: number, color: string, dimmed: boolean, clear: Box[][] | null) {
+  private paintSlurs(ctx: CanvasRenderingContext2D, partId: string, localBeatToX: (beat: number) => number, lo: number, hi: number, rowHeight: number, color: string, dimmed: boolean, clear: Box[][] | null) {
     const slurs = this.slursByPart.get(partId);
     const notes = this.notesByPart.get(partId);
     if (!slurs?.length || !notes?.length) return;
-    if (LANTERN) {
-      this.paintSlurSpindles(ctx, slurs, notes, localBeatToX, lo, hi, rowHeight, color, dimmed, clear);
-      return;
-    }
-    const capR = this.pillHeight(rowHeight) / 2;
-    const path = new Path2D();
-    const dots = new Path2D();
-    const reach = (n: NoteEvent) => Math.min(Math.max(capR, n.durationBeats * this.pixelsPerBeat * 0.4), capR * 6);
-    // Where the threads are (each with room for its width and its dots), for throughClips.
-    const around: Box[] = [];
-    const room = Math.max(5, capR) / 2 + 5;
-    for (const slur of slurs) {
-      if (localBeatToX(slur.endBeat) < lo || localBeatToX(slur.startBeat) > hi) continue;
-      const chain = slurChain(notes, slur);
-      for (let i = 0; i + 1 < chain.length; i++) {
-        const a = chain[i];
-        const b = chain[i + 1];
-        const x0 = localBeatToX(a.startBeat + a.durationBeats) - 2 - reach(a);
-        const x1 = localBeatToX(b.startBeat) + 1 + reach(b);
-        const y0 = this.rowY(a.midi + this.transpose) - rowHeight + BAR_PAD_PX + capR;
-        const y1 = this.rowY(b.midi + this.transpose) - rowHeight + BAR_PAD_PX + capR;
-        around.push({ x0: Math.min(x0, x1) - room, y0: Math.min(y0, y1) - room, x1: Math.max(x0, x1) + room, y1: Math.max(y0, y1) + room });
-        const pull = (x1 - x0) * 0.5;
-        path.moveTo(x0, y0);
-        path.bezierCurveTo(x0 + pull, y0, x1 - pull, y1, x1, y1);
-        for (const [x, y] of [[x0, y0], [x1, y1]]) {
-          dots.moveTo(x + 2.4, y);
-          dots.arc(x, y, 2.4, 0, Math.PI * 2);
-        }
-      }
-    }
-    if (!around.length) return; // (nothing to stroke: not through the clips for it either)
-    const clips = clear && clipsAround(clear, around);
-    const dim = dimmed ? DIMMED_ALPHA : 1;
-    const light = towardPaper(color, Number(readTheme().roles['score-key-highlight-mix']));
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = color;
-    ctx.lineWidth = Math.max(5, capR);
-    throughClips(ctx, clips, Number(readTheme().roles['score-tie-shadow-alpha']) * dim, () => ctx.stroke(path));
-    ctx.strokeStyle = light;
-    ctx.lineWidth = 1.6;
-    throughClips(ctx, clips, Number(readTheme().roles['score-tie-ink-alpha']) * dim, () => ctx.stroke(path));
-    ctx.fillStyle = light;
-    throughClips(ctx, clips, Number(readTheme().roles['score-tie-dot-alpha']) * dim, () => ctx.fill(dots));
+    this.paintSlurSpindles(ctx, slurs, notes, localBeatToX, lo, hi, rowHeight, color, dimmed, clear);
   }
 
   /**
@@ -2060,7 +1967,7 @@ function clearOfWords(words: Word[]): Box[][] | null {
  * the area around what is painted, less the words' shapes that reach into it. Not the whole buffer
  * less every word in it, as it was: a clip is worked out over all of its area for every pass, and
  * with six passes for each voice's slurs that was most of what painting the roll cost (measured in
- * software: 70% of it with the lantern's notes, 95% with the gel ones).
+ * software: 70% of it).
  */
 function clipsAround(clear: Box[][], around: Box[]): Path2D[] {
   // What is painted, as areas that don't touch each other (the clip is even-odd).

@@ -1,4 +1,4 @@
-# Font Revival faces (everyone's; `?schrift=bodoni` brings back the earlier ones on a device)
+# Font Revival faces
 
 From [Font Revival](https://font-revival.com/) by Harold Lehmann — digital revivals of American
 type specimens, MIT license (`LICENSE.txt`). Taken from the `fonts/*.ttf` of

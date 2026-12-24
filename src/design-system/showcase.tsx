@@ -19,7 +19,7 @@ export function DesignSystemShowcase() {
     <Field label="Theme">{association => <Select {...association} value={theme?.preference ?? 'system'} onChange={event => setThemePreference(event.target.value as ThemePreference)}>
       <option value="system">System</option>{themeRegistry.map(theme => <option key={theme.id} value={theme.id}>{theme.label}</option>)}
     </Select>}</Field>
-    <p>{theme?.id} · {theme?.type} · revision {theme?.revision}</p>
+    <p>{theme?.id} · revision {theme?.revision}</p>
     <h2>Shared primitives · React / DOM</h2>
     <p>Actions share one softly rounded family with main, secondary, quiet and danger intents. Sizes are standard, compact, full-width and touch; compact expands on touch devices. Normal forms use writing lines; search, numeric and repeated names use boxes. Switches apply immediately; checkboxes submit with Save. Dialog specimens are nonmodal.</p>
     <Button onClick={async()=>{const {createDialog,createButton}=await import('./dom');const close=createButton({text:'Close',onClick:()=>modal.close()});const modal=createDialog({title:'Keyboard and focus',body:'Escape and outside click close this modal.',actions:close});modal.open();}}>Open lifecycle example</Button>
