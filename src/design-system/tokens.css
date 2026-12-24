@@ -2178,7 +2178,6 @@
   --ds-scan-bar-width: calc(var(--ds-space-panel) + var(--ds-space-compact));
   --ds-scan-bar-offset: calc(-1 * var(--ds-space-action));
   --ds-scan-bar-light: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ds-canvas-mask) 17%, transparent) 50%, transparent);
-  --ds-scan-lift-opacity-rest: 0.55;
   --ds-scan-lift-transform: translateY(calc(-1 * var(--ds-space-micro))) scale(1.035);
   --ds-scan-lift-filter: drop-shadow(0 0 var(--ds-space-compact) color-mix(in srgb, var(--ds-canvas-mask) 45%, transparent)) drop-shadow(0 var(--ds-space-snug) var(--ds-space-snug) var(--ds-scan-lift-shade));
   --ds-scan-fade: opacity var(--ds-duration-normal);

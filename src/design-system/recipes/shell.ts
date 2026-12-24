@@ -94,7 +94,7 @@ export function scanOriginalRecipe() {
     ink: "tx-ink tw:absolute tw:inset-flush tw:w-full tw:h-full tw:pointer-events-none tw:[[data-photo=true]_&]:hidden",
     marks: "tx-marks tw:absolute tw:inset-flush tw:w-full tw:h-full tw:pointer-events-none",
     mark: "tx-original-mark tw:fill-transcription-accent tw:opacity-transcription-wash-opacity tw:[transition:var(--ds-scan-fade)] tw:[&[data-selected=true]]:opacity-transcription-wash-opacity-selected",
-    lift: "tx-lift tw:absolute tw:pointer-events-none tw:opacity-(--ds-scan-lift-opacity-rest) tw:[transition:var(--ds-scan-lift-transition)] tw:motion-reduce:transition-none tw:[&[data-lifted=true]]:opacity-opacity-visible tw:[&[data-lifted=true]]:[transform:var(--ds-scan-lift-transform)] tw:[&[data-lifted=true]]:[filter:var(--ds-scan-lift-filter)] tw:[&[data-lifted=false]]:opacity-opacity-hidden",
+    lift: "tx-lift tw:absolute tw:pointer-events-none tw:[transition:var(--ds-scan-lift-transition)] tw:motion-reduce:transition-none tw:[&[data-lifted=true]]:[transform:var(--ds-scan-lift-transform)] tw:[&[data-lifted=true]]:[filter:var(--ds-scan-lift-filter)] tw:[&[data-lifted=false]]:opacity-opacity-hidden",
     error: "tx-error tw:text-danger",
   } as const;
 }

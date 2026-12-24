@@ -852,7 +852,6 @@ export const themeRoleNames = [
   "scan-fade",
   "scan-growth-height",
   "scan-lift-filter",
-  "scan-lift-opacity-rest",
   "scan-lift-shade",
   "scan-lift-transform",
   "scan-lift-transition",
