@@ -3830,7 +3830,7 @@ window.addEventListener('resize', () => {
 // The paper design's paper (paper.ts): on the CSS surfaces from the start; another one chosen on
 // this device is painted everywhere at once.
 initPaper();
-initPrintMaterial();
+initPrintMaterial({ cards: true });
 subscribeRendererTheme({ score: () => currentScore, repaint: repaintForTheme, resize: resizeCanvasMetrics });
 window.addEventListener('paperchange', () => {
   pianoRoll?.repaint();

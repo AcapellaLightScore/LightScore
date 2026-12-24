@@ -868,9 +868,8 @@
   --ds-print-type-shadow: 0 0 0.5px currentColor, 0 -0.7px 0.4px rgb(3 2 6 / 0.75), 0 0.9px 0.2px rgb(255 240 220 / 0.07);
   --ds-print-type-shadow-fine: 0 0 0.3px currentColor, 0 -0.5px 0.3px rgb(3 2 6 / 0.6), 0 0.6px 0 rgb(255 240 220 / 0.05);
   --ds-print-icon-filter: drop-shadow(0 -0.5px 0.3px rgb(3 2 6 / 0.6)) drop-shadow(0 0.6px 0 rgb(255 240 220 / 0.05));
-  --ds-print-card-filter: drop-shadow(-0.6px -0.8px 0.8px rgb(255 236 212 / 0.15)) drop-shadow(var(--ds-space-hairline) 1.6px 1.4px rgb(3 2 6 / 0.8)) drop-shadow(var(--ds-space-snug) var(--ds-space-inline) var(--ds-space-inline) rgb(3 2 6 / 0.6));
-  --ds-print-card-lifted-filter: drop-shadow(-0.6px -0.8px 0.8px rgb(255 236 212 / 0.2)) drop-shadow(var(--ds-space-hairline) var(--ds-space-micro) var(--ds-space-micro) rgb(3 2 6 / 0.65)) drop-shadow(var(--ds-space-small) var(--ds-space-section) var(--ds-space-action) rgb(3 2 6 / 0.55));
-  --ds-print-under-surface: var(--ds-material-fibre), linear-gradient(180deg, #17121c, #130f17);
+  --ds-print-card-filter: drop-shadow(var(--ds-space-hairline) 1.6px 1.4px rgb(3 2 6 / 0.8)) drop-shadow(var(--ds-space-snug) var(--ds-space-inline) var(--ds-space-inline) rgb(3 2 6 / 0.6));
+  --ds-print-card-lifted-filter: drop-shadow(var(--ds-space-hairline) var(--ds-space-micro) var(--ds-space-micro) rgb(3 2 6 / 0.65)) drop-shadow(var(--ds-space-small) var(--ds-space-section) var(--ds-space-action) rgb(3 2 6 / 0.55));
   --ds-print-lamp: radial-gradient(130% 80% at 12% -18%, rgb(255 212 160 / 0.085), rgb(255 212 160 / 0.025) 45%, transparent 72%), radial-gradient(90% 70% at 100% 118%, rgb(0 0 0 / 0.32), transparent 70%);
   /* D56: the levels around the stage are one thick card. Its relief (relief.ts), the paint of its cut
      edge, the card itself where a window's hand-cut edge falls short, and where two levels meet the
@@ -1476,7 +1475,6 @@
   --ds-print-icon-filter: none;
   --ds-print-card-filter: none;
   --ds-print-card-lifted-filter: none;
-  --ds-print-under-surface: none;
   --ds-print-lamp: none;
   --ds-print-relief: 0;
   --ds-print-card-cut: #6d5f66;
@@ -1569,9 +1567,13 @@
   --ds-print-relief-ivory: var(--ds-print-relief-ivory-live, none) 60 fill / calc(var(--ds-space-row) + var(--ds-space-content)) / var(--ds-space-row);
   --ds-print-relief-pill: var(--ds-print-relief-pill-raised-live, none) 72 fill / 36px / var(--ds-space-row);
   --ds-print-relief-pill-pressed: var(--ds-print-relief-pill-pressed-live, none) 72 fill / 36px / var(--ds-space-row);
+  --ds-print-relief-card: var(--ds-print-relief-card-live, none) 80 / 40px / 0 round;
+  --ds-print-relief-card-low: var(--ds-print-relief-card-low-live, none) 80 / 40px / 0 round stretch;
+  --ds-print-card-cut-edge: var(--ds-print-relief-card-cut-live, none) 80 fill / 40px / 0 round;
+  --ds-print-card-low-cut-edge: var(--ds-print-relief-card-low-cut-live, none) 80 fill / 40px / 0 round stretch;
   --ds-print-relief-ivory-round: var(--ds-print-relief-ivory-round-live, none) center / 100% 100% no-repeat;
   /* The cards' corners, no two alike; the window's place in the card; where the "…" is printed. */
-  --ds-print-card-radius: calc(var(--ds-space-content) * 1.4) calc(var(--ds-space-content) * 1.2) calc(var(--ds-space-content) * 1.5) calc(var(--ds-space-content) * 1.3) / calc(var(--ds-space-content) * 1.25) calc(var(--ds-space-content) * 1.45) calc(var(--ds-space-content) * 1.3) calc(var(--ds-space-content) * 1.5);
+  --ds-print-card-radius: calc(var(--ds-space-content) + var(--ds-space-hairline));
   --ds-print-cover-gap: calc(var(--ds-space-control) + var(--ds-space-hairline));
   --ds-print-cover-margin: var(--ds-print-cover-gap) var(--ds-print-cover-gap) var(--ds-space-none);
   --ds-print-cover-width: calc(100% - 2 * var(--ds-print-cover-gap));
@@ -1587,16 +1589,6 @@
   --ds-print-overview-inset: var(--ds-space-micro) var(--ds-space-snug) var(--ds-space-tight);
   --ds-print-groove-height: 7px;
   --ds-print-disc-size: var(--ds-space-section);
-  --ds-print-deckle-card: var(--ds-print-deckle-card-top-live, none) top left / 256px 2000px repeat-x intersect, var(--ds-print-deckle-card-bottom-live, none) bottom left / 256px 2000px repeat-x intersect, var(--ds-print-deckle-card-left-live, none) top left / 2000px 256px repeat-y intersect, var(--ds-print-deckle-card-right-live, none) top right / 2000px 256px repeat-y intersect;
-  --ds-print-deckle-under: var(--ds-print-deckle-under-top-live, none) 97px top / 256px 2000px repeat-x intersect, var(--ds-print-deckle-under-bottom-live, none) 41px bottom / 256px 2000px repeat-x intersect, var(--ds-print-deckle-under-left-live, none) left 63px / 2000px 256px repeat-y intersect, var(--ds-print-deckle-under-right-live, none) right 150px / 2000px 256px repeat-y intersect;
-  --ds-print-under-offset: calc(var(--ds-space-compact) + var(--ds-space-hairline)) var(--ds-space-snug);
-  --ds-print-under-offset-alt: var(--ds-space-snug) var(--ds-space-compact);
-  --ds-print-under-offset-left: calc(-1 * (var(--ds-space-micro) + var(--ds-space-hairline))) calc(var(--ds-space-snug) + var(--ds-space-hairline));
-  --ds-print-under-offset-low: var(--ds-space-compact) calc(var(--ds-space-snug) + var(--ds-space-hairline));
-  --ds-print-under-turn: 0.5deg;
-  --ds-print-under-turn-alt: -0.6deg;
-  --ds-print-under-turn-left: 0.8deg;
-  --ds-print-under-turn-low: -0.35deg;
   /* D51 print: where a gouache dab is lit and how its body falls off. */
   --ds-print-dab-light-at: 38% 34%;
   /* The lamp in a soloed voice's pit (D56): its light in the middle, falling off toward the wall. */

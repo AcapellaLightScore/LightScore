@@ -142,3 +142,6 @@ pages stay as small marks. The lines may search ahead but never set ahead of wha
 **D58 (owner, 24 Dec).** The light breathes with the dynamics, each voice by itself: in the piano roll soft notes glimmer and
 loud ones shine, while the lamp behind them always stays the same. The surface away from the lamp follows very gently. It reads the curve the sound follows, so eye and ear
 agree. The surface is a veil whose opacity changes (the compositor's work), not another fill of the canvas per frame.
+
+**D59 (owner, 24 Dec, amends D51).** A song's card is one piece of thick card: outline, light and shadow come from one relief.
+The second sheet underneath is gone. Rule for every edge: one shape draws it, not several that nearly agree.

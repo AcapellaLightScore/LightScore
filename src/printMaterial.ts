@@ -6,7 +6,7 @@
 //   opaque body colour lying on the dark card (where it didn't take, the card shows).
 // - Colour that is paint (the covers' voice lines) is gouache with a body: lit along the edges that
 //   face the lamp, in shade on the others, casting a small shadow on the paper.
-// - The cards are handmade sheets with a deckle edge; gold is foil
+// - The cards are thick card, worn round at the edges; gold is foil
 //   that catches the light as it moves.
 //
 // This module generates the textures once per material input and publishes them as live CSS
@@ -14,7 +14,7 @@
 // (printInPlace, InkLayer, gouache) to the sheet view and the covers. Strengths and colours come from each
 // theme's `print-*` roles; a theme without paper (Velvet) publishes nothing.
 
-import { readTheme, subscribeTheme, type ThemeSnapshot } from './design-system/theme';
+import { matchBreakpoint, readTheme, subscribeTheme, type ThemeSnapshot } from './design-system/theme';
 import { EDGE_REPEAT, reliefPicture, type Relief } from './relief';
 
 const TILE = 256; // device pixels; repeats unnoticed at this size
@@ -289,53 +289,6 @@ export function gouache(onto: CanvasRenderingContext2D, draw: (ctx: CanvasRender
   onto.restore();
 }
 
-// ---- deckle edge (cards) ------------------------------------------------------------------------
-// The edge of handmade paper: wavy, a little frayed, never straight. Each side of a card is a
-// half-plane with a ragged edge (an SVG path, sharp at any resolution), repeating along the side;
-// the card is what all four leave (mask-composite intersect). The SVG draws in the mask paint.
-const DECKLE_LEN = 256; // CSS px along the edge before it repeats
-const DECKLE_REACH = 2000; // CSS px of paper behind the edge (more than any card is long)
-const DECKLE_SPILL = 6; // the edge runs on past the tile, so the softening has paper there too
-
-function deckleProfile(random: () => number): number[] {
-  const periodic = (cells: number) => {
-    const values = Array.from({ length: cells }, random);
-    return (x: number) => {
-      const f = (x / DECKLE_LEN) * cells;
-      const i = Math.floor(f);
-      const t = f - i;
-      const e = t * t * (3 - 2 * t);
-      return values[i % cells] * (1 - e) + values[(i + 1) % cells] * e - 0.5;
-    };
-  };
-  const wave = periodic(6);
-  const ripple = periodic(37);
-  const fray = periodic(128);
-  return Array.from({ length: DECKLE_LEN + 1 }, (_, x) => 3.2 + wave(x % DECKLE_LEN) * 2.6 + ripple(x % DECKLE_LEN) * 0.9 + fray(x % DECKLE_LEN) * 0.25);
-}
-
-/** The four half-planes of a sheet, as CSS url()s: top, bottom, left, right. */
-function deckleSides(seed: number, fill: string): Record<'top' | 'bottom' | 'left' | 'right', string> {
-  const random = seeded(seed);
-  const svg = (w: number, h: number, d: string) =>
-    `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><filter id='s'><feGaussianBlur stdDeviation='0.6'/></filter><path filter='url(#s)' fill='${fill}' d='${d}'/></svg>`)}")`;
-  const side = () => deckleProfile(random).map((v) => v.toFixed(2));
-  const [top, bottom, left, right] = [side(), side(), side(), side()];
-  const L = DECKLE_LEN;
-  const R = DECKLE_REACH;
-  const S = DECKLE_SPILL;
-  const along = (depth: string[], at: (d: number, t: number) => string) =>
-    Array.from({ length: L + 2 * S + 1 }, (_, i) => i - S)
-      .map((t) => at(Number(depth[((t % L) + L) % L]), t))
-      .join('L');
-  return {
-    top: svg(L, R, `M${-S} ${R}L${along(top, (d, x) => `${x} ${d}`)}L${L + S} ${R}Z`),
-    bottom: svg(L, R, `M${-S} 0L${along(bottom, (d, x) => `${x} ${(R - d).toFixed(2)}`)}L${L + S} 0Z`),
-    left: svg(R, L, `M${R} ${-S}L${along(left, (d, y) => `${d} ${y}`)}L${R} ${L + S}Z`),
-    right: svg(R, L, `M0 ${-S}L${along(right, (d, y) => `${(R - d).toFixed(2)} ${y}`)}L0 ${L + S}Z`),
-  };
-}
-
 // ---- the live CSS inputs ------------------------------------------------------------------------
 
 /**
@@ -367,7 +320,26 @@ function reliefUrls(theme: ThemeSnapshot): Record<string, string> {
   return Object.fromEntries(Object.entries(RELIEFS).map(([name, shape]) => [name, `url(${reliefPicture(shape, RELIEF_SCALE, paints).toDataURL('image/png')})`]));
 }
 
-const LIVE = [...Object.keys(RELIEFS).map((name) => `relief-${name}`), 'wear-display', 'wear-fine', 'voids', 'crinkle', ...['card', 'under'].flatMap((s) => ['top', 'bottom', 'left', 'right'].map((side) => `deckle-${s}-${side}`))];
+// A song's card: one piece of thick card, its edge worn round by hands. Its slopes are a border image
+// and its outline a mask, from the same shape -- so edge, light and shadow are one line. On a phone
+// the cards are low: there the sides are drawn out rather than repeated. Only what the screen shows is
+// worked out (about 60 ms on a laptop); the other kind when the window changes.
+const cardShape = (h: number): Relief => ({ w: EDGE_REPEAT + 76, h, r: 18, pad: 2, height: 4.2, shoulder: 7, wobble: 1.25, light: 0.46, dark: 1.05 });
+const CARDS = { card: cardShape(EDGE_REPEAT + 76), 'card-low': cardShape(86) };
+let withCards = false;
+function applyCards(theme: ThemeSnapshot) {
+  if (!withCards || !appliedKey || theme.material.surface !== 'paper') return;
+  const name = matchBreakpoint('compact', 'max').matches ? 'card-low' : 'card';
+  const root = document.documentElement.style;
+  if (root.getPropertyValue(`--ds-print-relief-${name}-live`)) return;
+  const cut = document.createElement('canvas');
+  const url = (c: HTMLCanvasElement) => `url(${c.toDataURL('image/png')})`;
+  root.setProperty(`--ds-print-relief-${name}-live`, url(reliefPicture(CARDS[name], RELIEF_SCALE, { light: theme.color('print-relief-light'), dark: theme.color('print-relief-dark') }, cut)));
+  root.setProperty(`--ds-print-relief-${name}-cut-live`, url(cut));
+}
+
+const CARD_LIVE = Object.keys(CARDS).flatMap((name) => [`relief-${name}`, `relief-${name}-cut`]);
+const LIVE = [...CARD_LIVE, ...Object.keys(RELIEFS).map((name) => `relief-${name}`), 'wear-display', 'wear-fine', 'voids', 'crinkle'];
 let appliedKey = '';
 
 /** A tile of the wear at `strength` (of its alpha), as a CSS url(). */
@@ -453,17 +425,14 @@ function applyCss(theme: ThemeSnapshot) {
     return;
   }
   const [display, fine, voids, crinkle] = strengths;
+  for (const name of CARD_LIVE) root.removeProperty(`--ds-print-${name}-live`);
+  if (extra[2]) applyCards(theme);
   deboss(theme);
   root.setProperty('--ds-print-wear-display-live', keepUrl(theme, display));
   root.setProperty('--ds-print-wear-fine-live', keepUrl(theme, fine));
   root.setProperty('--ds-print-voids-live', wearUrl(theme, voids, theme.color('page-background').css));
   root.setProperty('--ds-print-crinkle-live', wearUrl(theme, crinkle));
   if (extra[2]) for (const [name, url] of Object.entries(reliefUrls(theme))) root.setProperty(`--ds-print-relief-${name}-live`, url);
-  // Two sheets: the card, and the one lying under it in the stack -- each with its own edge.
-  for (const [name, seed] of [['card', 1907], ['under', 2213]] as const) {
-    const sides = deckleSides(seed, theme.color('canvas-mask').css);
-    for (const side of ['top', 'bottom', 'left', 'right'] as const) root.setProperty(`--ds-print-deckle-${name}-${side}-live`, sides[side]);
-  }
 }
 
 // ---- foil and leaf that catch the light --------------------------------------------------------
@@ -505,11 +474,13 @@ function startSheen() {
 }
 
 let initialized = false;
-/** Publishes the print textures for the current theme, and keeps them current; starts the sheen. */
-export function initPrintMaterial() {
+/** Publishes the print textures for the current theme, and keeps them current; starts the sheen. `cards`: there are song cards. */
+export function initPrintMaterial({ cards = false } = {}) {
   if (initialized) return;
   initialized = true;
+  withCards = cards;
   subscribeTheme((theme) => applyCss(theme), { immediate: true });
+  if (cards) matchBreakpoint('compact', 'max').addEventListener('change', () => applyCards(readTheme()));
   startSheen();
 }
 

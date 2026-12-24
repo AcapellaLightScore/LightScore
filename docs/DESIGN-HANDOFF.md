@@ -7,12 +7,12 @@ piece of work: what changed, what the owner decided, what is open.
 ## Read first
 1. `AGENTS.md` (guardrails, binding), then `docs/agents/design-system.md`, `design-primitives.md`,
    `renderer-themes.md`, `playback-performance.md`.
-2. `docs/adr/0004-shared-design-system.md`, D50 to D58: the owner's latest design decisions.
+2. `docs/adr/0004-shared-design-system.md`, D50 to D59: the owner's latest design decisions.
 3. The design section of `docs/CHANGES-2026-12.md`: what changed and why, and what was tried and dropped.
    It is on another branch: `git show origin/design-scan:docs/CHANGES-2026-12.md`.
 4. `docs/PLAN.md` is a long log: search it, do not read it whole.
 
-## The owner's design language (details in D50 to D58)
+## The owner's design language (details in D50 to D59)
 - Voices by name and colour, no number badges. Printed paper lit by one warm lamp from the upper left.
 - Only the voices' light, the reading-line lamp and the live dot glow; everything else reflects the lamp.
 - Menus are thin paper, controls embossed, roll and sheet lie in a window cut into thick card. Velvet stays as it is.

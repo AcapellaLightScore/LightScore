@@ -76,14 +76,18 @@ function unevenness(x: number, y: number, wrap: number): number {
   return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v - 0.5;
 }
 
-/** The relief as a picture of (w + 2 pad) x (h + 2 pad) CSS px at `scale` device px each. */
-export function reliefPicture(shape: Relief, scale: number, paints: ReliefPaints): HTMLCanvasElement {
+/**
+ * The relief as a picture of (w + 2 pad) x (h + 2 pad) CSS px at `scale` device px each. `cut` takes
+ * the same outline, solid inside: a mask that fits the picture to the pixel.
+ */
+export function reliefPicture(shape: Relief, scale: number, paints: ReliefPaints, cut?: HTMLCanvasElement): HTMLCanvasElement {
   const { w, h, r, pad, sunk = false, height, shoulder, wobble = 0, cast = 0, castAlpha = 0, light = 0.5, dark = 1.15, face = 0, wall = 0 } = shape;
   const canvas = document.createElement('canvas');
   const W = (canvas.width = Math.max(1, Math.round((w + 2 * pad) * scale)));
   const H = (canvas.height = Math.max(1, Math.round((h + 2 * pad) * scale)));
   const ctx = canvas.getContext('2d')!;
   const img = ctx.createImageData(W, H);
+  const mask = cut && ctx.createImageData(W, H);
   /** Distance to the outline: negative inside. */
   const outline = (x: number, y: number) => {
     const qx = Math.abs(x - w / 2) - w / 2 + r;
@@ -106,6 +110,7 @@ export function reliefPicture(shape: Relief, scale: number, paints: ReliefPaints
       const y = (j + 0.5) / scale - pad;
       // Flat card, well inside the edge: only the even veil (and nothing to work out).
       const deep = outline(x, y) < -reach - wobble;
+      if (mask && deep) mask.data[(j * W + i) * 4 + 3] = 255;
       if (deep && !face) continue;
       const q = deep ? -reach : edge(x, y);
       let lit = 0;
@@ -118,6 +123,7 @@ export function reliefPicture(shape: Relief, scale: number, paints: ReliefPaints
         else dim = -s * dark;
       }
       const inside = smooth(aa, -aa, q);
+      if (mask) mask.data[(j * W + i) * 4 + 3] = 255 * inside;
       if (sunk) {
         // The wall toward the lamp throws its shadow onto the floor.
         const shadow = cast && !deep ? smooth(-cast, 0.5, edge(x - cast * 0.5, y - cast * 0.72)) * inside * castAlpha : 0;
@@ -170,5 +176,10 @@ export function reliefPicture(shape: Relief, scale: number, paints: ReliefPaints
     }
   }
   ctx.putImageData(img, 0, 0);
+  if (cut && mask) {
+    cut.width = W;
+    cut.height = H;
+    cut.getContext('2d')!.putImageData(mask, 0, 0);
+  }
   return canvas;
 }
