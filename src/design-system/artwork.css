@@ -115,7 +115,6 @@
 /* The review target flashes from highlighted to resting wash opacity. */
 @keyframes tx-flash {from{opacity:var(--ds-transcription-flash-opacity)}to{opacity:var(--ds-transcription-flash-opacity-end)}}
 /* The running transcription segment pulses through its intermediate opacity. */
-@keyframes tx-pulse {50%{opacity:var(--ds-transcription-pulse-opacity)}}
 
 /* Verovio creates these SVG label nodes; retain their typography before review getBBox measurement. */
 .tx-score-page svg .label {

@@ -14,6 +14,7 @@ export interface BroadNib {
   floor?: number; // fraction of the width kept where the line runs along the nib
   taper?: number; // fraction of the line over which the nib touches down / lifts off
   upTo?: number;
+  press?: (u: number) => number; // how much of its width the nib keeps at fraction u of the line
 }
 
 export interface PointedPen {
@@ -45,9 +46,10 @@ export function broadNib(path: Path2D, pts: Pt[], o: BroadNib) {
   const ny = -Math.sin(a);
   const floor = o.floor ?? 0.18;
   const taper = o.taper ?? 0.08;
+  const half = (at: number) => (o.w / 2) * (floor + (1 - floor) * taperAt(at / total, taper)) * (o.press?.(at / total) ?? 1);
   for (let i = 0; i + 1 < pts.length && len[i + 1] <= upTo + 0.01; i++) {
-    const h0 = (o.w / 2) * (floor + (1 - floor) * taperAt(len[i] / total, taper));
-    const h1 = (o.w / 2) * (floor + (1 - floor) * taperAt(len[i + 1] / total, taper));
+    const h0 = half(len[i]);
+    const h1 = half(len[i + 1]);
     const [x0, y0] = pts[i];
     const [x1, y1] = pts[i + 1];
     let q: Pt[] = [

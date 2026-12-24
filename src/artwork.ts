@@ -304,6 +304,21 @@ export function drawCover(ctx: CanvasRenderingContext2D, w: number, h: number, d
   ctx.restore();
 }
 
+/** The covers' smoothing (quadratic curves through the midpoints), sampled. */
+export function smoothLine(at: Pt[]): Pt[] {
+  const pts: Pt[] = [at[0]];
+  for (let j = 1; j < at.length; j++) {
+    const [px, py] = at[j - 1];
+    const from = pts[pts.length - 1];
+    const to: Pt = j === at.length - 1 ? at[j] : [(px + at[j][0]) / 2, (py + at[j][1]) / 2];
+    for (let s = 1; s <= 6; s++) {
+      const u = s / 6;
+      pts.push([(1 - u) * (1 - u) * from[0] + 2 * u * (1 - u) * px + u * u * to[0], (1 - u) * (1 - u) * from[1] + 2 * u * (1 - u) * py + u * u * to[1]]);
+    }
+  }
+  return pts;
+}
+
 /** Paper design: the song's voice lines written with a broad nib in the voice colours on night paper. */
 function drawPenCover(ctx: CanvasRenderingContext2D, w: number, h: number, data: CoverData) {
   const count = data.contours.length;
@@ -314,17 +329,7 @@ function drawPenCover(ctx: CanvasRenderingContext2D, w: number, h: number, data:
   data.contours.forEach((contour, i) => {
     const n = contour.length - 1;
     const at = contour.map((m, k) => [w * 0.05 + (k / n) * w * 0.9, h * 0.86 - ((m - data.lo) / (data.hi - data.lo)) * h * 0.72] as Pt);
-    // The same smoothing as the ribbon covers (quadratic curves through the midpoints), sampled.
-    const pts: Pt[] = [at[0]];
-    for (let j = 1; j < at.length; j++) {
-      const [px, py] = at[j - 1];
-      const from = pts[pts.length - 1];
-      const to: Pt = j === at.length - 1 ? at[j] : [(px + at[j][0]) / 2, (py + at[j][1]) / 2];
-      for (let s = 1; s <= 6; s++) {
-        const u = s / 6;
-        pts.push([(1 - u) * (1 - u) * from[0] + 2 * u * (1 - u) * px + u * u * to[0], (1 - u) * (1 - u) * from[1] + 2 * u * (1 - u) * py + u * u * to[1]]);
-      }
-    }
+    const pts = smoothLine(at);
     const stroke = new Path2D();
     broadNib(stroke, pts, { w: 3.6 * scale, angle: 35, floor: 0.22, taper: 0.05 });
     strokes.push([stroke, colorForPart(i, count)]);
@@ -351,7 +356,7 @@ function drawPenCover(ctx: CanvasRenderingContext2D, w: number, h: number, data:
  * uneven as a knife leaves them. The same picture for every cover of a size.
  */
 const windowCuts = memoizeByTheme(() => new Map<string, { relief: HTMLCanvasElement; outside: HTMLCanvasElement }>());
-function cutWindow(ctx: CanvasRenderingContext2D, w: number, h: number) {
+export function cutWindow(ctx: CanvasRenderingContext2D, w: number, h: number) {
   const { a, b } = ctx.getTransform();
   const scale = Math.hypot(a, b);
   const cuts = windowCuts();

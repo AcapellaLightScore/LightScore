@@ -7,12 +7,12 @@ piece of work: what changed, what the owner decided, what is open.
 ## Read first
 1. `AGENTS.md` (guardrails, binding), then `docs/agents/design-system.md`, `design-primitives.md`,
    `renderer-themes.md`, `playback-performance.md`.
-2. `docs/adr/0004-shared-design-system.md`, D50 to D56: the owner's latest design decisions.
+2. `docs/adr/0004-shared-design-system.md`, D50 to D57: the owner's latest design decisions.
 3. The design section of `docs/CHANGES-2026-12.md`: what changed and why, and what was tried and dropped.
    It is on another branch: `git show origin/design-scan:docs/CHANGES-2026-12.md`.
 4. `docs/PLAN.md` is a long log: search it, do not read it whole.
 
-## The owner's design language (details in D50 to D56)
+## The owner's design language (details in D50 to D57)
 - Voices by name and colour, no number badges. Printed paper lit by one warm lamp from the upper left.
 - Only the voices' light, the reading-line lamp and the live dot glow; everything else reflects the lamp.
 - Menus are thin paper, controls embossed, roll and sheet lie in a window cut into thick card. Velvet stays as it is.
@@ -64,4 +64,8 @@ see a change, otherwise one command per block. Design questions with pictures, n
   before). Fixed one possible cause, the picture's clock following single odd readings; waiting for the `?fps=1` numbers. After it: still a slight stutter.
 - D56 (23 Dec) is built; the owner's look at the real app is pending. Chromium only: border images, masks and the
   windows are not checked in Safari; the cover over a password manager's own colour (`:autofill`) only by imitation.
+- D57 (scan progress as growing lines) needs real progress from the scan engine: with `TRANSCRIPTION_ENGINE=scaneval` all
+  pages run at once, so the lines search but nothing sets until the end. `recognize()` reports `progress(stage, done, total)`;
+  the server ignores it so far. For the scan chat: pass that share on in the job and use it as `solid` in `growthOf`.
+- How uncertain places look in the review is being worked on in the scan chat; a design decision may follow (owner, 24 Dec).
 - Decided, not open (owner, 24 Dec): the list of running scans in the library ("In Arbeit") stays wider than the song cards.
