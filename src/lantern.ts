@@ -21,6 +21,9 @@ import { readTheme, memoizeByTheme, type Color } from './design-system/theme';
 
 export type Flare = { x: number; y: number; w: number; h: number; color: string; level: number /* 1 sounding, less as its light fades */; loud?: number /* -1 pp .. 0 mf .. 1 ff (loudnessLight.ts) */ };
 
+/** A note's hole near the reading line, sounding or not, and how loudly it is sung (-1 pp .. 1 ff). */
+export type Hole = { x: number; y: number; w: number; h: number; loud: number };
+
 type Cone = { x: number; y: number; d: number; r: number; sy: number };
 
 // Fractions of the screen's (CSS pixel) size the passes are composed at.
@@ -34,6 +37,7 @@ const WIDEST_SCALE = 0.0625;
 // The reading line itself: a narrow band where the holes go white-hot (px before and after it).
 const HOT_BEHIND_PX = 22;
 const HOT_AHEAD_PX = 34;
+export const HOT_REACH = { behind: HOT_BEHIND_PX, ahead: HOT_AHEAD_PX };
 // In front of the paper the light stays close to the reading line: a tall, narrow strip along it
 // (half-widths below, as a fraction of the roll's width, with limits in px), fading fast to the
 // sides and a little toward the top and bottom.
@@ -73,8 +77,7 @@ const lanternInputs = memoizeByTheme(theme => {
     PAPER_GLOW_STOPS: bell(theme.color('material-lantern-glow'), Number(theme.roles['material-lantern-paper-glow-alpha'])),
     HOLE_BOOST: Number(theme.roles['material-lantern-hole-boost']),
     HOT_PP: Number(theme.roles['material-lantern-hot-soft']), HOT_FF: Number(theme.roles['material-lantern-hot-loud']),
-    HALO_PP: Number(theme.roles['material-lantern-halo-soft']), HALO_FF: Number(theme.roles['material-lantern-halo-loud']),
-    GLOW_SWING: Number(theme.roles['material-lantern-paper-glow-swing']) };
+    HALO_PP: Number(theme.roles['material-lantern-halo-soft']), HALO_FF: Number(theme.roles['material-lantern-halo-loud']) };
 });
 
 function cone(width: number, height: number, x: number): Cone {
@@ -161,12 +164,12 @@ export class Lantern {
   /**
    * Behind the paper. `drawFilters` paints the holes' colour filters into the given context, which
    * is scaled to CSS pixels of the content area; `flares` are the notes sounding right now. `lampX`
-   * is where the lamp is (the reading line); `surface` how loud the music is as a whole (D58).
-   * Draw the paper over this, then call over().
+   * is where the lamp is (the reading line); `holes` those in reach of its white-hot band (HOT_REACH), with the
+   * loudness of their notes (D58). Draw the paper over this, then call over().
    */
-  under(ctx: CanvasRenderingContext2D, width: number, height: number, lampX: number, drawFilters: (ctx: CanvasRenderingContext2D) => void, flares: Flare[], surface = 0) {
+  under(ctx: CanvasRenderingContext2D, width: number, height: number, lampX: number, drawFilters: (ctx: CanvasRenderingContext2D) => void, flares: Flare[], holes: Hole[] = []) {
     const inputs = lanternInputs();
-    const { THROUGH_STOPS, HOT_WHITE, HOT_STOPS, HALO_STOPS, PAPER_GLOW_STOPS, HOLE_BOOST, HALO_PP, HALO_FF, GLOW_SWING } = inputs;
+    const { THROUGH_STOPS, HOT_WHITE, HOT_STOPS, HALO_STOPS, PAPER_GLOW_STOPS, HOLE_BOOST, HALO_PP, HALO_FF } = inputs;
     this.width = width;
     this.height = height;
     const spot = cone(width, height, lampX);
@@ -185,23 +188,29 @@ export class Lantern {
     hot.addColorStop(at + (1 - at) * 0.35, HOT_WHITE.rgba(HOT_STOPS[2]));
     hot.addColorStop(1, HOT_WHITE.rgba(0));
     t.fillStyle = hot;
-    // As strong as the softest voice sounding, everywhere; then, in the rows of louder ones, the rest.
-    const rows = new Map<number, { y: number; h: number; strength: number }>();
-    let least = Math.min(1, hotStrength(surface, inputs));
-    for (const f of flares) {
-      const strength = hotStrength(f.loud ?? 0, inputs);
-      least = Math.min(least, strength);
-      const key = Math.round(f.y);
-      const row = rows.get(key);
-      if (!row) rows.set(key, { y: f.y, h: f.h, strength });
-      else if (strength > row.strength) row.strength = strength;
-    }
-    t.globalAlpha = least;
-    t.fillRect(lampX - HOT_BEHIND_PX, 0, HOT_BEHIND_PX + HOT_AHEAD_PX, height);
-    for (const row of rows.values()) {
-      if (row.strength - least < 0.01) continue;
-      t.globalAlpha = Math.min(1, row.strength - least);
-      t.fillRect(lampX - HOT_BEHIND_PX, row.y - 2, HOT_BEHIND_PX + HOT_AHEAD_PX, row.h + 4);
+    // The lamp is always the same; how much of it comes through a hole is that note's own loudness
+    // (D58) -- whatever the other voices do. With nothing printed: one band over all of them.
+    const band = (x0: number, x1: number, y: number, h: number, strength: number) => {
+      const from = Math.max(x0, lampX - HOT_BEHIND_PX);
+      const width = Math.min(x1, lampX + HOT_AHEAD_PX) - from;
+      if (width <= 0) return;
+      t.globalAlpha = Math.min(1, strength);
+      t.fillRect(from, y, width, h);
+      if (strength > 1) {
+        t.globalAlpha = Math.min(1, strength - 1);
+        t.fillRect(from, y, width, h);
+      }
+    };
+    if (holes.every((o) => o.loud === 0)) band(-Infinity, Infinity, 0, height, 1);
+    else {
+      // From left to right in each row, the louder first: where two voices share a pitch, once.
+      const reached = new Map<number, number>();
+      for (const o of [...holes].sort((p, q) => p.x - q.x || q.loud - p.loud)) {
+        const row = Math.round(o.y);
+        const from = Math.max(o.x - 2, reached.get(row) ?? -Infinity);
+        band(from, o.x + o.w + 2, o.y - 2, o.h + 4, hotStrength(o.loud, inputs));
+        reached.set(row, Math.max(from, o.x + o.w + 2));
+      }
     }
     t.globalAlpha = 1;
 
@@ -243,14 +252,7 @@ export class Lantern {
     g.globalCompositeOperation = 'destination-in';
     fillStrip(g, lampX, HALO_REACH, HALO_STOPS, width, height);
     g.globalCompositeOperation = 'lighter';
-    // (The lamp through the paper: fainter while the music is soft, more of it while it is loud.)
-    const glowing = 1 + surface * GLOW_SWING;
-    g.globalAlpha = Math.min(1, glowing);
     fillStrip(g, lampX, PAPER_GLOW_REACH, PAPER_GLOW_STOPS, width, height);
-    if (glowing > 1) {
-      g.globalAlpha = glowing - 1;
-      fillStrip(g, lampX, HALO_REACH, PAPER_GLOW_STOPS, width, height);
-    }
     // Where that is: the strip's reach (the wider of the two), and two pixels of the layer more on
     // either side, for the pixel its edge falls in and the one it is smoothed into when enlarged.
     const reach = Math.min(HALO_REACH[2], Math.max(HALO_REACH[1], width * HALO_REACH[0]));

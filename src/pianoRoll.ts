@@ -5,7 +5,7 @@ import type { NoteEvent, Score, SlurArc } from './score';
 import { getBeatMarkers } from './score';
 import { MARK_WEIGHT, INK0, INK1, PAPER, brighter, paper, towardInk, towardPaper, withAlpha, stageFill, gelPill, playheadBeam, drawQueryMark } from './theme';
 import { backlight, BACKLIGHT_REACH, NIGHT_PAPER, paintPaper, type PaperFrame } from './paper';
-import { Lantern, type Flare } from './lantern';
+import { HOT_REACH, Lantern, type Flare, type Hole } from './lantern';
 import { loudnessLight, type LoudnessLight } from './loudnessLight';
 import { deviceChoice } from './design';
 import { drawRulerSignature, signatureChanges, transposeFifths, type SignatureChange } from './signatures';
@@ -836,8 +836,7 @@ export class PianoRoll {
     const blitX = this.musicX(anchorX - (displayBeat - this.contentBufferOriginBeat) * this.pixelsPerBeat, moving);
     const bufferBeatToX = (beat: number) => blitX + (beat - this.contentBufferOriginBeat) * this.pixelsPerBeat;
     this.light.frame(playheadBeat, playing, Number(this.theme.roles['score-note-release']));
-    const surface = this.loudness?.surface(playheadBeat) ?? 0;
-    this.breathe(surface);
+    this.breathe(this.loudness?.surface(playheadBeat) ?? 0);
     const sounding = this.soundingNotes(playheadBeat, bufferBeatToX, rowHeight, contentAreaHeight, scale);
     let lit = false;
     let lampPaper: { frame: PaperFrame; destX: number; destTop: number; srcStartCss: number; srcTop: number; srcHeightCss: number; scale: number } | null = null;
@@ -860,7 +859,7 @@ export class PianoRoll {
           const lampX = beatToX(playheadBeat);
           this.lantern.under(ctx, width, contentAreaHeight, lampX, (lctx) =>
             lctx.drawImage(glass, srcStartCss * GLASS_SCALE, srcTop * GLASS_SCALE, srcWidthCss * GLASS_SCALE, srcHeightCss * GLASS_SCALE, destX + srcStartCss, destTop, srcWidthCss, srcHeightCss * scale),
-          sounding, surface);
+          sounding, this.loudness ? this.holesAt(playheadBeat, bufferBeatToX, rowHeight, scale) : []);
           lit = true;
         }
         // ...and the paper with its holes on top.
@@ -1028,6 +1027,39 @@ export class PianoRoll {
       }
       // In the part's own order, as the buffer drew them (drawSoundingNotes relies on it).
       out.splice(first, out.length - first, ...out.slice(first).reverse());
+    }
+    return out;
+  }
+
+  /** Every hole in reach of the lamp's white-hot band, about to sound, sounding or just sung, with its own loudness. */
+  private holesAt(beat: number, beatToX: (b: number) => number, rowHeight: number, scale: number): Hole[] {
+    const h = this.pillHeight(rowHeight) * scale;
+    const from = beat - (HOT_REACH.behind + 4) / this.pixelsPerBeat;
+    const to = beat + (HOT_REACH.ahead + 4) / this.pixelsPerBeat;
+    const out: Hole[] = [];
+    for (const part of this.score.parts) {
+      if (this.hiddenParts.has(part.id) || this.dimmedParts.has(part.id)) continue;
+      const notes = this.notesByPart.get(part.id);
+      if (!notes) continue;
+      let lo = 0;
+      let hi = notes.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (notes[mid].startBeat <= to) lo = mid + 1;
+        else hi = mid;
+      }
+      for (let i = lo - 1; i >= 0 && notes[i].startBeat + this.maxNoteBeats >= from; i--) {
+        const note = notes[i];
+        const end = note.startBeat + note.durationBeats;
+        if (end < from) continue;
+        out.push({
+          x: beatToX(note.startBeat) + 1,
+          y: (this.rowY(note.midi + this.transpose) - rowHeight - this.scrollY + BAR_PAD_PX) * scale,
+          w: Math.max(note.durationBeats * this.pixelsPerBeat - 3, 7),
+          h,
+          loud: this.loudness?.voice(part.id, Math.max(note.startBeat, Math.min(beat, end))) ?? 0,
+        });
+      }
     }
     return out;
   }
