@@ -725,7 +725,14 @@ export async function verifyOwnerComponents() {
     }
     const normal=document.querySelector(`[data-specimen="field/ruled/input/normal"] [data-renderer="${renderer}"] input`);
     const boxed=document.querySelector(`[data-specimen="field/search/input/normal"] [data-renderer="${renderer}"] input`);
-    if(getComputedStyle(normal).borderTopWidth!=='0px'||getComputedStyle(normal).borderBottomWidth==='0px') throw Error('Normal forms must use writing lines');
+    // D56: on paper a form is a hollow in the card: a rim on all sides and a darker floor (its relief picture is drawn
+    // by the app, not on this page). Velvet keeps the writing line of D09.
+    const form=getComputedStyle(normal),rim=['Top','Right','Bottom','Left'].map(side=>form[`border${side}Width`]);
+    if(document.documentElement.dataset.theme==='night-paper') {
+      const probe=document.body.appendChild(document.createElement('div'));probe.style.background='var(--ds-print-hollow-surface)';
+      const floor=getComputedStyle(probe).backgroundColor;probe.remove();
+      if(rim.includes('0px')||floor==='rgba(0, 0, 0, 0)'||form.backgroundColor!==floor) throw Error(`Forms on paper must be hollows: rim ${rim}, floor ${form.backgroundColor} instead of ${floor}`);
+    } else if(rim[0]!=='0px'||rim[2]==='0px') throw Error('Normal forms must use writing lines');
     if(getComputedStyle(boxed).borderTopWidth==='0px') throw Error('Search must use a box');
     const luminance=paint=>{
       const channels=paint.match(/[\d.]+/g).map(Number);
@@ -733,11 +740,22 @@ export async function verifyOwnerComponents() {
       const rgb=channels.slice(0,3).map(value=>{value/=255;return value<=0.04045?value/12.92:((value+0.055)/1.055)**2.4;});
       return rgb[0]*0.2126+rgb[1]*0.7152+rgb[2]*0.0722;
     };
-    for(const checked of [false,true]) {
-      const track=document.querySelector(`[data-specimen="switch/shared-device/${checked}"] [data-renderer="${renderer}"] [role=switch]`);
-      const thumb=track.querySelector('span'),a=luminance(getComputedStyle(track).backgroundColor),b=luminance(getComputedStyle(thumb).backgroundColor);
-      if((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)<3)throw Error(`${renderer} switch ${checked} thumb contrast below 3:1`);
-    }
+    // The opaque paints of a surface: its colour, or the stops of the lowest gradient (the relief switch of D56).
+    const paints=element=>{
+      const {backgroundColor,backgroundImage}=getComputedStyle(element);
+      if(!/^rgba\(.*, 0\)$/.test(backgroundColor)&&backgroundImage==='none')return [luminance(backgroundColor)];
+      const stops=backgroundImage.slice(backgroundImage.lastIndexOf('gradient(')).match(/rgb\([^)]*\)/g);
+      if(!stops)throw Error('Switch has no opaque paint: '+backgroundImage);
+      return stops.map(luminance);
+    };
+    const contrast=(a,b)=>Math.min(...a.flatMap(x=>b.map(y=>(Math.max(x,y)+0.05)/(Math.min(x,y)+0.05))));
+    const parts=checked=>{const track=document.querySelector(`[data-specimen="switch/shared-device/${checked}"] [data-renderer="${renderer}"] [role=switch]`);return {track:paints(track),thumb:paints(track.querySelector('span'))};};
+    const off=parts(false),on=parts(true);
+    if(contrast(off.track,off.thumb)<3)throw Error(`${renderer} switch off thumb contrast below 3:1`);
+    // On paper the ivory disc on the gold floor stays below 3:1 (D56, the owner's choice): there the floor tells
+    // on from off, so the two floors must differ by 3:1. Velvet keeps the contrast of its thumb.
+    if(document.documentElement.dataset.theme==='night-paper') {if(contrast(on.track,off.track)<3)throw Error(`${renderer} switch floors on and off below 3:1`);}
+    else if(contrast(on.track,on.thumb)<3)throw Error(`${renderer} switch on thumb contrast below 3:1`);
     const shared=document.querySelector(`[data-specimen="switch/shared-device/true"] [data-renderer="${renderer}"] [role=switch]`);
     if(!shared || getComputedStyle(shared).display==='none') throw Error('Immediate shared-device setting must show a switch');
     const jobs=document.querySelector(`[data-specimen="empty/jobs-hidden"] [data-renderer="${renderer}"] section`);

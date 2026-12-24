@@ -64,6 +64,9 @@ see a change, otherwise one command per block. Design questions with pictures, n
   before). Fixed one possible cause, the picture's clock following single odd readings; waiting for the `?fps=1` numbers. After it: still a slight stutter.
 - D56 (23 Dec) is built; the owner's look at the real app is pending. Chromium only: border images, masks and the
   windows are not checked in Safari; the cover over a password manager's own colour (`:autofill`) only by imitation.
+- The browser checks follow D55 and D56 since 24 Dec (`browser-design.mjs`, `browser-design-system.mjs`). One measured weakness:
+  a switch that is on shows its ivory disc on gold at about 1.6:1, below the 3:1 asked for before. The check now asks for 3:1
+  between the floors on and off instead; the owner may still want the disc set off more clearly.
 - D57 (scan progress as growing lines) needs real progress from the scan engine: with `TRANSCRIPTION_ENGINE=scaneval` all
   pages run at once, so the lines search but nothing sets until the end. `recognize()` reports `progress(stage, done, total)`;
   the server ignores it so far. For the scan chat: pass that share on in the job and use it as `solid` in `growthOf`.
