@@ -210,7 +210,7 @@ describe('where the listener is', () => {
 describe('stem gate', () => {
   const note = (startBeat: number, durationBeats: number, lyric?: string, lyricJoin?: boolean) =>
     ({ partId: 'X', midi: 60, startBeat, durationBeats, lyric, lyricJoin, measureNumber: 1 });
-  const plan = (notes: object[]) => stemGatePlan({ ...score, notes } as unknown as Score, 'X', 1);
+  const plan = (notes: object[]) => stemGatePlan({ ...score, notes } as unknown as Score, 'X', (beat) => beat);
   it('closes in rests, opens earlier for a consonant', () => {
     const { open } = plan([note(0, 1, 'oh'), note(3, 1, 'dm')]);
     expect(open.map(([a, b]) => [+a.toFixed(2), +b.toFixed(2)])).toEqual([[-0.04, 1.07], [2.85, 4.07]]);

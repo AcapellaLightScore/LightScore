@@ -3808,3 +3808,11 @@ For Daniel:
 - The app's comparison counts `<mode>` in the key and the exact `<syllabic>` value. Compare keys
   by fifths and lyrics by text and word boundaries instead? (Two of our ground truths state a mode,
   one encodes syllables oddly.)
+- DONE **Tempo changes while playing alone and singing** (owner, 2026-12-24): `src/tempoMap.ts`, from the same map as
+  the rehearsals (`temposFromScore`: marks, `<sound tempo>`, MIDI set-tempo, "Tempo I", the way back at repeats).
+  The tempo in the player is the one the piece starts with; it scales the whole piece. The singing service still gets
+  one tempo: notes are sent as long as they sound. Timing derivation 4 (stored timings refresh by themselves).
+  MIDI pieces imported before need a new import for their changes.
+- **Open: tempo changes the file does not have** (scans such as Bohemian Rhapsody: 140 bars, one misread mark). Needs
+  a way to set them by hand ("from here ♩ = ..."), for the whole ensemble or per person? Also not done: rit./accel.
+  and fermatas without numbers; the player shows the starting tempo, not the one of the moment.

@@ -1,4 +1,5 @@
-import { metronomeBpm } from './score';
+import { metronomeBpm, perMinuteOf } from './score';
+import { temposFromScore } from './rehearsal/timeline';
 import type { MeasureInfo, NoteEvent, PartInfo, RehearsalMark, Score, ScoreMark, SlurArc } from './score';
 import { t } from './i18n';
 
@@ -69,6 +70,7 @@ interface PartResult {
   verses: Map<NoteEvent, Verse[]>; // a note's words per verse, where it has more than one line
   slurs: SlurArc[];
   marks: ScoreMark[];
+  tempoChanges: { beat: number; bpm: number }[]; // <sound tempo> outside a direction
   rehearsalMarks: RehearsalMark[];
   clef?: PartInfo['clef'];
 }
@@ -109,7 +111,7 @@ function unpitchedPlace(unpitched: Element, note: Element): { step: string; octa
  * several staves is read once per staff; the others' notes still move time along).
  */
 function readPart(partEl: Element, partId: string, plan: BarPlan[] | null, survey: BarSurvey[] | null, staff?: number): PartResult {
-  const result: PartResult = { bars: [], notes: [], noteBars: [], verses: new Map(), slurs: [], marks: [], rehearsalMarks: [] };
+  const result: PartResult = { bars: [], notes: [], noteBars: [], verses: new Map(), slurs: [], marks: [], tempoChanges: [], rehearsalMarks: [] };
   let divisions = 1;
   let beats = 4;
   let beatType = 4;
@@ -355,6 +357,11 @@ function readPart(partEl: Element, partId: string, plan: BarPlan[] | null, surve
           reached(null, cursor);
           break;
         }
+        case 'sound': {
+          const bpm = parseFloat(child.getAttribute('tempo') ?? '');
+          if (plan && bpm > 0) result.tempoChanges.push({ beat: place(cursor, '1'), bpm });
+          break;
+        }
         case 'direction': {
           if (!plan) break;
           // A direction belongs to its <staff> (the first, without one).
@@ -372,6 +379,17 @@ function readPart(partEl: Element, partId: string, plan: BarPlan[] | null, surve
     if (!planned) measureStartBeat += reach ?? beats * (4 / beatType);
   });
   return result;
+}
+
+/**
+ * A direction's <sound tempo>, in quarter notes per minute. Not where its metronome mark is one a scan
+ * garbled ("-12-76", from "72-76"): the scanner's own reckoning of it (44) is as wrong.
+ */
+function soundTempo(direction: Element): number | undefined {
+  const bpm = Number(direction.querySelector(':scope > sound[tempo]')?.getAttribute('tempo'));
+  const printed = (direction.querySelector('metronome > per-minute')?.textContent ?? '').match(/\d+/g) ?? [];
+  const garbled = printed.length > 1 && printed.some((n) => Number(n) < 20) && printed.some((n) => Number(n) >= 20);
+  return Number.isFinite(bpm) && bpm > 0 && !garbled ? bpm : undefined;
 }
 
 /** A <direction>'s rehearsal mark, dynamics, hairpin, tempo or words, into `result`. */
@@ -420,8 +438,7 @@ function readDirection(el: Element, partId: string, beat: number, result: PartRe
   }
   const text = words.join(' ');
   const isTempo = !!metronome || !!el.querySelector(':scope > sound[tempo]') || TEMPO_WORDS.test(text);
-  const soundBpm=Number(el.querySelector(':scope > sound[tempo]')?.getAttribute('tempo'));
-  const tempoBpm=Number.isFinite(soundBpm)&&soundBpm>0?soundBpm:undefined;
+  const tempoBpm = soundTempo(el);
   if (isTempo && (text || metronome || tempoBpm)) result.marks.push({ kind: 'tempo', partId, beat, text, metronome, tempoBpm });
   else if (text) result.marks.push({ kind: 'words', partId, beat, text, below: below || undefined });
 }
@@ -543,6 +560,8 @@ export function parseMusicXML(xmlText: string): Score {
   const last = plan.at(-1);
   const totalBeats = last ? last.start + last.length : 0;
   const score: Score = { title, parts, notes, measures, slurs, totalBeats, rehearsalMarks, tempo: readTempo(doc), marks };
+  const tempoChanges = results.flatMap((r) => r.tempoChanges).sort((a, b) => a.beat - b.beat);
+  if (tempoChanges.length) score.tempoChanges = tempoChanges;
 
   // Repeats, endings and jumps: the bars laid out in the order they're played.
   const order = playOrder(mergeRepeats(partEls.map(readRepeats)), plan.length);
@@ -758,6 +777,15 @@ function unroll(score: Score, plan: BarPlan[], order: { bar: number; pass: numbe
   const marks = score.marks
     ? shifted(score.marks, (m) => m.beat, (m, by) => ({ ...m, beat: m.beat + by, endBeat: m.endBeat !== undefined ? m.endBeat + by : undefined })).sort((a, b) => a.beat - b.beat)
     : undefined;
+  // The tempo belongs to the bar: after a jump back it is again the one written there.
+  const written = temposFromScore(score).tempos;
+  const tempoChanges = shifted(score.tempoChanges ?? [], (c) => c.beat, (c, by) => ({ ...c, beat: c.beat + by }));
+  if (written.length > 1) {
+    passes.forEach((p, k) => {
+      if (k && p.bar !== passes[k - 1].bar + 1) tempoChanges.push({ beat: p.start, bpm: written.findLast((t) => t.beat <= plan[p.bar].start + EPS)!.bpm });
+    });
+  }
+  tempoChanges.sort((a, b) => a.beat - b.beat);
   const rehearsalMarks = score.rehearsalMarks.flatMap((r) => {
     const bar = barAt(r.beat);
     const first = playedAt[bar][0];
@@ -772,6 +800,7 @@ function unroll(score: Score, plan: BarPlan[], order: { bar: number; pass: numbe
     notes,
     slurs,
     marks,
+    ...(tempoChanges.length ? { tempoChanges } : {}),
     rehearsalMarks,
     measures,
     totalBeats: at,
@@ -820,11 +849,12 @@ export function splitStaves(score: Score, partIds: Iterable<string>) {
  * notes by definition) wins; otherwise a printed metronome mark, converted from its beat unit.
  */
 function readTempo(doc: Document): number | undefined {
-  const sound = doc.querySelector('sound[tempo]')?.getAttribute('tempo');
-  const fromSound = sound ? parseFloat(sound) : NaN;
+  const sound = doc.querySelector('sound[tempo]');
+  const direction = sound?.closest('direction');
+  const fromSound = direction ? (soundTempo(direction) ?? NaN) : parseFloat(sound?.getAttribute('tempo') ?? '');
   if (Number.isFinite(fromSound) && fromSound > 0) return Math.round(fromSound);
-  const metronome = doc.querySelector('direction-type > metronome');
-  const perMinute = parseFloat(metronome?.querySelector('per-minute')?.textContent ?? '');
+  const metronome = (direction ?? doc).querySelector('direction-type > metronome');
+  const perMinute = perMinuteOf(metronome?.querySelector('per-minute')?.textContent ?? '');
   if (!Number.isFinite(perMinute) || perMinute <= 0) return undefined;
   const unit = metronome?.querySelector('beat-unit')?.textContent?.trim() ?? 'quarter';
   return Math.round(metronomeBpm(perMinute,unit,metronome?.querySelectorAll('beat-unit-dot').length ?? 0));

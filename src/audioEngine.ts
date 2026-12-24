@@ -1,4 +1,5 @@
 import { PictureClock } from './pictureClock';
+import { tempoMapOf } from './tempoMap';
 import { stemGatePlan, type StemSegment, type Stems } from './singing';
 import { countInClickTimes, playbackSchedule } from './rehearsal/schedule';
 import { positionAt } from './rehearsal/controller';
@@ -604,7 +605,7 @@ export class AudioEngine {
   private scheduledVoices: Voice[] = [];
   private playStartCtxTime = 0;
   private playStartBeat = 0;
-  private secPerBeat = 60 / 100;
+  private secPerBeat = 60 / 100; // at the piece's start; its tempo changes go along (secondsAt)
   private playing = false;
   private pausedBeat = 0;
   private mixState = new Map<string, PartMixState>();
@@ -784,7 +785,7 @@ export class AudioEngine {
   private laySegments() {
     if (this.sound !== 'sung' || !this.stems) return;
     // The place in the recordings that sounds at playStartCtxTime.
-    const offset = this.stems.offsetSec + this.playStartBeat * this.secPerBeat;
+    const offset = this.stems.offsetSec + this.secondsAt(this.playStartBeat);
     for (const partId of this.stems.segments.keys()) {
       const segments = this.stemFor(partId);
       const destination = this.partGains.get(partId);
@@ -830,8 +831,8 @@ export class AudioEngine {
   private stemGate(partId: string, destination: AudioNode): AudioNode {
     const FADE = 0.03, DIP = 0.05;
     const from = this.playStartCtxTime;
-    const shift = from - this.playStartBeat * this.secPerBeat;
-    const { open, dips } = stemGatePlan(this.score, partId, this.secPerBeat);
+    const shift = from - this.secondsAt(this.playStartBeat);
+    const { open, dips } = stemGatePlan(this.score, partId, (beat) => this.secondsAt(beat));
     const gate = this.ctx.createGain();
     const initial = open.some(([a, b]) => a + shift <= from && from < b + shift) ? 1 : 0;
     gate.gain.value = initial;
@@ -997,7 +998,7 @@ export class AudioEngine {
         this.playStartBeat = fromBeat;
       } else {
         this.playStartCtxTime = now;
-        this.playStartBeat = fromBeat + -deltaSec / this.secPerBeat;
+        this.playStartBeat = this.beatAfter(this.secondsAt(fromBeat) - deltaSec);
       }
     } else {
       this.playStartCtxTime = now + 0.06;
@@ -1011,7 +1012,7 @@ export class AudioEngine {
     this.startTonesEndCtxTime = 0;
     if (startTones.length) {
       // Starting tones (startTones.ts), ending a short breath before the count-in or the music.
-      const countInSec = countInBeats * countInPulseBeats * this.secPerBeat;
+      const countInSec = countInBeats * countInPulseBeats * this.secondsPerBeatAt(fromBeat);
       const end = this.playStartCtxTime - countInSec - START_TONES_BREATH_SEC;
       const first = this.playStartCtxTime - countInSec - startTonesLeadSec(startTones.length);
       // Same rule as the count-in below: skipped entirely if there's no room left (a late joiner).
@@ -1028,7 +1029,7 @@ export class AudioEngine {
       }
     }
     if (countInBeats > 0) {
-      const pulseSec = countInPulseBeats * this.secPerBeat;
+      const pulseSec = countInPulseBeats * this.secondsPerBeatAt(fromBeat);
       if (this.playStartCtxTime - countInBeats * pulseSec > now + 0.05) {
         for (let i = 0; i < countInBeats; i++) {
           const clickTime = this.playStartCtxTime - (countInBeats - i) * pulseSec;
@@ -1177,9 +1178,9 @@ export class AudioEngine {
    */
   private scheduleAhead(includeAlreadySounding: boolean) {
     const now = this.scheduledBeat();
-    const aheadSec = (this.scheduledUpToBeat - now) * this.secPerBeat;
+    const aheadSec = this.secondsAt(this.scheduledUpToBeat) - this.secondsAt(now);
     const reachSec = includeAlreadySounding || aheadSec < LOOKAHEAD_REFILL_SEC ? LOOKAHEAD_REFILL_SEC + (includeAlreadySounding ? 0 : LOOKAHEAD_STEP_SEC) : Math.min(LOOKAHEAD_SEC, aheadSec + LOOKAHEAD_STEP_SEC);
-    const targetBeat = now + reachSec / this.secPerBeat;
+    const targetBeat = this.beatAfter(this.secondsAt(now) + reachSec);
     this.forgetEnded();
     if (targetBeat <= this.scheduledUpToBeat && !includeAlreadySounding) return;
     const fromBeatExclusive = includeAlreadySounding ? -Infinity : this.scheduledUpToBeat;
@@ -1242,8 +1243,8 @@ export class AudioEngine {
       // the rest of the piece down with it.
       if (!Number.isFinite(note.startBeat) || !Number.isFinite(note.durationBeats)) continue;
       if (note.startBeat + note.durationBeats <= this.playStartBeat) continue;
-      const start = this.playStartCtxTime + Math.max(0, note.startBeat - this.playStartBeat) * this.secPerBeat;
-      const dur = Math.max(MIN_NOTE_DURATION_SEC, note.durationBeats * this.secPerBeat);
+      const start = this.playStartCtxTime + Math.max(0, this.secondsAt(note.startBeat) - this.secondsAt(this.playStartBeat));
+      const dur = Math.max(MIN_NOTE_DURATION_SEC, this.secondsAt(note.startBeat + note.durationBeats) - this.secondsAt(note.startBeat));
       const gainNode = this.partGains.get(note.partId);
       if (!gainNode) continue;
       const stemGain = this.stemGains.get(note.partId);
@@ -1270,7 +1271,7 @@ export class AudioEngine {
       if (marker.beat < fromBeatExclusive) continue;
       if (marker.beat >= toBeatExclusive) break;
       if (!Number.isFinite(marker.beat) || marker.beat < this.playStartBeat) continue;
-      const start = this.playStartCtxTime + (marker.beat - this.playStartBeat) * this.secPerBeat;
+      const start = this.timeOf(marker.beat);
       try {
         this.scheduledVoices.push(playClick(this.ctx, this.metronomeGain, start, marker.isDownbeat));
       } catch (err) {
@@ -1363,7 +1364,7 @@ export class AudioEngine {
 
   /** While the sound is held up: the beat on the wall clock, from the shared start. */
   private wallBeat(): number {
-    return this.wallStart.beat + Math.max(0, Date.now() - this.wallStart.ms) / 1000 / this.secPerBeat;
+    return this.beatAfter(this.secondsAt(this.wallStart.beat) + Math.max(0, Date.now() - this.wallStart.ms) / 1000);
   }
 
   getPausedBeat() {
@@ -1420,16 +1421,36 @@ export class AudioEngine {
   /** The audio-clock time `beat` of the current playback is laid out at (see beatAtContextTime). */
   contextTimeAtBeat(beat: number): number | null {
     if (!this.playing || this.waiting || this.canonical) return null;
-    return this.playStartCtxTime + (beat - this.playStartBeat) * this.secPerBeat;
+    return this.timeOf(beat);
   }
 
-  /** Seconds per beat at the current tempo. */
+  /** Seconds per beat where the music is. */
   get secondsPerBeat(): number {
-    return this.secPerBeat;
+    return this.secondsPerBeatAt(this.getCurrentBeat());
+  }
+
+  /** Seconds per beat at `beat`, when the piece starts at `bpm` (by default the tempo it was last played at). */
+  secondsPerBeatAt(beat: number, bpm = 60 / this.secPerBeat): number {
+    return tempoMapOf(this.score).secPerBeat(beat, bpm);
+  }
+
+  /** Seconds from beat 0 to `beat` at the tempo playing, the score's tempo changes included. */
+  private secondsAt(beat: number): number {
+    return tempoMapOf(this.score).seconds(beat, 60 / this.secPerBeat);
+  }
+
+  /** The beat `seconds` after beat 0: secondsAt the other way round. */
+  private beatAfter(seconds: number): number {
+    return tempoMapOf(this.score).beat(seconds, 60 / this.secPerBeat);
+  }
+
+  /** The audio-clock time `beat` of the current playback is laid out at. */
+  private timeOf(beat: number): number {
+    return this.playStartCtxTime + this.secondsAt(beat) - this.secondsAt(this.playStartBeat);
   }
 
   private beatAt(ctxTime: number): number {
-    return Math.max(this.playStartBeat, this.playStartBeat + (ctxTime - this.playStartCtxTime) / this.secPerBeat);
+    return Math.max(this.playStartBeat, this.beatAfter(this.secondsAt(this.playStartBeat) + ctxTime - this.playStartCtxTime));
   }
 
   /**

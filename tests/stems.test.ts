@@ -19,7 +19,7 @@ function engine() {
   };
   const play = vi.fn();
   Object.assign(e, {
-    ctx, sound: 'sung', canonical: null, playing: true, waiting: false, secPerBeat: 0.5, lastTranspose: 0,
+    ctx, score: { parts: [], notes: [] }, sound: 'sung', canonical: null, playing: true, waiting: false, secPerBeat: 0.5, lastTranspose: 0,
     playStartCtxTime: 10, playStartBeat: 0, partGains: new Map([['a', {}], ['b', {}]]), stems: null,
     stemGains: new Map(), stemInputs: new Map(), laidSegments: new Set(), scheduledVoices: [],
     dynamicLevel: () => 1, stemGate: (_id: string, gain: unknown) => gain, isCountingIn: () => false,

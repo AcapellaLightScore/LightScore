@@ -135,6 +135,9 @@ export interface Score {
   // metronome mark, MIDI set-tempo) -- the starting tempo when a song is opened without a saved
   // default. Absent when the file states none.
   tempo?: number;
+  // Tempo changes that are not printed marks (quarter-note beats per minute): MIDI set-tempo events, a
+  // MusicXML <sound tempo> of its own, and the tempo going back where a repeat or D.C. jumps back.
+  tempoChanges?: { beat: number; bpm: number }[];
   // Dynamics, hairpins, tempo and other printed directions (MusicXML only), sorted by beat.
   marks?: ScoreMark[];
 }
@@ -180,6 +183,18 @@ export function playedBeat(score: Score, writtenBeat: number): number {
   const EPS = 1e-6;
   const pass = order.find((p) => writtenBeat >= p.writtenStart - EPS && writtenBeat < p.writtenStart + p.length - EPS);
   return pass ? pass.start + (writtenBeat - pass.writtenStart) : writtenBeat;
+}
+
+/**
+ * The number of a metronome mark: "76", "ca. 76"; a range ("72-76") its middle. A scan may have misread
+ * one of a range's numbers ("-12-76"): only what can be a tempo counts. NaN: no number.
+ */
+export function perMinuteOf(text: string): number {
+  const all = (text.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => Number(n.replace(',', '.')));
+  if (all.length < 2) return all[0] ?? NaN;
+  const likely = all.filter((n) => n >= 20 && n <= 400);
+  if (all.length === 2 && likely.length === 2 && /\d\s*[-\u2010-\u2015]\s*\d/.test(text)) return (likely[0] + likely[1]) / 2;
+  return likely[0] ?? NaN;
 }
 
 /** Convert a printed metronome mark into the quarter-note units used throughout playback. */

@@ -34,6 +34,7 @@ import { StaffView } from './staffView';
 import { OverviewStrip } from './overview';
 import { colorForPart } from './palette';
 import { measureAtBeat, playedBeat, type Score } from './score';
+import { tempoMapOf } from './tempoMap';
 import { singing, singingKey, timelineOf, type Timeline } from './singing';
 import { STYLES, cleanSetup, saveSingingSetup, singingSetup, styleSteps, type SingingSetup, type SingingVoice, type StyleName } from './singing-setup';
 import { clearLibrary, scoreBody, deleteImportedSong, readScoreFile, saveSongOrder, songOrder, saveImportedSong, saveScanMarks, saveSongConfig, saveSongSections, subscribeToSongs, updateSongMetadata, saveVoiceNumbers, type ScanMark, type SongFormat, type StoredSong, type VoiceClef } from './library';
@@ -972,7 +973,7 @@ function updateSingingStems() {
   audioEngine.setStems(now ? singing.entry(now.key)?.stems ?? null : null);
   // Made before (another visit, or this tempo and key earlier): loaded from the service at once;
   // still being made (asked for before the page reloaded): followed again, so it can be cancelled.
-  if (now && !singing.entry(now.key)) void singing.restore(now.timeline, transpose, audioEngine.context, currentSong?.title, audioEngine.getCurrentBeat());
+  if (now && !singing.entry(now.key)) void singing.restore(now.timeline, transpose, audioEngine.context, currentSong?.title, tempoMapOf(playedScore!).steadyBeat(audioEngine.getCurrentBeat()));
 }
 
 singing.onChange((key, entry) => {
@@ -1020,7 +1021,7 @@ async function chooseSung() {
     toast(t('singingFailed', { msg: errorText(err) }), 'error');
     return;
   }
-  singing.start(now.timeline, transpose, audioEngine.context, currentSong?.title, audioEngine.getCurrentBeat());
+  singing.start(now.timeline, transpose, audioEngine.context, currentSong?.title, tempoMapOf(playedScore!).steadyBeat(audioEngine.getCurrentBeat()));
   selectSound('sung');
 }
 
@@ -2608,9 +2609,9 @@ function togglePlay() {
     const countInBeats = metronomeOn && measure && freshStart ? measure.beats : 0;
     // Starting tones, when switched on: before every Play, including a resume.
     const startTones = startTonesOn ? distinctTones(startingPitches(fromBeat), transpose) : [];
-    const extraLeadMs = (countInBeats > 0 ? countInBeats * countInPulseBeats * (60_000 / bpm) : 0) + startTonesLeadSec(startTones.length) * 1000;
+    const extraLeadMs = (countInBeats > 0 ? countInBeats * countInPulseBeats * audioEngine.secondsPerBeatAt(fromBeat, bpm) * 1000 : 0) + startTonesLeadSec(startTones.length) * 1000;
     const sung = playbackSound === 'sung' ? currentSinging() : null;
-    if (sung) singing.listen(sung.key, sung.timeline, fromBeat);
+    if (sung) singing.listen(sung.key, sung.timeline, tempoMapOf(playedScore!).steadyBeat(fromBeat));
     void publishPlayingAt(fromBeat, { countInBeats, countInPulseBeats, startTones }, extraLeadMs);
   }
 }
@@ -3151,7 +3152,7 @@ function seekToBeat(beat: number) {
   const clamped = Math.max(0, Math.min(currentScore.totalBeats, beat));
   // The voices still being sung: from here on first.
   const sung = playbackSound === 'sung' ? currentSinging() : null;
-  if (sung) singing.listen(sung.key, sung.timeline, clamped);
+  if (sung) singing.listen(sung.key, sung.timeline, tempoMapOf(playedScore!).steadyBeat(clamped));
   if (audioEngine.isPlaying()) {
     // See the BPM handler's comment: explicitly zeroed so a stale count-in never reattaches.
     void publishPlayingAt(clamped, { countInBeats: 0, countInPulseBeats: 1 });
@@ -3719,7 +3720,7 @@ const fpsProbe = fpsAsked()
       let sincePainting = 9; // frames
       return (frameMs: number, drawMs: number, beat: number) => {
         const gap = last ? frameMs - last.ms : 0;
-        const moved = last ? (beat - last.beat) * 60_000 / bpm : 0;
+        const moved = last ? (beat - last.beat) * (audioEngine?.secondsPerBeat ?? 60 / bpm) * 1000 : 0;
         const roll = activeView === 'roll' ? pianoRoll?.debugInfo() : null;
         const now = roll ? `${roll.rebuilds} ${roll.swaps} ${roll.next}` : `${staffView?.debugInfo().slices}`;
         sincePainting = now === work ? sincePainting + 1 : 0;

@@ -1,4 +1,5 @@
 import type { Score } from './score';
+import { tempoMapOf } from './tempoMap';
 import type { SingingSetup, SingingVoice } from './singing-setup';
 
 /**
@@ -31,16 +32,20 @@ export interface Timeline { bpm: number; language?: 'de' | 'en'; setup?: Singing
 
 const round = (x: number) => Math.round(x * 1e6) / 1e6;
 
-/** The played score's sung notes, per voice, in quarter-note beats, at `bpm`. */
+/**
+ * The played score's sung notes, per voice, in quarter-note beats, at `bpm`. The service knows one tempo
+ * per piece: where the score changes it, the notes are written as long as they sound (steadyBeat).
+ */
 export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en', setup?: SingingSetup): Timeline {
+  const map = tempoMapOf(score);
   const parts = score.parts.map((p) => ({
     id: p.id,
     name: p.name,
     notes: score.notes
       .filter((n) => n.partId === p.id && !n.unpitched && Number.isFinite(n.startBeat) && Number.isFinite(n.durationBeats) && n.durationBeats > 0)
       .map((n): TimelineNote => ({
-        start: round(n.startBeat),
-        dur: round(n.durationBeats),
+        start: round(map.steadyBeat(n.startBeat)),
+        dur: round(map.steady ? n.durationBeats : map.steadyBeat(n.startBeat + n.durationBeats) - map.steadyBeat(n.startBeat)),
         midi: n.midi,
         ...(n.lyric ? { lyric: n.lyric, join: !!n.lyricJoin } : {}),
       })),
@@ -48,11 +53,11 @@ export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en', se
   return { bpm, ...(language ? { language } : {}), ...(setup ? { setup } : {}), parts: parts.filter((p) => p.notes.length) };
 }
 
-/** When a sung voice is heard, in seconds from beat 0 (secPerBeat a beat): `open` the stretches
+/** When a sung voice is heard, in seconds from beat 0 (`seconds`: when a beat comes): `open` the stretches
  *  around its notes (a little before a syllable starting with a consonant, a little after), and
  *  `dips` the onsets of new syllables inside them, where the renderer slurs ("oh oh oh" sung as
  *  one) -- a short break is put there, before syllables starting with a vowel only. Rests stay silent. */
-export function stemGatePlan(score: Score, partId: string, secPerBeat: number) {
+export function stemGatePlan(score: Score, partId: string, seconds: (beat: number) => number) {
   const PRE_CONSONANT = 0.15, PRE_VOWEL = 0.04, POST = 0.07, JOIN = 0.12;
   const notes = score.notes
     .filter((n) => n.partId === partId && !n.unpitched && Number.isFinite(n.startBeat) && n.durationBeats > 0)
@@ -66,7 +71,7 @@ export function stemGatePlan(score: Score, partId: string, secPerBeat: number) {
   let joined = false;
   let before: string | undefined;
   for (const n of notes) {
-    const start = n.startBeat * secPerBeat, end = (n.startBeat + n.durationBeats) * secPerBeat;
+    const start = seconds(n.startBeat), end = seconds(n.startBeat + n.durationBeats);
     const newSyllable = !!n.lyric && !joined;
     const afterOpen = endsOpen(before);
     if (n.lyric) {
@@ -213,7 +218,7 @@ export class SingingStore {
   }
 
   /**
-   * Where the listener is now (a jump, a Play from somewhere): while the piece is being sung, the
+   * Where the listener is now (a jump, a Play from somewhere; `beat` as the timeline counts, steadyBeat): while the piece is being sung, the
    * service sings on from there once the phrases in hand are done, and the start after that.
    */
   listen(key: string, timeline: Timeline, beat: number) {
