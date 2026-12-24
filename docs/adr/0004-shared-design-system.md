@@ -180,3 +180,11 @@ below were chosen while building. All of it stays optional. A press on a note, o
 stand in the same column as the others, below on a phone. A place that is settled loses its dashed line. A second reading is offered
 in plain words ("First", "Second"), only where there is one, and never as a judgement. What was changed carries no mark of its own:
 the notes are simply the ones that count. Corrections are kept by themselves; the song they came from changes only on "Update the song".
+
+**D66 (owner, 24 Dec, replaces D59 and the song cards of D45 B, D51 and D56).** The repertoire is a table with music on it. The
+ground is linen, only here; paper is only music. Every piece is a booklet in the shape of a printed choral edition: composer,
+title, the voices' lines through the whole piece, and what it is written for. The fold is on the left, the sheets behind the cover
+stand for its length. The window, the thick frame and the dots are gone. Only one booklet is lit: the one in hand, else the last
+one opened. Beside the booklets stands a printed index (one row a piece, with the same lines as a strip); a switch chooses, each
+device remembers, a phone begins with the index. Its numbers are the lead's order; "Title" and "By" sort it for oneself. The two
+buttons for adding became one that asks. Covers in ivory were tried and dropped: the owner stays with night paper.
