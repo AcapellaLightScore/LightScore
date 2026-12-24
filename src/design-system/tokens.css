@@ -2053,7 +2053,6 @@
   --ds-library-head-h1-font: 500 clamp(var(--ds-control-height-tour), 5vw, 54px)/1 var(--ds-font-display);
   --ds-library-tip-max-width: var(--ds-width-library);
   --ds-library-tip-margin: var(--ds-space-heading) auto var(--ds-space-none);
-  --ds-library-homage-margin: var(--ds-space-section) auto var(--ds-space-none);
   --ds-drop-veil-z-index: 5;
   --ds-player-grid-template-columns: 252px minmax(0, 1fr);
   --ds-player-grid-template-rows: 60px minmax(0, 1fr) var(--ds-space-chips) 80px auto;
@@ -2591,7 +2590,6 @@
   --spacing-library-sound-prompt-top: var(--ds-library-sound-prompt-top);
   --spacing-library-tag-padding: var(--ds-library-tag-padding);
   --spacing-library-tip-margin: var(--ds-library-tip-margin);
-  --spacing-library-homage-margin: var(--ds-library-homage-margin);
   --spacing-library-tip-max-width: var(--ds-library-tip-max-width);
   --spacing-library-top-padding: var(--ds-library-top-padding);
   --spacing-max-height-dialog: var(--ds-max-height-dialog);

@@ -292,7 +292,6 @@ export const themeRoleNames = [
   "library-head-h1-margin",
   "library-head-margin",
   "library-head-max-width",
-  "library-homage-margin",
   "library-landing-empty-btn-margin",
   "library-landing-empty-link-btn-margin",
   "library-landing-empty-max-width",

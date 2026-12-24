@@ -72,8 +72,18 @@ see a change, otherwise one command per block. Design questions with pictures, n
   as `solid`. Checking comes after it, so the last bit sets only with the result. Before the first system is read (finding the
   systems, one model call) the lines only search. With all pages read at once the card says "Alle n Seiten werden gelesen".
 - How uncertain places look in the review is being worked on in the scan chat; a design decision may follow (owner, 24 Dec).
-- D58 (the light breathes with the dynamics; homage line in the library): the owner likes the surface; since 24 Dec the
+- D58 (the light breathes with the dynamics): the owner likes the surface; since 24 Dec the
   lamp stays constant and only the notes' own light varies, voice by voice. Owner's look at that is pending.
 - Sound, for the singing chat to know (owner agreed, 24 Dec): `dynamics.ts` ignored a hairpin that ends right on a printed
   dynamic (most do): the level stayed put and jumped at its end. It now glides, for the light and the sound alike.
 - Decided, not open (owner, 24 Dec): the list of running scans in the library ("In Arbeit") stays wider than the song cards.
+
+## Kept for later
+- **In memory of Mary Hallock-Greenewalt** (owner, 24 Dec: leave it out of the app for now, but remember it, also for the
+  website). It stood at the foot of the library for a day (commit 1170abd) and was taken out again. Wording:
+  - DE: „Im Andenken an Mary Hallock-Greenewalt, die 1919 zur Mondscheinsonate eine „Light Score“ schrieb.“
+  - EN: "In memory of Mary Hallock-Greenewalt, who in 1919 wrote a “Light Score” for the Moonlight Sonata."
+  - Checked: 1871 to 1950; the light score for the first movement of the Moonlight Sonata is copyright 1919 (Library of
+    Congress, blogs.loc.gov/music/2019/05/mary-hallock-greenewalt-rembrandt-of-the-piano/); US patent 1,385,944, "Notation
+    for indicating lighting effects", 26 July 1921. Birthplace: sources differ (Beirut or Bhamdoun).
+  - Don't write "the first": that is her own claim, and Scriabin's Prometheus was printed with a light part in 1911.

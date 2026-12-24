@@ -23,7 +23,6 @@ interface MainCopy {
       | "followMusicHint"
       | "goToBar"
       | "higher"
-      | "homage"
       | "key"
       | "lower"
       | "menu"
@@ -338,7 +337,6 @@ export function createMainScreen(copy: MainCopy) {
           copy.icon("upload"),
           append(shell("span", {}), copy.t("dropTip")),
         ),
-        append(shell("p", { class: "lib-homage" }, libraryHeaderRecipe().homage), copy.t("homage")),
       ),
       append(
         shell("div", { "aria-hidden": "true", class: "drop-veil" }, libraryHeaderRecipe().dropZone),
