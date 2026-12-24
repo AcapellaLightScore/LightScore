@@ -30,7 +30,9 @@ export async function captureDesign(browser, lead, member, base, evidence) {
     await page.goto(base);
     await page.locator('input[name=email]').waitFor();
     backgrounds[theme] = await page.locator('.account-stage').evaluate(el => getComputedStyle(el).backgroundColor);
-    if (theme === 'light') assert.notEqual(backgrounds.light, backgrounds.dark, 'Theme background must change');
+    // D55: one look, dark. A light OS shows night paper; only velvet has a ground of its own.
+    if (theme === 'light' || theme === 'papier') assert.equal(backgrounds[theme], backgrounds.dark, `${theme}: a light OS must show night paper`);
+    if (theme === 'samt') assert.notEqual(backgrounds.samt, backgrounds.dark, 'Velvet must differ from night paper');
     await shot(page,`${prefix}-signin`);
     await page.getByRole('button',{name:language === 'en' ? 'Create account' : 'Konto erstellen',exact:true}).click();
     await shot(page,`${prefix}-signup`);
