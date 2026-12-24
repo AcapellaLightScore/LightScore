@@ -41,6 +41,7 @@ import { clearLibrary, scoreBody, deleteImportedSong, readScoreFile, saveSongOrd
 const serverLibraryEnabled = true;
 import { animateRibbons, drawMark, prepareCanvas } from './artwork';
 import { RepertoirePictures } from './booklet';
+import { closeBooklet, openBooklet, type Booklet, type Opening } from './opening';
 import { layLinen } from './linen';
 import { composerName, composerOrder, voicing } from './pieceFacts';
 import { strandsFromScore, type Strands } from './strands';
@@ -369,6 +370,14 @@ let stopLandingRibbons: (() => void) | null = null;
  * choose between) the first time, then the repertoire so you can browse/import scores; picking a
  * song switches to the player.
  */
+/** The booklet that is just being opened (opening.ts). */
+let opening: Opening | null = null;
+function noOpening() {
+  opening?.cancel();
+  opening = null;
+}
+const libraryScreen = document.querySelector<HTMLElement>('#library')!;
+const playerScreen = document.querySelector<HTMLElement>('#player')!;
 function setViewMode(mode: 'landing' | 'library' | 'player') {
   if(mode === 'landing') renderLanding(true);
   app.classList.toggle('mode-landing', mode === 'landing');
@@ -413,7 +422,11 @@ function setViewMode(mode: 'landing' | 'library' | 'player') {
     // The canvases were hidden (display:none) while in library mode, so their layout size wasn't
     // knowable until now.
     resizeCanvases();
-  }
+    // The repertoire stays in sight until the open booklet covers it; the player is laid out beneath.
+    libraryScreen.classList.toggle('is-staying', !!opening);
+    opening?.reveal(() => libraryScreen.classList.remove('is-staying'));
+    opening = null;
+  } else noOpening();
   if (mode !== 'player') releaseWakeLock();
 }
 
@@ -423,8 +436,16 @@ document.querySelector<HTMLButtonElement>('#library-back-btn')!.addEventListener
   // silently still playing for the rest of the group. Safe no-op if nothing is loaded/playing
   // (stopPlayback's own guard).
   stopPlayback();
-  setViewMode('library');
+  void leavePlayer();
 });
+/** Back to the repertoire: the piece closes, and lies there as its booklet. */
+async function leavePlayer() {
+  setViewMode('library');
+  const booklet = await bookletOf(loadedSongId);
+  if (!booklet) return;
+  playerScreen.classList.add('is-staying');
+  closeBooklet(booklet, () => playerScreen.classList.remove('is-staying'));
+}
 
 // Bumped (v2) to force every device that already has a stored choice from earlier testing back
 // through the landing screen once -- real rehearsal participants should always land on the
@@ -1349,10 +1370,9 @@ const OFFLINE_MARK = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none
 /** Thicker the longer the piece is. */
 const leavesOf = (bars: number) => (bars < 54 ? 'thin' : bars < 90 ? 'slim' : bars < 126 ? 'full' : 'thick');
 
-function songCard(song: SongEntry): HTMLLIElement {
+function songCard(song: SongEntry, row = libraryView === 'list', known?: SongMeta): HTMLLIElement {
   // Built with DOM APIs and textContent throughout -- song titles come from the shared library,
   // where anyone with the PIN can set them, so they must never be parsed as HTML.
-  const row = libraryView === 'list';
   const li = createCard({ as: 'li', variant: row ? 'library-row' : 'library' }) as HTMLLIElement;
   li.dataset.id = song.id;
   const open = createButton({ text: '', variant: row ? 'library-row-open' : 'library-open' });
@@ -1415,7 +1435,8 @@ function songCard(song: SongEntry): HTMLLIElement {
     more.innerHTML = icon('more');
     li.appendChild(more);
   }
-  if (!unavailable) void songMeta(song).then((m) => {
+  if (known) filled(known);
+  else if (!unavailable) void songMeta(song).then((m) => {
     if (!m || !li.isConnected) return;
     filled(m);
     pictures.show(li, cover, m.strands);
@@ -1595,8 +1616,34 @@ songGridEl.addEventListener('click', (e) => {
     );
     return;
   }
-  if (target.closest('.song-open')) void selectSong(song);
+  if (target.closest('.song-open')) void openPiece(song);
 });
+
+/** The piece as the booklet it lies there as, if that is in sight and may move. */
+async function bookletOf(id: string | null): Promise<Booklet | null> {
+  const place = cardOf(id);
+  const strands = place && pictures.strandsOf(place);
+  if (!strands || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  const { top, bottom } = place.getBoundingClientRect();
+  if (bottom <= 0 || top >= libraryScreen.clientHeight) return null;
+  if (libraryView !== 'list') return { place, strands };
+  const song = allSongs().find((s) => s.id === id);
+  const meta = song && (await songMeta(song));
+  return meta ? { place, strands, cover: songCard(song, false, meta) } : null;
+}
+/** Opens a piece from the repertoire: its booklet opens, and only once it moves is the piece read. */
+async function openPiece(song: SongEntry) {
+  if (opening && !opening.over) return;
+  const booklet = syncEnabled() && !sharedReady ? null : await bookletOf(song.id);
+  if (booklet) {
+    opening = openBooklet(booklet);
+    await opening.moving;
+  }
+  await selectSong(song).catch((err) => {
+    noOpening();
+    throw err;
+  });
+}
 
 /** Back to the scan a song was read from: whatever is noticed later can still be held against the original. */
 function compareItems(song: SongEntry): MenuItem[] {
@@ -2002,6 +2049,7 @@ function applyPlaybackState(state: PlaybackState): Promise<void> {
         } catch (err) {
           // One state failing (a song that won't load) mustn't stop the ones after it.
           console.error('Could not apply the rehearsal state:', err);
+          noOpening();
         }
       }
     } finally {
@@ -2023,6 +2071,7 @@ async function applyPlaybackStateNow(state: PlaybackState) {
     if (!song) {
       pendingSongId = state.songId;
       toast(t('waitingForSong'));
+      noOpening();
       return;
     }
     pendingSongId = null;

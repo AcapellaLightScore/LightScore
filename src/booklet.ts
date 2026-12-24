@@ -55,7 +55,7 @@ export function lightStrands(ctx: CanvasRenderingContext2D, strands: Strands, bo
   const paths = strokes(strands, box, nib);
   const color = (i: number) => colorForPart(i, paths.length);
   // The halo alone, as the shadow of a line drawn beside the picture (Safari has no canvas filters).
-  const aside = ctx.canvas.width / scale + 100;
+  const aside = box.x + box.w + 100;
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
   ctx.shadowOffsetX = aside * scale;
@@ -77,6 +77,24 @@ export function lightStrands(ctx: CanvasRenderingContext2D, strands: Strands, bo
   });
   ctx.fillStyle = theme.color('ribbon-highlight').rgba(role('ribbon-highlight-alpha'));
   for (const path of paths) ctx.fill(path, 'nonzero');
+}
+
+/** Where the lines lie on a card's canvas, and how broad they are. */
+function linesOn(card: HTMLElement, canvas: HTMLCanvasElement): { box: Box; nib: number } {
+  const { clientWidth: w, clientHeight: h } = canvas;
+  if (canvas.dataset.strip !== undefined) return { box: { x: 0, y: 5, w, h: h - 10 }, nib: w < 120 ? 2 : 2.2 };
+  // (In the booklet's own measures: it may be lifted, or just opening.)
+  const title = card.querySelector<HTMLElement>('.song-title')!;
+  return { box: coverBox(w, h, title.offsetTop + title.offsetHeight), nib: coverNib(w) };
+}
+
+/** Paints a cover at once, its lines alight. */
+export function paintCover(card: HTMLElement, strands: Strands) {
+  const canvas = card.querySelector('canvas')!;
+  const ready = prepareCanvas(canvas);
+  if (!ready) return;
+  const { box, nib } = linesOn(card, canvas);
+  lightStrands(ready.ctx, strands, box, nib);
 }
 
 interface Picture {
@@ -153,14 +171,6 @@ export class RepertoirePictures {
     card.classList.add('is-lit');
   }
 
-  private place(card: HTMLElement, canvas: HTMLCanvasElement): { box: Box; nib: number } {
-    const { clientWidth: w, clientHeight: h } = canvas;
-    if (canvas.dataset.strip !== undefined) return { box: { x: 0, y: 5, w, h: h - 10 }, nib: w < 120 ? 2 : 2.2 };
-    const title = card.querySelector('.song-title')!.getBoundingClientRect();
-    // (Measured against the booklet, which may just be lifted a little.)
-    return { box: coverBox(w, h, title.bottom - card.getBoundingClientRect().top), nib: coverNib(w) };
-  }
-
   private paint(card: HTMLElement) {
     const picture = this.pictures.get(card);
     if (!picture) return;
@@ -171,7 +181,7 @@ export class RepertoirePictures {
     if (!ready) return;
     picture.painted = key;
     ready.ctx.clearRect(0, 0, ready.w, ready.h);
-    const { box, nib } = this.place(card, canvas);
+    const { box, nib } = linesOn(card, canvas);
     paintStrands(ready.ctx, strands, box, nib);
     if (card === this.lit) this.paintLight(card);
   }
@@ -188,7 +198,7 @@ export class RepertoirePictures {
     const ready = prepareCanvas(light);
     if (!ready) return;
     ready.ctx.clearRect(0, 0, ready.w, ready.h);
-    const { box, nib } = this.place(card, picture.canvas);
+    const { box, nib } = linesOn(card, picture.canvas);
     lightStrands(ready.ctx, picture.strands, box, nib);
   }
 }

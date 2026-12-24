@@ -432,6 +432,12 @@
   --ds-booklet-row-rule: rgb(239 231 218 / 0.075);
   --ds-booklet-head-rule: rgb(239 231 218 / 0.2);
   --ds-booklet-row-hover: rgb(255 238 214 / 0.035);
+  /* D67: a booklet opening. */
+  --ds-opening-dusk: rgb(8 6 11 / 0.62);
+  --ds-opening-shade: linear-gradient(90deg, rgb(3 2 6 / 0.95), rgb(3 2 6 / 0.6));
+  --ds-opening-page: var(--ds-material-fibre), linear-gradient(180deg, #2a2331, #231d2a);
+  --ds-opening-fold-left: linear-gradient(270deg, rgb(3 2 6 / 0.62), rgb(3 2 6 / 0.26) 3%, rgb(255 238 214 / 0.035) 9%, transparent 22%);
+  --ds-opening-fold-right: linear-gradient(90deg, rgb(3 2 6 / 0.62), rgb(3 2 6 / 0.26) 2%, rgb(255 238 214 / 0.035) 9%, transparent 22%);
   --ds-booklet-grain-opacity: .5;
   --ds-booklet-grain-second: 30% 70%;
   --ds-booklet-grain-third: 80% 20%;
@@ -1254,6 +1260,9 @@
   --ds-power-hint-p-margin: var(--ds-space-compact) var(--ds-space-none) var(--ds-space-small);
   --ds-power-hint-p-line-height: 1.4;
   --ds-intro-z-index: 1200;
+  --ds-opening-layer: calc(var(--ds-intro-z-index) + 1);
+  --ds-opening-perspective: 190vmax;
+  --ds-opening-cover-width: 170px;
   --ds-intro-spot-transition: transform 0.55s var(--ds-ease-standard),
     width 0.55s var(--ds-ease-standard),
     height 0.55s var(--ds-ease-standard),
