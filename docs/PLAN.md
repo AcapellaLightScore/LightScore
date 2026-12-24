@@ -3583,6 +3583,14 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    MusicXML and JSON buttons are gone; `/result` stays because the review itself needs the notes. Next, agreed with the owner:
    2. settle a place (right / choose between two readings / small edits in any measure); 3. bigger changes in free text, always
    shown as a suggestion first; and the wavering lines on the card until a scan is checked.
+   **Comparing, rebuilt 2026-12-24 (owner, D62):** original and notes line by line at one scale, beside each other, one below the
+   other or one measure as a close-up; checking is optional and the song's menu leads back to its scan. The scan delivers what this takes
+   (`compare`, `eval/scan/scaneval/compare.py`: no model call, notes and harness version unchanged); it is kept with the job, not copied
+   into the song. Measured with eight stored scans; beats that stand more than a head beside their printed column: 0 to 4 of 1000 on
+   PDFs and most photos, 65 of 2180 on the most creased one. Scans finished before keep the earlier view.
+   Open: corrections (step 2 above) are not built; what a corrected scan does to a song already taken over is to be decided
+   then. Slurs: not read from the page; `sung.py` adds them where one syllable is held over several notes, which covers 71 % of the 1014
+   slurs printed in the reference scores, 25 % join several syllables and are missing (counted 2026-12-24, free of charge).
    **Barlines on the original, better 2026-12-24** (`scaneval/barlines.py`, no model call, notes and harness version unchanged): which
    dark column is a barline and which a stem all voices share is settled by the notes that were read. 445 systems of the
    development pieces: 58 come out differently, looked at one by one, the new line is right (once a space beside a double bar under a pen stroke), the old one stood on a stem or a time signature.

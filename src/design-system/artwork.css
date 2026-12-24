@@ -126,3 +126,139 @@
   stroke: var(--ds-canvas-mask);
   stroke-width: var(--ds-scan-sounding-stroke);
 }
+
+/* A scan beside its original. Both sides share one drawing space, so the same frames and the same light lie on both. */
+.tx-pair {
+  width: calc(var(--tx-share, 1) * 100%);
+}
+.tx-stage[data-view=beside] .tx-pair {
+  grid-template-columns: var(--ds-scan-beside);
+}
+.tx-stage[data-view=below] .tx-pair {
+  margin-bottom: var(--ds-space-content);
+}
+.tx-stage[data-view=one] .tx-pair {
+  width: auto;
+  grid-template-columns: var(--tx-columns);
+}
+/* A hair taller than its row, so that no gap shows between two strips of the same page. */
+.tx-strip canvas {
+  transform: scaleY(var(--ds-scan-strip-overlap));
+  transform-origin: top;
+}
+.tx-strip,
+.tx-notes {
+  box-shadow: calc(-1 * var(--ds-space-compact)) 0 0 var(--tx-voice);
+}
+.tx-strip:empty {
+  box-shadow: none;
+}
+.tx-strip canvas:not([data-ready]) {
+  background: var(--ds-surface-sunken);
+}
+.tx-strip svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tx-notes svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.tx-stage[data-view=one] .tx-notes svg {
+  clip-path: inset(calc(-1 * var(--ds-space-page)) 0);
+}
+.tx-ours {
+  color: var(--tx-voice);
+  fill: currentColor;
+}
+.tx-ours :is(path, polygon, polyline, rect):not([fill=none]) {
+  stroke: currentColor;
+}
+.tx-ours [fill=none] {
+  stroke: currentColor;
+}
+.tx-alike {
+  opacity: var(--ds-scan-alike-strength);
+}
+.tx-syllable,
+.tx-line-name {
+  font-family: var(--ds-font-auth-body);
+  fill: var(--ds-ink);
+  stroke: none;
+}
+.tx-syllable {
+  font-size: var(--ds-scan-syllable-size);
+  text-anchor: middle;
+}
+.tx-line-name {
+  font-size: var(--ds-scan-line-name-size);
+  fill: var(--ds-ink-secondary);
+}
+.tx-rule {
+  stroke: var(--ds-ink);
+  stroke-width: var(--ds-scan-rule-stroke);
+  opacity: var(--ds-scan-rule-strength);
+}
+.tx-barline {
+  stroke: var(--ds-ink);
+  stroke-width: var(--ds-scan-barline-stroke);
+  opacity: var(--ds-scan-barline-strength);
+}
+.tx-cell,
+.tx-doubt,
+.tx-now {
+  vector-effect: non-scaling-stroke;
+}
+.tx-cell {
+  fill: transparent;
+  cursor: pointer;
+}
+.tx-stage[data-view=one] .tx-cell {
+  cursor: default;
+}
+.tx-cell.tx-lit {
+  fill: var(--ds-transcription-accent);
+  fill-opacity: var(--ds-scan-lit-strength);
+  stroke: var(--ds-transcription-accent);
+  stroke-width: var(--ds-scan-doubt-stroke);
+}
+.tx-doubt {
+  fill: none;
+  stroke: var(--ds-transcription-accent);
+  stroke-width: var(--ds-scan-doubt-stroke);
+  stroke-dasharray: var(--ds-scan-doubt-dash);
+}
+/* The photo stays as bright as it is, whatever the theme: its marks need the darker tone. */
+.tx-strip :is(.tx-doubt, .tx-lit) {
+  stroke: var(--ds-scan-photo-mark);
+}
+.tx-strip .tx-lit {
+  fill: var(--ds-scan-photo-mark);
+}
+.tx-now {
+  visibility: hidden;
+  stroke: var(--ds-transcription-accent);
+  stroke-width: var(--ds-scan-now-stroke);
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.tx-strip .tx-now {
+  stroke: var(--ds-scan-photo-mark);
+}
+.tx-now[data-on] {
+  visibility: visible;
+}
+.tx-legend li::before {
+  content: "";
+  display: inline-block;
+  width: var(--ds-scan-legend-line);
+  height: var(--ds-space-compact);
+  margin-right: var(--ds-space-control);
+  border-radius: var(--ds-radius-round);
+  vertical-align: middle;
+  background: var(--tx-voice);
+}

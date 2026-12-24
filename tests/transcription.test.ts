@@ -185,7 +185,7 @@ test('transcribe-only access cannot import, edit-only can import, and jobs queue
  const j=await job(e.id,member.cookie,source.id);await new TranscriptionWorker().tick();
  assert.equal((await request(`ensembles/${e.id}/transcriptions/${j.id}/import`,'POST',{},member.cookie)).status,403);
  await pool.query('update memberships set ai_transcription=false,edit_music_pieces=true where ensemble_id=$1 and user_id=$2',[e.id,member.id]);
- assert.equal((await request(`ensembles/${e.id}/transcriptions/${j.id}`,'GET',undefined,member.cookie)).status,403);
+ assert.equal((await request(`ensembles/${e.id}/transcriptions/${j.id}`,'GET',undefined,member.cookie)).status,403);assert.equal((await request(`ensembles/${e.id}/transcriptions/${j.id}/comparison`,'GET',undefined,member.cookie)).status,403);
  assert.equal((await request(`ensembles/${e.id}/transcriptions/${j.id}/import`,'POST',{},member.cookie)).status,200);
  const active=[];for(let i=0;i<3;i++)active.push(await job(e.id,lead.cookie,source.id));
  
@@ -769,7 +769,13 @@ test('engine: a job is read once as a whole, stored byte for byte, priced and im
  assert.deepEqual(await engineCalls(j.id),[{attempt:1,outcome:'completed',error_kind:null,cost:0.21,model:scanevalIdentity.model,prompt_version:scanevalIdentity.promptVersion}]);
  const report=await ok(`ensembles/${e.id}/transcriptions/${j.id}/report`,'GET',undefined,lead.cookie);assert.equal(report.validation.structurallyValid,true);
  assert.equal(report.engine.secondReading,'ok');assert.equal(report.engine.failedSystems,0);assert.deepEqual(report.engine.places.uncertain,[{measure:1,parts:[0],code:'rhythm'}]);assert.deepEqual(Object.keys(report.engine).sort(),['failedSystems','places','secondReading','syllablesMissing']);
+ const comparison=()=>ok(`ensembles/${e.id}/transcriptions/${j.id}/comparison`,'GET',undefined,lead.cookie),before=await comparison();assert.match(before.printed,/>plain</);assert.deepEqual(before.systems[0].of,[0]);
  const piece=await ok(`ensembles/${e.id}/transcriptions/${j.id}/import`,'POST',{},lead.cookie);assert.equal(piece.ensembleId,e.id);
+ // The song leads back to its scan, which stays as it was; the song itself does not carry the comparison along.
+ assert.equal(piece.scanId,j.id);assert.equal((await ok(`ensembles/${e.id}/pieces`,'GET',undefined,lead.cookie))[0].scanId,j.id);assert.deepEqual(await comparison(),before);
+ const carried=JSON.parse((await import('node:zlib')).gunzipSync(Buffer.from((await pool.query('select provenance from music_pieces where id=$1',[piece.id])).rows[0].provenance.sidecar.data,'base64')).toString());assert.equal(carried.engine.version,scanevalIdentity.promptVersion);assert.equal('compare' in carried.engine,false);
+ assert.equal((await request(`ensembles/${e.id}/transcriptions/unknown/comparison`,'GET',undefined,lead.cookie)).status,404);
+ const stranger=await setup();assert.equal((await request(`ensembles/${e.id}/transcriptions/${j.id}/comparison`,'GET',undefined,stranger.lead.cookie)).status,404);
  assert.equal((await import('node:fs')).readdirSync('.transcription-tmp').filter(n=>n.startsWith('engine-')).length,0);
  assert.equal(await engineWorker('ok').tick(),false);
 });

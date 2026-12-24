@@ -106,6 +106,8 @@ Stehen auf einer Zeile zwei oder drei Noten gleichzeitig, bekommt in `prediction
 - `lines`: zu jeder Stimme der gesungenen Fassung die gedruckte Zeile. `sung`: zu jedem gesungenen Takt der gedruckte (Wiederholungen zeigen auf denselben).
 - `uncertain`: die markierten Stellen in Takten und Stimmen der gesungenen Fassung.
 
+`compare` in `result.json` ([scaneval/compare.py](scaneval/compare.py), seit 24.12.) liefert dazu alles, um Original und Noten Zeile für Zeile nebeneinander zu legen: je gedrucktem System die Taktbreiten, den Verlauf jeder Notenzeile und wo jeder Schlag steht. Das Format steht am Anfang der Datei. Auch das ist ohne Modell und ohne Kosten; ein System, das nicht gefunden wird, hat nur seine Taktnummern.
+
 Bekannte Schwäche: einzelne Taktgrenzen auf stark verzogenen Fotos sitzen daneben.
 
 ### Unsichere Stellen

@@ -70,3 +70,19 @@ export function reviewItems(report:ScanReport,partIds:string[]=[]):ReviewItem[] 
  return {kind:'uncertainty' as const,code:'reviewPassage',measure,part:source?.part??part,page:source?.page??page,message:typeof u.reason==='string'?u.reason:typeof u.message==='string'?u.message:undefined};
  });return [...together(warnings,partIds),...uncertainties,...doubts(report.engine)];
 }
+/** A printed measure (from 0) with everything there is to say about it; parts as printed, null: all of them. */
+export interface PrintedStop {measure:number;parts:number[]|null;items:ReviewItem[]}
+/** Repeats are printed once, and doubts of neighbouring voices belong to one look: one stop per printed measure. */
+export function printedStops(report:ScanReport,items:ReviewItem[]):PrintedStop[] {
+ const places=report.engine?.places,out=new Map<number,PrintedStop>();
+ if(!places)return [];
+ for(const item of items)for(let n=item.measure??Infinity;n<=(item.endMeasure??item.measure??0);n++){
+  const measure=places.sung[n-1]??null;if(measure===null)continue;
+  const parts=item.lines?.length?item.lines.map(i=>places.lines[i]??null):[null],known=parts.every((p):p is number=>p!==null)?parts:null;
+  const stop=out.get(measure);
+  if(!stop){out.set(measure,{measure,parts:known&&[...new Set(known)].sort((a,b)=>a-b),items:[item]});continue;}
+  stop.parts=stop.parts&&known&&[...new Set([...stop.parts,...known])].sort((a,b)=>a-b);
+  if(!stop.items.some(i=>i.code===item.code&&i.message===item.message&&String(i.lines)===String(item.lines)))stop.items.push(item);
+ }
+ return [...out.values()].sort((a,b)=>a.measure-b.measure);
+}

@@ -157,3 +157,13 @@ what it said that helps is written in plain sentences.
 **D61 (owner, 24 Dec).** Voices on one pitch share one hole in the roll, and their colours run softly into each other, the higher voice on
 top; holes are never cut into holes, and no lines are drawn in one (a first draft with ribs of paper between panes looked restless).
 Their words: one if they are the same, otherwise above and below the hole. A word that lights up is one that was printed.
+
+**D62 (owner, 24 Dec, amends D60).** Checking a scan is optional: a finished scan can be taken over from its card at once, "Compare" is
+the quiet button beside it, and the words never ask for checking. The scan stays: "Compare with the original" in the song's menu
+leads back to it. The comparison is laid out line by line, so that nothing has to be searched for: every printed system is laid straight (the
+photo's own colours, only the bends of the paper taken out) with our notes at the same scale, every measure as wide and every note
+where it is printed. Three views: beside each other (from the start), one below the other (from the start on a narrow screen), and a
+close-up of one measure, which stepping to an uncertain place opens by itself. One colour per printed staff, the voices' own; it
+marks which line is which and says nothing about right or wrong. Uncertain places are framed with a dashed line on both sides.
+Nothing stands between original and notes: all controls are at the side, below on a phone. Scans without this data keep the
+earlier view, with the original always as photographed; the version drawn in light is gone.

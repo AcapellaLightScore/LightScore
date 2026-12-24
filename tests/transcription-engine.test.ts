@@ -22,12 +22,18 @@ test('the engine gets the rendered pages in order and only the variables it need
  const seen=JSON.parse(readFileSync(join(dir,'job/seen.json'),'utf8'));
  expect(seen.flag).toBe(flag);expect(seen.pages).toEqual([['page-001.png',1],['page-002.png',2]]);
  expect(seen.env).toContain('OPENAI_API_KEY');expect(seen.env.filter((k:string)=>/S3|DATABASE|AUTH/.test(k))).toEqual([]);
- expect(result.summary).toMatchObject({version:'harness-v37',complete:true,uncertain:[{first:0,last:0,part:0,code:'disagree'}]});expect(JSON.stringify(result.summary)).not.toMatch(/private|\//);
+ expect(result.summary).toMatchObject({version:'harness-v37',complete:true,uncertain:[{first:0,last:0,part:0,code:'disagree'}]});expect(JSON.stringify({...result.summary,compare:null})).not.toMatch(/private|\//);
  }
 });
 test('where the measures lie is passed on; places nobody can read never fail a scan that is paid for',async()=>{
  const good=await run('ok').done;expect(good.summary.places).toMatchObject({lines:[0],sung:[0],uncertain:[{measure:1,parts:[0],code:'rhythm'}]});expect((good.summary.places as {printed:{shape:unknown[]}[]}).printed[0].shape).toHaveLength(6);
  const odd=await run('odd-places').done;expect(odd.musicxml).toBe(good.musicxml);expect(odd.summary.places).toBeNull();
+});
+test('what the comparison needs is passed on: the notes as printed and the divided voices; anything odd only costs the comparison',async()=>{
+ const good=await run('ok').done,compare=good.summary.compare as Engine.EngineComparison;
+ expect(compare).toMatchObject({divided:null,lines:[],systems:[{page:1,numbers:['0'],of:[0],notes:[[[[0,.3]]]]}]});expect(compare.printed).toContain('>plain<');expect(compare.systems[0].staves[0]).toHaveLength(5);
+ const divided=(await run('divided').done).summary.compare as Engine.EngineComparison;expect(divided.divided).toContain('>split<');expect(divided.lines).toMatchObject([{part:0,extra:true},{part:0,extra:false}]);
+ for(const mode of ['odd-compare','odd-places','printed-outside']){const odd=await run(mode).done;expect(odd.musicxml,mode).toBe(good.musicxml);expect(odd.summary.compare,mode).toBeNull();}
 });
 test('every kind of failure has a reason, a retry decision and its cost',async()=>{
  for(const [kind,reason,retryable] of [['photo_rejected','render_failed',false],['no_score','invalid_output',false],['unreadable','invalid_output',false],['auth','provider_account_error',false],['deadline','provider_timeout',false],['setup','infrastructure_error',false],['failed','infrastructure_error',true],['something_new','infrastructure_error',true]] as const)

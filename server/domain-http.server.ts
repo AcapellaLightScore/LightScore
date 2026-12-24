@@ -839,7 +839,7 @@ domain.post("/invitations/:token/accept", async (c) => {
   membershipChanged(String(result.ensembleId), u.id);
   return c.json(result);
 });
-const metadataSQL = `select p.id,p.ensemble_id as "ensembleId",p.title,p.sort_key as "sortKey",p.format,p.revision,v.version_no as "versionNo",v.content_hash as "contentHash",v.size::float8 as size,p.updated_at as "updatedAt",jsonb_build_object('partNames',p.part_names,'clefOverrides',p.clef_overrides,'removedParts',p.removed_parts,'splitParts',p.split_parts,'swing',p.swing,'savedConfig',p.saved_config,'formatDefaults',p.format_defaults) as settings from music_pieces p join score_versions v on v.id=p.current_version_id`;
+const metadataSQL = `select p.id,p.ensemble_id as "ensembleId",p.title,p.sort_key as "sortKey",p.format,p.revision,v.version_no as "versionNo",v.content_hash as "contentHash",v.size::float8 as size,p.updated_at as "updatedAt",p.provenance->>'jobId' as "scanId",jsonb_build_object('partNames',p.part_names,'clefOverrides',p.clef_overrides,'removedParts',p.removed_parts,'splitParts',p.split_parts,'swing',p.swing,'savedConfig',p.saved_config,'formatDefaults',p.format_defaults) as settings from music_pieces p join score_versions v on v.id=p.current_version_id`;
 async function metadata(db: Pick<PoolClient, "query">, e: string, id: string) {
   const row = (
     await db.query(metadataSQL + " where p.ensemble_id=$1 and p.id=$2", [e, id])
@@ -1132,6 +1132,7 @@ registerTranscriptionRoutes(domain);
 
 domain.post('/ensembles/:ensemble/transcriptions/:job/import',async c=>{
  const e=c.req.param('ensemble'),u=c.get('user').id,id=c.req.param('job');
+ // The job stays, with its originals: the song leads back to it. What only the comparison needs is not copied.
  // Import is authorized by editPieces alone; result reading remains transcribe-gated.
  await authorize(pool,u,e,'editPieces');
  const job=(await pool.query('select * from transcription_jobs where id=$1 and ensemble_id=$2',[id,e])).rows[0];
@@ -1143,7 +1144,7 @@ domain.post('/ensembles/:ensemble/transcriptions/:job/import',async c=>{
  const j=(await db.query('select * from transcription_jobs where id=$1 and ensemble_id=$2 for update',[id,e])).rows[0];
  if(j.imported_piece_id)return metadata(db,e,j.imported_piece_id);
  const n=(await db.query('select coalesce(max(sort_key::bigint),-1)+1 as n from music_pieces where ensemble_id=$1',[e])).rows[0].n;
- const p=(await db.query("insert into music_pieces(ensemble_id,title,sort_key,format,provenance) values($1,$2,$3,'musicxml',$4) returning id",[e,pieceTitle.parse(j.options?.title||'Transcription'),String(n).padStart(12,'0'),{jobId:id,model:j.model,promptVersion:j.prompt_version,sidecar:{encoding:'gzip+base64',data:gzipSync(JSON.stringify(j.provenance)).toString('base64')}}])).rows[0];
+ const p=(await db.query("insert into music_pieces(ensemble_id,title,sort_key,format,provenance) values($1,$2,$3,'musicxml',$4) returning id",[e,pieceTitle.parse(j.options?.title||'Transcription'),String(n).padStart(12,'0'),{jobId:id,model:j.model,promptVersion:j.prompt_version,sidecar:{encoding:'gzip+base64',data:gzipSync(JSON.stringify(j.provenance?.engine?{...j.provenance,engine:{...j.provenance.engine,compare:undefined}}:j.provenance)).toString('base64')}}])).rows[0];
  await insertVersion(db,e,p.id,u,1,{format:'musicxml',schemaVersion:1},data);
  await db.query('update transcription_jobs set imported_piece_id=$2 where id=$1',[id,p.id]);await audit(db,e,u,'transcription.import',p.id,{jobId:id});return metadata(db,e,p.id);
  });

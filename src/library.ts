@@ -60,6 +60,8 @@ export interface StoredSong {
   // A scanned song (scan.ts): the places the scan wasn't sure of, for the singers to check, until
   // someone says they're fine. img: a small JPEG of the bar on the scanned page.
   scanMarks?: ScanMark[];
+  // The scan it was read from: the way back to the original.
+  scanId?: string;
 }
 
 export interface ScanMark {
@@ -97,6 +99,7 @@ function stored(m: PieceMetadata): StoredSong {
     swing: s.swing,
     percussion: s.formatDefaults?.percussion,
     savedConfig: s.savedConfig,
+    scanId: m.scanId ?? undefined,
   };
 }
 const prepared = new Map<string, {metadata: PieceMetadata; body: string}>();
