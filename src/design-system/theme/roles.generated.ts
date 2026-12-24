@@ -439,7 +439,6 @@ export const themeRoleNames = [
   "material-lantern-hot-stops",
   "material-lantern-occlusion",
   "material-lantern-paper-glow-alpha",
-  "material-lantern-paper-glow-swing",
   "material-lantern-through-stops",
   "material-library-top-box-shadow",
   "material-light-hot",

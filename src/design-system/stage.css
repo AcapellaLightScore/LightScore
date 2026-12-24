@@ -25,8 +25,8 @@
     transform: var(--ds-roll-staff-transform)
 }
 /* The roll's surface breathes with the dynamics (D58): a veil over the notes, below the ruler, painted
-   once and only made more or less opaque by the roll (pianoRoll.ts). Soft: the lamp gives less, the
-   surface sinks from its edges in. Loud: more of its light comes through the paper. */
+   once and only made more or less opaque by the roll (pianoRoll.ts). It leaves the lamp at the reading
+   line alone: that is always the same, only the notes' own light tells soft from loud. */
 .roll-breath {
     position: absolute;
     inset: var(--ds-print-ruler-height) 0 0 0;
