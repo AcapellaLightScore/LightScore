@@ -718,7 +718,7 @@ export function installTranscription(options: {
       const [xml, report, comparison] = await Promise.all([
         resource(path + "/result").then((r) => r.text()),
         api<ScanReport>(path + "/report"),
-        api<Comparison | null>(path + "/comparison").catch(() => null),
+        api<Comparison | null>(path + "/comparison"),
       ]);
       if (!d.isConnected) return;
       const parts = partsOf(xml),
@@ -845,6 +845,8 @@ export function installTranscription(options: {
       const uncertain = items.filter((i) => i.kind === "uncertainty").length, warnings = items.length - uncertain, engine = report.engine;
       panel.append(el("h2", tr(report.validation?.structurallyValid ? "compareHint" : "invalid")));
       const told = el("div", undefined, recipe.told);
+      // Without the lines of the original there is nothing to lay beside the notes, and nothing to change.
+      if (engine && !comparison) told.append(say(tr("olderScan")));
       if (engine?.failedSystems) told.append(say(tr("missing", { n: engine.failedSystems })));
       if (uncertain) told.append(say(tr("doubt", { n: uncertain })));
       else if (engine?.secondReading === "ok" && !warnings) told.append(say(tr("noDoubts")));
