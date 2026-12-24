@@ -22,7 +22,7 @@ test('the engine gets the rendered pages in order and only the variables it need
  const seen=JSON.parse(readFileSync(join(dir,'job/seen.json'),'utf8'));
  expect(seen.flag).toBe(flag);expect(seen.pages).toEqual([['page-001.png',1],['page-002.png',2]]);
  expect(seen.env).toContain('OPENAI_API_KEY');expect(seen.env.filter((k:string)=>/S3|DATABASE|AUTH/.test(k))).toEqual([]);
- expect(result.summary).toMatchObject({version:'harness-v37',complete:true,uncertain:[{first:0,last:0,part:0,code:'disagree'}]});expect(JSON.stringify({...result.summary,compare:null})).not.toMatch(/private|\//);
+ expect(result.summary).toMatchObject({version:'harness-v38',complete:true,uncertain:[{first:0,last:0,part:0,code:'disagree'}]});expect(JSON.stringify({...result.summary,compare:null})).not.toMatch(/private|\//);
  }
 });
 test('where the measures lie is passed on; places nobody can read never fail a scan that is paid for',async()=>{

@@ -16,7 +16,7 @@ export interface TranscriptionEngine extends TranscriptionIdentity {/** onRead: 
 export class EngineError extends ProviderError {constructor(reason:FailureReason,retryable=false,public costUsd?:number,public summary?:Record<string,unknown>){super(reason,retryable);}}
 
 /** Kept equal to eval/scan (HARNESS_VERSION, MODELS['openai']) by tests/transcription-engine.test.ts. */
-export const scanevalIdentity:TranscriptionIdentity={model:'gpt-6.1-terra',promptVersion:'harness-v37'};
+export const scanevalIdentity:TranscriptionIdentity={model:'gpt-6.1-terra',promptVersion:'harness-v38'};
 
 const spot=z.object({first:z.number().nullable(),last:z.number().nullable(),part:z.number().nullable(),split_parts:z.array(z.number()).default([]),code:z.string().default('')});
 /** Goes round a measure or one staff of it, in fractions of the original page: top left, middle, right, bottom right, middle, left. */

@@ -3159,7 +3159,8 @@ Routine tests fake every model response and do not start homr.
   evaluation reports the marked share (6.5 %) and the accuracy outside the marks (99.7 %).
 - **Cost and time** per piece and per system, from the provider's billing where available.
 - **The metric tests itself:** planted errors of known kind and number must be counted exactly.
-- **Not measured:** dynamics, articulation, tempo, slurs, piano staves, instrumental parts.
+- **Slurs** (since harness-v38): printed, read and right, beside the note accuracy and not part of it.
+- **Not measured:** dynamics, articulation, tempo, piano staves, instrumental parts.
 
 State on photos (one run each, details in `eval/scan/LIGHTSCORE.md`): 99.2 % over the 14
 development pieces in the last complete run (harness-v16), 99.6 % with three pieces replaced by
@@ -3589,13 +3590,21 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    into the song. Measured with eight stored scans; beats that stand more than a head beside their printed column: 0 to 4 of 1000 on
    PDFs and most photos, 65 of 2180 on the most creased one. Scans finished before keep the earlier view.
    Open: corrections (step 2 above) are not built; what a corrected scan does to a song already taken over is to be decided
-   then. Slurs: not read from the page; `sung.py` adds them where one syllable is held over several notes, which covers 71 % of the 1014
-   slurs printed in the reference scores, 25 % join several syllables and are missing (counted 2026-12-24, free of charge).
+   then.
+   **Slurs are read since 2026-12-24** (owner; harness-v38, `eval/scan/scaneval/slurs.py`, no model call, no prompt changed). Before,
+   `sung.py` only added them where one syllable is held over several notes (71 % of the 1014 slurs printed in the reference scores).
+   homr, which reads along anyway, marks slurs on its notes; code lays them on the notes of the reading. Ties are told apart by the
+   pitches, a slur that shares a note head with a tie by the syllables. Measured on the 47 stored readings (`tools/slur_runs.py`),
+   both ends right: development PDFs 551 of 593 found and 551 of 567 right, photos 401 of 445 and 401 of 440 (some "wrong" ones are printed
+   and missing in the reference). Held-back pieces: PDFs 141 of 152 and 141 of 142; the one photo with slurs in its reference 0 of 10.
+   Notes, rests, ties and lyrics are the same in all 47, and the app's import check finds no open slur. Scans finished before keep
+   what they have; a new scan has the slurs in the comparison, the song and the roll. A slur printed for some verses only goes, as
+   sung, to the verses that hold a syllable there.
    **Barlines on the original, better 2026-12-24** (`scaneval/barlines.py`, no model call, notes and harness version unchanged): which
    dark column is a barline and which a stem all voices share is settled by the notes that were read. 445 systems of the
    development pieces: 58 come out differently, looked at one by one, the new line is right (once a space beside a double bar under a pen stroke), the old one stood on a stem or a time signature.
    A staff the tracer loses on a slanted or wavy photo is found on the flattened page and brought back (two pages of seven
-   were marked wrongly as a whole before). Marks (dynamics) are read, accents, hairpins, slurs and fermatas are not.
+   were marked wrongly as a whole before). Marks (dynamics) are read, accents, hairpins and fermatas are not (slurs: see above).
    **Local test version built 2026-12-22** (`npm run scan:local`, see DEVELOPMENT.md): web and worker in one
    image with Python 3.12, homr 1.0.0 with fixed packages, models baked in and compared with checksums.
    The deployment image is still open; it can take over these layers.

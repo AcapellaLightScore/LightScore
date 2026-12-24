@@ -30,8 +30,8 @@ notes without a syllable in a line (the notes up to the next rest or syllable), 
    has the rhythm of an earlier measure of the line with text on every note takes that text.
 4. **A vocable** (doo, la, ba ...; also any short syllable the print repeats on consecutive notes
    at least twice): the line's own last one if sung within the last 8 quarters, else one another
-   line sings in the same measures (same printed part first). On every note of the run, or only on
-   its first if the run is slurred.
+   line sings in the same measures (same printed part first). On every note of the run except those
+   a slur holds on the note before.
 5. Otherwise **unresolved** (counted in the report with part and measure).
 
 Rules 3 and 4 guess: their syllables get `color="#808080"` so a review can find them. The rules run
@@ -399,9 +399,9 @@ def _fill(st: _State, rep: Report) -> bool:
             # after a rest: the line's own last vocable, repeated (doo, la, ...), else one nearby
             word = own if own is not None else _vocable_nearby(st, line, L, idx)
             if word is not None:
-                slurred = any(L[i].slur_start or L[i].slur_stop for i in idx[1:])
+                held = [(s, e) for _, s, e in _slur_numbers(st)[line[0]]]
                 for n, i in enumerate(idx):
-                    if n == 0 or not slurred:
+                    if n == 0 or not any(s < L[i].t <= e for s, e in held):  # a note under a slur holds the one before
                         _set(L[i], word, "single", guessed=True)
                         rep.filled_vocable += 1
                 changed = True
