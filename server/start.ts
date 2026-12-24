@@ -5,12 +5,14 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { api } from "./http.server";
 import { env } from "./env.server";
+import { scanevalIdentity } from "./transcription-engine.server";
 import { pool } from "./db/index.server";
 import { attachSockets } from "./socket.server";
 import { logError } from "./logger.server";
 import { flushBackground } from "./background.server";
 import { setSocketAddress } from "./client-ip.server";
-console.log(JSON.stringify({event:"web.transcription_config", model:env.OPENAI_TRANSCRIPTION_MODEL, promptVersion:"transcription-v1", at:new Date().toISOString()}));
+const scan = env.TRANSCRIPTION_ENGINE === "scaneval" ? scanevalIdentity : { model: env.OPENAI_TRANSCRIPTION_MODEL, promptVersion: "transcription-v1" };
+console.log(JSON.stringify({event:"web.transcription_config", model:scan.model, promptVersion:scan.promptVersion, at:new Date().toISOString()}));
 const app = new Hono();
 app.onError((error, c) => {
   logError("host.error", error);

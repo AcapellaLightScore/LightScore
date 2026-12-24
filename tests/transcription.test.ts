@@ -104,6 +104,8 @@ const {PDFDocument}=await import('pdf-lib');
 const sharp=(await import('sharp')).default;
 const {TranscriptionWorker}=await import('../server/transcription.server');
 const {FakeProvider,FakeAssembler}=await import('../server/transcription-provider.server');
+const {EngineWorker}=await import('../server/transcription-engine-worker.server');
+const {ScanevalEngine,scanevalIdentity}=await import('../server/transcription-engine.server');
 const {sourceLimits,cleanupDerived,cleanupObjects}=await import('../server/originals.server');
 const {env}=await import('../server/env.server');
 const s3=new S3Client({endpoint:env.S3_ENDPOINT,region:env.S3_REGION,forcePathStyle:true,credentials:{accessKeyId:env.S3_ACCESS_KEY_ID!,secretAccessKey:env.S3_SECRET_ACCESS_KEY!}});
@@ -745,4 +747,65 @@ test('AICAP-31 password evaluation and registration guards log actual rejection 
  assert.equal((await api.fetch(new Request(base+'/api/auth/sign-up/email',{method:'POST',headers:{origin:base,'content-type':'application/json','x-lightscore-socket-ip':'198.51.100.230'},body:JSON.stringify({email,password:'fixture-password',name:'Singer'})}))).status,429);
  hits=records().slice(before);assert.equal(hits.length,1);verify(hits,'auth.registration_account',100,'/api/auth/sign-up/email');
  out.mock.restore();
+});
+
+const engineStub=new URL('./fixtures/fake-scaneval.mjs',import.meta.url).pathname;
+const engineRenderer={render:async(input:any)=>({...input,raster:png})};
+/** A job of two photos, filed while the engine is switched on, and a worker whose engine is the stub. */
+async function engineJob(){const s=await setup();env.TRANSCRIPTION_ENGINE='scaneval';try{const j=await ok(`ensembles/${s.e.id}/transcriptions`,'POST',{sourceObjects:[s.source.id,s.source.id]},s.lead.cookie);return {...s,j};}finally{env.TRANSCRIPTION_ENGINE='pages';}}
+const engineWorker=(mode:string)=>new EngineWorker(new ScanevalEngine([process.execPath,engineStub,mode],500),engineRenderer);
+const engineRow=async(id:string)=>(await pool.query('select * from transcription_jobs where id=$1',[id])).rows[0];
+const engineCalls=async(id:string)=>(await pool.query('select attempt,outcome,error_kind,estimated_cost::text::numeric::float as cost,model,prompt_version from provider_calls where job_id=$1 order by started_at',[id])).rows;
+const engineState=async(id:string)=>(await pool.query('select state,attempts,failure_reason,lease_owner from job_pages where job_id=$1 order by page_number',[id])).rows;
+async function until(check:()=>Promise<boolean>){for(let i=0;i<400;i++){if(await check())return;await delay(25);}assert.fail('condition not reached');}
+
+test('engine: a job is read once as a whole, stored byte for byte, priced and importable; page workers leave it alone',async()=>{
+ const {lead,e,j}=await engineJob();const row=await engineRow(j.id);assert.equal(row.model,scanevalIdentity.model);assert.equal(row.prompt_version,scanevalIdentity.promptVersion);
+ assert.equal(await new TranscriptionWorker().tick(),false);
+ let direct='';const engine=new ScanevalEngine([process.execPath,engineStub,'ok']);const recognize=engine.recognize.bind(engine);engine.recognize=async(input,signal)=>{assert.equal(input.pages.length,2);assert.equal(input.kind,'photo');const r=await recognize(input,signal);direct=await (await import('node:fs/promises')).readFile(input.dir+'/job/prediction.sung.musicxml','utf8');return r;};
+ assert.equal(await new EngineWorker(engine,engineRenderer).tick(),true);
+ const done=await view(e.id,lead.cookie,j.id);assert.equal(done.state,'completed');assert.deepEqual(done.pages.map((p:any)=>p.state),['completed','completed']);
+ const stored=await engineRow(j.id);assert.equal(stored.result_xml,direct);assert.equal(stored.provenance.engine.version,scanevalIdentity.promptVersion);assert.equal(stored.metrics.estimatedCost,0.21);
+ assert.deepEqual(await engineCalls(j.id),[{attempt:1,outcome:'completed',error_kind:null,cost:0.21,model:scanevalIdentity.model,prompt_version:scanevalIdentity.promptVersion}]);
+ const report=await ok(`ensembles/${e.id}/transcriptions/${j.id}/report`,'GET',undefined,lead.cookie);assert.equal(report.validation.structurallyValid,true);
+ const piece=await ok(`ensembles/${e.id}/transcriptions/${j.id}/import`,'POST',{},lead.cookie);assert.equal(piece.ensembleId,e.id);
+ assert.equal((await import('node:fs')).readdirSync('.transcription-tmp').filter(n=>n.startsWith('engine-')).length,0);
+ assert.equal(await engineWorker('ok').tick(),false);
+});
+test('engine: failures keep their cost, only a passing failure is tried again, and once',async()=>{
+ const auth=await engineJob();await engineWorker('error:auth').tick();
+ assert.equal((await engineRow(auth.j.id)).failure_reason,'provider_account_error');assert.deepEqual((await engineCalls(auth.j.id)).map(c=>[c.outcome,c.error_kind,c.cost]),[['failed','provider_account_error',0.03]]);
+ const bad=await engineJob();await engineWorker('bad-music').tick();const failed=await engineRow(bad.j.id);assert.equal(failed.state,'failed');assert.equal(failed.failure_reason,'invalid_output');assert.equal(failed.result_xml,null);assert.equal((await engineCalls(bad.j.id))[0].cost,0.21);
+ const flaky=await engineJob();const again=async(mode:string)=>{await pool.query("update job_pages set next_attempt_at=now() where job_id=$1",[flaky.j.id]);return engineWorker(mode).tick();};
+ await again('error:failed');assert.deepEqual((await engineState(flaky.j.id)).map(p=>p.state),['queued','queued']);assert.equal(await engineWorker('ok').tick(),false,'waits before the next try');
+ await again('error:failed');assert.equal((await engineRow(flaky.j.id)).state,'failed');assert.equal((await engineCalls(flaky.j.id)).length,2);
+ env.TRANSCRIPTION_ENGINE='scaneval';try{await ok(`ensembles/${flaky.e.id}/transcriptions/${flaky.j.id}/retry`,'POST',{},flaky.lead.cookie);}finally{env.TRANSCRIPTION_ENGINE='pages';}
+ assert.equal(await engineWorker('ok').tick(),true);assert.equal((await engineRow(flaky.j.id)).state,'completed');
+});
+test('engine: cancel, emergency stop, shutdown and the time limit stop the process and book what it cost',async()=>{
+ const running=async(id:string)=>until(async()=>(await engineCalls(id)).some(c=>c.outcome==='running'));
+ const lease=env.TRANSCRIPTION_LEASE_MS,limit=env.TRANSCRIPTION_ENGINE_TIMEOUT_MS;env.TRANSCRIPTION_LEASE_MS=5000;
+ try{
+ const a=await engineJob();const cancelled=engineWorker('hang').tick();await running(a.j.id);await delay(600);await ok(`ensembles/${a.e.id}/transcriptions/${a.j.id}/cancel`,'POST',{},a.lead.cookie);await cancelled;
+ assert.equal((await engineRow(a.j.id)).state,'cancelled');assert.equal((await engineCalls(a.j.id))[0].cost,0.07);
+ const b=await engineJob();const stopped=engineWorker('hang').tick();await running(b.j.id);await delay(600);env.TRANSCRIPTION_EMERGENCY_STOP='1';try{await stopped;}finally{env.TRANSCRIPTION_EMERGENCY_STOP='0';}
+ assert.deepEqual((await engineState(b.j.id)).map(p=>[p.state,p.attempts,p.failure_reason]),[['queued',0,'emergency_stop'],['queued',0,'emergency_stop']]);
+ const worker=engineWorker('hang'),shut=worker.tick();await until(async()=>(await engineCalls(b.j.id)).length===2);await delay(600);worker.stop();await shut;
+ assert.deepEqual((await engineState(b.j.id)).map(p=>[p.state,p.failure_reason]),[['queued','shutdown_requeue'],['queued','shutdown_requeue']]);
+ env.TRANSCRIPTION_ENGINE_TIMEOUT_MS=800;await engineWorker('hang').tick();
+ const timed=await engineRow(b.j.id);assert.equal(timed.state,'failed');assert.equal(timed.failure_reason,'provider_timeout');assert.deepEqual((await engineCalls(b.j.id)).map(c=>c.cost),[0.07,0.07,0.07]);
+ }finally{env.TRANSCRIPTION_LEASE_MS=lease;env.TRANSCRIPTION_ENGINE_TIMEOUT_MS=limit;}
+});
+test('engine: a job lost to an expired lease goes to one other worker and the late result is dropped',async()=>{
+ const {j}=await engineJob();let release!:()=>void,entered!:()=>void;const ready=new Promise<void>(r=>entered=r),gate=new Promise<void>(r=>release=r);
+ const slow={...scanevalIdentity,recognize:async()=>{entered();await gate;return {musicxml:'<late/>',costUsd:0.5,summary:{}};}};
+ const first=new EngineWorker(slow,engineRenderer).tick();await ready;assert.equal(await engineWorker('ok').tick(),false,'leased as a whole');
+ await pool.query("update job_pages set lease_expires_at=now()-interval '1 second' where job_id=$1",[j.id]);
+ assert.equal(await engineWorker('ok').tick(),true);release();await first;
+ const row=await engineRow(j.id);assert.equal(row.state,'completed');assert.match(row.result_xml,/>sung</);assert.equal((await engineCalls(j.id)).length,2);
+});
+test('engine: jobs nobody can read any more end with a reason',async()=>{
+ const {j}=await engineJob();await pool.query("update transcription_jobs set created_at=now()-interval '1 day' where id=$1",[j.id]);
+ await engineWorker('ok').recoverAssembly();assert.equal((await engineRow(j.id)).state,'queued','its own worker is there');
+ await new TranscriptionWorker().recoverAssembly();assert.equal((await engineRow(j.id)).failure_reason,'model_unavailable');
 });

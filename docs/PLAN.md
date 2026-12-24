@@ -3120,3 +3120,684 @@ Not part of the big PR. Plan and render service API: `docs/PLAN.md` on branch `s
   lower (to be confirmed by ear). The recordings (`public/samples/du/`, gitignored) are private and this repository
   is public: `voice-training/serve.sh` (branch `stimme-training`) fetches them from the private bucket; made by
   `voice-training/du.py`. Without them the synthesized tone sings the same plan. Open: how a deployed app gets them.
+
+## Scan: new evaluation and integration
+
+Branch `scan` (from `unsere-version`), begun 2026-12-13 as planning only. State 2026-12-22: step 4 is built (engine in
+the worker, off by default), steps 5 to 8 are open. Figures in the first sections are of the day they were written;
+the current ones are in `eval/scan/LIGHTSCORE.md`.
+
+### What was added
+
+`eval/scan/` holds a second evaluation and the recognition pipeline that was developed against
+it: the Python package `scaneval`, its 276 tests, and its documentation (state and integration
+guide `eval/scan/LIGHTSCORE.md`, development log `eval/scan/LOGBUCH.md`, both German; setup and
+rules in `eval/scan/README.md`). The app imports none of it; `npm test`,
+`npm run eval:transcription` and CI are untouched.
+
+Left out on purpose: the real score photos, PDFs and their MusicXML ground truth (copyrighted
+arrangements; this repository is public), page caches, run outputs, system crops, the one-off
+experiment scripts (machine-specific paths) and all keys. The data stays in a private folder
+named by `SCANEVAL_DATA`. Without it the 148 tests that read ground truth skip and 128 run.
+Routine tests fake every model response and do not start homr.
+
+### What the new evaluation measures
+
+- **Material:** 16 real a cappella pieces in three difficulties, each as PDF and as phone photos
+  (62 photos, 12 megapixels, creased, skewed, stained) with a verified MusicXML ground truth.
+  14 pieces are the development set (26,400 notes); two are held back as a test set and have
+  never been run.
+- **Headline, "99 % correct":** note accuracy = 1 − (pitch + duration + missing + extra) / notes
+  of the ground truth. Notes are compared as events per staff and measure (onset, pitch,
+  duration), independent of voice and chord notation. Measures are aligned per part
+  (Needleman-Wunsch in note units), so a dropped measure costs that measure only. Every
+  difference is classified. Enharmonic spelling is not an error. Divided voices are compared as
+  lines of their own, so their notes and errors count once per line.
+- **Reported next to it:** lyrics (about 97 % today), ties, rests, measures, key and time
+  signatures, each as an accuracy; a list of every error with part and measure; a 95 % interval.
+- **Per bar:** no "bars correct" headline. The pipeline marks unsure cells (measure × part); the
+  evaluation reports the marked share (6.5 %) and the accuracy outside the marks (99.7 %).
+- **Cost and time** per piece and per system, from the provider's billing where available.
+- **The metric tests itself:** planted errors of known kind and number must be counted exactly.
+- **Not measured:** dynamics, articulation, tempo, slurs, piano staves, instrumental parts.
+
+State on photos (one run each, details in `eval/scan/LIGHTSCORE.md`): 99.2 % over the 14
+development pieces in the last complete run (harness-v16), 99.6 % with three pieces replaced by
+newer single runs, 1.0–1.8 US cents per system, about 20 cents per piece. PDFs: 99.8–100 % on the
+three pieces run so far. These numbers come from the pieces the pipeline was tuned on.
+
+### How it differs from what the app has
+
+| | App today (AICAP-11…14, 19) | `eval/scan` |
+|---|---|---|
+| Unit of reading | one model call per page | one call per system, after locating the systems |
+| Model | GPT-6.1 Sol, low reasoning | GPT-6.1 Terra, no reasoning for the reading (about a third of Sol's price) |
+| Model output | complete MusicXML per page inside JSON | ScoreText, one line per measure; code turns it into MusicXML and applies key and accidentals |
+| Photos | bounded raster of the page as uploaded | photo gate (too small, blurred, no staves; no model), rotation, contrast, every staff straightened |
+| Checks | XML and notation validation, assembly across pages | measure lengths, measure counts, page order, key, clef and octave per part, with a targeted second call per suspicious system |
+| Second opinion | none | homr reads the same system images locally; a small model call on the image crop settles each disagreement |
+| Unsure places | whatever the model reports about itself | derived: a cell is safe only if the second reader agrees or the arbiter confirmed it at the image |
+| Scope | everything printed, including piano, instruments, dynamics, tempo | a cappella vocal staves with lyrics; at most three notes at once per staff |
+| Job handling | durable jobs, page leases, retries, usage and cost records, emergency stop, review and import UI | one call `recognize()` with progress, cancel, deadline, uniform errors, cost; no database, no UI |
+
+| | `npm run eval:transcription` | `scaneval` |
+|---|---|---|
+| Material | four synthetic CC0 exercises, generated | 16 real pieces with real photos |
+| Offline mode | replays recorded responses through renderer, provider parser, assembly; note F1 is 1 by construction | scores any existing prediction file; tests fake the model |
+| Metric | precision, recall, F1 in 12 categories by exact match per measure; measures needing edits | classified note errors against the ground truth, one headline accuracy, error list |
+| A wrong pitch | lowers precision and recall of notes and pitch, type not named | one pitch error |
+| Threshold | none set (`qualityThresholds: null`) | target 99 % note accuracy on photos |
+| Quality claim | none ("no evaluation result establishes production accuracy") | measured on real material, with the limits above |
+
+The app's own pipeline has not been measured on the real pieces. The nearest measurement is a
+single call with all pages (9 Dec, Terra and Sol alike): PDFs 98.8–100 %, photos 0–57 %.
+
+### What would replace or extend what
+
+- **Stays:** upload, private originals, job table, worker process, leases, usage and cost
+  records, emergency stop, progress socket, review and import UI, the offline replay evaluation
+  as the smoke test of that plumbing.
+- **Replaced for vocal scores:** what happens inside a job between "pages rendered" and "MusicXML
+  stored": prompt `transcription-v1`, the per-page provider call and the cross-page assembly give
+  way to the `scaneval` pipeline. `transcription-v1` stays as the path for material the new
+  pipeline does not cover (piano, instrumental), if that material is to be supported at all.
+- **Extended:** the photo gate before a job starts; unsure places from the second reading in the
+  review UI; the version with divided voices as lines of their own; quality thresholds in the
+  evaluation report; real pieces as a private fixture set.
+- **Not decided here:** whether `compareMusicXML` and the `scaneval` metric both stay. Step 1
+  answers that with data.
+
+### What the app needs from the output (owner, 2026-12-13)
+
+The evaluation compares the score **as printed** with the ground truth. The app needs it **as
+sung**, for display, playback and the singing voice. A second output is derived from the first by
+code; the evaluation keeps measuring the printed one.
+
+- **Every voice is one line.** Two voices on one staff (divided altos, T1/T2) become lines of their
+  own (done: the divisi split).
+- **Every sung note has its syllable**: the one printed on it, else the one of a parallel voice in
+  the same system, else one inferred from context. Done 2026-12-13 (`sung-v1`, below).
+- **Words split over notes carry hyphens** (`begin`/`middle`/`end`, done in `musicxml-v2`), also
+  where a ground truth writes them as separate words (Space Oddity "Con trol", Chilly "ba dap").
+- **A syllable held over several notes** gets a slur over the notes and an extender line. Done
+  2026-12-13 (`sung-v1`).
+- **Repeats and verses written out as sung**: verse 2 under the repeated bars becomes the second
+  pass, endings and D.C./D.S. are followed. Not done, and not readable yet: ScoreText has no repeat
+  signs and takes the first verse only.
+
+Where the app's lyrics F1 stands at 89 % (14 photo results of 13 Dec, about 2100 lyric entries
+counted wrong by the app's comparison): 34 % are the ground truth's empty extender entries we do
+not write, 30 % the syllable type (mostly ground truths that are inconsistent themselves), 14 %
+syllables on notes where the ground truth has none (Mondlicht, Scarborough Fair: text printed once
+for several voices), 11 % punctuation and apostrophes, 5 % second verses, 6 % syllables missing,
+wrong or on another note. `scaneval` lyric accuracy counts the last two groups and the invented
+syllables (first verse only, text without punctuation, not the syllable type).
+
+How to measure the sung output: derive an "as sung" ground truth from each printed one with the
+same rules (repeats expanded with music21, verse n on pass n, text filled in from parallel
+voices), compare like the printed one, and count sung notes without a syllable (needs no ground
+truth at all).
+
+**Done 2026-12-13: `prediction.sung.musicxml`** (`sung-v2`) (`eval/scan/scaneval/sung.py`, report
+`eval/scan/experiments/2026-12-13_sung-output/REPORT.md`; free, no model call). The harness writes
+it next to the printed files, `recognize()` returns it as `sung_musicxml`. On the 14 photo results
+of the complete run of 13 Dec: sung notes without a syllable 15.6 % → 0.02 % (the 6 notes left
+have nothing in the print either); lyric accuracy (both sides sung) 96.9 % → 98.4 %; notes
+unchanged. Checked against the ground truths: 95 % of the printed extender lines and 92 % of the
+melisma slurs come back after removing them; where text is printed once for several voices, 86 %
+of a removed line's syllables come back right, 6 % wrong. Syllables guessed from the context
+(a repeated measure, a vocable such as "doo") are grey (`color="#808080"`); the owner decided
+(2026-12-13) that the app shows them grey for review.
+Repeats and verses are still open (they need the reading).
+
+**Plan: repeats, endings, jumps and verses as sung** (owner agreed 2026-12-13). What the 14
+development pieces hold: Love of my Life has repeats, first and second endings and a second
+verse; Everybody Wants to be a Cat one repeat; none has D.C., D.S., Fine or Coda. The second
+lyric line in Butterfly, Radio and Scarborough Fair is not a verse: it is the text of the lower
+voice on a staff with two voices. Steps, each measured:
+
+- **A. Format `scoretext-v2` (free). Done 2026-12-13** (`scaneval/structure.py`, report
+  `eval/scan/experiments/2026-12-13_structure-format/REPORT.md`). Words in the measure head:
+  `repeat-start`, `ending=1` (every measure under the bracket), `repeat-end` / `repeat-end=3`,
+  `segno`, `coda`, `to-coda`, `fine`, `dc`, `dc-al-fine`, `ds-al-coda` ...; verses as one quoted
+  syllable after the other (`C4/4"Sing""Hum"`, `""` for a verse without one). The parser always
+  reads them, `from_score(..., structure=True)` writes them; plain v1 text reads and is written
+  as before, and the model's prompt is unchanged (the addendum `SPEC_STRUCTURE` waits for step D).
+  Measured on all 17 ground truths: 1343 of 1343 measure heads (4 repeat starts, 4 repeat ends,
+  15 measures under brackets), 17 893 of 17 893 syllable texts and 297 of 297 syllables of later
+  verses come back the same; notes and first-verse lyrics 100 %. Jump marks: in no ground truth,
+  covered by made-up tests only. Misty (owner's transcription, PDF, repeat with two endings and a
+  second verse) joined the development pieces for this.
+- **B. Evaluation (free). Done 2026-12-13** (`evaluate.structure_metrics`, in every comparison and
+  run log): `verse_accuracy` (verses 2 and up under a note with a first-verse syllable),
+  `structure_accuracy` (repeat start/end, each measure under an ending, each jump mark),
+  `order_accuracy` (sung measure order). Ground truth against itself 100 %. Baseline, the stored
+  runs of 13 Dec (the reading has no structure yet): Love of my Life photo and PDF notes 100 %,
+  verses 0 % (68 syllables), structure 0 % (8 items), order 84.5 % (60 of 71 sung measures);
+  Everybody Wants to be a Cat structure 0 % (its one start sign); Scarborough Fair verses 0 % (2).
+- **C. Unfold in the sung output (free). Done 2026-12-13** (`scaneval/unfold.py`, run by
+  `sung.sing` before the syllable rules; output `sung-v3`). Order as sung, renumbered; repeat
+  barlines, brackets and jump marks dropped; after a jump the measure gets the key, time, clefs and
+  divisions that hold there. In the n-th pass each voice sings verse n where it has text of verse
+  n in that measure, else its lowest verse there (so the text of a lower voice printed as a second
+  line goes to that voice). Ground truths: Love of my Life 60 → 71 measures, Misty 44 → 51, all
+  others unchanged (Everybody Wants to be a Cat: its lone start sign repeats nothing); in all 17
+  every sung measure has the length, time and key of the measure it copies; one lyric line left;
+  sung notes 21 483 → 21 874, still 6 without a syllable. On a prediction it changes nothing until
+  D. The measurement of the syllable rules (`sung_check`, `sung_runs`) keeps the printed order.
+- **D. Reading. Run 2026-12-13 (`2026-12-13_structure`, 1.59 $, owner started it; report
+  `eval/scan/experiments/2026-12-13_structure-run/REPORT.md`).** Love of my Life (photo): verses
+  0 → 100 %, structure 0 → 87.5 % (bracket of ending 2 missed), sung order 84.5 → 100 %; Misty
+  (PDF): verses, structure and order 100 %, notes 99.87 %; Everybody Wants to be a Cat: its start
+  sign read. Notes on the 8 pieces 84 → 76 errors; nothing invented in pieces without structure;
+  cost +10 %. The sung files match the unfolded ground truths (71 and 51 measures). Fixed on the
+  way: the divisi split dropped ending brackets when every part was divided. The owner decided
+  on 2026-12-13: `+structure` is part of the recommended setting and of `api.recognize`. Open:
+  more pieces with jumps and stacked verses.
+  Preparation:
+  Harness option `+structure`: the transcription prompt gets `scoretext.SPEC_STRUCTURE` and one
+  rule (head words where printed; stacked lines on the same notes are verses, two lines of two
+  voices on one staff are not); config `format: scoretext-v2-written`; unknown head words go to
+  the repair round only with the option. Without it the prompt is byte for byte the old one.
+  Tested with faked model answers through the whole pipeline (two systems, a bracket across the
+  system break, two verses, with and without the divisi split). Run: 7 photo pieces (Love of my
+  Life, Everybody Wants to be a Cat, Scarborough Fair, Radio as a guard for the lower voice's
+  text line, Nachtigall, Hymn of Axciom, Walking in the Air as controls for the notes) and Misty
+  as PDF, about 1.45-1.60 $ (last costs 1.30 $ for the photos plus Misty). Compare with
+  `tools/structure_runs.py`. Original plan text: Measured on the photos of the pieces with repeats or a second text line (Love of my
+  Life, Everybody Wants to be a Cat, Butterfly, Radio, Scarborough Fair; about 1.20 $ at the
+  costs of 13 Dec) and three pieces without, to see that the notes do not get worse (about 0.35 $).
+- **Data gap:** too few pieces with repeats and none with jumps or stacked verses for a fair
+  number. The held-back Sandman has repeats and endings, but stays for the independent test. Ask
+  the owner for two or three pieces with repeats, endings, D.C./D.S. and stacked verses (with
+  ground truth).
+
+### Steps
+
+Each step ends with a number from the evaluation. "Paid" steps are started by the owner only.
+
+1. **Both metrics on the same predictions (free).** Run `compareMusicXML` over predictions that
+   already exist in the private run folder and put note F1 next to note accuracy.
+   Measured: both numbers per piece and where they disagree. Result: one agreed headline.
+   **Done 2026-12-13** (`eval/scan/experiments/2026-12-13_two-metrics/REPORT.md`): over 202
+   existing predictions the two headlines correlate at 0.991 and differ by 0.29 points on average
+   above 95 %. They part at the last percent: the app's comparison merges tied notes (a missing tie
+   costs two notes), counts missing notes half, and is thrown by padded pickup bars. Proposal:
+   `scaneval` note accuracy stays the headline, tie accuracy always next to it, the app's comparison
+   runs on every measured prediction as a check of the written file. It found four gaps in the
+   MusicXML `scaneval` writes, to fix before step 6: no clefs, pickup bars padded with a hidden
+   rest, syllables only `begin`/`single`, key without mode.
+   **Fixed 2026-12-13** as output version `musicxml-v2`
+   (`eval/scan/experiments/2026-12-13_output-v2/REPORT.md`): clefs, pickup bars and syllables;
+   key mode left as it is (only 2 of 19 ground truths state it). On 31 stored results written
+   again: `scaneval` numbers identical, app clef F1 0 → 100 %, lyrics F1 77 → 89 %, part-measures
+   needing edits 4972 → 2819 of 11 612.
+2. **Skipped (owner, 2026-12-13):** the cost target lies far below a page-by-page reading with
+   Sol, so the app's current path is not a candidate and is not measured.
+   ~~**Baseline of the app as it is (paid, small).** The current pipeline (`transcription-v1`, Sol,
+   page by page) on three development pieces, photos and PDF, scored with `scaneval eval`.
+   Measured: note accuracy, cost, time per piece. Result: the size of the gap, in one table.
+   The app's path is one call per page to `gpt-6.1-sol` (reasoning effort low, image detail high,
+   strict JSON with the MusicXML as a string, a short context from the page before) plus
+   validation and assembly; photos are only rotated, resized and flattened. Off Linux the worker
+   refuses to start (no sandbox), so the baseline calls `OpenAITranscriptionProvider` and the
+   assembler directly with the same raster, prompt and settings.~~
+3. **Independent number for the new pipeline (paid).** The two held-back pieces (Wie kann es sein,
+   easy; Sandman, medium; never run through a model so far), all PDFs and one complete run at the
+   current harness. A hard held-back piece is missing (der-affe left the data set); the owner may add
+   one with deliberately poor photos. Measured: note accuracy on material the pipeline never saw.
+   Result: the thresholds for step 8.
+   **Run 2026-12-14 (`2026-12-14_step3`, 3.38 $, owner; report
+   `eval/scan/experiments/2026-12-14_step3/REPORT.md`).** Owner chose photos plus the PDFs of the
+   two held-back pieces. Held back: Wie kann es sein 99.63 % (photo) / 99.88 % (PDF), Sandman
+   99.91 % / 99.91 %, repeats and sung order of Sandman 100 %; photos 1.31 ct per system.
+   Development photos: 99.56 % pooled (316 -> 116 errors against `v20`), 13 of 14 pieces above
+   99 %, Chilly 98.51 %; 1.40 ct per system. Mondlicht's low lyric score comes from the ground truth
+   (11 syllables on rests) and from text printed once for two voices. Missing before step 8: a hard
+   held-back piece and a second run. Preparation: The repo copy took over `harness-v22` from the development
+   folder unchanged (a divided measure takes the fresh reading's pitches where homr has the same
+   notes; arbiter tests pass), so both copies read the same way again. Run `2026-12-14_step3`:
+   recommended setting with `+structure`, all 16 photo sets and all 17 PDFs in one command
+   (33 jobs, the two held-back pieces among them), about 6-8 $ (estimate from the last cost of
+   each piece, PDFs cost about the same as the photos of the same piece), about 1-1.5 hours.
+   The Radio PDF is the 4-page five-voice copy (the old drum staff is gone), so no piece is
+   scored against a page the ground truth does not show. Summary, free:
+   `tools/full_run.py --run 2026-12-14_step3`, held-back pieces apart from the development pieces,
+   photos apart from PDFs, against the owner's targets (99 % notes, 1.3 ct per system).
+   Rules for the held-back pieces: the harness is frozen at the commit of the run; their errors are
+   looked at for the report only. A change made because of them moves them to the development
+   pieces, and the independent number has to come from new pieces.
+   **Chilly looked at, `harness-v23` (2026-12-14, `eval/scan/experiments/2026-12-14_nocrop/REPORT.md`).**
+   Its 66 errors: 21 from disputes that could not be cropped for the arbiter (the LLM's pitches
+   stayed, homr was right), 11 from arbiter crops whose guide lines miss a bent staff, 18 where homr
+   had no usable reading, 16 accidentals (the only errors outside the marks). New rule: an
+   uncropped dispute with the same rhythm takes homr's pitches and stays marked. Free replay on 7
+   stored runs: 81 errors fewer, one piece worse once (+4); Chilly 66 -> 46 (98.96 %), still just
+   below 99 %. Not yet in a real run.
+   **`harness-v24` (2026-12-14, `eval/scan/experiments/2026-12-14_accidentals/REPORT.md`).** Two
+   implausible printed accidentals in the model's reading are rewritten, unmarked: a flat on a
+   note that is sharp at that point becomes a natural, a double sign a single one. None of the 17
+   ground truths (1516 printed accidentals) has either; on 9 stored runs the rules fired 10 times,
+   always right, all in Chilly (27 errors fewer). The report keeps a note, at the owner's request,
+   on why this seemed safe, where it can go wrong and how to switch it off. Chilly 46 -> 37
+   (99.17 %): replayed, all 14 development photos are above 99 %. Not yet in a real run.
+   **New held-back pieces (owner, 2026-12-14):** Words (schwer, 5 voices, 92 measures), If Music
+   (mittel), Come Again and In the Bleak (leicht; two voices per staff, 5 verses). Owner decisions
+   on them: If Music m22 lacked a quarter rest after the fermata note in the ground truth (added in
+   the data folder; original kept as `.bak`); In the Bleak writes one measure in two pieces (three
+   beats at a line end, the fourth as the next section's pickup) and the owner counts them as one,
+   so the evaluation now merges two neighbouring short measures that fill exactly one bar, on both
+   sides; text the reading gives to a voice where another voice has it printed is left out of the
+   lyric score for now (`counts.lyric_copied`). Re-scored step-3 run: notes unchanged, Mondlicht
+   lyrics 74.9 -> 95.0 %. In the manifest since 2026-12-14 as `test` (appended, not rebuilt). Words
+   (14 photos, 14 PDF pages) and In the Bleak (1 photo, another engraving of the same setting) are
+   in with photos and PDF; all 15 photos pass the gate (two Words pages are sideways and get turned).
+   If Music and Come Again run as PDF only: their photos show other editions than PDF and ground
+   truth (If Music: CPDL edition with verse 2 as a repeat with endings; Come Again: Musical Times
+   1866 instead of the Stefan Schwarz arrangement). New manifest key `photos_excluded: <reason>`,
+   kept by a rebuild. A measure written in two pieces is also merged when the second piece carries
+   the first one's number ("4b"), and placed from the bar end, so a wrong note value in it costs one
+   note. Verse numbers ("2. Our") and music symbols in the text line are not lyrics. Free dry run
+   fine (6 jobs); the paid run is the owner's.
+   **Held-back run with v24 (2026-12-14, `2026-12-14_heldout`, 1.87 $, report
+   `eval/scan/experiments/2026-12-14_heldout/REPORT.md`):** Words 99.90 % PDF / 99.71 % photo (14
+   pages), If Music and Come Again 100 % (PDF), Wie kann es sein 100 % both, Sandman 99.57 % PDF /
+   99.91 % photo, 1.2-1.6 ct per system. In the Bleak (two voices per staff, measures in two pieces)
+   91.9 % PDF / 88.6 % photo, whole piece marked (homr has no reading of it): the one piece below 99 %.
+   Evaluation fixes from this run: a closed score (S/A on one staff) against one part per voice is
+   matched line by line, later-verse syllables where verse 1 has none, typed accents as apostrophes.
+   In the Bleak moved to the development pieces afterwards (owner, 2026-12-14), so it can be worked on.
+   **`harness-v25` (2026-12-14, `eval/scan/experiments/2026-12-14_bleak/REPORT.md`):** systems with
+   fewer staves than parts (two voices per staff). homr's measure count is taken from 2 agreeing
+   staves, homr's staves are split into upper and lower voice lines for the second reading, and a
+   pickup or a measure split over two lines is not reported as a duration problem. Gated on the
+   page's own staff count, so open scores are unchanged. Free replay on the stored In the Bleak
+   reading: cells confirmed by homr 0 -> 51 of 64 (PDF) and 41 of 64 (photo), no error in a
+   confirmed cell. The measure count acts on the reading itself; that needs a paid re-run.
+   Paid run with v25 (`2026-12-14_v25-bleak`): PDF 91.9 -> 73.5 %. Told 5 measures, the model folded
+   the 1-beat piece into a neighbour and repeated a measure, or filled it up with rests; the photo was
+   read as 2 parts and v25 did not apply (88.6 % unchanged). **`harness-v26`:** the repair is also
+   told homr's length of every measure (where both staves agree), and two staves count when read as 2
+   parts too. Paid run with v26 (`2026-12-14_v26-bleak`): PDF 96.2 % (8 errors, all one unprinted
+   rest the model added after measure 4's first piece), photo 95.7 % (9), lyrics 100 % on both
+   (v24: 91.9 / 88.6 %, lyrics 97.8 / 84.4 %). The piece is still below 99 %.
+   Owner (2026-12-14): leave In the Bleak at v26 for now; the invented rest at a split measure is the next lever if it comes back.
+   **`harness-v27`:** a natural the model wrote stays with the note when homr moves the note to another
+   line, also on a letter the key leaves natural (until v26 it was dropped as restating the key:
+   Sandman T1 m29-30, 4 errors; the same loss shows in dev pieces, about 13 errors in `2026-12-14_step3`).
+   The log now keeps the reading before the second channel (`first_text`), so the second channel can
+   be replayed for free. Not checked by a run yet.
+   Sandman moved to dev (owner, 2026-12-14), since v27 was made because of it.
+
+   **Overfitting check (2026-12-15, `eval/scan/experiments/2026-12-15_overfit`):** re-scored strictly
+   (free), the evaluation has no hidden leniency in the note score; ties and rests are outside it by
+   design, and counted they put Space Oddity, Mondlicht, Chilly and In the Bleak below 99 %. All reading
+   rules are listed there with the piece that triggered them. Replay gains have not held up in a full
+   run before (12-13: 99.6 % replayed vs 99.2 / 98.7 % run). Plan: a fresh held-back set, a full dev run
+   with v27, ablation per rule group, strict and lenient scores side by side.
+   **Full dev run with v27 (`2026-12-15_v27-dev`, 5.36 $):** PDF 99.87 %, photos 99.61 % pooled without
+   In the Bleak (strict with ties and rests: 99.53 / 99.26 %); 16/16 PDF and 14/15 photos at or above 99 %
+   (Hymn photo 98.78 %). Confirms the replay level (same 16 photo jobs: 119 -> 109 errors). In the Bleak
+   photo unstable (95.7 -> 81.0 %). Median 57 s per PDF, 240 s per photo piece; 1.2 ct per system.
+   **Finding errors without a GT (2026-12-15, `eval/scan/experiments/2026-12-15_escalation`, free):** the
+   existing marks (cells the second reading does not confirm) cover 1.7 % of the notes on PDFs and 4.9 % on
+   photos and hold 82 % / 86 % of the note errors; systems with a mark hold 33/38 and 102/108. Complexity
+   known before reading (notes, bend) predicts errors barely better than chance. Proposal: a stronger
+   model (Astra or Sol) re-reads only the marked cells; tested on the stored v27 work folders (paid, owner).
+   Tool built (`scaneval escalate`, escalate-v1, free part checked: a stub model changes nothing and
+   reproduces the stored scores). Scope in the v27 dev run: 137 systems, 333 cells; estimated about
+   2 ct per system with Sol, 7.5 ct with Astra. Next: one system, then all, run by the owner.
+   **First paid run with `gpt-6.2-sol` (3.73 $):** with escalate-v2 (two rules fitted on this run's
+   answers, replayed for free) note errors PDF 38 -> 9 (99.97 %), photos 108 -> 24 (99.91 %), 118 fixed,
+   5 new; lyric errors down too; no piece below 99 %. About 2.7 ct and up to 74 s per escalated system
+   (7 ct per PDF, 16 ct per photo piece on top). Open: Astra in comparison, fresh pieces, cost.
+   **Fresh pieces (2026-12-18, owner, 1.30 $):** the 9 new PDF pieces, every marked cell: errors 141 -> 101
+   (50 fixed, 10 new; without Dance With Somebody's convention errors 79 -> 41), Feeling Good 35 -> 6, pieces
+   without errors unchanged; about 14 ct per PDF piece. New errors: Daft Punk A m91 (Sol ignores the clef
+   change inside the measure, octave up) and Overjoyed Solo m62 (tied note became E-flat).
+   **Gemini Helium against Terra (2026-12-20, owner, 4.14 $, `eval/scan/experiments/2026-12-20_helium`):** first pages
+   of 10 development pieces through the whole harness: Helium 76.7 % notes, Terra (stored runs) 98.1 %; 41 ct per
+   page, most of it arbiter questions. Terra stays.
+   **Our reading drawn over the page (2026-12-20, free, `eval/scan/experiments/2026-12-20_overlay`):** our notes
+   placed on the original photo or PDF, black where they lie on a printed head, red where not. Works as a
+   picture on both (95.7 % of the right notes black on PDFs, 87.7 % on photos). No use as an automatic check so
+   far: all 71 errors on a wrong line or space lie in measures already marked. Idea for the app's review:
+   show marked measures this way on the user's own page. Not built.
+   New errors looked at: Space Oddity T m33 is a notehead missing from the print (stem only); Chilly photo
+   B m94 a note both readings agreed on, now kept (escalate-v3, free replay: photos 108 -> 23).
+   **Decision model for the arbiter (2026-12-16, `eval/scan/experiments/2026-12-16_decision`):** a set of
+   1,264 stored disputes labelled from the GT (733 different questions with crops); the arbiter (Terra)
+   is right in 94.7 % of those it decides (95.8 % in the v27 run), always taking homr would give 83 %.
+   `gemini-decision-2` via OpenRouter (owner, 0.11 $): 70.4 % right on whole measures vs. the arbiter 95.2 %,
+   probabilities only trustworthy above 0.97 (rare). One question per note (owner's idea, 0.10 $): 87.7 % per dispute vs.
+   arbiter 96.2 %; as a second opinion no gain. Dropped. `arbiter_eval.py` (owner, 2.04 $): Terra per note
+   0 wrong of 187 disputes (12 undecided) vs. 7 wrong per measure; Sol (low) not better. Built as arbiter-v2 /
+   harness-v28 (per note where the notehead is found; split notes -> measure question; `ARBITER_NOTES=0` off).
+   Free replay on the stored disputes: 11 -> 3 wrong verdicts, 6 -> 4 undecided, arbiter cost +47 %.
+   **Third reader, accidentals, grace notes (2026-12-17):** copisteria (Apache-2.0, no lyrics) reads
+   worse than homr (cells right: PDF 92.8 vs. 97.1 %, photo 89.6 vs. 95.0 %) and is no tie-breaker
+   (`eval/scan/experiments/2026-12-17_copisteria`). harness-v29 marks a cell where Terra wrote a grace
+   note homr does not have (replay on 3 runs: only Hymn photo m94, the misreading; `ARBITER_GRACE=0` off).
+   Accidental disputes built but off (`ARBITER_SIGNS=1`): homr's log gives sounding alterations without
+   naturals; on v27 dev 127 such disputes, homr right in about 5 notes, all-homr +123 errors, so no gain
+   to expect (`eval/scan/experiments/2026-12-17_accidentals`). Mondlicht m60: the low C2 is the owner's
+   own addition to the score copy, not in the GT (not a reading error).
+   **New PDF test pieces, piano, percussion (2026-12-17):** eight PDF-only test pieces (closed SA/TB
+   scores, solo lines, staves that come and go, SATB with piano, TTBB with clap/VP). Owner's decisions:
+   piano (rehearsal reduction or real accompaniment, same treatment) is to be read, by homr only (free),
+   kept out of the note scoring and scored softly (`scaneval.piano`: coverage, plausible measures by pitch
+   classes, note F1 by pitch class and onset; built). Percussion is wanted (LightScore can play it):
+   idea to cut the whole percussion line out and send it as a job of its own; needs a ScoreText notation
+   for unpitched notes, its own scoring and more pieces with percussion (only Dance With Somebody so far);
+   until then the clap/VP staves stay out of that GT copy. Next: the v29 run on the new pieces shows how
+   locate/overview handle piano staves and changing staff sets; then piano read by homr into the output.
+   **v29 run on the new PDFs (owner, 1.67 $, `eval/scan/experiments/2026-12-17_newpdf`):** six of eight at
+   97.6-100 % (Brahms and The Rose 100 %, piano ignored, locate and homr include the piano staves).
+   Lot Like Christmas 2.9 %: PDF pages reordered because a pickup broke the count check -> harness-v30
+   never reorders PDF pages, a pickup in the first system starts at m0. Feeling Good 90.7 %: a key change
+   read as the old key -> harness-v30 checks every system's key against homr (954 systems: 3 clear
+   disagreements, homr right in all). Both pieces moved to dev. Open for the owner: Dance With Somebody's
+   intro solo lines (own parts or into their section?). Rerun with v30 (owner, 20 ct): Lot Like Christmas
+   99.2 %, Feeling Good 99.04 %, after a scoring fix: in closed scores (S/A on one staff) each voice keeps
+   its own rests when matched against a line per voice (only Lot Like Christmas changes, 19 -> 4 errors).
+   **harness-v31: piano from homr** (`eval/scan/experiments/2026-12-17_piano`): homr groups a braced staff
+   pair into a part "Piano"; where at least half the systems have one, it is added to the output (grand
+   staff, aligned with the voices, unfolded with them, no syllables). Free replay: The Rose piano 100 %
+   note F1, Brahms 99.3 %; no piano added on any of 63 other readings. Dance With Somebody's intro lines
+   merged into Tenor 1/Bass in the GT copy (owner): 97.6 -> 98.86 %. Next for piano: the app showing it.
+   **harness-v32: percussion** (`eval/scan/experiments/2026-12-17_percussion`, owner's request): at most two
+   tracks, Vocal Percussion (every percussion staff) and Body Percussion (clap/stomp/snap/pat by name);
+   every hit gets a sound class (kick, snare, rim, hi-hats, toms, ride, crash; stomp, pat, clap, snap) at
+   the app's places (src/percussion.ts) with its GM instrument and an SBN beatbox syllable as a hint. The
+   overview lists percussion staves apart from the parts; a job of its own per system reads them in
+   PercText (place as on a treble staff + x for cross heads + duration); code decides the meaning (place
+   and notehead give the GT instrument's class for 99.8 % of Daft Punk's 1447 hits). Scored softly
+   (hit/group/class F1), out of note_accuracy. homr is no percussion reader (onsets 71 %, no cross heads).
+   Daft Punk Medley added (dev); Dance's clap and VP back in its GT copy. Free round trip: Daft Punk class
+   F1 97.7 %, Dance 100 %. Body track name "Body Percussion" (owner). Paid run `2026-12-17_v32-perc`
+   (owner, 1.23 $): percussion found and read in both pieces; Dance body and VP hit/group/class F1 1.0,
+   Daft Punk VP 0.962 / 0.956 / 0.943. Voices: Dance 98.86 % as before, Daft Punk 88.6 % (555 octave
+   errors from the alto's clef change, next entry).
+
+   **harness-v33: clef changes inside a part** (`eval/scan/experiments/2026-12-17_clefs`): the overview
+   gives one clef per part; Daft Punk's alto changes to a treble clef with an 8 below for m25-m70. homr
+   reads every staff's clef per measure; where the overview says treble, homr treble8 and the part's
+   notes are exactly an octave above homr's, the measures move an octave down and the output gets the
+   clef change (`CLEFS: A@25=treble8`). One direction only (the other broke 7 photo readings). Free
+   replay: Daft Punk 636 -> 137 note errors; 53 other stored readings unchanged. Where homr's 8 begins,
+   the arbiter is asked on a crop of the clef (one question per system start or change, < 1 ct per
+   piece); homr took the courtesy clef of system p3s2 for its opening clef (m21-m24). First paid
+   check: 240 errors, the crop placed by the notes' heights cut off the 8 where the alto sings high;
+   the crop now follows the staff lines (`find_staves`). With right answers (stub) 636 -> 116, clef
+   change at m25 as in the GT. Second paid check (owner, 0.7 ct): all 13 answers right, Daft Punk
+   636 -> 116 (octave 555 -> 36). Some answers hung 10-25 min (an OpenAI stream open without an
+   answer, not thinking): arbiter and clef questions are now given up after 120 s per attempt and
+   asked again (`llm.complete(time_limit=)`, `HARNESS_ARBITER_TIME_LIMIT`). Smaller models (Luna,
+   Haiku via OpenRouter) tested as arbiter (`experiments/2026-12-18_small-models`): per note Terra 0
+   wrong verdicts of 187, Haiku 6, Luna 17; clef question 13/13 for all. Terra stays (owner, 12-18).
+   m91 (a clef change in the middle of the measure) has no note error, only the display lacks the
+   clef: closed. `HARNESS_SYSTEM_CLEFS=0` off.
+   **Paid run 2026-12-18_v33-daft** (owner): Daft Punk 97.24 % (154 errors; v32 88.6 %), percussion F1
+   0.96-0.95, 139 s. In p9s1 Terra wrote also the two plain-treble measures after the change an octave
+   high and the rule dropped the system. **harness-v34:** such measures move down with the change
+   (free replay 154 -> 112; 54 other readings unchanged).
+   Grace notes now move with an octave shift (to the octave nearer their main note; v32-perc replay
+   636 -> 102). Remaining errors sorted in `eval/scan/experiments/2026-12-18_daft-rest`: falls in the
+   bass and two "GT doubts" turned out to be 84 unprinted playback notes in the GT (notehead none);
+   the evaluation now removes notes the page does not show (`events.drop_unprinted`). Daft Punk v33 run
+   rescored: 98.45 % (76 errors). Falls: a sign on the note (owner); `<falloff/>` in the output not built.
+   **Paid run 2026-12-18_v34-daft:** Daft Punk 99.51 % (24 errors), percussion F1 0.96/0.96/0.95.
+4. **Engine boundary in the worker, switched off.** A job-level interface next to
+   `TranscriptionProvider` that hands the rendered pages to `scaneval recognize` as a separate
+   process and reads `result.json`; chosen by an environment variable, default unchanged.
+   Measured offline: with recorded model responses the worker stores byte-identical MusicXML to a
+   direct `recognize()`; all existing tests stay green.
+   **Built 2026-12-22, off by default** (`TRANSCRIPTION_ENGINE=pages`; `scaneval` switches it on, same
+   value for web and worker). `server/transcription-engine.server.ts` starts `scaneval recognize` as a
+   process of its own with rendered pages and a short list of environment variables;
+   `server/transcription-engine-worker.server.ts` leases all pages of a job at once.
+   - One `provider_calls` row per run (filed under the first page) with the run's whole cost. One automatic
+     retry, only for `failed`; a new try is a new, full price.
+   - Pages come from the bounded renderer, 4400 px instead of 3500 (the size PDFs were measured with).
+     `recognize(pdf_pages=...)` / `--pdf-pages` takes a PDF's pages as images; photos use the photo path.
+   - Stored result: the version as sung. Unsure places and other facts lie in `provenance.engine`; showing
+     them is step 6. Time limit `TRANSCRIPTION_ENGINE_TIMEOUT_MS` (30 min, protective, hits are logged).
+   - Cancel, emergency stop, shutdown and time limit end the process politely (`result.json` keeps the cost),
+     after 10 s by force; then the cost is booked as unknown. The work folder is deleted after every run.
+   - Measured without a paid call: two pieces with stored answers (one photo, one PDF page; app renderer, real
+     process, real homr) give the same MusicXML as a direct `recognize()` except for the random part ids
+     music21 draws in every run; the worker stores and imports four real results (up to 2.3 MB) byte for
+     byte; all 49 stored results checked pass the app's score check.
+   - Pages from the app's renderer (normalised contrast, Poppler) against the harness's own preparation, paid
+     run 2026-12-22, four inputs: 5 note errors of 2898 both ways; lyrics 0 against 7 of 2551 (three places),
+     to be watched in the complete run. `eval/scan/experiments/2026-12-22_app-pages/REPORT.md`.
+   - The sandbox tests only run on Linux; on a Mac use a container with `python3 libseccomp2 poppler-utils`.
+5. **Worker image with Python, homr pinned, models baked in.** Measured: one piece in the
+   container reaches the accuracy of the same piece outside it (two runs of one state differ by
+   about 0.1 points over all pieces, single pieces by more); image size, memory and time per
+   system recorded.
+   **Local test version built 2026-12-22** (`npm run scan:local`, see DEVELOPMENT.md): web and worker in one
+   image with Python 3.12, homr 1.0.0 with fixed packages, models baked in and compared with checksums.
+   The deployment image is still open; it can take over these layers.
+   - homr uses another file of its segmentation model without a graphics chip (fp32 instead of the Mac's fp16).
+     Twelve systems read in the container against the Mac's stored readings: 3 of 2772 notes and rests differ.
+   - One photo and one PDF page through upload, worker, review and import with stored model answers: the same
+     MusicXML as on the Mac except for the random part ids. No paid run in the container yet.
+   - Image 3.1 GB (871 MB compressed); homr alone peaks at 1.4 GB of memory and takes 6 to 31 s per system
+     (7 cores, two at a time, Apple Silicon). Not measured on x86 or on the hosting's cores.
+   - Seen in the review view, for step 6: the title reads "Music21 Fragment", warnings name parts by their
+     random id, and a pickup measure is reported as a wrong duration.
+6. **Results into the app's shape.** (First: a map from printed to sung measures and lines, since the unsure places name the
+   printed ones and the app stores the sung version; and a decision on keeping the work folder, which the second call needs.) Unsure places to review marks, split parts to the import,
+   stages to the progress socket, `error_kind` to failure reasons, cost by stage to the usage
+   records. Measured: no change in note accuracy from step 5; every unsure place of `result.json`
+   appears as a mark (count compared in a test).
+7. **Photo gate before the job.** Rejected photos cost nothing and are asked for again, with the
+   message in German and English. Measured on the 62 current photos (all accepted) and the five
+   old two-page photos (four rejected), without a model call.
+8. **Make it the default for vocal scores** once step 3's thresholds hold on a complete run through
+   the app's worker. Measured: that run.
+9. **Later:** ask for a new photo of a system that stays unsure; report missing pages from gaps
+   in the measure numbers.
+
+### Escalation in the pipeline (plan, 2026-12-21)
+
+Today `scaneval escalate` runs only on stored runs: a stronger model (`gpt-6.2-sol`, effort high) re-reads the
+systems with marked cells, and only those cells may change (escalate-v3: measure must stay full, syllables kept,
+notes both readings agreed on keep their pitch). Measured so far (`eval/scan/experiments/2026-12-15_escalation`):
+
+| | errors before -> after | new errors | extra cost per piece | slowest system |
+|---|---|---|---|---|
+| dev pieces, PDF (16) | 38 -> 9 | 1 | 7 ct (1.6-38.5) | 49 s |
+| dev pieces, photo (15) | 108 -> 23 | 4 | 16 ct (1.9-52.2) | 74 s |
+| new PDF pieces (9) | 141 -> 101 (79 -> 41 without Dance) | 10 | 14 ct (1.7-29.0) | 59 s |
+
+The rules were partly fitted to the dev answers, and escalation has never run on a held-back piece. On photos it
+roughly doubles the cost of a piece (reading 6-44 ct), so the 20 ct target is missed on long photo pieces.
+
+Steps, each with its number. E1-E4 are free (stored answers, stub models in tests); E5 is paid and started by the
+owner.
+
+- **E1. Built in, switched off by default (free).** A step after the marks and before the output files
+  (`harness-v35`): the marked systems go to the stronger model in parallel, the answers pass the escalate-v3
+  rules, the output is written from the escalated text. Log per cell old/new/rejected, `cost_by_stage.escalate`,
+  `HARNESS_ESCALATE=1` on. Check: with stored answers fed through a stub, the integrated step reproduces
+  38 -> 9, 108 -> 23 and 141 -> 101 exactly. Tests with a stub model only.
+  **Done 2026-12-21 (`harness-v35`).** Switched on by the method option `+escalate` (default
+  `gpt-6.2-sol`, effort high, or `+escalate=<provider>:<model>:<effort>`) rather than an env variable, so the
+  method name of a run says whether it escalated; `recognize()` does not set it yet (E6). After the marks and
+  the system images are written, `escalate.run_step` asks about the marked systems in parallel and applies the
+  escalate-v3 rules; the output files are written from the escalated text. Kept in the work folder:
+  `scoretext.before_escalation.txt`, answers and `changes.json` under `escalate/`, the report under
+  `"escalation"` in `log.json` and the run's extra, calls under `cost_by_stage.escalate`. A failed or late
+  system keeps its reading; a cancel stops the run. Marks are left as they were (E2). Free check: all 36 stored
+  escalations (5 runs) replayed through the new step with a model stub that refuses every call: text identical
+  to the stored escalated text in 36 of 36, 0 calls; dev PDF 38 -> 9, dev photo 108 -> 23 (the 3 photo jobs
+  without marks unchanged), new PDF pieces 141 -> 101.
+  **Effort checked 2026-12-21 (owner, 2.14 $):** effort medium on the same 90 dev photo systems gives 31 instead
+  of 23 errors (In the Bleak 49 instead of 23), 15 % cheaper, slowest system 37 instead of 74 s; where they differ, no error of
+  the high answers is missing from the medium ones. Default stays high (report section "Effort medium against
+  high").
+- **E2. What stays marked (free).** Today every escalated cell would stay marked. Measure on the stored answers
+  the error rate of escalated cells that the stronger model left unchanged, changed, or had rejected. Result:
+  which of them the app still shows as uncertain (fewer marks = less to check by hand).
+- **E3. Cost cap (free).** Replay budgets on the stored answers: the 1, 2, 3 systems with most marked cells per
+  piece, a cap in cents per piece, only systems with at least k marked cells. Result: errors fixed against cents,
+  per piece; the owner picks the default (20 ct target per piece including the reading).
+  **Measured 2026-12-21 (`eval/scan/experiments/2026-12-21_escalation-marks-budget/REPORT.md`):** of 413 marked
+  cells the stronger model read the same way, 1 has an error afterwards (as safe as unmarked cells); changed
+  cells 6 of 107 (5.6 %), rejected 8 of 15. Proposal: the cells read the same way lose their mark (-77 % marks).
+  Cost cap: a cap of 10 ct per piece already brings every dev piece to 99 %; fewest errors only without a cap
+  (dev photo 106 -> 50 at 10 ct, 38 at 15 ct, 21 without cap at 20 ct per piece on average, 52 ct at most).
+  The reading alone already costs about 18-26 ct per piece.
+  **Built 2026-12-21 (`harness-v36`; owner: unmark, cap 15 ct):** `+escalate` asks the systems with most marked
+  cells first until an estimated 15 ct per piece (`+esccap=<ct>`, 0 = no cap); cells read the same way lose
+  their mark. Free replay of the 36 stored escalations: without cap the text is identical 36 / 36; with it dev PDF
+  38 -> 10, dev photo 106 -> 34, new PDFs 141 -> 129, at most 19.2 ct real cost, marked cells 535 -> 187.
+- **E4. Octave-only changes (free).** Take them only where homr, its clef counted, confirms them (three stored
+  cases, all decided right, one by luck; see the report). Built only if E1's replay stays unchanged elsewhere.
+- **E5. Held-back pieces (paid, owner).** Wie kann es sein and Words (photos and PDF), If Music and Come Again
+  (PDF), with `harness-v35` and the chosen cap: note accuracy, strict score, ct per system, duration per piece.
+  Last cost of these 6 jobs without escalation 1.33 $; with escalation estimated 2-2.5 $. The harness is frozen
+  at the commit of the run. Result: escalation on by default for the app, or not.
+  **Run 2026-12-21 (owner, 1.30 $, `eval/scan/experiments/2026-12-21_escalation-heldout/REPORT.md`):** 4 -> 1 note
+  errors, none added; five of six jobs at 100 % of the notes, Words photo 99.95 %. The escalation cost 18.8 ct for all
+  six jobs (1.41 instead of 1.21 ct per system), the cap was never reached. Too few errors to confirm the size of
+  the gain, but nothing against it as the default. Owner decides.
+  Looked at more closely: the one error left (Words photo, T1 m60) follows an arc the print has and the ground truth
+  does not. Not a scan error: the tie is missing in the ground truth (owner, 2026-12-22), which is unchanged so far.
+- **How E6 was decided.** Owner's idea (2026-12-21): no escalation for PDFs; for photos an estimator of how likely
+  errors are without it, which suggests the escalation, and the user (or a plan) has to unlock it.
+  First free look, on the stored runs: the share of marked cells after the reading is such an estimator for photos.
+  From about 4 % marked cells on (8 of 16 dev photo jobs) lie 100 of the 102 errors the escalation fixes; the
+  threshold was picked on the same data. For PDFs the share says little, but only 2 of the 23 PDFs with marks are
+  below 99 %, and the escalation lifts neither above it. How hard a piece looks beforehand barely predicted errors
+  (2026-12-15).
+  Counter-check on the two held-back photos (not used for the threshold): 3.1 % (Wie kann es sein, 7 of 224 cells) and
+  1.3 % (Words, 6 of 460), so neither would have been suggested. That would have saved 15 ct and left two more wrong
+  notes in Words; both photos are above 99 % without the escalation. No held-back photo lies above the threshold, so
+  that side is not tested.
+  By kind of input, all 48 jobs, cap 15 ct (`eval/scan/experiments/2026-12-22_escalation-by-input/`): PDFs 184 -> 143
+  wrong notes (-22 %), normal photos 62 -> 41 (-34 %, nearly all in one piece), photos made worse on purpose 89 -> 19
+  (-79 %; without the cap 6).
+- **E6. A suggestion after the reading, for photos only (owner, 2026-12-22: "plan it like that").** The reading runs
+  as today, without escalation. Its result says whether escalating is worth it and what it would cost; only when it
+  is unlocked does a second call run on the finished job. **E6a-E6d built 2026-12-22 (no model
+  call, 0 $); E6e run 2026-12-22: the way works, the cap was too small for this piece.**
+  - **Rule.** Photos only; suggested when at least 3.5 % of the cells (measure x part) are marked and the second
+    reading ran. 3.5 instead of the "about 4 %" above, because Radio lies at 3.95 %: on the 18 photo jobs (cap 15 ct)
+
+    | from | jobs suggested | errors fixed | cost |
+    |---|---|---|---|
+    | any mark | 15 | 91 of 91 | 172 ct |
+    | 2 % | 11 | 89 | 149 ct |
+    | 3.5 % | 9 | 88 | 127 ct |
+    | 4 % | 7 | 80 | 104 ct |
+    | 5 % | 6 | 64 | 88 ct |
+
+    Between 2 and 3.9 % the choice hardly matters. Every photo below 99 % is suggested at each of these values. The
+    value was picked on the same photos; E6e tests it.
+  - **E6a. The suggestion in the result.** `Result.escalation`: `suggested`, share of marked cells, systems to ask,
+    estimated cost (the cap's estimate, no model call). For a PDF always `suggested: false`, with the numbers.
+    Check: the nine jobs above and no other; `recognize()` makes the same calls and files as before.
+  - **E6b. Output files from the work folder.** Today `run()` writes the MusicXML files (plain, split, sung) from
+    values in memory. That part becomes a function that reads the work folder; the percussion tracks have to be
+    stored for it. Check: identical files for every stored run that can be rebuilt without a model call.
+  - **E6c. The second call.** `escalate(workdir, cap_ct=15, progress, cancel, deadline_s)` returns a `Result` like
+    `recognize()`: new files, remaining marks (code `escalated` on changed cells), changed cells with old and new
+    text, its own cost. If it fails, is cancelled or runs late, the first result stays valid. Called twice, it pays
+    once. Command `scaneval escalate-job <folder>`. Check: same text as `+escalate` on the stored answers, stub model.
+    **Checked 2026-12-22** (`rebuild_check.py`, `second_call_check.py` in the folder named above): the files rebuilt from
+    the work folder are identical for 53 of 55 stored jobs, the other two (Brahms, The Rose) differ only by the piano,
+    which v29 did not write yet. `escalate()` on 48 stored jobs gives the files of the harness step (6 held-back jobs
+    with the cap against the real run, 42 without cap against the stored text), pays nothing for stored answers and
+    leaves the first result untouched; the suggestion picks the nine photo jobs above. The new files go to
+    `<work folder>/escalated/`. First real model call: E6e.
+  - **E6d. Documentation.** LIGHTSCORE.md: the new call, the fields, the code `escalated`.
+  - **E6e. One new photo piece above the threshold (paid, owner, about 0.5 $).** A piece nobody has tuned on, printed
+    and made worse on purpose: does the suggestion come, and does the escalation help?
+    **Run 2026-12-22 (owner, 0.46 $): Human Heart**, lead + SSAATTBB on 9 staves, 3 pages, held back; pages made worse
+    by a program (creases, waves, stains, pencil), not phone photos. The gate first turned the pages away at 1654 x
+    2339 px (staff space 7 px, 12 needed), rightly; at 3400 x 4400 px they passed.
+
+    | | wrong notes in print | note accuracy (lines split) | marked cells | cost |
+    |---|---|---|---|---|
+    | first reading | 47 | 96.47 % | 39 of 396 (9.85 %) | 16.0 ct, 181 s |
+    | second call, cap 15 ct (from the stored answers) | 47 | 96.47 % | 16 | 11.7 ct (estimate) |
+    | second call, no cap | 39 | 97.07 % | 1 | 30.5 ct, 61 s |
+
+    - The suggestion came, and the real call did what the stubbed one did: one cell changed (Bass m35, eight notes a
+      third low, now right), nothing made worse, 38 marks gone. 37 of these cells are right; the lead's m27 is still an
+      octave low and now unmarked (the stronger model is told the same wrong clef, see below).
+    - The cap allowed two of six systems: with nine staves a system costs about 5 ct, and "most marks first" took two
+      systems without a fixable error. One piece, so no reason to change the order; the cap is per piece whatever its size.
+    - The other 39 notes are one error the escalation cannot reach: the lead's clef changes from treble with an 8 to
+      plain treble at m23 (back at m30), and the reading stayed in the lower octave. Only m27 is marked, for its
+      rhythm. harness-v33 handles only the other direction. The second reader has the right clef from m24 on.
+    - Lyrics 99.35 %: "aah ooh", printed without a gap, read as "aa hooh" in m21.
+    - **Follow-up, harness-v37 (2026-12-22, owner: "Ja, erweitern"):** a plain treble clef inside a treble8 part is taken
+      when the second reader has it, the model sees no 8 at the start of the staff, and the printed clef changes are found
+      in the staves (`eval/scan/experiments/2026-12-22_clef-up/REPORT.md`). Free replay with right answers: 94 -> 16
+      errors, with the second call's Bass fix 0; all other stored readings unchanged even if the model misses every 8 at
+      a staff's start. Paid check with real answers (owner, 16 questions,
+      2.5 ct): the same result; one wrong opening answer (Crucifixus) was caught by the search for the printed clef. Human Heart is a
+      dev piece from here on; the held-back pieces are again Wie kann es sein, Words, If Music and Come Again.
+  - **In the app, when `recognize()` is built in there (Daniel).** Keep the work folder until the user has decided;
+    show "n places are uncertain, check them more closely?"; run the second call as a job of its own. Notes the user
+    has corrected in the meantime are never overwritten: only cells still untouched take the new reading.
+
+Open for the owner: how the second call is unlocked in the app (a button for everyone, part of a paid plan, or only
+for the choir's admin). Open for Daniel: whether a stronger second model is acceptable for production (cost and
+provenance), and how long the work folder with the photos may be kept.
+
+### Open questions
+
+For the owner:
+
+- Where does the private data live for anyone but this Mac: a private dataset (as for the voice
+  recordings), or the local folder only?
+- Is `eval/scan` now the place where the pipeline is changed, with the old development folder as
+  data folder only? Two copies of the code exist from today.
+- May the ground truth files be shared privately with Daniel, so he can run the evaluation?
+- ~~What exactly is the target: 99 % note accuracy over all photos together, or for every piece?~~
+  Decided 2026-12-14: every piece above 99 % (`tools/full_run.py` checks it per piece; on the last
+  full photo run `2026-12-13_v20` 9 of 14 pieces met it). Still open: a target for lyrics.
+- A hard held-back piece with poor photos: the owner has none at the moment (2026-12-14).
+- Where the money goes, PDF and photo alike (2026-12-14, from `cost_by_stage`): reading the
+  systems about 55-60 %, finding the systems on the page about 20-30 %, overview, repair and
+  arbiter the rest. The photo-only steps (gate, straightening, sharpening, cropping) run on the
+  machine and cost time, not money, so a PDF costs about what the photos of the same piece cost
+  (Love of my Life 0.117 against 0.115 $), only faster (about 30 s against 200 s). Possible free
+  saving for PDFs, to be measured: find the systems on a clean page without the model.
+- Budget for step 3.
+- May a display leave out the melisma slurs the print does not have? (Guessed syllables: shown grey
+  for review, decided 2026-12-13.)
+- Production access: OpenAI directly (requests are not stored) or OpenRouter (all numbers since
+  12 Dec were measured there; storage cannot be ruled out, billing about 25 % above the list
+  prices in the code)?
+
+For Daniel:
+
+- Escalation (planned, steps E1-E6): a second, stronger model (`gpt-6.2-sol`) re-reads the marked systems.
+  That is up to 15-20 more calls per job, up to about 75 s more, and on photos about twice the cost of a piece
+  unless capped. Acceptable, and should the cap live in the app or in the engine?
+
+- Is Python in the transcription worker acceptable beyond the inspection sandbox? The pipeline
+  needs OpenCV, music21 and homr (about 430 MB of models, CPU only), and it runs 4–15 minutes per
+  piece with up to 8 model calls and 3 homr processes at once.
+- The job model is per page (lease, three attempts, 180 seconds, one provider call). The new
+  pipeline is per job with 20–60 calls. Keep pages as the unit of progress only, and lease the
+  job? How should the many calls appear in `provider_calls` and the usage report (AICAP-19)?
+- Uploaded files are opened by OpenCV, Pillow and homr. Do they have to run inside the existing
+  sandbox, or is it enough to hand them the rasters of the bounded renderer?
+- Model change from Sol to Terra, and prompt pinning: the new pipeline has several prompts in
+  code. Is one version string (`harness-v20`) plus the commit enough as provenance?
+- Licences: homr is AGPL-3.0 with an additional permission for closed-source apps; PyMuPDF is
+  AGPL-3.0 (replaceable by the worker's Poppler renderer). Who checks this?
+- Scope: is non-vocal material (piano, band parts) part of the product, so that
+  `transcription-v1` has to stay next to the new path?
+- Should the Python tests run in CI (about one minute, no network), and where do quality
+  thresholds live?
+- The app's comparison counts `<mode>` in the key and the exact `<syllabic>` value. Compare keys
+  by fifths and lyrics by text and word boundaries instead? (Two of our ground truths state a mode,
+  one encodes syllables oddly.)

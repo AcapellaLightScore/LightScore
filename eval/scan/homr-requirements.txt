@@ -1,0 +1,25 @@
+# The environment homr was measured in (harness-v37). homr's console log is parsed, so its version is fixed.
+certifi==2026.11.20
+charset-normalizer==3.5.3
+colorlog==6.12.0
+flatbuffers==25.12.19
+homr==1.0.0
+idna==3.22
+numpy==2.5.5
+omegaconf==2.4.0
+onnxruntime==1.32.0
+opencv-python-headless==5.1.0.95
+packaging==26.4
+pillow==13.0.0
+protobuf==7.37.0
+pyclipper==1.4.0
+pypdfium2==5.15.2
+pyyaml==6.0.4
+rapidocr==3.10.1
+requests==2.34.2
+shapely==2.2.0
+six==1.17.0
+tqdm==4.70.1
+types-pillow==10.2.0.20240822
+typing_extensions==4.16.0
+urllib3==2.8.0

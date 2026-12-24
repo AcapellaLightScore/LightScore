@@ -1,0 +1,28 @@
+[project]
+name = "scaneval"
+version = "0.1.0"
+description = "OMR evaluation benchmark for LightScore (a cappella sheet music)"
+requires-python = ">=3.12"
+dependencies = [
+  "music21>=9.1",
+  "pyyaml>=6",
+  "musicdiff>=4",
+  "pymupdf>=2.2",
+  "pillow>=13.0.0",
+  "opencv-python-headless>=5.1.0.95",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+llm = [
+    "anthropic>=2.18.0",
+    "google-genai>=3.8.0",
+    "openai>=3.66.0",
+]
+
+[project.scripts]
+scaneval = "scaneval.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

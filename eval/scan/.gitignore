@@ -1,0 +1,17 @@
+.venv/
+.venv.nosync/
+*.nosync/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+# never in the repository: scores, ground truth, page caches, run outputs (see README.md)
+runs/
+benchmark/gt/
+benchmark/gt_split/
+benchmark/cache/
+benchmark/backup-*/
+leicht/
+mittel/
+schwer/
+*.homr.log

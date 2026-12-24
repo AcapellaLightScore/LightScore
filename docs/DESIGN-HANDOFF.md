@@ -29,8 +29,10 @@ piece of work: what changed, what the owner decided, what is open.
   the owner's desktop icon "LightScore Gesang" pulls and starts (app on http://localhost:3000).
 - The singing chat pushes to `gesang` too. Commit small, `git fetch` and merge `origin/gesang` before each push;
   never force-push or rewrite its history.
+- `scan` was merged into `gesang` on 24 Dec 2026 (owner: one version for design, singing and scan). The scan engine is
+  off by default (`TRANSCRIPTION_ENGINE=pages`). Work the scan chat still pushes to `scan` has to be merged again.
 - Leave alone: `design-scan` and `singing-draft` (heads of the pull requests open with Daniel), `unsere-version`,
-  `scan` (scan chat), `stimme-training` (voice model and render service). Never touch Emanorick/AI-Capella.
+  `scan` (scan chat's own), `stimme-training` (voice model and render service). Never touch Emanorick/AI-Capella.
   No pull requests unless the owner asks.
 
 ## Who does what
