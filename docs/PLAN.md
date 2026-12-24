@@ -3123,7 +3123,7 @@ Not part of the big PR. Plan and render service API: `docs/PLAN.md` on branch `s
 
 ## Scan: new evaluation and integration
 
-Branch `scan` (from `unsere-version`), begun 2026-12-13 as planning only. State 2026-12-22: step 4 is built (engine in
+**Since 2026-12-24 the scan is developed on `gesang`,** together with design and singing (owner); `scan` stays as it was at 2d5f135. Branch `scan` (from `unsere-version`), begun 2026-12-13 as planning only. State 2026-12-22: step 4 is built (engine in
 the worker, off by default), steps 5 to 8 are open. Figures in the first sections are of the day they were written;
 the current ones are in `eval/scan/LIGHTSCORE.md`.
 

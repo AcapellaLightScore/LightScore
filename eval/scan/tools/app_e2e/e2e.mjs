@@ -8,6 +8,7 @@ const req0=createRequire(process.cwd()+'/x.js');const {chromium}=req0('playwrigh
 const {createTestContainers}=await import(process.cwd()+'/scripts/test-containers.mjs');
 if(!process.env.SCANEVAL_DATA)throw Error('SCANEVAL_DATA is not set');
 const REC=process.env.SCANEVAL_DATA+'/runs/recorded-e2e.nosync',TOOL=fileURLToPath(new URL('.',import.meta.url)),S=fs.mkdtempSync(tmpdir()+'/scan-e2e-');fs.mkdirSync(S+'/shots');
+const IMAGE=process.env.SCAN_E2E_IMAGE??'lightscore-scan-local';
 const id=process.pid,P=3199,base=`http://127.0.0.1:${P}`,bucket=`scan-local-test-${id}`;
 const docker=a=>{const r=spawnSync('docker',a,{encoding:'utf8'});if(r.status!==0)throw Error(r.stderr);return r.stdout.trim();};
 const t0=Date.now(),say=(...a)=>console.log(((Date.now()-t0)/1000).toFixed(0)+'s',...a);
@@ -19,8 +20,8 @@ try{
  const url=h=>`postgres://postgres:fixture-only@${h}:${port}/fixture`;db=new pg.Pool({connectionString:url('127.0.0.1')});
  const env={NODE_ENV:'development',DATABASE_URL:url('host.docker.internal'),S3_ENDPOINT:'http://host.docker.internal:28333',S3_PUBLIC_ENDPOINT:'http://127.0.0.1:28333',S3_BUCKET:bucket,S3_ACCESS_KEY_ID:'local-only',S3_SECRET_ACCESS_KEY:'local-only',TRANSCRIPTION_ENGINE:'scaneval',TRANSCRIPTION_PROVIDER:'openai',TRANSCRIPTION_WORKER_CONCURRENCY:'1',BETTER_AUTH_SECRET:'isolated-fixture-secret-at-least-32-characters',BETTER_AUTH_URL:base,TRUSTED_ORIGINS:base,MAIL_TRANSPORT:'capture',OPENAI_API_KEY:'not-a-key'};
  const e=(o={})=>Object.entries({...env,...o}).flatMap(([k,v])=>['-e',`${k}=${v}`]);
- docker(['run','--rm',...e(),'lightscore-scan-local','node','--import','tsx','scripts/migrate.ts']);say('migrated');
- for(const [n,a,c] of [['web',['-p',`127.0.0.1:${P}:3000`],[]],['worker',['-e','SCANEVAL_BIN=/tool/run','-v',`${REC}:/rec:ro`,'-v',`${TOOL}:/tool:ro`],['node','--import','tsx','server/transcription-worker.ts']]]){const name=`scan-e2e-${n}-${id}`;docker(['run','-d','--init','--name',name,...e(),...a,'lightscore-scan-local',...c]);mine.push(name);}
+ docker(['run','--rm',...e(),IMAGE,'node','--import','tsx','scripts/migrate.ts']);say('migrated');
+ for(const [n,a,c] of [['web',['-p',`127.0.0.1:${P}:3000`],[]],['worker',['-e','SCANEVAL_BIN=/tool/run','-v',`${REC}:/rec:ro`,'-v',`${TOOL}:/tool:ro`],['node','--import','tsx','server/transcription-worker.ts']]]){const name=`scan-e2e-${n}-${id}`;docker(['run','-d','--init','--name',name,...e(),...a,IMAGE,...c]);mine.push(name);}
  let ready;for(let i=0;i<60;i++){try{ready=await (await fetch(base+'/readyz')).json();if(ready.status==='ready')break;}catch{}await new Promise(r=>setTimeout(r,500));}say('ready',JSON.stringify(ready));
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});const ctx=await browser.newContext({viewport:{width:1440,height:1000},locale:'de-DE'}),page=await ctx.newPage();page.on('pageerror',x=>say('PAGEERROR',x.message));
  await ctx.addInitScript(()=>{localStorage.setItem('ai-capella-intro-off','1');localStorage.setItem('ai-capella-lang','de');});
