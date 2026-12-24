@@ -67,9 +67,10 @@ see a change, otherwise one command per block. Design questions with pictures, n
 - The browser checks follow D55 and D56 since 24 Dec (`browser-design.mjs`, `browser-design-system.mjs`). One measured weakness:
   a switch that is on shows its ivory disc on gold at about 1.6:1, below the 3:1 asked for before. The check now asks for 3:1
   between the floors on and off instead; the owner may still want the disc set off more clearly.
-- D57 (scan progress as growing lines) needs real progress from the scan engine: with `TRANSCRIPTION_ENGINE=scaneval` all
-  pages run at once, so the lines search but nothing sets until the end. `recognize()` reports `progress(stage, done, total)`;
-  the server ignores it so far. For the scan chat: pass that share on in the job and use it as `solid` in `growthOf`.
+- D57 (scan progress as growing lines) gets real progress from the scan engine since 24 Dec (`TRANSCRIPTION_ENGINE=scaneval`):
+  `read` on a job is the share of systems read, the model's reading and the second reader's counting alike; `growthOf` uses it
+  as `solid`. Checking comes after it, so the last bit sets only with the result. Before the first system is read (finding the
+  systems, one model call) the lines only search. With all pages read at once the card says "Alle n Seiten werden gelesen".
 - How uncertain places look in the review is being worked on in the scan chat; a design decision may follow (owner, 24 Dec).
 - D58 (the light breathes with the dynamics; homage line in the library) is a draft shown to the owner on 24 Dec.
 - Sound, for the singing chat to know (owner agreed, 24 Dec): `dynamics.ts` ignored a hairpin that ends right on a printed

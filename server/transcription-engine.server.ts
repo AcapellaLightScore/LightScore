@@ -11,7 +11,7 @@ export type TranscriptionIdentity={model:string;promptVersion:string;promptSha25
 export type EngineInput={/** Private staging folder of this job; the caller removes it. */dir:string;/** Rendered pages, in order. */pages:string[];kind:'photo'|'pdf'};
 export type EngineResult={musicxml:string;costUsd:number;/** Compact, for the job's provenance: no paths, no provider messages. */summary:Record<string,unknown>};
 /** Reads a whole job at once, next to TranscriptionProvider, which reads page by page. */
-export interface TranscriptionEngine extends TranscriptionIdentity {recognize(input:EngineInput,signal:AbortSignal):Promise<EngineResult>;}
+export interface TranscriptionEngine extends TranscriptionIdentity {/** onRead: the share of the score that has been read (0..1), whenever it has grown. */recognize(input:EngineInput,signal:AbortSignal,onRead?:(share:number)=>void):Promise<EngineResult>;}
 /** A failure that may have cost money: costUsd is undefined when nobody knows. */
 export class EngineError extends ProviderError {constructor(reason:FailureReason,retryable=false,public costUsd?:number,public summary?:Record<string,unknown>){super(reason,retryable);}}
 
@@ -30,11 +30,13 @@ type EngineReport=z.infer<typeof engineReport>;
 const failures:Record<string,[FailureReason,boolean]>={photo_rejected:['render_failed',false],no_score:['invalid_output',false],unreadable:['invalid_output',false],auth:['provider_account_error',false],cancelled:['provider_timeout',true],deadline:['provider_timeout',false],setup:['infrastructure_error',false],failed:['infrastructure_error',true]};
 const summarize=(r:EngineReport)=>({version:r.version,seconds:r.seconds,costUsd:r.cost_usd,complete:r.complete,secondReading:r.second_reading.split(':')[0],uncertain:r.uncertain,rejectedPhotos:r.rejected,failedSystems:r.failed_systems.length,syllablesMissing:r.sung_unresolved});
 
+const progressNote=z.object({read:z.number().min(0).max(1)});
+
 /** Runs `scaneval recognize` (eval/scan) as a process of its own. It gets rendered pages only, never an upload, and only the variables named here. */
 export class ScanevalEngine implements TranscriptionEngine {
  readonly model=scanevalIdentity.model;readonly promptVersion=scanevalIdentity.promptVersion;
- constructor(private command:string[]=[env.SCANEVAL_BIN],private graceMs=10000){}
- async recognize(input:EngineInput,signal:AbortSignal):Promise<EngineResult>{
+ constructor(private command:string[]=[env.SCANEVAL_BIN],private graceMs=10000,private watchMs=1000){}
+ async recognize(input:EngineInput,signal:AbortSignal,onRead?:(share:number)=>void):Promise<EngineResult>{
  const out=resolve(input.dir,'job');
  const child=spawn(this.command[0],[...this.command.slice(1),'recognize',input.kind==='pdf'?'--pdf-pages':'--photos',...input.pages.map(p=>resolve(p)),'--out',out],{
   detached:true,stdio:'ignore',env:{PATH:process.env.PATH??'/usr/bin:/bin',HOME:process.env.HOME??input.dir,TMPDIR:resolve(input.dir),...(process.env.SCANEVAL_HOMR?{SCANEVAL_HOMR:process.env.SCANEVAL_HOMR}:{}),...(env.OPENAI_API_KEY?{OPENAI_API_KEY:env.OPENAI_API_KEY}:{})}});
@@ -43,9 +45,12 @@ export class ScanevalEngine implements TranscriptionEngine {
  let force:ReturnType<typeof setTimeout>|undefined;
  const stop=()=>{if(child.pid)try{process.kill(child.pid,'SIGTERM');}catch{/* gone already */}force=setTimeout(()=>kill('SIGKILL'),this.graceMs);};
  signal.addEventListener('abort',stop,{once:true});if(signal.aborted)stop();
+ // The engine notes in its folder how much it has read; a note that is missing or odd only means no news.
+ let read=0;
+ const watch=onRead&&setInterval(()=>{void readFile(join(out,'progress.json'),'utf8').then(text=>{const next=progressNote.parse(JSON.parse(text)).read;if(next>read){read=next;onRead(next);}}).catch(()=>{});},this.watchMs);
  try{await new Promise<void>((done,failed)=>{child.once('error',failed);child.once('close',()=>done());});}
  catch{logProviderError('engine_not_started');throw new EngineError('infrastructure_error',false,0);}
- finally{signal.removeEventListener('abort',stop);clearTimeout(force);kill('SIGKILL');}
+ finally{clearInterval(watch);signal.removeEventListener('abort',stop);clearTimeout(force);kill('SIGKILL');}
  const text=await readFile(join(out,'result.json'),'utf8').catch(()=>undefined);
  let report:EngineReport;
  try{report=engineReport.parse(JSON.parse(text??''));}catch{if(!signal.aborted)logProviderError('engine_no_result');throw new EngineError(signal.aborted?'provider_timeout':'infrastructure_error',signal.aborted);}

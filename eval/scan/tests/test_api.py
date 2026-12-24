@@ -109,6 +109,24 @@ def test_one_failing_system_does_not_cost_the_others(tmp_path, monkeypatch):
     assert ("read", 2, 2) in seen and seen[0] == ("prepare", 0, 0)
 
 
+def test_both_readers_report_and_the_share_counts_them_alike(tmp_path, monkeypatch):
+    r = H.HarnessRunner.from_method(METHOD + "+norepair")
+    _fake_pipeline(monkeypatch, r)
+    monkeypatch.setattr(r, "_transcribe", lambda u, user: setattr(u, "text", f"m{u.first} | S: C4/1"))
+    r.homr = True
+    monkeypatch.setattr(H.homr_mod, "read", lambda p: None)
+    seen, counts, shares = [], {}, []
+
+    def progress(stage, done, total):
+        seen.append((stage, done, total))
+        counts[stage] = (done, total)
+        shares.append(api.share_read(counts))
+    assert r.run({"id": "x"}, "photo", tmp_path, progress=progress).musicxml.exists()
+    assert seen.index(("second", 0, 2)) < seen.index(("read", 0, 2)) and ("second", 2, 2) in seen and ("read", 2, 2) in seen
+    assert shares == sorted(shares) and shares[0] == 0 and shares[-1] == 1
+    assert api.share_read({"read": (1, 4)}) == 0.25 and api.share_read({"read": (4, 4), "second": (0, 4)}) == 0.5
+
+
 def test_all_systems_failing_is_an_error_with_the_reason(tmp_path, monkeypatch):
     r = H.HarnessRunner.from_method(METHOD + "+norepair")
     _fake_pipeline(monkeypatch, r)
@@ -394,6 +412,8 @@ def test_the_command_stops_politely_on_sigterm(tmp_path, monkeypatch):
     from scaneval import cli
 
     def run(self, piece, kind, workdir, progress=None, cancel=None, deadline_s=None):
+        for tick in (("second", 0, 4), ("read", 0, 4), ("read", 2, 4), ("read", 1, 4)):  # threads may report out of order
+            progress(*tick)
         os.kill(os.getpid(), signal.SIGTERM)
         assert cancel.wait(5)
         return RunOutput(None, error="cancelled", cost_usd=0.04, extra={"stopped": "cancelled"})
@@ -406,3 +426,4 @@ def test_the_command_stops_politely_on_sigterm(tmp_path, monkeypatch):
         signal.signal(signal.SIGTERM, old)
     saved = json.loads((tmp_path / "job" / "result.json").read_text())
     assert saved["error_kind"] == "cancelled" and saved["cost_usd"] == 0.04
+    assert json.loads((tmp_path / "job" / "progress.json").read_text()) == {"stage": "read", "read": 0.25}

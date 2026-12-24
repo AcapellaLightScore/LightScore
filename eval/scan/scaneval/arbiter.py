@@ -1539,9 +1539,10 @@ def second_channel(units, part_ids: list[str], workdir, start_key: int | None, c
     return disputes, [r for r in results if r is not None]
 
 
-def read_units(units, hdir, workers: int = 3, stop=None) -> dict:
+def read_units(units, hdir, workers: int = 3, stop=None, done=None) -> dict:
     """Run homr on every system crop (whole-page units are skipped). stop: a threading.Event; once
-    set, no further system is started (the run that asked is over)."""
+    set, no further system is started (the run that asked is over). done: called after every system,
+    from the thread that read it."""
     from concurrent.futures import ThreadPoolExecutor
     from .homr import read
     hdir.mkdir(parents=True, exist_ok=True)
@@ -1552,6 +1553,15 @@ def read_units(units, hdir, workers: int = 3, stop=None) -> dict:
             p.write_bytes(u.image[1])
             for stale in (hdir / f"{u.label}.jpg.homr.log", hdir / f"{u.label}.homr.log", hdir / f"{u.label}.musicxml"):
                 stale.unlink(missing_ok=True)
+
+    def one(u):
+        if stop is not None and stop.is_set():
+            return None
+        r = read(hdir / f"{u.label}.jpg")
+        if done is not None:
+            done()
+        return r
+
     with ThreadPoolExecutor(workers) as ex:
-        res = list(ex.map(lambda u: None if stop is not None and stop.is_set() else read(hdir / f"{u.label}.jpg"), todo))
+        res = list(ex.map(one, todo))
     return {u.label: r for u, r in zip(todo, res) if r}

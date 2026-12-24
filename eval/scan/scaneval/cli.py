@@ -114,11 +114,22 @@ def cmd_report(a) -> None:
 def cmd_recognize(a) -> None:
     import signal
     import threading
+    from pathlib import Path
 
     from . import api
 
+    counts, lock, best = {}, threading.Lock(), 0.0
+    note = Path(a.out) / "progress.json"
+
     def show(stage, done, total):
+        nonlocal best
         print(f"  {stage}" + (f" {done}/{total}" if total else ""), file=sys.stderr, flush=True)
+        with lock:  # the two readers report from threads of their own, not always in order
+            counts[stage] = max(counts.get(stage, (0, 0)), (done, total))
+            best = max(best, api.share_read(counts))
+            fresh = note.with_suffix(".tmp")
+            fresh.write_text(json.dumps({"stage": stage, "read": round(best, 4)}))
+            fresh.replace(note)  # whoever watches the folder never sees half a file
 
     cancel = threading.Event()  # a polite stop still writes result.json, with what the job has cost so far
     signal.signal(signal.SIGTERM, lambda *_: cancel.set())

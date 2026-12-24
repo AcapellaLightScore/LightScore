@@ -42,7 +42,7 @@ export class EngineWorker {
  const attempt=Math.max(...pages.map(p=>p.attempts))+1;
  if(attempt>env.TRANSCRIPTION_MAX_ATTEMPTS){await db.query("update job_pages set state='failed',failure_reason='abandoned',lease_owner=null,lease_expires_at=null where job_id=$1",[job.id]);await db.query("update transcription_jobs set state='failed',failure_reason='abandoned' where id=$1",[job.id]);return {job,abandoned:true as const};}
  await db.query("update job_pages set state='running',lease_owner=$2,lease_expires_at=now()+$3*interval '1 millisecond',attempts=$4 where job_id=$1",[job.id,token,env.TRANSCRIPTION_LEASE_MS,attempt]);
- await db.query("update transcription_jobs set state='running',attempts=attempts+1 where id=$1",[job.id]);
+ await db.query("update transcription_jobs set state='running',attempts=attempts+1,provenance=provenance-'read' where id=$1",[job.id]);
  return {job,pages,attempt,abandoned:false as const};
  });
  }
@@ -78,7 +78,7 @@ export class EngineWorker {
  await allowed();paused=await withinAbort(abort.signal,processingPaused);
  if(!paused){
  await pool.query('insert into provider_calls(job_id,page_id,attempt,lease_owner,model,prompt_version,prompt_sha256) values($1,$2,$3,$4,$5,$6,$7)',[job.id,pages[0].id,attempt,token,this.engine.model,this.engine.promptVersion,this.engine.promptSha256??null]);
- try{result=await this.engine.recognize({dir,pages:files,kind:pages[0].content_type==='application/pdf'?'pdf':'photo'},abort.signal);await this.closeCall(token,'completed',result.costUsd);}
+ try{result=await this.engine.recognize({dir,pages:files,kind:pages[0].content_type==='application/pdf'?'pdf':'photo'},abort.signal,share=>void this.noteRead(job,token,share));await this.closeCall(token,'completed',result.costUsd);}
  catch(error){await this.closeCall(token,'failed',error instanceof EngineError?error.costUsd:undefined,error instanceof ProviderError?error.reason:'infrastructure_error');throw error;}
  await validateScore(result.musicxml,'musicxml');
  validation=await validateMusicOffThread(result.musicxml);
@@ -96,6 +96,13 @@ export class EngineWorker {
  if(failure&&this.stopping)paused=true;
  await this.finish(job.id,token,attempt,{result:failure?undefined:result,failure,validation,paused:paused&&(!result||!!failure)});
  await refreshMetrics(job.id);await emit(job.ensemble_id,job.id);return true;
+ }
+ /** Shows how far the reading is, only while this worker still holds the job. Trouble here never costs the paid run. */
+ private async noteRead(job:{id:string;ensemble_id:string},token:string,share:number){
+ try{
+ const r=await pool.query("update transcription_jobs j set provenance=coalesce(provenance,'{}') || jsonb_build_object('read',$3::float8) where id=$1 and state='running' and coalesce((provenance->>'read')::float8,0)<$3 and exists(select 1 from job_pages p where p.job_id=j.id and p.lease_owner=$2 and p.state='running')",[job.id,token,share]);
+ if(r.rowCount)await emit(job.ensemble_id,job.id);
+ }catch(error){logError('transcription.engine_progress',error);}
  }
  private closeCall(token:string,outcome:'completed'|'failed',cost:number|undefined,reason?:string){
  return pool.query('update provider_calls set finished_at=now(),outcome=$2,estimated_cost=$3,error_kind=$4,usage=$5 where lease_owner=$1',[token,outcome,cost??null,reason??null,{engine:true,usage_unknown:cost===undefined}]);

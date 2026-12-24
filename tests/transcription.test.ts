@@ -796,6 +796,17 @@ test('engine: cancel, emergency stop, shutdown and the time limit stop the proce
  const timed=await engineRow(b.j.id);assert.equal(timed.state,'failed');assert.equal(timed.failure_reason,'provider_timeout');assert.deepEqual((await engineCalls(b.j.id)).map(c=>c.cost),[0.07,0.07,0.07]);
  }finally{env.TRANSCRIPTION_LEASE_MS=lease;env.TRANSCRIPTION_ENGINE_TIMEOUT_MS=limit;}
 });
+test('engine: how much has been read reaches the job and the list, and starts afresh with another try',async()=>{
+ const {lead,e,j}=await engineJob(),lease=env.TRANSCRIPTION_LEASE_MS;env.TRANSCRIPTION_LEASE_MS=5000;
+ const read=async()=>[(await view(e.id,lead.cookie,j.id)).read,(await ok(`ensembles/${e.id}/transcriptions`,'GET',undefined,lead.cookie)).items.find((i:any)=>i.id===j.id).read];
+ try{
+ assert.deepEqual(await read(),[null,null]);
+ const first=engineWorker('hang:0.5'),run=first.tick();await until(async()=>(await read())[0]===0.5);assert.deepEqual(await read(),[0.5,0.5]);
+ first.stop();await run;
+ const second=engineWorker('hang'),again=second.tick();await until(async()=>(await engineCalls(j.id)).length===2);assert.deepEqual(await read(),[null,null]);
+ second.stop();await again;
+ }finally{env.TRANSCRIPTION_LEASE_MS=lease;}
+});
 test('engine: a job lost to an expired lease goes to one other worker and the late result is dropped',async()=>{
  const {j}=await engineJob();let release!:()=>void,entered!:()=>void;const ready=new Promise<void>(r=>entered=r),gate=new Promise<void>(r=>release=r);
  const slow={...scanevalIdentity,recognize:async()=>{entered();await gate;return {musicxml:'<late/>',costUsd:0.5,summary:{}};}};

@@ -1,4 +1,5 @@
 // Stands in for `scaneval recognize`: same arguments, same files, no Python and no paid call.
+// Mode "hang:0.5" notes that half has been read before it waits.
 // Usage: node fake-scaneval.mjs <mode> recognize --photos|--pdf-pages <files> --out <folder>
 import { copyFileSync,mkdirSync,readFileSync,writeFileSync } from 'node:fs';
 import { basename,join } from 'node:path';
@@ -19,7 +20,7 @@ const finish=(extra={})=>{
  process.exit(ok?0:1);
 };
 if(mode==='crash')process.exit(3);
-else if(mode==='hang'){process.on('SIGTERM',()=>finish({error_kind:'cancelled',cost_usd:0.07}));setInterval(()=>{},1000);writeFileSync(join(out,'ready'),'');}
+else if(mode==='hang'||mode.startsWith('hang:')){if(mode!=='hang')writeFileSync(join(out,'progress.json'),JSON.stringify({stage:'read',read:JSON.parse(mode.slice(5))}));process.on('SIGTERM',()=>finish({error_kind:'cancelled',cost_usd:0.07}));setInterval(()=>{},1000);writeFileSync(join(out,'ready'),'');}
 else if(mode==='deaf'){process.on('SIGTERM',()=>{});setInterval(()=>{},1000);writeFileSync(join(out,'ready'),'');}
 else if(mode.startsWith('error:'))finish({error_kind:mode.slice(6),error:'private detail',cost_usd:0.03});
 else if(mode==='outside')finish({sung_musicxml:process.argv[1]});

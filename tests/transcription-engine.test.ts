@@ -32,6 +32,14 @@ test('every kind of failure has a reason, a retry decision and its cost',async()
  await expect(run('outside').done).rejects.toMatchObject({reason:'invalid_output',costUsd:0.21});
  await expect(new engine.ScanevalEngine([join(root,'missing')]).recognize({dir:root,pages:[],kind:'pdf'},new AbortController().signal)).rejects.toMatchObject({reason:'infrastructure_error',retryable:false,costUsd:0});
 });
+test('the share read is passed on once it grows; an odd note is no news',async()=>{
+ const watch=async(mode:string)=>{const dir=mkdtempSync(join(root,'job-')),stop=new AbortController(),seen:number[]=[];
+ const done=new engine.ScanevalEngine([process.execPath,stub,mode],10000,20).recognize({dir,pages:[stub],kind:'photo'},stop.signal,share=>seen.push(share)).catch(()=>{});return {dir,stop,seen,done,note:join(dir,'job/progress.json')};};
+ const a=await watch('hang:0.25');await vi.waitFor(()=>expect(a.seen).toEqual([0.25]),{timeout:5000});
+ for(const text of ['{','{"read":2}','{"read":"x"}','{"read":0.1}']){writeFileSync(a.note,text);await new Promise(r=>setTimeout(r,60));}
+ expect(a.seen).toEqual([0.25]);writeFileSync(a.note,'{"read":0.5}');await vi.waitFor(()=>expect(a.seen).toEqual([0.25,0.5]),{timeout:5000});
+ a.stop.abort();await a.done;writeFileSync(a.note,'{"read":0.9}');await new Promise(r=>setTimeout(r,60));expect(a.seen).toEqual([0.25,0.5]);
+});
 test('stopping is polite first, so the cost is known, and forced after the grace period',async()=>{
  const polite=new AbortController(),a=run('hang',{signal:polite.signal});await ready(a.dir);polite.abort();await expect(a.done).rejects.toMatchObject({reason:'provider_timeout',costUsd:0.07});
  const forced=new AbortController(),b=run('deaf',{signal:forced.signal,grace:100});await ready(b.dir);forced.abort();await expect(b.done).rejects.toMatchObject({reason:'provider_timeout',costUsd:undefined});

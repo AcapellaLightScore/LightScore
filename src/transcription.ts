@@ -1022,6 +1022,14 @@ export function installTranscription(options: {
     void api<TranscriptionJob>(`${base()}/transcriptions/${event.jobId}`)
       .then((job) => {
         if (g !== generation) return;
+        const known = jobs.find((j) => j.id === job.id);
+        const rest = (j: TranscriptionJob) => JSON.stringify([jobPresentation(j), j.state, j.stage, j.options]);
+        if (known && growths.has(job.id) && rest(known) === rest(job)) {
+          // Only read further: the lines grow, the card and an open menu stay.
+          known.read = job.read;
+          growthFor(known);
+          return;
+        }
         jobs = [job, ...jobs.filter((j) => j.id !== job.id)].sort((a, b) =>
           String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")),
         );

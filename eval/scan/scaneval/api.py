@@ -114,6 +114,14 @@ def _split_layout(names: list[str], split_names: list[str], extra: list[int]) ->
     return lines, of
 
 
+def share_read(counts: dict[str, tuple[int, int]]) -> float:
+    """How much of the score has been read (0..1): systems done by the model and by the second reader,
+    each counting the same. counts: the last (done, total) per stage of recognize(progress=...).
+    Repairing and checking come after 1.0 and have no share of their own."""
+    known = [counts[s] for s in ("read", "second") if counts.get(s, (0, 0))[1]]
+    return sum(d for d, _ in known) / sum(t for _, t in known) if known else 0.0
+
+
 def recognize(photos: list | None = None, pdf=None, *, pdf_pages: list | None = None, workdir, provider: str = "openai", model: str | None = None,
               gate: bool = True, method: str | None = None, progress=None, cancel=None,
               deadline_s: float | None = None) -> Result:
@@ -124,7 +132,9 @@ def recognize(photos: list | None = None, pdf=None, *, pdf_pages: list | None = 
     workdir     folder for this job (created). Use one folder per job.
     provider    "openai" ($OPENAI_API_KEY) or "openrouter" ($OPENROUTER_API_KEY)
     gate        photos only: stop before any model call if a photo is too small or blurred
-    progress    callable(stage, done, total); stages: prepare, overview, read, repair, check
+    progress    callable(stage, done, total); stages: prepare, overview, read, repair, check, and
+                second (the second reader, at the same time as read and until check). Called from
+                several threads. share_read() turns the calls into one number
     cancel      threading.Event; set it to stop (calls already on their way are finished and paid)
     deadline_s  limit in seconds, checked before every model call
     """

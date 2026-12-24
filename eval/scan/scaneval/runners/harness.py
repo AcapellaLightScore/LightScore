@@ -1992,9 +1992,17 @@ class HarnessRunner(Runner):
                 a.last = b.first - 1
 
         homr_pool = self._homr_pool = ThreadPoolExecutor(1) if self.homr else None
-        f_homr = (homr_pool.submit(arbiter.read_units, units, workdir / "homr", stop=self._homr_stop)
+        n_read, n_second = [], []
+        second_total = sum(1 for u in units if u.index >= 0)
+
+        def second_done() -> None:
+            n_second.append(1)
+            self._tick("second", len(n_second), second_total)
+
+        if homr_pool and second_total:  # before the first reading starts, so a display knows of both
+            self._tick("second", 0, second_total)
+        f_homr = (homr_pool.submit(arbiter.read_units, units, workdir / "homr", stop=self._homr_stop, done=second_done)
                   if homr_pool else None)
-        n_read: list[int] = []
 
         def read_one(u: Unit) -> None:
             try:
