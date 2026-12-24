@@ -5,6 +5,7 @@ import { insertVersion } from "./migration-content.server";
 import { pieceTitle } from '../src/api/title';
 import { gzipSync } from 'node:zlib';
 import { registerTranscriptionRoutes } from './transcription-http.server';
+import { songOf } from './transcription.server';
 import { TIMING_DERIVATION_VERSION } from '../src/rehearsal/timeline';
 import { Hono } from "hono";
 import { z } from "zod";
@@ -1130,6 +1131,8 @@ domain.delete("/ensembles/:ensemble/pieces/:piece", async (c) => {
 
 registerTranscriptionRoutes(domain);
 
+/** Which corrections are in the song and which file it was given, to tell whether anyone has changed it since. */
+const songState=(job:{provenance?:any},hash:string)=>({songRevision:job.provenance?.edits?.revision??0,songHash:hash});
 domain.post('/ensembles/:ensemble/transcriptions/:job/import',async c=>{
  const e=c.req.param('ensemble'),u=c.get('user').id,id=c.req.param('job');
  // The job stays, with its originals: the song leads back to it. What only the comparison needs is not copied.
@@ -1138,7 +1141,7 @@ domain.post('/ensembles/:ensemble/transcriptions/:job/import',async c=>{
  const job=(await pool.query('select * from transcription_jobs where id=$1 and ensemble_id=$2',[id,e])).rows[0];
  if(!job)throw new DomainError('not_found',404);
  if(job.state!=='completed')throw new DomainError('result_unavailable',409);
- const data=await content({format:'musicxml',body:job.result_xml});
+ const data=await content({format:'musicxml',body:await songOf(job)});
  const result=await transaction(async db=>{
  await lockEnsemble(db,e);await authorize(db,u,e,'editPieces');
  const j=(await db.query('select * from transcription_jobs where id=$1 and ensemble_id=$2 for update',[id,e])).rows[0];
@@ -1146,7 +1149,30 @@ domain.post('/ensembles/:ensemble/transcriptions/:job/import',async c=>{
  const n=(await db.query('select coalesce(max(sort_key::bigint),-1)+1 as n from music_pieces where ensemble_id=$1',[e])).rows[0].n;
  const p=(await db.query("insert into music_pieces(ensemble_id,title,sort_key,format,provenance) values($1,$2,$3,'musicxml',$4) returning id",[e,pieceTitle.parse(j.options?.title||'Transcription'),String(n).padStart(12,'0'),{jobId:id,model:j.model,promptVersion:j.prompt_version,sidecar:{encoding:'gzip+base64',data:gzipSync(JSON.stringify(j.provenance?.engine?{...j.provenance,engine:{...j.provenance.engine,compare:undefined}}:j.provenance)).toString('base64')}}])).rows[0];
  await insertVersion(db,e,p.id,u,1,{format:'musicxml',schemaVersion:1},data);
- await db.query('update transcription_jobs set imported_piece_id=$2 where id=$1',[id,p.id]);await audit(db,e,u,'transcription.import',p.id,{jobId:id});return metadata(db,e,p.id);
+ await db.query("update transcription_jobs set imported_piece_id=$2,provenance=coalesce(provenance,'{}') || $3::jsonb where id=$1",[id,p.id,JSON.stringify(songState(job,data.hash))]);await audit(db,e,u,'transcription.import',p.id,{jobId:id});return metadata(db,e,p.id);
+ });
+ await libraryChanged(e,[result]);return c.json(result);
+});
+/** Corrections made after the scan was taken over: a new version of the song. */
+domain.post('/ensembles/:ensemble/transcriptions/:job/update-song',async c=>{
+ const e=c.req.param('ensemble'),u=c.get('user').id,id=c.req.param('job');
+ await authorize(pool,u,e,'editPieces');await authorize(pool,u,e,'transcribe');
+ const job=(await pool.query('select * from transcription_jobs where id=$1 and ensemble_id=$2',[id,e])).rows[0];
+ if(!job?.imported_piece_id)throw new DomainError('not_found',404);
+ const data=await content({format:'musicxml',body:await songOf(job)});
+ const result=await transaction(async db=>{
+ await lockEnsemble(db,e);await authorize(db,u,e,'editPieces');
+ const j=(await db.query('select imported_piece_id,provenance from transcription_jobs where id=$1 and ensemble_id=$2 for update',[id,e])).rows[0];
+ if((j.provenance?.edits?.revision??0)!==(job.provenance?.edits?.revision??0))throw new DomainError('edits_conflict',409);
+ const current=await metadata(db,e,j.imported_piece_id);
+ // Someone gave the song another file meanwhile: that one is not pushed aside.
+ if(current.contentHash!==j.provenance?.songHash&&!(j.provenance?.songHash===undefined&&current.versionNo===1))throw new DomainError('song_changed',409);
+ if(current.contentHash!==data.hash){
+  await insertVersion(db,e,current.id,u,current.versionNo+1,{format:'musicxml',schemaVersion:1},data);
+  await db.query('update music_pieces set revision=revision+1 where id=$1',[current.id]);await audit(db,e,u,'piece.version.create',current.id);
+ }
+ await db.query('update transcription_jobs set provenance=provenance || $2::jsonb where id=$1',[id,JSON.stringify(songState(job,data.hash))]);
+ return metadata(db,e,current.id);
  });
  await libraryChanged(e,[result]);return c.json(result);
 });

@@ -239,6 +239,30 @@
 .tx-strip .tx-lit {
   fill: var(--ds-scan-photo-mark);
 }
+.tx-doubt[data-settled] {
+  visibility: hidden;
+}
+/* The note one is changing: white, like what sounds. */
+.tx-ours .tx-picked,
+.tx-ours .tx-picked :is(path, polygon, polyline, rect, use) {
+  color: var(--ds-canvas-mask);
+  fill: var(--ds-canvas-mask);
+  stroke: var(--ds-canvas-mask);
+}
+.tx-tools [hidden],
+.tx-row [hidden] {
+  display: none;
+}
+.tx-signs {
+  grid-template-columns: var(--ds-scan-sign-columns);
+}
+.tx-words label {
+  grid-template-columns: var(--ds-scan-word-columns);
+}
+.tx-sign {
+  width: var(--ds-space-section);
+  height: var(--ds-space-section);
+}
 .tx-now {
   visibility: hidden;
   stroke: var(--ds-transcription-accent);

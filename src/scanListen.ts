@@ -109,6 +109,18 @@ export class ScanListen {
     else this.play();
   }
 
+  /** The same music with a correction in it: place, voices and speed stay. */
+  update(score: Score) {
+    const beat = this.engine.getCurrentBeat(), running = this.engine.isPlaying();
+    this.engine.dispose();
+    this.score = score;
+    this.engine = new AudioEngine(score, 'piano');
+    this.starts = score.measures.map((m) => m.startBeat);
+    for (const { id } of this.voices) this.engine.setPartMixState(id, this.chosen.has(id) ? 'normal' : 'muted');
+    if (running) this.engine.play(beat, this.bpm * this.speed, 0);
+    else this.engine.setPausedBeat(beat);
+  }
+
   private play() {
     if (!this.options.mayPlay()) return;
     unlockAudio();

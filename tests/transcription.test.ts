@@ -772,12 +772,36 @@ test('engine: a job is read once as a whole, stored byte for byte, priced and im
  const comparison=()=>ok(`ensembles/${e.id}/transcriptions/${j.id}/comparison`,'GET',undefined,lead.cookie),before=await comparison();assert.match(before.printed,/>plain</);assert.deepEqual(before.systems[0].of,[0]);
  const piece=await ok(`ensembles/${e.id}/transcriptions/${j.id}/import`,'POST',{},lead.cookie);assert.equal(piece.ensembleId,e.id);
  // The song leads back to its scan, which stays as it was; the song itself does not carry the comparison along.
- assert.equal(piece.scanId,j.id);assert.equal((await ok(`ensembles/${e.id}/pieces`,'GET',undefined,lead.cookie))[0].scanId,j.id);assert.deepEqual(await comparison(),before);
+ assert.equal(piece.scanId,j.id);assert.equal((await ok(`ensembles/${e.id}/pieces`,'GET',undefined,lead.cookie))[0].scanId,j.id);assert.deepEqual(await comparison(),{...before,songRevision:0});
  const carried=JSON.parse((await import('node:zlib')).gunzipSync(Buffer.from((await pool.query('select provenance from music_pieces where id=$1',[piece.id])).rows[0].provenance.sidecar.data,'base64')).toString());assert.equal(carried.engine.version,scanevalIdentity.promptVersion);assert.equal('compare' in carried.engine,false);
  assert.equal((await request(`ensembles/${e.id}/transcriptions/unknown/comparison`,'GET',undefined,lead.cookie)).status,404);
  const stranger=await setup();assert.equal((await request(`ensembles/${e.id}/transcriptions/${j.id}/comparison`,'GET',undefined,stranger.lead.cookie)).status,404);
  assert.equal((await import('node:fs')).readdirSync('.transcription-tmp').filter(n=>n.startsWith('engine-')).length,0);
  assert.equal(await engineWorker('ok').tick(),false);
+});
+test('engine: corrections lie beside the reading, go into the song, and into a song that is there already',async()=>{
+ const {lead,e,j}=await engineJob();await engineWorker('ok').tick();const path=`ensembles/${e.id}/transcriptions/${j.id}`,get=(p:string)=>request(path+p,'GET',undefined,lead.cookie);
+ const read=(await engineRow(j.id)).result_xml,comparison=async()=>(await get('/comparison')).json();
+ const first=await comparison();assert.deepEqual(first.edits,{revision:0,cells:[],settled:[]});assert.equal(first.songRevision,null);assert.deepEqual(first.readings,[{measure:0,part:0,notes:[['2','C4'],['2','D4']]}]);
+ const cell=(...notes:object[])=>({measure:0,part:0,staff:'1',voice:'1',notes}),save=(change:object)=>request(path+'/edits','POST',{cells:[],settled:[],unsettled:[],...change},lead.cookie);
+ // Looked at: nothing reads differently, so there is nothing new for the song.
+ assert.deepEqual(await (await save({settled:[0]})).json(),{revision:0});assert.equal(await (await get('/result')).text(),read);
+ assert.deepEqual(await (await save({cells:[cell({from:0,length:'2',pitches:['E4']},{from:null,length:'2',pitches:['F#4']})]})).json(),{revision:1});
+ const corrected=await (await get('/result')).text();assert.match(corrected,/<step>E<[^]*<step>F<[^]*<alter>1</);assert.doesNotMatch(corrected,/<step>C</);
+ assert.equal(await (await get('/result?read=1')).text(),read);assert.equal((await engineRow(j.id)).result_xml,read);assert.match((await comparison()).printed,/<step>C</);
+ for(const change of [{cells:[cell({from:0,length:'5'})]},{cells:[cell({from:0,pitches:['H4']})]},{cells:[{...cell({from:0}),more:1}]},{settled:[-1]}])assert.equal((await save(change)).status,400);
+ const stranger=await setup();assert.equal((await request(path+'/edits','POST',{cells:[],settled:[],unsettled:[]},stranger.lead.cookie)).status,404);assert.equal((await request(path+'/update-song','POST',{},lead.cookie)).status,404);
+ const piece=await ok(path+'/import','POST',{},lead.cookie),body=async(version:number)=>(await request(`ensembles/${e.id}/pieces/${piece.id}/versions/${version}`,'GET',undefined,lead.cookie)).text();
+ assert.equal((await comparison()).songRevision,1);assert.match(await body(1),/<step>E</);
+ // Later: back to what was read. The song follows only when asked to, as a version of its own.
+ assert.deepEqual(await (await save({cells:[cell()],unsettled:[0]})).json(),{revision:2});assert.deepEqual((await comparison()).edits,{revision:2,cells:[],settled:[]});assert.equal((await comparison()).songRevision,1);
+ const updated=await ok(path+'/update-song','POST',{},lead.cookie);assert.equal(updated.id,piece.id);assert.equal(updated.versionNo,2);assert.match(await body(2),/<step>C</);assert.equal((await comparison()).songRevision,2);
+ assert.equal((await ok(path+'/update-song','POST',{},lead.cookie)).versionNo,2);
+ // Another file meanwhile: the scan does not push it aside.
+ await ok(`ensembles/${e.id}/pieces/${piece.id}/versions`,'POST',{expectedRevision:updated.revision,idempotencyKey:crypto.randomUUID(),content:{format:'musicxml',body:corrected}},lead.cookie);
+ await save({cells:[cell({from:0,pitches:['G4']})]});const refused=await request(path+'/update-song','POST',{},lead.cookie);assert.equal(refused.status,409);assert.equal((await refused.json()).code,'song_changed');
+ // Pages read one by one have nothing to compare, so nothing to correct either.
+ const plain=await setup(),old=await ok(`ensembles/${plain.e.id}/transcriptions`,'POST',{sourceObjects:[plain.source.id]},plain.lead.cookie);assert.equal((await request(`ensembles/${plain.e.id}/transcriptions/${old.id}/edits`,'POST',{cells:[],settled:[1],unsettled:[]},plain.lead.cookie)).status,409);
 });
 test('engine: failures keep their cost, only a passing failure is tried again, and once',async()=>{
  const auth=await engineJob();await engineWorker('error:auth').tick();

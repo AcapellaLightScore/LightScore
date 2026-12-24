@@ -10,7 +10,8 @@ import { sourceLimits,uploadOriginal } from './originals.server';
 import { storage } from './storage.server';
 import { uploadAdmission as slots } from './upload-admission.server';
 import { env } from './env.server';
-import { createJob,jobView,jobResult,jobReport,jobComparison,cancelJob,retryJob,processingPaused } from './transcription.server';
+import { editsInput } from './transcription-edits.server';
+import { createJob,jobView,jobResult,jobReport,jobComparison,saveEdits,cancelJob,retryJob,processingPaused } from './transcription.server';
 export function registerTranscriptionRoutes(app:Hono<{Variables:{user:{id:string;email:string;name:string}}}>) {
  registerTranscriptionUi(app);
  app.get('/transcription/config',c=>{c.header('Cache-Control','no-store');return c.json({pdf:sourceLimits.pdf,photo:sourceLimits.photo,pages:sourceLimits.pages});});
@@ -32,9 +33,10 @@ export function registerTranscriptionRoutes(app:Hono<{Variables:{user:{id:string
  const job=await createJob(c.get('user').id,c.req.param('ensemble'),key,body.sourceObjects,body.options);return c.json({id:job.id,state:job.state,stage:await processingPaused()?'processing_paused':job.state},201);
  });
  app.get('/ensembles/:ensemble/transcriptions/:job',async c=>c.json(await jobView(c.get('user').id,c.req.param('ensemble'),c.req.param('job'))));
- app.get('/ensembles/:ensemble/transcriptions/:job/result',async c=>{const xml=await jobResult(c.get('user').id,c.req.param('ensemble'),c.req.param('job'));return c.body(xml,200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="transcription.musicxml"','Content-Security-Policy':"sandbox; default-src 'none'",'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});});
+ app.get('/ensembles/:ensemble/transcriptions/:job/result',async c=>{const xml=await jobResult(c.get('user').id,c.req.param('ensemble'),c.req.param('job'),c.req.query('read')==='1');return c.body(xml,200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="transcription.musicxml"','Content-Security-Policy':"sandbox; default-src 'none'",'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});});
  app.get('/ensembles/:ensemble/transcriptions/:job/report',async c=>{c.header('Cache-Control','no-store');c.header('Content-Disposition','attachment; filename="transcription-report.json"');return c.json(await jobReport(c.get('user').id,c.req.param('ensemble'),c.req.param('job')));});
  app.get('/ensembles/:ensemble/transcriptions/:job/comparison',async c=>{c.header('Cache-Control','no-store');return c.json(await jobComparison(c.get('user').id,c.req.param('ensemble'),c.req.param('job')));});
+ app.post('/ensembles/:ensemble/transcriptions/:job/edits',async c=>c.json(await saveEdits(c.get('user').id,c.req.param('ensemble'),c.req.param('job'),editsInput.parse(await c.req.json()))));
  app.post('/ensembles/:ensemble/transcriptions/:job/cancel',async c=>{await cancelJob(c.get('user').id,c.req.param('ensemble'),c.req.param('job'));return c.json({state:'cancelled'});});
  app.post('/ensembles/:ensemble/transcriptions/:job/retry',async c=>c.json(await retryJob(c.get('user').id,c.req.param('ensemble'),c.req.param('job'))));
 }

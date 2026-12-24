@@ -4,10 +4,12 @@ import { matchBreakpoint, subscribeTheme } from './design-system/theme';
 import { tr } from './i18n';
 import { colorForPart } from './palette';
 import { safeSvg } from './safe-svg';
+import { ScanEdits, applyEdits, eventsByNote, ticksOf, type Edits, type Reading } from './scan-edit';
+import { ScanFix, type Picked } from './scanFix';
 import { SPACE, engrave, type Notes } from './scanNotes';
 import { bandsOf, gapsOf, placeOfBeat, straighten, type Band, type Pixels, type ScanSystem } from './scanStrip';
 
-export interface Comparison { systems: ScanSystem[]; printed: string; divided: string | null; lines: { part: number; extra: boolean }[] }
+export interface Comparison { systems: ScanSystem[]; printed: string; divided: string | null; lines: { part: number; extra: boolean }[]; /** Other readings of uncertain places. */ readings?: Reading[]; edits?: Edits & { revision: number }; /** Which state of the corrections is in the song. */ songRevision?: number | null }
 /** A printed measure (from 0) worth a second look: whose (parts as printed, null: all) and why. */
 export interface Stop { measure: number; parts: number[] | null; why: string[] }
 export type CompareView = 'beside' | 'below' | 'one';
@@ -17,6 +19,7 @@ const LINE: Band = { up: 5.6, down: 9.2 }; // room of a line of ours that has no
 const SHEET = 1 / 1.414; // width by height, close enough before the page is there
 const PAGES = 2; // pages kept in memory
 const LARGEST = 22, SMALLEST = 11; // px per staff space when one measure fills the view
+const REACH = 3.2; // staff spaces round a head that still mean this note
 const SCROLL = 1.6; // so many heights of the view all voices of it may take
 
 interface Row { staff: number | null; lines: number[]; part: number; band: Band }
@@ -47,9 +50,20 @@ export class ScanCompare {
   private divided = false;
   private notes!: Notes;
   private sets = new Map<boolean, Notes>();
+  /** What was corrected and looked at. */
+  readonly edits: ScanEdits;
+  private fix: ScanFix;
+  private clean: Document;
+  private apart: Document | null;
+  /** Which note of the printed score a drawn one is. */
+  private events = new Map<string, Picked>();
+  private drawnEdits = new Map<string, string>();
+  private redrawing: Promise<void> | null = null;
+  private stale = false;
   private rows: Row[][] = [];
   private stop = -1;
   private chosen: number | null = null;
+  private running = false;
   private playing: { measure: number; parts: number[] | null } | null = null;
   private strips: Strip[] = [];
   private near = new Set<number>();
@@ -75,10 +89,24 @@ export class ScanCompare {
     load: (page: number, signal: AbortSignal) => Promise<Blob>;
     /** Someone pressed a printed measure (from 0). */
     onPick: (measure: number) => void;
+    /** Something was corrected or settled. */
+    onEdit: (edits: Edits) => void;
   }) {
     // A system that was not found on the page has no widths: as wide as its notes need.
     this.systems = comparison.systems.map((s) => (s.page && s.staves.length ? s : { ...s, page: null, staves: [], widths: s.numbers.map(() => 26), of: [], notes: [] }));
     this.systems.forEach((s, system) => s.numbers.forEach((number, at) => this.measures.push({ system, at, number })));
+    const parse = (xml: string) => new DOMParser().parseFromString(xml, 'application/xml');
+    this.clean = parse(comparison.printed);
+    this.apart = comparison.divided ? parse(comparison.divided) : null;
+    this.edits = new ScanEdits(this.clean, comparison.edits);
+    const names = [...this.clean.querySelectorAll('part-list > score-part > part-name')].map((n) => n.textContent?.trim() ?? '');
+    this.fix = new ScanFix(this.edits, {
+      readings: comparison.readings ?? [],
+      partName: (part) => names[part] ?? '',
+      changed: () => { this.options.onEdit(this.edits.edits); void this.redraw(); this.mark(); },
+      moved: () => this.follow(),
+      next: () => this.next(),
+    });
     this.stage.tabIndex = 0;
     this.watcher = new IntersectionObserver((entries) => {
       for (const entry of entries) {
@@ -102,28 +130,84 @@ export class ScanCompare {
   }
 
   private async use(divided: boolean) {
+    this.fix.pick(null);
     let notes = this.sets.get(divided);
     if (!notes) {
-      const { printed, divided: apart, lines } = this.comparison, first = this.sets.get(false);
-      // A divided line takes the places of the printed one it comes from; a piano's second staff those of the second.
-      let before = -1, inPart = 0;
-      const from = divided ? partsOf(apart!).map((part) => {
-        inPart = part === before ? inPart + 1 : 0;
-        before = part;
-        const line = first!.lines.findIndex((l) => l.part === lines[part]?.part);
-        return line < 0 ? null : line + inPart;
-      }) : null;
-      notes = await engrave(divided ? apart! : printed, this.systems, (line) => (from ? from[line] ?? null : line));
+      notes = await engrave(this.sheet(divided), this.systems, this.lineOf(divided));
       if (this.closed.signal.aborted) return;
       this.sets.set(divided, notes);
     }
     this.divided = divided;
+    this.fix.open = !divided;
+    this.fix.render();
     this.notes = notes;
     this.arrange();
     for (const [value, button] of this.setButtons) updateButton(button, { pressed: value === divided });
     this.draw();
     this.reveal(false);
   }
+
+  /** The score with everything corrected so far. */
+  private sheet(divided: boolean): Document {
+    const doc = (divided ? this.apart! : this.clean).cloneNode(true) as Document, { cells } = this.edits.edits;
+    if (divided) applyEdits(doc, this.clean, cells, (i) => this.comparison.lines[i]?.part ?? null, (m) => m);
+    else {
+      applyEdits(doc, doc, cells, (i) => i, (m) => m);
+      doc.querySelectorAll('note').forEach((n, i) => n.setAttribute('id', `n${i}`));
+      this.events = eventsByNote(doc, (n) => n.id);
+      this.drawnEdits = new Map(cells.map((c) => [[c.measure, c.part, c.staff, c.voice].join('|'), JSON.stringify(c)]));
+    }
+    return doc;
+  }
+  /** A divided line takes the places of the printed one it comes from; a piano's second staff those of the second. */
+  private lineOf(divided: boolean): (line: number) => number | null {
+    if (!divided) return (line) => line;
+    let before = -1, inPart = 0;
+    const from = partsOf(this.apart!).map((part) => {
+      inPart = part === before ? inPart + 1 : 0;
+      before = part;
+      const line = this.sets.get(false)!.lines.findIndex((l) => l.part === this.comparison.lines[part]?.part);
+      return line < 0 ? null : line + inPart;
+    });
+    return (line) => from[line] ?? null;
+  }
+  /** After a correction: only the lines it touches are set again, and the photo stays as it is. */
+  private redraw(): Promise<void> {
+    this.stale = true;
+    return (this.redrawing ??= (async () => {
+      try {
+        while (this.stale && !this.closed.signal.aborted) {
+          this.stale = false;
+          const before = this.drawnEdits, now = new Map(this.edits.edits.cells.map((c) => [[c.measure, c.part, c.staff, c.voice].join('|'), JSON.stringify(c)]));
+          const measures = [...new Set([...before.keys(), ...now.keys()])].filter((k) => before.get(k) !== now.get(k)).map((k) => Number(k.split('|')[0]));
+          if (!measures.length) continue;
+          // Ties and hyphens reach into the measures beside.
+          const systems = [...new Set(measures.flatMap((m) => [m - 1, m, m + 1]).flatMap((m) => this.measures[m]?.system ?? []))];
+          const whole = await engrave(this.sheet(false), this.systems, this.lineOf(false), { before: this.sets.get(false)!, systems });
+          this.sets.set(false, whole);
+          if (this.divided) this.sets.set(true, await engrave(this.sheet(true), this.systems, this.lineOf(true), { before: this.sets.get(true)!, systems }));
+          else this.sets.delete(true);
+          if (this.closed.signal.aborted) return;
+          this.notes = this.sets.get(this.divided)!;
+          this.arrange();
+          this.renew(systems);
+        }
+      } finally { this.redrawing = null; }
+    })().catch((e) => { console.error('Correction could not be drawn', e); }));
+  }
+  private renew(systems: number[]) {
+    this.stage.querySelector('svg > defs')?.replaceWith(this.glyphs().firstElementChild!);
+    for (const section of this.stage.querySelectorAll<HTMLElement>('[data-system]')) {
+      const i = Number(section.dataset.system), only = this.view === 'one' ? this.measures[this.chosen!].at : undefined;
+      if (!systems.includes(i)) continue;
+      const pairs = [...section.querySelectorAll<HTMLElement>('[data-part]')], rows = this.rows[i];
+      if (pairs.length !== rows.length) { this.draw(); return; } // a line that was silent until now
+      pairs.forEach((pair, k) => pair.lastElementChild!.replaceChildren(this.ours(i, rows[k], only)));
+      this.spread(section);
+    }
+    this.mark();
+  }
+  private glyphs() { return safeSvg(`<svg xmlns="http://www.w3.org/2000/svg"><defs>${this.notes.glyphs}</defs></svg>`); }
 
   /** Which lines of ours stand beside which printed staff. */
   private arrange() {
@@ -194,7 +278,7 @@ export class ScanCompare {
     this.why.setAttribute('aria-live', 'polite');
     measures.append(arrow(tr('previousMeasure'), '‹', () => this.turn(-1)), this.place, arrow(tr('nextMeasure'), '›', () => this.turn(1)));
     this.stepper.append(measures);
-    this.controls.append(group(tr('spots'), steps, this.why));
+    this.controls.append(group(tr('spots'), steps, this.why, this.fix.settling), group(tr('change'), this.fix.changing));
     this.controls.append(group(tr('view'), choice<CompareView>(this.viewButtons, [['beside', tr('beside')], ['below', tr('below')], ['one', tr('oneMeasure')]], tr('view'), (v) => this.show(v)), this.stepper));
     if (this.comparison.divided) this.controls.append(group(tr('ourNotes'), choice(this.setButtons, [[false, tr('asPrinted')], [true, tr('voicesApart')]], tr('ourNotes'), (v) => void this.use(v))));
     this.controls.append(this.legend);
@@ -209,9 +293,13 @@ export class ScanCompare {
     };
     this.stage.addEventListener('click', (event) => {
       const measure = cell(event);
-      if (measure === null || this.view === 'one') return;
+      this.stage.focus({ preventScroll: true });
+      if (measure === null) return;
+      const note = this.noteAt(event);
+      if (this.view === 'one') { this.fix.pick(note); return; }
       this.choose(measure);
       this.options.onPick(measure);
+      if (note && !matchBreakpoint('panel', 'below').matches) this.fix.pick(note);
       if (matchBreakpoint('panel', 'below').matches) this.show('one');
       else this.mark();
     });
@@ -222,9 +310,16 @@ export class ScanCompare {
       this.show('one');
     });
     this.stage.addEventListener('keydown', (event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey || (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')) return;
+      if (event.altKey) return;
+      const sideways = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      if (event.ctrlKey || event.metaKey) {
+        if (event.key.toLowerCase() !== 'z' || event.shiftKey) return;
+        this.fix.undo();
+      } else if (sideways) { if (!this.fix.walk(sideways)) this.turn(sideways); }
+      else if (event.key === 'Enter' && !this.divided) this.fix.through(this.here, this.notes.lines.length);
+      else if (!this.fix.key(event.key)) return;
       event.preventDefault();
-      this.turn(event.key === 'ArrowRight' ? 1 : -1);
+      event.stopPropagation(); // Esc lets go of the note, it does not close the window
     });
   }
 
@@ -234,6 +329,48 @@ export class ScanCompare {
   private choose(measure: number) {
     this.chosen = measure;
     this.stop = this.stops.findIndex((s) => s.measure === measure);
+    this.fix.look(measure, this.stop >= 0, this.stops[this.stop]?.parts ?? null);
+  }
+  /** The note one pressed, on our side or in the picture: both share one drawing space. */
+  private noteAt(event: MouseEvent): Picked | null {
+    const pair = (event.target as Element).closest('[data-part]'), drawn = (event.target as Element).closest('svg'), ours = pair?.querySelector('.tx-notes > svg');
+    if (this.divided || !drawn || !ours) return null;
+    const from = drawn.getBoundingClientRect(), to = ours.getBoundingClientRect(), unit = (to.width / (ours as SVGSVGElement).viewBox.baseVal.width) * SPACE;
+    const x = event.clientX - from.left + to.left, y = event.clientY - from.top + to.top;
+    let best: Picked | null = null, near = Math.max(REACH * unit, 12);
+    for (const note of ours.querySelectorAll('[class*="tx-n"]')) {
+      const id = /(?:^| )tx-(n\d+)/.exec(note.getAttribute('class') ?? '')?.[1], at = id && this.events.get(id);
+      if (!at) continue;
+      // Voices printed on one staff stand below each other on our side only.
+      const lower = drawn === ours ? 0 : (Number(/translate\(0 ([\d.]+)/.exec(note.closest('svg > g')?.getAttribute('transform') ?? '')?.[1] ?? 0) / SPACE) * unit;
+      const box = (note.querySelector('.notehead') ?? note).getBoundingClientRect(), far = Math.hypot(box.left + box.width / 2 - x, (box.top + box.height / 2 - lower - y) * 0.7);
+      if (far < near) { near = far; best = at; }
+    }
+    return best;
+  }
+  /** The picked note may stand in another measure than the one shown. */
+  private follow() {
+    const m = this.fix.picked?.measure;
+    if (m !== undefined && m !== this.chosen) {
+      const picked = this.fix.picked;
+      this.choose(m);
+      this.fix.picked = picked;
+      this.fix.render();
+      this.options.onPick(m);
+      if (this.view === 'one') { this.draw(); return; }
+      this.reveal();
+    }
+    if (this.notes) this.mark();
+    // Below the notes there is little room on a phone: what changes the note comes right under them.
+    if (this.fix.picked && matchBreakpoint('panel', 'below').matches) this.fix.changing.parentElement!.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  /** After a place was settled: the next one still open; none left: stay. */
+  private next() {
+    const open = this.stops.filter((s) => !this.edits.isSettled(s.measure)), to = open.find((s) => s.measure > (this.chosen ?? -1)) ?? open[0];
+    if (!to) return;
+    this.choose(to.measure);
+    this.options.onPick(to.measure);
+    this.show('one');
   }
   show(view: CompareView) {
     this.view = view;
@@ -286,7 +423,7 @@ export class ScanCompare {
     this.strips = [];
     this.width = this.stage.clientWidth;
     this.stage.dataset.view = this.view;
-    const glyphs = safeSvg(`<svg xmlns="http://www.w3.org/2000/svg"><defs>${this.notes.glyphs}</defs></svg>`);
+    const glyphs = this.glyphs();
     add(glyphs, scanCompareRecipe().glyphs);
     glyphs.setAttribute('aria-hidden', 'true');
     this.stage.replaceChildren(glyphs);
@@ -297,7 +434,7 @@ export class ScanCompare {
       const { system, at } = this.measures[this.chosen];
       this.stage.append(this.section(system, common, at));
     } else this.systems.forEach((_, i) => this.stage.append(this.section(i, common)));
-    this.spread();
+    this.spread(this.stage);
     for (const [value, button] of this.viewButtons) updateButton(button, { pressed: value === this.view });
     this.stepper.hidden = this.view !== 'one';
     this.legend.replaceChildren(...this.legendItems());
@@ -324,7 +461,7 @@ export class ScanCompare {
   /** only: one measure of the system, large. */
   private section(i: number, common: number, only?: number) {
     const r = scanCompareRecipe(), system = this.systems[i], rows = this.rows[i], total = sum(system.widths), n = system.numbers.length;
-    const from = only === undefined ? -EDGE : sum(system.widths.slice(0, only)) - EDGE, to = only === undefined ? total + EDGE : from + system.widths[only] + 2 * EDGE;
+    const { from, to } = this.span(i, only);
     const section = el('section', r.system), head = el('h3', r.head, only !== undefined ? tr('measure', { n: system.numbers[only] }) : n > 1 ? tr('measures', { n: system.numbers[0], m: system.numbers[n - 1] }) : tr('measure', { n: system.numbers[0] }));
     section.dataset.system = String(i);
     section.append(head);
@@ -340,41 +477,53 @@ export class ScanCompare {
       const pair = el('div', r.pair), photo = el('div', r.photo), ours = el('div', r.ours);
       pair.dataset.part = String(row.part);
       pair.style.setProperty('--tx-voice', this.color(row.part));
-      const { up, down } = row.band, box = (height: number) => `${(from * SPACE).toFixed(1)} ${(-up * SPACE).toFixed(1)} ${((to - from) * SPACE).toFixed(1)} ${(height * SPACE).toFixed(1)}`;
+      const { up, down } = row.band;
       if (row.staff !== null) {
         const canvas = el('canvas', r.canvas);
         canvas.setAttribute('role', 'img');
         canvas.setAttribute('aria-label', `${tr('original')}, ${head.textContent}`);
         canvas.style.aspectRatio = String((to - from) / (up + down));
-        photo.append(canvas, safeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box(up + down)}">${this.cells(i, row, 0, 0, only)}</svg>`));
+        photo.append(canvas, safeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${this.box({ from, to }, up, up + down)}">${this.cells(i, row, 0, 0, only)}</svg>`));
         this.name(photo.lastElementChild!, i, only);
         this.strips.push({ canvas, system: i, staff: row.staff, band: row.band, from, to, done: false });
       }
-      // Lines that share a printed staff stand below each other; one alone stays level with the photo.
-      const verses = (line: number) => Math.max(0, ...this.notes.systems[i][line].flatMap((m) => [...m.matchAll(/class="tx-syllable"[^>]* y="([\d.]+)"/g)].map((v) => Number(v[1]) / SPACE + 0.2))); // the last line's descenders reach into the room above the next staff
-      let y = 0;
-      const lines = row.lines.map((line, k) => {
-        const own = y, room = Math.max(row.lines.length > 1 ? LINE.down - 2 : down, verses(line));
-        y += room + (k < row.lines.length - 1 ? LINE.up : 0);
-        return { line, y: own };
-      });
-      const measures = only === undefined ? system.numbers.map((_, m) => m) : [only], ends = only === undefined ? [0, total] : [from + EDGE, to - EDGE];
-      const drawn = lines.map(({ line, y: at }) => {
-        const { ruled } = this.notes.lines[line], half = (ruled - 1) / 2, start = this.firstOf(i);
-        const rules = Array.from({ length: ruled }, (_, q) => `<path class="tx-rule" d="M${ends[0] * SPACE} ${(q - half) * SPACE}H${ends[1] * SPACE}"/>`).join('');
-        let x = 0;
-        const bars = [0, ...system.widths.map((w) => (x += w))].filter((b) => b >= ends[0] - 0.01 && b <= ends[1] + 0.01).map((b) => `<path class="tx-barline" d="M${(b * SPACE).toFixed(1)} ${-2 * SPACE}V${2 * SPACE}"/>`).join('');
-        const alike = (m: number) => this.divided && this.comparison.lines[this.notes.lines[line].part]?.extra && this.notes.written[line][start + m] === this.notes.written[this.mainOf(line)][start + m];
-        const name = lines.length > 1 ? `<text class="tx-line-name" x="${(ends[0] * SPACE).toFixed(1)}" y="${-3.4 * SPACE}">${this.notes.lines[line].name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>` : '';
-        return `<g transform="translate(0 ${(at * SPACE).toFixed(1)})">${rules}${bars}${measures.map((m) => `<g class="tx-ours${alike(m) ? ' tx-alike' : ''}">${this.notes.systems[i][line][m]}</g>`).join('')}${name}</g>`;
-      }).join('');
-      ours.append(safeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box(up + y)}">${drawn}${this.cells(i, row, y - down, lines[lines.length - 1].y, only)}</svg>`));
-      this.name(ours.lastElementChild!, i, only);
+      ours.append(this.ours(i, row, only));
       pair.append(photo, ours);
       section.append(pair);
     }
     return section;
   }
+  /** Our side of one row. */
+  private ours(i: number, row: Row, only?: number): SVGSVGElement {
+    const system = this.systems[i], total = sum(system.widths), { up, down } = row.band, { from, to } = this.span(i, only);
+    // Lines that share a printed staff stand below each other; one alone stays level with the photo.
+    const verses = (line: number) => Math.max(0, ...this.notes.systems[i][line].flatMap((m) => [...m.matchAll(/class="tx-syllable"[^>]* y="([\d.]+)"/g)].map((v) => Number(v[1]) / SPACE + 0.2))); // the last line's descenders reach into the room above the next staff
+    let y = 0;
+    const lines = row.lines.map((line, k) => {
+      const own = y, room = Math.max(row.lines.length > 1 ? LINE.down - 2 : down, verses(line));
+      y += room + (k < row.lines.length - 1 ? LINE.up : 0);
+      return { line, y: own };
+    });
+    const measures = only === undefined ? system.numbers.map((_, m) => m) : [only], ends = only === undefined ? [0, total] : [from + EDGE, to - EDGE];
+    const drawn = lines.map(({ line, y: at }) => {
+      const { ruled } = this.notes.lines[line], half = (ruled - 1) / 2, start = this.firstOf(i);
+      const rules = Array.from({ length: ruled }, (_, q) => `<path class="tx-rule" d="M${ends[0] * SPACE} ${(q - half) * SPACE}H${ends[1] * SPACE}"/>`).join('');
+      let x = 0;
+      const bars = [0, ...system.widths.map((w) => (x += w))].filter((b) => b >= ends[0] - 0.01 && b <= ends[1] + 0.01).map((b) => `<path class="tx-barline" d="M${(b * SPACE).toFixed(1)} ${-2 * SPACE}V${2 * SPACE}"/>`).join('');
+      const alike = (m: number) => this.divided && this.comparison.lines[this.notes.lines[line].part]?.extra && this.notes.written[line][start + m] === this.notes.written[this.mainOf(line)][start + m];
+      const name = lines.length > 1 ? `<text class="tx-line-name" x="${(ends[0] * SPACE).toFixed(1)}" y="${-3.4 * SPACE}">${this.notes.lines[line].name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>` : '';
+      return `<g transform="translate(0 ${(at * SPACE).toFixed(1)})">${rules}${bars}${measures.map((m) => `<g class="tx-ours${alike(m) ? ' tx-alike' : ''}">${this.notes.systems[i][line][m]}</g>`).join('')}${name}</g>`;
+    }).join('');
+    const svg = safeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${this.box({ from, to }, up, up + y)}">${drawn}${this.cells(i, row, y - down, lines[lines.length - 1].y, only)}</svg>`);
+    this.name(svg, i, only);
+    return svg;
+  }
+  /** From where to where a system, or one measure of it, is shown, in staff spaces. */
+  private span(i: number, only?: number) {
+    const { widths } = this.systems[i], from = only === undefined ? -EDGE : sum(widths.slice(0, only)) - EDGE;
+    return { from, to: from + (only === undefined ? sum(widths) : widths[only]) + 2 * EDGE };
+  }
+  private box({ from, to }: { from: number; to: number }, up: number, height: number) { return `${(from * SPACE).toFixed(1)} ${(-up * SPACE).toFixed(1)} ${((to - from) * SPACE).toFixed(1)} ${(height * SPACE).toFixed(1)}`; }
   private firstOf(system: number) { return this.measures.findIndex((m) => m.system === system); }
 
   /** What lies over both sides alike: a frame per measure and the light on what sounds. more: extra room below; last: how far down the last line stands. */
@@ -394,12 +543,12 @@ export class ScanCompare {
   private name(svg: Element, i: number, only?: number) {
     const first = this.firstOf(i);
     svg.setAttribute('aria-hidden', 'true');
-    svg.querySelectorAll<SVGElement>('.tx-cell').forEach((c, m) => { c.dataset.measure = String(first + (only ?? m)); });
+    svg.querySelectorAll<SVGElement>('.tx-cell').forEach((c, m) => { c.dataset.measure = String(first + (only ?? m)); const doubt = c.previousElementSibling as SVGElement | null; if (doubt?.matches('.tx-doubt')) doubt.dataset.measure = c.dataset.measure; });
   }
 
   /** Syllables beside each other instead of over each other. */
-  private spread() {
-    for (const line of this.stage.querySelectorAll('svg > g')) {
+  private spread(within: Element) {
+    for (const line of within.querySelectorAll('svg > g')) {
       const verses = new Map<string, { text: SVGTextElement; x: number; w: number }[]>();
       for (const text of line.querySelectorAll<SVGTextElement>('.tx-syllable')) {
         const y = text.getAttribute('y')!, w = text.getComputedTextLength?.() ?? 0;
@@ -426,22 +575,45 @@ export class ScanCompare {
       const part = Number(cell.closest<HTMLElement>('[data-part]')!.dataset.part), here = cell.dataset.measure === String(lit);
       cell.classList.toggle('tx-lit', here && this.view !== 'one' && (!this.playing?.parts || this.playing.parts.includes(part)));
     }
-    const stop = this.stops[this.stop];
-    this.count.textContent = stop ? tr('spotOf', { n: this.stop + 1, m: this.stops.length }) : String(this.stops.length);
-    this.why.replaceChildren(...(stop ? [tr('measure', { n: this.measures[stop.measure].number }), ...stop.why] : [tr(this.stops.length ? 'spotsHint' : 'noSpots')]).map((t) => el('p', '', t)));
+    for (const doubt of this.stage.querySelectorAll<SVGElement>('.tx-doubt')) doubt.toggleAttribute('data-settled', this.edits.isSettled(Number(doubt.dataset.measure)));
+    const stop = this.stops[this.stop], open = this.stops.filter((s) => !this.edits.isSettled(s.measure)).length;
+    this.count.textContent = stop ? tr('spotOf', { n: this.stop + 1, m: this.stops.length }) : tr('spotsOpen', { n: open });
+    this.why.replaceChildren(...(stop ? [tr('measure', { n: this.measures[stop.measure].number }), ...stop.why] : [tr(!this.stops.length ? 'noSpots' : open ? 'spotsHint' : 'allSettled')]).map((t) => el('p', '', t)));
+    this.showPicked();
     this.place.textContent = this.chosen === null ? '' : tr('measure', { n: this.measures[this.chosen].number });
+  }
+
+  /** The picked note in white, and where it stands in the picture. */
+  private showPicked() {
+    this.stage.querySelectorAll('.tx-picked').forEach((n) => n.classList.remove('tx-picked'));
+    const p = this.fix.picked;
+    if (this.running || (this.playing && !p)) return;
+    this.stage.querySelectorAll('.tx-now[data-on]').forEach((n) => n.removeAttribute('data-on'));
+    if (!p || this.divided) return;
+    for (const [id, at] of this.events) if (at.measure === p.measure && at.part === p.part && at.staff === p.staff && at.voice === p.voice && at.event === p.event && at.head === p.head) this.stage.querySelector('.tx-' + id)?.classList.add('tx-picked');
+    const notes = this.edits.show(p), beat = (list: typeof notes) => sum(list.map((n) => n.ticks)) / ticksOf('4');
+    this.light(p.measure, beat(notes.slice(0, p.event)), beat(notes), p.part);
+  }
+  /** The bar over a beat, on both sides; part: only there. */
+  private light(measure: number, beat: number, length: number, part?: number) {
+    const { system, at } = this.measures[measure], s = this.systems[system], x = (sum(s.widths.slice(0, at)) + placeOfBeat(s, at, beat, length) * s.widths[at]) * SPACE;
+    for (const now of this.stage.querySelectorAll<SVGElement>(`[data-system="${system}"] ${part === undefined ? '' : `[data-part="${part}"] `}.tx-now`)) {
+      now.setAttribute('transform', `translate(${x.toFixed(1)} 0)`);
+      now.dataset.on = '';
+    }
   }
 
   /** What sounds: a printed measure (from 0), the beat in it (quarters) and whose; null: nothing. */
   sound(measure: number | null, beat = 0, length = 4, parts: number[] | null = null, running = false) {
     const before = this.playing?.measure;
+    this.running = running && measure !== null;
     this.playing = measure === null || !this.measures[measure] ? null : { measure, parts };
     if (!this.playing) {
       this.stage.querySelectorAll('.tx-now').forEach((n) => n.removeAttribute('data-on'));
       this.mark();
       return;
     }
-    const { system, at } = this.measures[this.playing.measure];
+    const { system } = this.measures[this.playing.measure];
     if (before !== measure) {
       const follow = running && performance.now() - this.touched > 3000;
       if (this.view === 'one' && running) { this.choose(this.playing.measure); this.draw(); }
@@ -449,11 +621,8 @@ export class ScanCompare {
       if (follow && this.view !== 'one' && (before === undefined || this.measures[before].system !== system)) { this.chosen = this.playing.measure; this.reveal(); }
       this.stage.querySelectorAll('.tx-now[data-on]').forEach((n) => { if (Number(n.closest<HTMLElement>('[data-system]')!.dataset.system) !== system) n.removeAttribute('data-on'); });
     }
-    const s = this.systems[system], x = (sum(s.widths.slice(0, at)) + placeOfBeat(s, at, beat, length) * s.widths[at]) * SPACE;
-    for (const now of this.stage.querySelectorAll<SVGElement>(`[data-system="${system}"] .tx-now`)) {
-      now.setAttribute('transform', `translate(${x.toFixed(1)} 0)`);
-      now.dataset.on = '';
-    }
+    this.light(this.playing.measure, beat, length);
+    if (!running) this.showPicked();
   }
 
   private release(system: number) {
@@ -519,7 +688,6 @@ export class ScanCompare {
 }
 
 /** Per staff line of a score the part it belongs to. */
-function partsOf(xml: string): number[] {
-  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+function partsOf(doc: Document): number[] {
   return [...doc.querySelectorAll('score-partwise > part')].flatMap((part, i) => Array.from({ length: Math.max(1, ...[...part.querySelectorAll('attributes > staves')].map((s) => Number(s.textContent) || 1)) }, () => i));
 }

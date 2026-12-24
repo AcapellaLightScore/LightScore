@@ -22,8 +22,7 @@ const children = (el: Element, tag: string) => [...el.children].filter((c) => c.
 const text = (el: Element, path: string) => el.querySelector(path)?.textContent?.trim() ?? '';
 
 /** Gives every note a name of its own, so that beats and syllables come from the file and only the drawing from Verovio. */
-function read(xml: string): Read {
-  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+function read(doc: Document): Read {
   const beats = new Map<string, number>(), syllables = new Map<string, Syllable[]>(), lines: Read['lines'] = [], written: string[][] = [];
   const names = [...doc.querySelectorAll('part-list > score-part > part-name')].map((n) => n.textContent?.trim() ?? '');
   let named = 0;
@@ -64,20 +63,68 @@ const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
 /** The middle of a note's or rest's head. */
 const center = (el: Element) => { const use = el.querySelector('g.notehead use') ?? el.querySelector('use'); return use ? where(use)[0] + 105 : null; };
 
-/** lineOf: per staff line of the score the staff line of `systems[].notes` whose places it takes (null: none known). */
-export async function engrave(xml: string, systems: ScanSystem[], lineOf: (line: number) => number | null): Promise<Notes> {
-  const [{ default: create }, { VerovioToolkit }] = await Promise.all([import('verovio/wasm'), import('verovio/esm')]);
-  const { doc, beats, syllables, lines, written } = read(xml), starts = new Set<number>();
+type Toolkit = InstanceType<typeof import('verovio/esm').VerovioToolkit>;
+let toolkit: Promise<Toolkit> | undefined;
+const engraver = () => (toolkit ??= Promise.all([import('verovio/wasm'), import('verovio/esm')]).then(async ([{ default: create }, { VerovioToolkit }]) => new VerovioToolkit(await create())).catch((e) => { toolkit = undefined; throw e; }));
+
+/** Leaves only some measures of a score, with the clef, key and time that hold where they begin. */
+function cut(doc: Document, from: number, to: number): Document {
+  const out = doc.cloneNode(true) as Document;
+  for (const part of out.querySelectorAll('score-partwise > part')) {
+    const holds = new Map<string, Element>(), measures = children(part, 'measure');
+    const take = (attributes: Element) => { for (const el of attributes.children) if (['divisions', 'key', 'time', 'staves', 'clef', 'staff-details', 'transpose'].includes(el.localName)) holds.set(el.localName + (el.getAttribute('number') ?? ''), el); };
+    measures.slice(0, from).forEach((m) => children(m, 'attributes').forEach(take));
+    const first = measures[from];
+    if (from && first) {
+      const old = holds.get('time'), start = first.firstElementChild, own = start?.localName === 'attributes' ? start : null;
+      if (own) take(own);
+      if (old && holds.get('time') === old) old.setAttribute('print-object', 'no');
+      const attributes = out.createElement('attributes');
+      for (const name of ['divisions', 'key', 'time', 'staves', 'clef', 'staff-details', 'transpose']) for (const [key, el] of holds) if (key.startsWith(name) && el.localName === name) attributes.append(el);
+      own?.remove();
+      first.prepend(attributes);
+    }
+    measures.forEach((m, i) => { if (i < from || i >= to) m.remove(); });
+  }
+  return out;
+}
+
+/**
+ * lineOf: per staff line of the score the staff line of `systems[].notes` whose places it takes (null: none known).
+ * again: only these systems have changed since `before`. A document that is handed over keeps the names given to its notes:
+ * each is drawn with the class `tx-` and its id.
+ */
+export async function engrave(source: string | Document, systems: ScanSystem[], lineOf: (line: number) => number | null, again?: { before: Notes; systems: number[] }): Promise<Notes> {
+  const engraved = read(typeof source === 'string' ? new DOMParser().parseFromString(source, 'application/xml') : source), { doc, lines, written } = engraved;
+  const toolkit = await engraver();
+  if (!again) {
+    const ruled = lines.map(() => 5), glyphs = new Map<string, string>(), drawn = set(toolkit, doc.cloneNode(true) as Document, systems, lineOf, engraved, ruled, glyphs);
+    return { glyphs: named(glyphs), systems: drawn, lines: lines.map((l, i) => ({ ...l, ruled: ruled[i] })), written };
+  }
+  const { before } = again, out = { ...before, systems: [...before.systems], written };
+  for (const i of again.systems) {
+    // With its neighbours, so that ties and slurs from one line to the next stay.
+    const a = Math.max(0, i - 1), b = Math.min(systems.length, i + 2), start = (n: number) => systems.slice(0, n).reduce((at, s) => at + s.numbers.length, 0);
+    const ruled = lines.map((_, l) => before.lines[l]?.ruled ?? 5), glyphs = new Map<string, string>();
+    out.systems[i] = set(toolkit, cut(doc, start(a), start(b)), systems.slice(a, b), lineOf, engraved, ruled, glyphs)[i - a];
+    for (const id of glyphs.keys()) if (out.glyphs.includes(`id="tx-g${id}"`)) glyphs.delete(id);
+    out.glyphs += named(glyphs);
+  }
+  return out;
+}
+const named = (glyphs: Map<string, string>) => [...glyphs].map(([id, g]) => `<g id="tx-g${id}">${g}</g>`).join('');
+
+function set(toolkit: Toolkit, doc: Document, systems: ScanSystem[], lineOf: (line: number) => number | null, { beats, syllables }: Read, ruled: number[], glyphs: Map<string, string>): string[][][] {
+  const starts = new Set<number>();
   systems.reduce((at, s) => { starts.add(at); return at + s.numbers.length; }, 0);
   for (const part of doc.querySelectorAll('score-partwise > part')) children(part, 'measure').forEach((m, i) => {
     children(m, 'print').forEach((p) => p.remove());
     if (i && starts.has(i)) { const p = doc.createElement('print'); p.setAttribute('new-system', 'yes'); m.prepend(p); }
   });
   doc.querySelectorAll('part-group,multiple-rest').forEach((el) => el.remove());
-  const toolkit = new VerovioToolkit(await create());
   toolkit.setOptions({ pageWidth: 4200, pageHeight: 60000, scale: 100, breaks: 'encoded', header: 'none', footer: 'none', svgViewBox: true, noJustification: true, spacingLinear: 0.3 });
   if (!toolkit.loadData(new XMLSerializer().serializeToString(doc))) throw new Error('engrave');
-  const parser = new DOMParser(), glyphs = new Map<string, string>(), ruled = lines.map(() => 5), drawn: string[][][] = [];
+  const parser = new DOMParser(), drawn: string[][][] = [];
   for (let page = 1; page <= toolkit.getPageCount(); page++) {
     const svg = parser.parseFromString(toolkit.renderToSVG(page), 'image/svg+xml');
     for (const g of svg.querySelectorAll('defs > g')) glyphs.set(g.id.split('-')[0], g.innerHTML);
@@ -87,7 +134,7 @@ export async function engrave(xml: string, systems: ScanSystem[], lineOf: (line:
     }
   }
   if (drawn.length !== systems.length || drawn.some((s, i) => s.some((l) => l.length !== systems[i].numbers.length))) throw new Error('engrave');
-  return { glyphs: [...glyphs].map(([id, g]) => `<g id="tx-g${id}">${g}</g>`).join(''), systems: drawn, lines: lines.map((l, i) => ({ ...l, ruled: ruled[i] })), written };
+  return drawn;
 }
 
 /** Moves what Verovio drew for one system onto the printed one: signs keep their shape, only the room between them changes. */
@@ -138,6 +185,7 @@ function place(system: Element, printed: ScanSystem, lineOf: (line: number) => n
       const copy = el.cloneNode(true) as Element;
       copy.querySelectorAll('title,desc,g.verse').forEach((e) => e.remove());
       for (const e of [copy, ...copy.querySelectorAll('*')]) {
+        if (/^n\d+$/.test(e.id)) e.setAttribute('class', `${e.getAttribute('class') ?? ''} tx-${e.id}`);
         e.removeAttribute('id');
         if (e.localName !== 'use') continue;
         const id = (e.getAttribute('xlink:href') ?? e.getAttribute('href') ?? '').slice(1).split('-')[0];

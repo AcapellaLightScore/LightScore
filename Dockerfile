@@ -15,7 +15,7 @@ COPY --from=build /app/dist ./dist
 COPY server ./server
 COPY src/api ./src/api
 COPY src/rehearsal/contract.ts src/rehearsal/controller.ts src/rehearsal/timeline.ts ./src/rehearsal/
-COPY src/score.ts src/score-validation.ts src/musicxml.ts src/i18n.ts src/admin-time.ts ./src/
+COPY src/score.ts src/score-validation.ts src/scan-edit.ts src/musicxml.ts src/i18n.ts src/admin-time.ts ./src/
 COPY drizzle ./drizzle
 COPY scripts/migrate.ts scripts/renderer-smoke.mjs scripts/ops-canary.ts ./scripts/
 RUN mkdir -p .transcription-tmp && chown node:node .transcription-tmp

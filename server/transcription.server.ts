@@ -3,7 +3,8 @@ import { heartbeatInterval,heartbeatStale,systemClock,withinAbort,type LeaseCloc
 export { heartbeatInterval } from './lease-deadline';
 import { optionalTitle, truncateTitle } from '../src/api/title';
 import { sanitizeOriginalFilename } from './originals.server';
-import { assembleOffThread } from './assembly-worker.server';
+import { assembleOffThread,editSongOffThread } from './assembly-worker.server';
+import { mergeEdits,type EditsChange } from './transcription-edits.server';
 import { estimatedCost,priceTable } from './transcription-cost';
 import { OpenAITranscriptionProvider } from './openai-provider.server';
 import { BoundedPageRenderer } from './page-renderer.server';
@@ -38,7 +39,15 @@ export async function createJob(user:string,ensemble:string,key:string,objects:s
 export async function emit(e:string,j:string){await pool.query("select pg_notify('transcription_progress',$1)",[JSON.stringify({ensemble:e,job:j})]);}
 export async function jobProgress(e:string,id:string){const job=(await pool.query('select id,state,failure_reason,model,prompt_version,created_at,imported_piece_id,options,(provenance->>\'read\')::float8 as read from transcription_jobs where id=$1 and ensemble_id=$2',[id,e])).rows[0];if(!job)throw new DomainError('not_found',404);const pages=(await pool.query('select p.page_number,p.source_page,p.state,p.attempts,p.failure_reason,p.metrics->>$$reviewReason$$ as review_reason,p.object_id,s.content_type,s.original_filename from job_pages p join stored_objects s on s.id=p.object_id where p.job_id=$1 order by p.page_number',[id])).rows;return {...job,stage:await processingPaused() && ['queued','running'].includes(job.state)?'processing_paused':job.state,pages};}
 export async function jobView(user:string,e:string,id:string){await authorize(pool,user,e,'transcribe');return jobProgress(e,id);}
-export async function jobResult(user:string,e:string,id:string){await authorize(pool,user,e,'transcribe');const j=(await pool.query('select state,result_xml from transcription_jobs where id=$1 and ensemble_id=$2',[id,e])).rows[0];if(!j)throw new DomainError('not_found',404);if(j.state!=='completed')throw new DomainError('result_unavailable',409);return j.result_xml as string;}
+/** asRead: without the corrections people made. */
+export async function jobResult(user:string,e:string,id:string,asRead=false){await authorize(pool,user,e,'transcribe');const j=(await pool.query('select state,result_xml,provenance from transcription_jobs where id=$1 and ensemble_id=$2',[id,e])).rows[0];if(!j)throw new DomainError('not_found',404);if(j.state!=='completed')throw new DomainError('result_unavailable',409);return asRead?j.result_xml as string:songOf(j);}
+/** What becomes the song: the result with the corrections in it. */
+export async function songOf(job:{result_xml:string;provenance?:any}):Promise<string>{
+ const cells=job.provenance?.edits?.cells??[],engine=job.provenance?.engine;
+ if(!cells.length||!engine?.compare?.printed||!engine.places)return job.result_xml;
+ try{return await editSongOffThread({sung:job.result_xml,printed:engine.compare.printed,cells,lines:engine.places.lines,measures:engine.places.sung});}
+ catch(error){logError('transcription.edits',error);throw new DomainError('edits_failed',422);}
+}
 export async function jobReport(user:string,e:string,id:string){
  await authorize(pool,user,e,'transcribe');const row=(await pool.query('select provenance from transcription_jobs where id=$1 and ensemble_id=$2',[id,e])).rows[0];if(!row)throw new DomainError('not_found',404);
  const engine=row.provenance?.engine;
@@ -46,7 +55,17 @@ export async function jobReport(user:string,e:string,id:string){
   engine:engine?{failedSystems:engine.failedSystems??0,syllablesMissing:engine.syllablesMissing??0,secondReading:engine.secondReading??'off',places:engine.places??null}:null};
 }
 /** The scan as printed, to be laid beside the original; null for scans that did not record it. */
-export async function jobComparison(user:string,e:string,id:string){await authorize(pool,user,e,'transcribe');const row=(await pool.query("select provenance->'engine'->'compare' as compare from transcription_jobs where id=$1 and ensemble_id=$2",[id,e])).rows[0];if(!row)throw new DomainError('not_found',404);return row.compare??null;}
+export async function jobComparison(user:string,e:string,id:string){await authorize(pool,user,e,'transcribe');const row=(await pool.query("select provenance->'engine'->'compare' as compare,provenance->'edits' as edits,(provenance->>'songRevision')::int as song from transcription_jobs where id=$1 and ensemble_id=$2",[id,e])).rows[0];if(!row)throw new DomainError('not_found',404);
+ return row.compare?{...row.compare,edits:row.edits??{revision:0,cells:[],settled:[]},/** Which state of the corrections is in the song; null: there is none. */songRevision:row.song??null}:null;}
+/** Keeps what people corrected and looked at. */
+export async function saveEdits(user:string,e:string,id:string,change:EditsChange){return transaction(async db=>{
+ await authorize(db,user,e,'transcribe');
+ const row=(await db.query("select state,provenance->'edits' as edits,provenance->'engine'->'compare'->'printed' is not null as comparable from transcription_jobs where id=$1 and ensemble_id=$2 for update",[id,e])).rows[0];
+ if(!row)throw new DomainError('not_found',404);if(row.state!=='completed'||!row.comparable)throw new DomainError('result_unavailable',409);
+ const edits=mergeEdits(row.edits,change);
+ await db.query("update transcription_jobs set provenance=provenance || $2::jsonb where id=$1",[id,JSON.stringify({edits})]);
+ return {revision:edits.revision};
+ });}
 export async function cancelJob(user:string,e:string,id:string){await transaction(async db=>{await authorize(db,user,e,'transcribe');const job=(await db.query('update transcription_jobs set state=\'cancelled\',failure_reason=\'cancelled\' where id=$1 and ensemble_id=$2 and state in (\'queued\',\'running\') returning id',[id,e])).rows[0];if(!job)throw new DomainError('invalid_state',409);await db.query("update job_pages set state='cancelled',failure_reason='cancelled',lease_owner=null,lease_expires_at=null where job_id=$1 and state!='completed'",[id]);await db.query("update provider_calls c set outcome='abandoned',error_kind='cancelled',finished_at=now(),usage=coalesce(usage,'{}') || jsonb_build_object('usage_unknown',true) where job_id=$1 and outcome='running' and not exists(select 1 from job_pages p where p.lease_owner=c.lease_owner and p.state='running' and p.lease_expires_at>now())",[id]);});await emit(e,id);}
 export async function retryJob(user:string,e:string,id:string){const provider=defaultIdentity();const result=await transaction(async db=>{const owner=(await db.query('select user_id from transcription_jobs where id=$1 and ensemble_id=$2',[id,e])).rows[0];if(!owner)throw new DomainError('not_found',404);await db.query('select pg_advisory_xact_lock(hashtextextended($1,0))',['transcription-user:'+user]);await lockEnsemble(db,e);await authorize(db,user,e,'transcribe');const j=(await db.query('select * from transcription_jobs where id=$1 and ensemble_id=$2 for update',[id,e])).rows[0];if(!j || !['failed','cancelled'].includes(j.state))throw new DomainError('invalid_state',409);await db.query("update job_pages set state='queued',attempts=0,failure_reason=null,result_xml=null,metrics=null,model=$3,prompt_version=$4,next_attempt_at=now(),lease_owner=null,lease_expires_at=null where job_id=$1 and (state!='completed' or $2)",[id,j.model!==provider.model||j.prompt_version!==provider.promptVersion||['assembly_failed','invalid_output'].includes(j.failure_reason),provider.model,provider.promptVersion]);return (await db.query("update transcription_jobs set state='queued',failure_reason=null,result_xml=null,model=$3,prompt_version=$4,provenance=(provenance-'assemblyAttempts'-'assemblyRetryAt') || jsonb_build_object('promptSha256',$5::text),started_by=$2 where id=$1 returning id,state",[id,user,provider.model,provider.promptVersion,provider.promptSha256??null])).rows[0];});await emit(e,id);return result;}
 export class TranscriptionWorker {

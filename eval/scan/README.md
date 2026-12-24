@@ -23,8 +23,8 @@ code; `tests/transcription-engine.test.ts` only reads two files here to keep nam
 | [LIGHTSCORE.md](LIGHTSCORE.md) | **Start here.** State of the system, numbers, the one call for integration, limits (German) |
 | [LOGBUCH.md](LOGBUCH.md) | Development log with every experiment and dead end, chronological (German) |
 | [BRIEFING.md](BRIEFING.md) | Review briefing of 9 Dec 2026, superseded, kept for the reasoning (German) |
-| `scaneval/` | The package: metric (`evaluate.py`, `events.py`, `marking.py`), intermediate format (`scoretext.py`, `structure.py`), slurs from the second reading (`slurs.py`), output as sung (`sung.py`, `unfold.py`), pipeline (`runners/harness.py`, `staffwarp.py`, `perspective.py`, `homr.py`, `arbiter.py`, `divisi.py`, `gate.py`), integration call (`api.py`), model access (`llm.py`), CLI (`cli.py`) |
-| `tests/` | 294 tests without the private data (350 more with it), no network, no paid calls |
+| `scaneval/` | The package: metric (`evaluate.py`, `events.py`, `marking.py`), intermediate format (`scoretext.py`, `structure.py`), slurs from the second reading (`slurs.py`), other readings of uncertain places (`readings.py`), output as sung (`sung.py`, `unfold.py`), pipeline (`runners/harness.py`, `staffwarp.py`, `perspective.py`, `homr.py`, `arbiter.py`, `divisi.py`, `gate.py`), integration call (`api.py`), model access (`llm.py`), CLI (`cli.py`) |
+| `tests/` | 298 tests without the private data (350 more with it), no network, no paid calls |
 | `benchmark/manifest.yaml` | The pieces: ids, difficulty, input files, dev/test split (file names only) |
 | `benchmark/gt_report.md` | Size of each ground truth (parts, measures, notes) |
 | `results/results.jsonl` | All measured runs up to 21 Dec 2026 (379 rows: method, piece, metrics, cost, time) |
@@ -50,7 +50,7 @@ uv sync --extra dev --extra llm      # Python >= 3.12; creates .venv here (gitig
 uv run --extra dev --extra llm pytest -q
 ```
 
-Without the private data, 294 tests run and 350 skip (they read ground truth).
+Without the private data, 298 tests run and 350 skip (they read ground truth).
 
 ## Private data: `SCANEVAL_DATA`
 

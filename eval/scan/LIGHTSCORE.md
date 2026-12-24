@@ -109,6 +109,10 @@ Stehen auf einer Zeile zwei oder drei Noten gleichzeitig, bekommt in `prediction
 
 `compare` in `result.json` ([scaneval/compare.py](scaneval/compare.py), seit 24.12.) liefert dazu alles, um Original und Noten Zeile für Zeile nebeneinander zu legen: je gedrucktem System die Taktbreiten, den Verlauf jeder Notenzeile und wo jeder Schlag steht. Das Format steht am Anfang der Datei. Auch das ist ohne Modell und ohne Kosten; ein System, das nicht gefunden wird, hat nur seine Taktnummern.
 
+`readings` in `result.json` ([scaneval/readings.py](scaneval/readings.py), seit 24.12.) nennt zu unsicheren Stellen, was sonst noch gelesen wurde: die Noten von homr und die erste Lesung vor dem Gegenlesen, je `{measure, part, notes: [[Länge, Tonhöhen]]}` in Takten und Stimmen der gedruckten Fassung. Genannt wird nur, was den Takt genauso füllt und sich von unserer Lesung unterscheidet; viele unsichere Stellen haben deshalb keine zweite Lesung. Kein Modellaufruf, keine Note ändert sich.
+
+**Korrekturen von Hand** macht die App selbst, nicht das Paket ([src/scan-edit.ts](../../src/scan-edit.ts), dieselbe Datei in Seite und Server). Sie liegen neben der Lesung: Das Ergebnis des Scans wird nie überschrieben, und ein erneuter Vergleich mit einer Referenz misst weiter die Lesung, nicht die Korrektur.
+
 Bekannte Schwäche: einzelne Taktgrenzen auf stark verzogenen Fotos sitzen daneben.
 
 ### Unsichere Stellen

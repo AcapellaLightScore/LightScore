@@ -1542,6 +1542,9 @@
   --ds-scan-original-ratio: 1 / 1.414;
   --ds-scan-stage-height-phone: 62dvh;
   --ds-scan-beside: minmax(0,1fr) minmax(0,1fr);
+  --ds-scan-pressed-line: inset 0 calc(-2 * var(--ds-space-hairline)) 0 var(--ds-transcription-accent);
+  --ds-scan-sign-columns: repeat(7, minmax(0,1fr));
+  --ds-scan-word-columns: auto minmax(0,1fr);
   --ds-scan-strip-overlap: 1.012;
   --ds-scan-legend-line: calc(var(--ds-space-section) - var(--ds-space-compact));
   --ds-scan-syllable-size: calc(var(--ds-space-section) * .8);

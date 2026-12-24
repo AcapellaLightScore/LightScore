@@ -104,6 +104,21 @@ export function scanScoreRecipe() {
     bar: "tx-bar tw:absolute tw:top-flush tw:left-flush tw:pointer-events-none tw:w-(--ds-scan-bar-width) tw:ml-(--ds-scan-bar-offset) tw:bg-(image:--ds-scan-bar-light) tw:[&[hidden]]:hidden!",
   } as const;
 }
+export function scanFixRecipe() {
+  return {
+    settling: "tw:grid tw:justify-items-start tw:gap-control tw:mt-control",
+    readings: "tw:grid tw:gap-control tw:[&:empty]:hidden",
+    changing: "tw:grid tw:gap-control",
+    hint: "tw:m-flush tw:text-body-small tw:text-ink-secondary",
+    tools: "tx-tools tw:grid tw:gap-control",
+    name: "tw:m-flush tw:text-body tw:text-ink",
+    row: "tx-row tw:flex tw:flex-wrap tw:items-center tw:gap-x-content",
+    signs: "tx-row tx-signs tw:grid tw:justify-items-center tw:touch:gap-y-compact tw:[&_button[aria-pressed=true]]:text-ink tw:[&_button[aria-pressed=true]]:[box-shadow:var(--ds-scan-pressed-line)]",
+    label: "tw:m-flush tw:w-full tw:text-body-small tw:text-ink-secondary",
+    words: "tx-words tw:grid tw:gap-inline tw:[&:empty]:hidden",
+    word: "tw:grid tw:items-center tw:gap-control tw:text-body-small tw:text-ink-secondary",
+  } as const;
+}
 export function scanListenRecipe() {
   return {
     root: "tx-listen tw:flex tw:flex-col tw:gap-group tw:mt-section",
@@ -119,6 +134,7 @@ export function scanListenRecipe() {
 /** The original and the notes beside each other: what is pressed stands at the side, never between the two. */
 export function scanCompareRecipe() {
   return {
+    held: "tw:max-panel:sticky tw:max-panel:top-flush tw:max-panel:z-dialog tw:max-panel:bg-surface tw:max-panel:[background-image:var(--ds-material-fibre)]",
     stage: "tx-stage tw:relative tw:w-full tw:min-w-flush tw:overflow-auto tw:h-transcription-score-wrap-max-height tw:max-panel:h-scan-stage-height-phone tw:px-control tw:focus-visible:[outline:var(--ds-job-focus-outline)]",
     glyphs: "tw:absolute tw:w-flush tw:h-flush",
     system: "tx-system tw:mb-page",
@@ -129,7 +145,7 @@ export function scanCompareRecipe() {
     ours: "tx-notes tw:relative tw:text-ink",
     note: "tw:m-flush tw:mb-control tw:text-body-small tw:text-ink-secondary",
     controls: "tw:grid tw:gap-section tw:mt-section tw:max-panel:order-first tw:max-panel:mt-flush",
-    group: "tx-group tw:min-w-flush",
+    group: "tx-group tw:min-w-flush tw:max-panel:scroll-mt-scan-stage-height-phone",
     choice: "tw:grid tw:justify-items-start",
     steps: "tw:flex tw:items-center tw:gap-control tw:[&:empty]:hidden",
     arrow: "tx-arrow",

@@ -65,6 +65,8 @@ class Result:
     places: dict = field(default_factory=dict)
     # for laying the original and musicxml beside each other (scaneval.compare); empty like places
     compare: list[dict] = field(default_factory=list)
+    # what else was read at the uncertain places, to choose from (scaneval.readings)
+    readings: list[dict] = field(default_factory=list)
     # systems missing in the result: {"unit", "first", "last", "after_measure", "error"}; where first is
     # unknown the later measures are numbered on without a gap, after_measure says where the music is missing
     failed_systems: list[dict] = field(default_factory=list)
@@ -204,6 +206,7 @@ def recognize(photos: list | None = None, pdf=None, *, pdf_pages: list | None = 
     res.sung_unresolved = (x.get("sung") or {}).get("unresolved", 0)
     res.uncertain = _uncertain(x.get("uncertain_spots", []), of)
     res.places, res.compare = _places(res, x.get("sung"))
+    res.readings = _readings(res)
     res.second_reading = x.get("second_reading", "off")
     res.second_reading_systems = x.get("second_reading_units") or []
     res.notes = x.get("fixes", [])
@@ -236,6 +239,17 @@ def _places(res: Result, sung: dict | None) -> tuple[dict, list[dict]]:
     except Exception as e:  # noqa: BLE001 - a picture to compare less, not a result less
         res.notes.append(f"places not found: {e!r}"[:200])
         return {}, []
+
+
+def _readings(res: Result) -> list[dict]:
+    if not res.compare:
+        return []
+    try:
+        from . import readings
+        return readings.find(res.workdir)
+    except Exception as e:  # noqa: BLE001 - nothing to choose from, not a result less
+        res.notes.append(f"other readings not found: {e!r}"[:200])
+        return []
 
 
 ESCALATED = "escalated"  # the folder in workdir for the files of escalate()
@@ -354,6 +368,7 @@ def escalate(workdir, *, provider: str = "openai", model: str | None = None, cap
     res.sung_unresolved = (files["sung"] or {}).get("unresolved", 0)
     res.uncertain = _uncertain(spots, of)
     res.places, res.compare = _places(res, files["sung"])
+    res.readings = _readings(res)
     res.complete = res.second_reading == "ok" and not res.failed_systems
     ids = esc.load_job(workdir).part_ids
     log = json.loads((workdir / "escalate" / "changes.json").read_text()) if rep["systems"] else []

@@ -119,7 +119,11 @@ test('our notes take the places of the printed ones; whole rests and a change of
  const [alt,bass]=ours.systems[0],signs=(s:string)=>(s.match(/<use/g)??[]).length;
  expect(ours.lines.map(l=>[l.name,l.part,l.ruled])).toEqual([['Alt',0,5],['Bass',1,5]]);
  expect(alt[0]).toContain('>A&lt;b-</text>');expect(alt[0]).toContain(`x="${(15*SPACE).toFixed(1)}"`);
- expect(alt[0].match(/class="clef"/g)).toHaveLength(2);expect(alt[1].match(/class="note"/g)).toHaveLength(2);
+ expect(alt[0].match(/class="clef"/g)).toHaveLength(2);expect(alt[1].match(/class="note tx-n\d+"/g)).toHaveLength(2);
  for(const measure of bass)expect(measure).toContain('mRest');expect(signs(ours.glyphs)).toBe(0);expect(ours.glyphs).toMatch(/id="tx-g/);
  await expect(engrave(xml,[{...system,numbers:['1']}],i=>i)).rejects.toThrow();
+ // One line set anew is drawn as the whole piece would have it, with the clef, key and time that hold there.
+ const [one,two]=[0,1].map(m=>({...system,numbers:[system.numbers[m]],widths:[30],notes:system.notes.map(l=>[l[m]])})),whole=await engrave(xml,[one,two],i=>i),fresh=(await engrave(xml.replaceAll('<step>D<','<step>E<'),[one,two],i=>i,{before:whole,systems:[1]}));
+ expect(fresh.systems[0]).toBe(whole.systems[0]);expect(fresh.systems[1]).not.toEqual(whole.systems[1]);
+ const shape=(s:string)=>[...s.matchAll(/class="(\w+)|href="(#[^"]+)/g)].map(m=>m[1]??m[2]);expect(shape((await engrave(xml,[one,two],i=>i,{before:whole,systems:[1]})).systems[1].flat().join(''))).toEqual(shape(whole.systems[1].flat().join('')));
 });

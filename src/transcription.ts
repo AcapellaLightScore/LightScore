@@ -1,5 +1,5 @@
 import { bindRowMenu } from "./design-system/behavior";
-import { transcriptionJobRecipe } from "./design-system/recipes/shell";
+import { scanCompareRecipe, transcriptionJobRecipe } from "./design-system/recipes/shell";
 import {
   createButton,
   updateButton as updatePrimitiveButton,
@@ -25,6 +25,8 @@ import { safeSvg } from "./safe-svg";
 import { ScanCompare, type Comparison } from "./scanCompare";
 import { ScanGrowth } from "./scanGrowth";
 import { ScanListen } from "./scanListen";
+import { applyEdits } from "./scan-edit";
+import { EditsSaver } from "./scanSave";
 import { ScanOriginal, inside } from "./scanOriginal";
 import { ScanScore, alongside } from "./scanScore";
 import { coverDataFromScore } from "./artwork";
@@ -1040,6 +1042,8 @@ export function installTranscription(options: {
   interface Sides {
     job: TranscriptionJob; title: string; xml: string; report: ScanReport; items: ReviewItem[]; parts: ReturnType<typeof partsOf>;
     panel: HTMLElement; main: HTMLElement; error: HTMLElement; dialog: HTMLDialogElement; kept: boolean;
+    /** The result with everything corrected in it, once that is saved. */
+    latest?: () => Promise<string>;
   }
   /** The two things one can do with a scan besides looking at it. Returns the button for listening. */
   function takeOrListen(sides: Sides, actions: HTMLElement, listen: () => void) {
@@ -1054,7 +1058,7 @@ export function installTranscription(options: {
       if (b.disabled || b.dataset.pending === "true") return;
       updateButton(b, { busy: true });
       b.dataset.pending = "true";
-      void take(job, title, xml).catch((e) => {
+      void (sides.latest?.() ?? Promise.resolve(xml)).then((now) => take(job, title, now)).catch((e) => {
         error.textContent = errorText(e);
         b.dataset.pending = "false";
         updateButton(b, { busy: false, disabled: !canEditPieces(destination) });
@@ -1078,6 +1082,27 @@ export function installTranscription(options: {
     const who = (item: ReviewItem) => (item.lines?.length && item.lines.length < parts.length ? item.lines.map((i) => parts[i]?.name ?? "").filter(Boolean).join(", ") : "");
     const stops = printedStops(report, items).map((s) => ({ measure: s.measure, parts: s.parts, why: s.items.map((i) => [who(i), i.message ?? reason(i.code)].filter(Boolean).join(": ")) }));
     let listening: ScanListen | undefined, sung = 1;
+    const path = `/ensembles/${destination}/transcriptions/${job.id}`, stored = comparison.edits ?? { revision: 0, cells: [], settled: [] };
+    let revision = stored.revision, inSong = comparison.songRevision ?? 0;
+    // As it was read: what is corrected here is laid over it anew each time.
+    const read = stored.cells.length ? await resource(path + "/result?read=1").then((r) => r.text()) : xml;
+    const parse = (text: string) => new DOMParser().parseFromString(text, "application/xml");
+    const song = () => {
+      const { cells } = compare.edits.edits;
+      if (!cells.length) return read;
+      const doc = parse(read);
+      applyEdits(doc, parse(comparison.printed), cells, (i) => places.lines[i] ?? null, (i) => places.sung[i] ?? null);
+      return new XMLSerializer().serializeToString(doc);
+    };
+    const unsaved = el("p", tr("notKept"), recipe.pencil);
+    unsaved.hidden = true;
+    unsaved.setAttribute("role", "status");
+    const saver = new EditsSaver({ cells: stored.cells, settled: stored.settled }, async (change) => {
+      revision = (await api<{ revision: number }>(path + "/edits", "POST", change)).revision;
+      offer();
+    }, (failed) => { unsaved.hidden = !failed; });
+    let refreshing = 0;
+    sides.latest = async () => { await saver.flush(); return song(); };
     /** A repeated measure is printed once: the time it is sung that is nearest to where the music stands. */
     const timeOf = (printed: number) => places.sung.flatMap((p, i) => (p === printed ? [i + 1] : [])).sort((a, b) => Math.abs(a - sung) - Math.abs(b - sung))[0];
     const compare = new ScanCompare(comparison, stops, {
@@ -1087,8 +1112,13 @@ export function installTranscription(options: {
         return resource(`/ensembles/${destination}/originals/${p.object_id}/pages/${p.source_page}`, signal).then((r) => r.blob());
       },
       onPick: (printed) => { const n = timeOf(printed); if (n) { sung = n; listening?.seek(n); } },
+      onEdit: (edits) => {
+        saver.push(edits);
+        clearTimeout(refreshing);
+        if (listening) refreshing = window.setTimeout(() => listening?.update(parseMusicXML(song())), 150);
+      },
     });
-    d.addEventListener("close", () => { listening?.dispose(); listening = undefined; compare.dispose(); });
+    d.addEventListener("close", () => { clearTimeout(refreshing); void saver.flush().catch(() => {}); listening?.dispose(); listening = undefined; compare.dispose(); });
     const actions = el("div", undefined, recipe.reviewActions), told = el("div", undefined, recipe.told), say = (text: string) => told.append(el("p", text, recipe.pencil));
     const missing = comparison.systems.filter((s) => !s.numbers.length).length || engine.failedSystems;
     if (missing) say(tr("missing", { n: missing }));
@@ -1101,7 +1131,7 @@ export function installTranscription(options: {
         listening = undefined;
         compare.sound(null);
       } else {
-        const score = parseMusicXML(xml);
+        const score = parseMusicXML(song());
         listening = new ScanListen(score, {
           mayPlay: options.beforeListen,
           onClose: () => listenButton.click(),
@@ -1118,7 +1148,29 @@ export function installTranscription(options: {
       }
       updateButton(listenButton, { pressed: !!listening });
     });
+    // Already a song: what was corrected since then goes there only when someone says so.
+    const update = button(tr("updateSong"), () => {
+      if (update.dataset.pending === "true" || !job.imported_piece_id) return;
+      const id = job.imported_piece_id;
+      update.dataset.pending = "true";
+      updateButton(update, { busy: true });
+      void saver.flush().then(async () => {
+        await api(path + "/update-song", "POST");
+        inSong = revision;
+        d.close();
+        await options.open(song(), sides.title, id);
+      }).catch((e) => {
+        sides.error.textContent = errorText(e);
+        update.dataset.pending = "false";
+        updateButton(update, { busy: false });
+      });
+    }, { variant: "standard", intent: "primary" });
+    const offer = () => { update.hidden = !sides.kept || revision <= inSong || !canEditPieces(destination); };
+    offer();
+    actions.prepend(update);
+    told.append(unsaved);
     main.append(compare.stage);
+    main.classList.add(...scanCompareRecipe().held.split(" "));
     panel.append(actions, told, compare.controls);
     layout.append(main, panel);
     d.append(layout);
