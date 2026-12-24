@@ -23,6 +23,7 @@ interface MainCopy {
       | "followMusicHint"
       | "goToBar"
       | "higher"
+      | "homage"
       | "key"
       | "lower"
       | "menu"
@@ -337,6 +338,7 @@ export function createMainScreen(copy: MainCopy) {
           copy.icon("upload"),
           append(shell("span", {}), copy.t("dropTip")),
         ),
+        append(shell("p", { class: "lib-homage" }, libraryHeaderRecipe().homage), copy.t("homage")),
       ),
       append(
         shell("div", { "aria-hidden": "true", class: "drop-veil" }, libraryHeaderRecipe().dropZone),
@@ -501,6 +503,7 @@ export function createMainScreen(copy: MainCopy) {
       append(
         shell("div", { id: "stage", class: "stage" }, appShellRecipe().stage),
         append(shell("canvas", { id: "roll" })),
+        append(shell("div", { id: "roll-breath", class: "roll-breath", "aria-hidden": "true" })),
         append(shell("canvas", { id: "staff", hidden: true })),
         append(
           createPlayerPart("div", "zoom", {

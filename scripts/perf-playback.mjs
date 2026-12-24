@@ -26,6 +26,7 @@ await fs.mkdir(out, { recursive: true });
 const SCENARIOS = {
   'roll-demo': { piece: 'demo', view: 'roll' },
   'roll-dense': { piece: 'dense', view: 'roll', fromBar: 40 },
+  'roll-dense-dynamics': { piece: 'dynamics', view: 'roll', fromBar: 40 },
   'roll-dense-voice': { piece: 'dense', view: 'roll', fromBar: 40, sound: 'voice' },
   'roll-dense-mixer': { piece: 'dense', view: 'roll', fromBar: 40, mixer: true },
   // The voice light (D54) on: a sung recording stands in for the microphone, one voice on Solo.
@@ -299,6 +300,7 @@ function readAllocations(profile, seconds) {
 const { server, base } = await ownerFixture(out, hooks);
 const demo = await fs.readFile('public/evening-rise.musicxml', 'utf8');
 const dense = denseScore();
+const dynamics = denseScore({ dynamics: true });
 const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--enable-blink-features=AudioContextPlaybackStats,AudioRenderCapacity', ...(args.gpu ? ['--enable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [])] });
 const results = {};
 try {
@@ -320,7 +322,7 @@ try {
       await page.routeWebSocket('**', (ws) => ws.close());
       await page.goto(`${base}owner.html`);
       await page.waitForFunction(() => window.ownerReady, null, { timeout: 120_000 });
-      await page.evaluate(({ demo, dense }) => Object.assign(window.ownerXML, { demo, dense }), { demo, dense });
+      await page.evaluate((pieces) => Object.assign(window.ownerXML, pieces), { demo, dense, dynamics });
       await page.evaluate((key) => window.perfHooks.load(key), scenario.piece);
       await page.evaluate((view) => window.perfHooks.view(view), scenario.view);
       if (scenario.fromBar) await page.evaluate((bar) => window.perfHooks.seekBar(bar), scenario.fromBar);

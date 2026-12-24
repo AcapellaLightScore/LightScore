@@ -3,9 +3,10 @@ import { memoizeByTheme, readTheme, subscribeTheme, type ThemeSnapshot } from '.
 import { backingSize } from './pixels';
 import type { NoteEvent, Score, SlurArc } from './score';
 import { getBeatMarkers } from './score';
-import { MARK_WEIGHT, INK0, INK1, PAPER, paper, towardPaper, withAlpha, stageFill, gelPill, playheadBeam, drawQueryMark } from './theme';
+import { MARK_WEIGHT, INK0, INK1, PAPER, brighter, paper, towardInk, towardPaper, withAlpha, stageFill, gelPill, playheadBeam, drawQueryMark } from './theme';
 import { backlight, BACKLIGHT_REACH, NIGHT_PAPER, paintPaper, type PaperFrame } from './paper';
 import { Lantern, type Flare } from './lantern';
+import { loudnessLight, type LoudnessLight } from './loudnessLight';
 import { deviceChoice } from './design';
 import { drawRulerSignature, signatureChanges, transposeFifths, type SignatureChange } from './signatures';
 import { reliefPicture } from './relief';
@@ -232,6 +233,10 @@ export class PianoRoll {
   // content buffer, at GLASS_SCALE), and the lamp behind the paper.
   private glassBuffer: HTMLCanvasElement | null = null;
   private lantern: Lantern | null = null;
+  // How brightly the voices and the whole surface shine, by the printed dynamics (null: none printed).
+  private readonly loudness: LoudnessLight | null;
+  private breath: HTMLElement | null = null; // the surface's own veil, beside the canvas
+  private breathing = NaN; // (not yet set: another piece may have left the veil as it was)
 
   // Ruler measure-number labels, pre-rendered alongside the content buffer (same origin/span, same
   // rebuild trigger) instead of being fillText'd fresh every frame -- text shaping/rasterizing on
@@ -251,6 +256,9 @@ export class PianoRoll {
     if (!ctx) throw new Error('Canvas 2D context unavailable');
     this.ctx2d = ctx;
     this.beatMarkers = getBeatMarkers(score);
+    this.loudness = loudnessLight(score);
+    this.breath = canvas.parentElement?.querySelector<HTMLElement>('#roll-breath') ?? null;
+    this.breathe(0);
     this.signatureAt = new Map(signatureChanges(score.measures).map((c) => [c.beat, c]));
 
     this.notesByPart = new Map();
@@ -316,6 +324,7 @@ export class PianoRoll {
     if (same(hidden, this.hiddenParts) && same(dimmed, this.dimmedParts)) return;
     this.hiddenParts = hidden;
     this.dimmedParts = dimmed;
+    this.loudness?.follow(this.score.parts.map((p) => p.id).filter((id) => !hidden.has(id) && !dimmed.has(id)));
     this.invalidateBuffers();
   }
 
@@ -827,6 +836,8 @@ export class PianoRoll {
     const blitX = this.musicX(anchorX - (displayBeat - this.contentBufferOriginBeat) * this.pixelsPerBeat, moving);
     const bufferBeatToX = (beat: number) => blitX + (beat - this.contentBufferOriginBeat) * this.pixelsPerBeat;
     this.light.frame(playheadBeat, playing, Number(this.theme.roles['score-note-release']));
+    const surface = this.loudness?.surface(playheadBeat) ?? 0;
+    this.breathe(surface);
     const sounding = this.soundingNotes(playheadBeat, bufferBeatToX, rowHeight, contentAreaHeight, scale);
     let lit = false;
     let lampPaper: { frame: PaperFrame; destX: number; destTop: number; srcStartCss: number; srcTop: number; srcHeightCss: number; scale: number } | null = null;
@@ -849,7 +860,7 @@ export class PianoRoll {
           const lampX = beatToX(playheadBeat);
           this.lantern.under(ctx, width, contentAreaHeight, lampX, (lctx) =>
             lctx.drawImage(glass, srcStartCss * GLASS_SCALE, srcTop * GLASS_SCALE, srcWidthCss * GLASS_SCALE, srcHeightCss * GLASS_SCALE, destX + srcStartCss, destTop, srcWidthCss, srcHeightCss * scale),
-          sounding);
+          sounding, surface);
           lit = true;
         }
         // ...and the paper with its holes on top.
@@ -974,6 +985,19 @@ export class PianoRoll {
     });
   }
 
+  /**
+   * The surface as a whole, a little darker while the music is soft and a little lighter while it is
+   * loud (D58). A veil of its own over the canvas, painted once: only its opacity changes, which the
+   * browser's compositor does by itself -- filling the whole canvas once more would cost every frame.
+   */
+  private breathe(surface: number) {
+    // Steps too small to see are left out (each one is a style change).
+    if (!this.breath || (Math.abs(surface - this.breathing) < 0.012 && surface !== 0) || surface === this.breathing) return;
+    this.breathing = surface;
+    this.breath.dataset.mood = surface < 0 ? 'soft' : 'loud';
+    this.breath.style.opacity = Math.abs(surface).toFixed(3);
+  }
+
   /** The notes sounding at the playhead, and those whose light still fades: their pills (in content-area coordinates), colour and note. */
   private soundingNotes(beat: number, beatToX: (b: number) => number, rowHeight: number, areaHeight: number, scale: number): Sounding[] {
     const pillH = this.pillHeight(rowHeight) * scale;
@@ -999,7 +1023,8 @@ export class PianoRoll {
         const w = note.durationBeats * this.pixelsPerBeat;
         const y = (this.rowY(note.midi + this.transpose) - rowHeight - this.scrollY + BAR_PAD_PX) * scale;
         if (y + pillH < 0 || y > areaHeight) continue;
-        out.push({ x: x + 1, y, w: Math.max(w - 3, 7), h: pillH, color, level, note });
+        const loud = this.loudness?.voice(part.id, Math.min(beat, note.startBeat + note.durationBeats)) ?? 0;
+        out.push({ x: x + 1, y, w: Math.max(w - 3, 7), h: pillH, color, level, loud, note });
       }
       // In the part's own order, as the buffer drew them (drawSoundingNotes relies on it).
       out.splice(first, out.length - first, ...out.slice(first).reverse());
@@ -1017,7 +1042,7 @@ export class PianoRoll {
       if (!LANTERN) {
         // Lit gel, glowing in the voice's colour.
         ctx.save();
-        ctx.globalAlpha = s.level;
+        ctx.globalAlpha = s.level * (1 + Math.min(0, s.loud ?? 0) * (1 - Number(this.theme.roles['material-lantern-halo-soft'])));
         ctx.shadowColor = s.color;
         ctx.shadowBlur = Number(this.theme.roles['score-roll-glow-blur']);
         gelPill(ctx, s.x, s.y, s.w, s.h, s.color, true);
@@ -1485,18 +1510,49 @@ export class PianoRoll {
       if (this.hiddenParts.has(part.id) || this.dimmedParts.has(part.id)) continue;
       const notes = this.notesByPart.get(part.id);
       if (!notes) continue;
-      ctx.fillStyle = this.partColor(part.id);
-      ctx.beginPath();
+      const color = this.partColor(part.id);
+      // By how loudly they are sung (D58): the notes of one loudness in one go, and those a hairpin
+      // passes through each with its own swell. With nothing printed they all are of one loudness.
+      const paths = new Map<string, Path2D>();
       for (const note of notes) {
         const x = (note.startBeat - originBeat) * this.pixelsPerBeat;
         const w = note.durationBeats * this.pixelsPerBeat;
         if (x + w < lo - 10 || x > hi + 10) continue;
         const y = this.rowY(note.midi + this.transpose) - rowHeight + BAR_PAD_PX;
         const pw = Math.max(w - 3, 7);
-        ctx.roundRect(x - 0.5, y - 1.5, pw + 3, pillH + 3, (pillH + 3) / 2);
+        const from = this.glassColor(color, this.loudness?.voice(part.id, note.startBeat) ?? 0);
+        const to = this.glassColor(color, this.loudness?.voice(part.id, note.startBeat + note.durationBeats * 0.98) ?? 0);
+        if (from !== to) {
+          const swell = ctx.createLinearGradient(x, 0, x + pw, 0);
+          swell.addColorStop(0, from);
+          swell.addColorStop(1, to);
+          ctx.fillStyle = swell;
+          ctx.beginPath();
+          ctx.roundRect(x - 0.5, y - 1.5, pw + 3, pillH + 3, (pillH + 3) / 2);
+          ctx.fill();
+          continue;
+        }
+        let path = paths.get(from);
+        if (!path) paths.set(from, (path = new Path2D()));
+        path.roundRect(x - 0.5, y - 1.5, pw + 3, pillH + 3, (pillH + 3) / 2);
       }
-      ctx.fill();
+      for (const [fill, path] of paths) {
+        ctx.fillStyle = fill;
+        ctx.fill(path);
+      }
     }
+  }
+
+  /**
+   * The voice's colour as a hole shows it: dimmer where it is sung softly; where loudly, the same
+   * colour with more light behind it (raised toward its own full strength -- mixing in white made
+   * the voices look milky and alike).
+   */
+  private glassColor(color: string, loud: number): string {
+    const step = Math.round(loud * 16) / 16;
+    if (step < 0) return towardInk(color, -step * Number(this.theme.roles['material-lantern-glass-soft']), this.theme.color('material-lantern-occlusion'));
+    if (step > 0) return brighter(color, step * Number(this.theme.roles['material-lantern-glass-loud']));
+    return color;
   }
 
   /**

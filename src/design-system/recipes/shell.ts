@@ -35,6 +35,7 @@ export function libraryHeaderRecipe() {
     count: "tw:m-flush tw:text-ink-secondary tw:text-button" + " " + printStyles.fine,
     tools: "lib-tools tw:flex tw:gap-inline tw:items-center tw:flex-wrap tw:max-compact-inclusive:w-full tw:max-score-inclusive:flex-wrap",
     tip: "lib-tip tw:max-w-library-tip-max-width tw:m-library-tip-margin tw:flex tw:items-center tw:gap-inline tw:text-ink-muted tw:text-toast tw:[&_.ic]:w-action tw:[&_.ic]:h-action tw:hover-none:hidden",
+    homage: "lib-homage tw:max-w-library-tip-max-width tw:m-library-homage-margin tw:text-center tw:text-balance tw:text-ink-muted tw:text-toast tw:font-song-title",
     dropZone: "drop-veil tw:absolute tw:inset-control tw:z-drop-veil-z-index tw:hidden tw:place-items-center tw:frame-all-drop-veil-border tw:rounded-dialog tw:surface-material-drop-veil-background tw:text-headline-small tw:font-weight-label tw:pointer-events-none tw:[&_span]:flex tw:[&_span]:items-center tw:[&_span]:gap-control tw:[#library.drag-over_&]:grid",
   } as const;
 }

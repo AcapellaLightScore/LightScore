@@ -350,6 +350,13 @@
   --ds-material-lantern-hot-stops: .26 .74 .34;
   --ds-material-lantern-paper-glow-alpha: .11;
   --ds-material-lantern-hole-boost: 1.12;
+  --ds-material-lantern-hot-soft: .55;
+  --ds-material-lantern-hot-loud: .45;
+  --ds-material-lantern-halo-soft: .3;
+  --ds-material-lantern-halo-loud: .7;
+  --ds-material-lantern-paper-glow-swing: .8;
+  --ds-material-lantern-glass-soft: .3;
+  --ds-material-lantern-glass-loud: .85;
   --ds-score-row-shadow-lantern-alpha: .13;
   --ds-score-row-shadow-gel-alpha: .26;
   --ds-score-hole-edge-alpha: .35;
@@ -379,6 +386,8 @@
   --ds-ribbon-highlight: var(--pigment-ribbon-highlight-night);
   --ds-ribbon-nib: var(--pigment-ribbon-nib-night);
   --ds-score-lantern-cavity: var(--pigment-score-lantern-cavity-night);
+  --ds-score-breath-soft: radial-gradient(120% 90% at 20% 50%, rgb(5 3 10 / 0.05) 0%, rgb(5 3 10 / 0.17) 60%, rgb(5 3 10 / 0.24) 100%);
+  --ds-score-breath-loud: radial-gradient(90% 100% at 20% 50%, rgb(240 214 226 / 0.05) 0%, rgb(240 214 226 / 0.032) 45%, rgb(240 214 226 / 0.012) 100%);
   --ds-score-row-shadow: var(--pigment-score-row-shadow-night);
   --ds-score-hole-edge: var(--pigment-score-hole-edge-night);
   --ds-material-lantern-occlusion: var(--pigment-material-lantern-occlusion-night);
@@ -961,6 +970,13 @@
   --ds-material-lantern-hot-stops: .3 .82 .4;
   --ds-material-lantern-paper-glow-alpha: .11;
   --ds-material-lantern-hole-boost: 1.3;
+  --ds-material-lantern-hot-soft: .55;
+  --ds-material-lantern-hot-loud: .45;
+  --ds-material-lantern-halo-soft: .3;
+  --ds-material-lantern-halo-loud: .7;
+  --ds-material-lantern-paper-glow-swing: .8;
+  --ds-material-lantern-glass-soft: .3;
+  --ds-material-lantern-glass-loud: .85;
   --ds-score-row-shadow-lantern-alpha: .13;
   --ds-score-row-shadow-gel-alpha: .26;
   --ds-score-hole-edge-alpha: .35;
@@ -988,6 +1004,8 @@
   --ds-ribbon-highlight: var(--pigment-ribbon-highlight-night);
   --ds-ribbon-nib: var(--pigment-ribbon-nib-night);
   --ds-score-lantern-cavity: var(--pigment-score-lantern-cavity-night);
+  --ds-score-breath-soft: radial-gradient(120% 90% at 20% 50%, rgb(5 3 10 / 0.05) 0%, rgb(5 3 10 / 0.17) 60%, rgb(5 3 10 / 0.24) 100%);
+  --ds-score-breath-loud: radial-gradient(90% 100% at 20% 50%, rgb(240 214 226 / 0.05) 0%, rgb(240 214 226 / 0.032) 45%, rgb(240 214 226 / 0.012) 100%);
   --ds-score-row-shadow: var(--pigment-score-row-shadow-night);
   --ds-score-hole-edge: var(--pigment-score-hole-edge-night);
   --ds-material-lantern-occlusion: var(--pigment-material-lantern-occlusion-night);
@@ -2045,6 +2063,7 @@
   --ds-library-head-h1-font: 500 clamp(var(--ds-control-height-tour), 5vw, 54px)/1 var(--ds-font-display);
   --ds-library-tip-max-width: var(--ds-width-library);
   --ds-library-tip-margin: var(--ds-space-heading) auto var(--ds-space-none);
+  --ds-library-homage-margin: var(--ds-space-section) auto var(--ds-space-none);
   --ds-drop-veil-z-index: 5;
   --ds-player-grid-template-columns: 252px minmax(0, 1fr);
   --ds-player-grid-template-rows: 60px minmax(0, 1fr) var(--ds-space-chips) 80px auto;
@@ -2582,6 +2601,7 @@
   --spacing-library-sound-prompt-top: var(--ds-library-sound-prompt-top);
   --spacing-library-tag-padding: var(--ds-library-tag-padding);
   --spacing-library-tip-margin: var(--ds-library-tip-margin);
+  --spacing-library-homage-margin: var(--ds-library-homage-margin);
   --spacing-library-tip-max-width: var(--ds-library-tip-max-width);
   --spacing-library-top-padding: var(--ds-library-top-padding);
   --spacing-max-height-dialog: var(--ds-max-height-dialog);

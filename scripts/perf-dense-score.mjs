@@ -11,7 +11,17 @@ const SYLLABLES = ['la', 'lu', 'do', 'na', 'ri', 'so', 'mi', 'ta', 've', 'no', '
 const CELLS = [[4], [2, 2], [2, 1, 1], [1, 1, 2], [1, 1, 1, 1], [3, 1], [8], [4, 2, 2], [6, 2]];
 const TYPES = { 1: ['16th', 0], 2: ['eighth', 0], 3: ['eighth', 1], 4: ['quarter', 0], 6: ['quarter', 1], 8: ['half', 0] };
 
-export function denseScore({ parts = 8, measures = 160, tempo = 112, seed = 7 } = {}) {
+// Printed dynamics, bar by bar over eight bars: soft, a crescendo into the loud, and back again.
+const sign = (inner) => `<direction placement="below"><direction-type>${inner}</direction-type></direction>`;
+const DYNAMICS = {
+  1: sign('<dynamics><p/></dynamics>'),
+  3: sign('<wedge type="crescendo" number="1"/>'),
+  5: sign('<wedge type="stop" number="1"/>') + sign('<dynamics><f/></dynamics>'),
+  7: sign('<wedge type="diminuendo" number="1"/>'),
+  0: sign('<wedge type="stop" number="1"/>') + sign('<dynamics><pp/></dynamics>'),
+};
+
+export function denseScore({ parts = 8, measures = 160, tempo = 112, seed = 7, dynamics = false } = {}) {
   let s = seed;
   const random = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const pick = (list) => list[Math.floor(random() * list.length)];
@@ -32,6 +42,7 @@ export function denseScore({ parts = 8, measures = 160, tempo = 112, seed = 7 } 
         if (p === 0) xml += `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${tempo}</per-minute></metronome></direction-type><sound tempo="${tempo}"/></direction>`;
       }
       if (p === 0 && m > 1 && m % 16 === 1) xml += `<direction placement="above"><direction-type><rehearsal>${String.fromCharCode(64 + Math.min(26, (m - 1) / 16))}</rehearsal></direction-type></direction>`;
+      if (dynamics) xml += DYNAMICS[m % 8] ?? '';
       let left = 16;
       while (left > 0) {
         const cell = pick(CELLS.filter((c) => c.reduce((a, b) => a + b, 0) <= left));

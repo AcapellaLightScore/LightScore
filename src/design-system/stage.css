@@ -24,6 +24,23 @@
     will-change: transform;
     transform: var(--ds-roll-staff-transform)
 }
+/* The roll's surface breathes with the dynamics (D58): a veil over the notes, below the ruler, painted
+   once and only made more or less opaque by the roll (pianoRoll.ts). Soft: the lamp gives less, the
+   surface sinks from its edges in. Loud: more of its light comes through the paper. */
+.roll-breath {
+    position: absolute;
+    inset: var(--ds-print-ruler-height) 0 0 0;
+    pointer-events: none;
+    opacity: 0;
+    will-change: opacity;
+    background: var(--ds-score-breath-loud)
+}
+.roll-breath[data-mood="soft"] {
+    background: var(--ds-score-breath-soft)
+}
+#roll[hidden] + .roll-breath {
+    display: none
+}
 /* On paper the roll and the sheet lie recessed in a box (D53): the music fades into the stage's
    shadow toward the left and comes into the light toward the right. The bar ruler is its own layer
    above it: in the same canvas, but masked apart (only slightly shaded at the sides, not from above).

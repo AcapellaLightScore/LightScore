@@ -48,6 +48,13 @@ export function towardInk(color: string, k: number, target = readTheme().color('
   return `rgb(${mix(r, target.r)},${mix(g, target.g)},${mix(b, target.b)})`;
 }
 
+/** The same colour with more light behind it: its channels raised together, k = 1 to where the first one is full. */
+export function brighter(color: string, k: number): string {
+  const { r, g, b } = normalizeColor(color);
+  const raise = 1 + (255 / Math.max(1, r, g, b) - 1) * k;
+  return `rgb(${Math.round(r * raise)},${Math.round(g * raise)},${Math.round(b * raise)})`;
+}
+
 // Gel notes ("Licht"): lit from above, a glossy highlight along the top, a fine rim -- strength as
 // agreed for the app (between "subtle" and "balanced" in the design draft).
 

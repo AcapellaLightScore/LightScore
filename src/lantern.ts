@@ -19,7 +19,7 @@ import { readTheme, memoizeByTheme, type Color } from './design-system/theme';
 
 
 
-export type Flare = { x: number; y: number; w: number; h: number; color: string; level: number /* 1 sounding, less as its light fades */ };
+export type Flare = { x: number; y: number; w: number; h: number; color: string; level: number /* 1 sounding, less as its light fades */; loud?: number /* -1 pp .. 0 mf .. 1 ff (loudnessLight.ts) */ };
 
 type Cone = { x: number; y: number; d: number; r: number; sy: number };
 
@@ -55,6 +55,12 @@ function bell(color: Color, peak: number): [number, string][] {
 const HALO_WEIGHTS = [0.3, 0.32, 0.3];
 // A sounding note's halo, in the voice's colour.
 const FLARE_HALO_ALPHA = 0.5;
+// How loud a voice sings changes how strongly the lamp shines through its sounding notes (D58): the
+// strength of the white-hot band and of the halo at pp, and how much is added to them at ff. Soft
+// notes stay clearly lit; loud ones reach a little further.
+/** The band's strength for a loudness: below 1 one pass, above it a second one over the first. */
+const hotStrength = (loud: number, i: LoudInputs) => (loud < 0 ? 1 + loud * (1 - i.HOT_PP) : 1 + loud * i.HOT_FF);
+type LoudInputs = { HOT_PP: number; HOT_FF: number };
 // How much of that light is added back into the holes it comes from.
 const lanternInputs = memoizeByTheme(theme => {
   const throughStops: [number, string][] = theme.roles['material-lantern-through-stops'].split(',').map(stop => {
@@ -65,7 +71,10 @@ const lanternInputs = memoizeByTheme(theme => {
     HOT_STOPS: theme.roles['material-lantern-hot-stops'].split(/\s+/).map(Number),
     HALO_STOPS: bell(theme.color('canvas-mask'), 1),
     PAPER_GLOW_STOPS: bell(theme.color('material-lantern-glow'), Number(theme.roles['material-lantern-paper-glow-alpha'])),
-    HOLE_BOOST: Number(theme.roles['material-lantern-hole-boost']) };
+    HOLE_BOOST: Number(theme.roles['material-lantern-hole-boost']),
+    HOT_PP: Number(theme.roles['material-lantern-hot-soft']), HOT_FF: Number(theme.roles['material-lantern-hot-loud']),
+    HALO_PP: Number(theme.roles['material-lantern-halo-soft']), HALO_FF: Number(theme.roles['material-lantern-halo-loud']),
+    GLOW_SWING: Number(theme.roles['material-lantern-paper-glow-swing']) };
 });
 
 function cone(width: number, height: number, x: number): Cone {
@@ -152,10 +161,12 @@ export class Lantern {
   /**
    * Behind the paper. `drawFilters` paints the holes' colour filters into the given context, which
    * is scaled to CSS pixels of the content area; `flares` are the notes sounding right now. `lampX`
-   * is where the lamp is (the reading line). Draw the paper over this, then call over().
+   * is where the lamp is (the reading line); `surface` how loud the music is as a whole (D58).
+   * Draw the paper over this, then call over().
    */
-  under(ctx: CanvasRenderingContext2D, width: number, height: number, lampX: number, drawFilters: (ctx: CanvasRenderingContext2D) => void, flares: Flare[]) {
-    const { THROUGH_STOPS, HOT_WHITE, HOT_STOPS, HALO_STOPS, PAPER_GLOW_STOPS, HOLE_BOOST } = lanternInputs();
+  under(ctx: CanvasRenderingContext2D, width: number, height: number, lampX: number, drawFilters: (ctx: CanvasRenderingContext2D) => void, flares: Flare[], surface = 0) {
+    const inputs = lanternInputs();
+    const { THROUGH_STOPS, HOT_WHITE, HOT_STOPS, HALO_STOPS, PAPER_GLOW_STOPS, HOLE_BOOST, HALO_PP, HALO_FF, GLOW_SWING } = inputs;
     this.width = width;
     this.height = height;
     const spot = cone(width, height, lampX);
@@ -174,7 +185,25 @@ export class Lantern {
     hot.addColorStop(at + (1 - at) * 0.35, HOT_WHITE.rgba(HOT_STOPS[2]));
     hot.addColorStop(1, HOT_WHITE.rgba(0));
     t.fillStyle = hot;
+    // As strong as the softest voice sounding, everywhere; then, in the rows of louder ones, the rest.
+    const rows = new Map<number, { y: number; h: number; strength: number }>();
+    let least = Math.min(1, hotStrength(surface, inputs));
+    for (const f of flares) {
+      const strength = hotStrength(f.loud ?? 0, inputs);
+      least = Math.min(least, strength);
+      const key = Math.round(f.y);
+      const row = rows.get(key);
+      if (!row) rows.set(key, { y: f.y, h: f.h, strength });
+      else if (strength > row.strength) row.strength = strength;
+    }
+    t.globalAlpha = least;
     t.fillRect(lampX - HOT_BEHIND_PX, 0, HOT_BEHIND_PX + HOT_AHEAD_PX, height);
+    for (const row of rows.values()) {
+      if (row.strength - least < 0.01) continue;
+      t.globalAlpha = Math.min(1, row.strength - least);
+      t.fillRect(lampX - HOT_BEHIND_PX, row.y - 2, HOT_BEHIND_PX + HOT_AHEAD_PX, row.h + 4);
+    }
+    t.globalAlpha = 1;
 
     // The holes' light, blurred by halving it down three times (each halving averages 2x2 pixels).
     const halo = (this.halo = layer(this.halo, width, height, HALO_SCALE));
@@ -184,7 +213,8 @@ export class Lantern {
     h.globalCompositeOperation = 'lighter';
     h.scale(HALO_SCALE, HALO_SCALE);
     for (const f of flares) {
-      h.globalAlpha = FLARE_HALO_ALPHA * f.level;
+      const loud = f.loud ?? 0;
+      h.globalAlpha = Math.min(1, FLARE_HALO_ALPHA * f.level * (loud < 0 ? 1 + loud * (1 - HALO_PP) : 1 + loud * HALO_FF));
       h.fillStyle = f.color;
       capsule(h, f, 2);
     }
@@ -213,7 +243,14 @@ export class Lantern {
     g.globalCompositeOperation = 'destination-in';
     fillStrip(g, lampX, HALO_REACH, HALO_STOPS, width, height);
     g.globalCompositeOperation = 'lighter';
+    // (The lamp through the paper: fainter while the music is soft, more of it while it is loud.)
+    const glowing = 1 + surface * GLOW_SWING;
+    g.globalAlpha = Math.min(1, glowing);
     fillStrip(g, lampX, PAPER_GLOW_REACH, PAPER_GLOW_STOPS, width, height);
+    if (glowing > 1) {
+      g.globalAlpha = glowing - 1;
+      fillStrip(g, lampX, HALO_REACH, PAPER_GLOW_STOPS, width, height);
+    }
     // Where that is: the strip's reach (the wider of the two), and two pixels of the layer more on
     // either side, for the pixel its edge falls in and the one it is smoothed into when enlarged.
     const reach = Math.min(HALO_REACH[2], Math.max(HALO_REACH[1], width * HALO_REACH[0]));

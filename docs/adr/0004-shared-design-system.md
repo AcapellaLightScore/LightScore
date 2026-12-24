@@ -138,3 +138,7 @@ retained parity variants, guard exceptions and verification limitations.
 **D57 (owner, 24 Dec).** A scan's progress is voice lines growing through a window in its card: read pages are paint, the part
 being read is light that feels its way on, and a finished scan shows the piece's own lines. It replaces the segmented bar;
 pages stay as small marks. The lines may search ahead but never set ahead of what is really read.
+
+**D58 (owner, 24 Dec; draft shown, not yet confirmed).** The light breathes with the dynamics: in the piano roll soft music
+glimmers, loud music shines, and the whole surface follows very gently. It reads the curve the sound follows, so eye and ear
+agree. The surface is a veil whose opacity changes (the compositor's work), not another fill of the canvas per frame.
