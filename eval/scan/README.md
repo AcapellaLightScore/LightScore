@@ -27,18 +27,19 @@ code; `tests/transcription-engine.test.ts` only reads two files here to keep nam
 | `tests/` | 259 tests without the private data (350 more with it), no network, no paid calls |
 | `benchmark/manifest.yaml` | The pieces: ids, difficulty, input files, dev/test split (file names only) |
 | `benchmark/gt_report.md` | Size of each ground truth (parts, measures, notes) |
-| `results/results.jsonl` | Snapshot of all measured runs up to 13 Dec 2026 (283 rows; later runs are in the reports under `experiments/`: method, piece, metrics, cost, time) |
+| `results/results.jsonl` | All measured runs up to 21 Dec 2026 (379 rows: method, piece, metrics, cost, time) |
 | `tools/two_metrics.py`, `tools/app-metric.ts` | Score every recorded prediction with `scaneval` and with the app's `compareMusicXML` side by side (free) |
 | `tools/full_run.py` | One complete run summed up: held-back pieces apart from development pieces, photos apart from PDFs, against the targets (free) |
 | `tools/structure_runs.py` | A run with `+structure` against the latest earlier run of the same pieces: notes, lyrics, verses, structure, order, cost (free) |
 | `tools/structure_check.py` | Round trip of repeat signs, endings, jump marks and verses through ScoreText v2 on every ground truth (free) |
 | `tools/rerender.py` | Write stored readings (`work/*/scoretext.txt`) again with the current output code and score old against new (free) |
 | `tools/sung_check.py` | Check the sung output (`scaneval/sung.py`) against the development ground truths: slurs and extender lines put back, text of one line restored from the others (free) |
+| `tools/app_e2e/` | One photo and one PDF page through the whole app with stored model answers, compared with the Mac's result (free; needs the image of `npm run scan:local`) |
 | `tools/sung_runs.py` | The sung output on stored runs: notes without a syllable, lyric accuracy printed vs sung (free) |
-| `experiments/` | Written reports of single investigations. Their one-off scripts and images stay in the private data folder; `2026-12-13_two-metrics/` is complete (report, table, chart without notes) |
+| `experiments/` | Written reports of single investigations and their one-off scripts, kept to read, not to run: they fit the code of their day, and `<SCANEVAL_DATA>` and `<SCRATCH>` stand for local folders. Images, readings and other data taken from scores stay in the private data folder; `2026-12-13_two-metrics/` is complete (report, table, chart without notes) |
 
-Links in the German documents to `experiments/**/*.py`, to images and to `runs/` point into the
-private data folder and are dead in the repository.
+Links in the German documents to images and to `runs/` point into the private data folder and are
+dead in the repository.
 
 ## Setup
 
