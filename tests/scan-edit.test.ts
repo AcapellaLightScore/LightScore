@@ -37,24 +37,94 @@ test('a pitch follows the key and what stands before it in the measure; what it 
   expect(now(edits, at(0))).toBe('F4/4 F4/4 D4/2');
   expect(written(edits, make).querySelectorAll('measure:first-of-type accidental')).toHaveLength(1);
 });
-test('a measure keeps its length: the next note gives or takes, a rest fills what is left', () => {
-  const edits = new ScanEdits(score([['C4/4 D4/4 E4/2']])), w = at(0);
+test('only the note one changes changes; a measure that does not add up says so and is kept once it does', () => {
+  const edits = new ScanEdits(score([['C4/4:la D4/4 E4/2']])), w = at(0);
   edits.setLength(w, 0, '4.');
-  expect(now(edits, w)).toBe('C4/4. D4/8 E4/2');
-  edits.setLength(w, 0, '2');
-  expect(now(edits, w)).toBe('C4/2 E4/2');
-  expect(edits.fits(w, 1, '1')).toBe(false);
-  edits.setLength(w, 1, '4');
-  expect(now(edits, w)).toBe('C4/2 E4/4 r/4');
-  edits.split(w, 0);
-  edits.toggleRest(w, 1);
-  expect(now(edits, w)).toBe('C4/4 r/4 E4/4 r/4');
-  edits.remove(w, 1, 0);
-  expect(now(edits, w)).toBe('C4/2 E4/4 r/4');
-  for (let i = 0; i < 6; i++) edits.undo();
+  expect([now(edits, w), edits.off(w), edits.open.length]).toEqual(['C4/4. D4/4 E4/2', 5040, 1]);
+  expect(edits.edits.cells).toEqual([]); // not kept, not heard
+  expect(edits.drawn).toHaveLength(1);
+  expect(edits.mends(w, 0)).toEqual([{ kind: 'shorter', event: 1, pitch: 'D4' }]);
+  edits.mend(w, 0, edits.mends(w, 0)[0]);
+  expect([now(edits, w), edits.off(w), edits.edits.cells.length]).toEqual(['C4/4. D4/8 E4/2', 0, 1]);
+  edits.setLength(w, 0, '4');
+  expect(edits.edits.cells[0].notes[0].length).toBe('4.'); // the last state that added up
+  expect(edits.mends(w, 0).map((m) => m.kind)).toEqual(['note', 'rest', 'longer']);
+  edits.mend(w, 0, { kind: 'note' });
+  expect(now(edits, w)).toBe('C4/4 C4/8 D4/8 E4/2');
+  for (let i = 0; i < 4; i++) edits.undo();
   expect(now(edits, w)).toBe('C4/4 D4/4 E4/2');
   expect(edits.edits).toEqual({ cells: [], settled: [] });
-  expect(edits.canUndo).toBe(false);
+  expect([edits.canUndo, edits.open]).toEqual([false, []]);
+});
+test('the last note made too long still gets a way out: what stands before it gives way', () => {
+  const edits = new ScanEdits(score([['C4/2 D4/4 E4/4']])), w = at(0);
+  edits.setLength(w, 2, '2');
+  expect(edits.mends(w, 2)).toEqual([{ kind: 'shorter', event: 0, pitch: 'C4' }, { kind: 'gone', event: 1, pitch: 'D4' }]);
+  edits.mend(w, 2, edits.mends(w, 2)[1]);
+  expect([now(edits, w), edits.off(w)]).toEqual(['C4/2 E4/2', 0]);
+});
+test('a note that was not read can be put in: it shares the time of the one beside it, or fills what is missing', () => {
+  const edits = new ScanEdits(score([['C4/4:la D4/4 E4/2'], ['r/1', 'C4/1']])), w = at(0);
+  edits.add(w, 1);
+  expect([now(edits, w), edits.mends(w, 1).map((m) => m.kind)]).toEqual(['C4/4 D4/4 D4/4 E4/2', ['halve', 'shorter', 'gone']]);
+  edits.mend(w, 1, { kind: 'halve' });
+  expect([now(edits, w), edits.off(w)]).toEqual(['C4/4 D4/8 D4/8 E4/2', 0]);
+  edits.remove(w, 0, 0);
+  expect(edits.off(w)).toBe(-10080);
+  edits.add(w, 0, true);
+  expect([now(edits, w), edits.off(w)]).toEqual(['D4/4 D4/8 D4/8 E4/2', 0]);
+  // A rest becomes a note where the nearest one stands.
+  edits.toggleRest(at(0, 1), 0);
+  expect(now(edits, at(0, 1))).toBe('C4/1');
+});
+const bowed = (doc: Document) => [...doc.querySelectorAll('note')].map((n) => { const s = [...n.querySelectorAll('slur')].map((x) => (x.getAttribute('type') === 'start' ? '(' : ')') + x.getAttribute('number')).join(''), t = [...n.querySelectorAll('tied')].map((x) => (x.getAttribute('type') === 'start' ? '=' : '|')).join(''); return (n.querySelector('step')?.textContent ?? 'r') + s + t; }).join(' ');
+test('a bow leads from note to note: a tie between equal neighbours, otherwise a slur', () => {
+  const make = () => score([['C4/2 C4/2', 'D4/2 E4/2']]), edits = new ScanEdits(make()), spot = (measure: number, event: number) => ({ ...at(measure), event });
+  expect(edits.bow(spot(0, 0), spot(0, 1))).toMatchObject({ tie: true });
+  const slur = edits.bow(spot(0, 1), spot(1, 1))!;
+  expect(slur).toMatchObject({ tie: false, from: { measure: 0, event: 1 }, to: { measure: 1, event: 1 } });
+  expect(bowed(written(edits, make))).toBe('C= C(1| D E)1');
+  expect(edits.bow(spot(0, 1), spot(1, 1))).toBeNull(); // there already
+  expect(edits.canBow(spot(1, 1), spot(0, 0))).toBe(false);
+  // Another end, then none, then both steps back.
+  const moved = edits.bow(spot(0, 1), spot(1, 0), slur)!;
+  expect(bowed(written(edits, make))).toBe('C= C(1| D)1 E');
+  edits.removeBow(moved);
+  edits.removeBow(edits.bows(0)[0]);
+  expect([bowed(written(edits, make)), edits.edits.cells]).toEqual(['C C D E', []]);
+  edits.undo(); edits.undo(); edits.undo();
+  expect(edits.bows(0).map((b) => b.tie)).toEqual([true, false]);
+  expect(edits.changes).toMatchObject([{ measure: 0, kinds: ['bow'] }, { measure: 1, kinds: ['bow'] }]);
+  // Past the last note only at the very end.
+  expect([edits.canBow(spot(0, 0), null), edits.canBow(spot(1, 1), null)]).toEqual([false, true]);
+  expect(edits.bow(spot(1, 1), null)).toMatchObject({ tie: false, to: null });
+  expect(bowed(written(edits, make))).toBe('C= C(1| D E)1(2');
+});
+test('bows that were read can be moved and go wherever the measures are sung', () => {
+  const slurred = (line: string, from: number, to: number) => { let i = -1; return notes(line).replace(/<voice>1<\/voice><type>\w+<\/type>/g, (m) => { i++; return m + (i === from || i === to ? `<notations><slur type="${i === from ? 'start' : 'stop'}" number="1"/></notations>` : ''); }); };
+  const head = '<attributes><divisions>12</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>', measure = slurred('C4/4 D4/4 E4/4 F4/4', 0, 1);
+  const printed = () => score([[head + measure, 'G4/1']]), edits = new ScanEdits(printed()), [read] = edits.bows(0);
+  expect(read).toMatchObject({ tie: false, from: { event: 0 }, to: { event: 1 } });
+  edits.bow(read.from, { ...at(0), event: 3 }, read);
+  const sung = score([[head + measure, 'G4/1', measure, 'G4/1']]);
+  applyEdits(sung, printed(), edits.edits.cells, (i) => i, (m) => m % 2);
+  expect(bowed(sung)).toBe('C(1 D E F)1 G C(1 D E F)1 G');
+  // Into the next measure, twice.
+  edits.bow(read.from, { ...at(1), event: 0 }, edits.bows(0)[0]);
+  const again = score([[head + measure, 'G4/1', measure, 'G4/1']]);
+  applyEdits(again, printed(), edits.edits.cells, (i) => i, (m) => m % 2);
+  expect(bowed(again)).toBe('C(1 D E F G)1 C(1 D E F G)1');
+  // A note that goes takes its slur along; one that comes back brings it.
+  edits.undo(); edits.undo();
+  edits.toggleRest(at(0), 1);
+  expect([edits.bows(0), bowed(written(edits, printed))]).toEqual([[], 'C r E F G']);
+});
+test('a syllable can be held on over the notes after it', () => {
+  const make = () => score([['C4/2:la D4/2:li']]), edits = new ScanEdits(make());
+  edits.setWord(at(0), 0, '1', 'lu_');
+  edits.setWord(at(0), 1, '1', '');
+  const lyric = written(edits, make).querySelectorAll('lyric');
+  expect([lyric.length, lyric[0].querySelector('text')?.textContent, lyric[0].querySelector('extend')?.getAttribute('type')]).toEqual([1, 'lu', 'start']);
 });
 test('what is corrected on the page is sung every time, in each divided line, by the voices that share the words', () => {
   const printed = () => score([['C4/2:la D4/2', 'E4/1:lu'], ['C3/2 D3/2', 'E3/1']]);

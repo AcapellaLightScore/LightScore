@@ -1,0 +1,189 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { createButton } from '../src/design-system/dom';
+import { tr } from '../src/i18n';
+import type { Edits, Reading } from '../src/scan-edit';
+import { ScanCompare, shortName, type Comparison, type Stop } from '../src/scanCompare';
+import type { Score } from '../src/score';
+
+const audio = vi.hoisted(() => ({ made: 0, muted: [] as string[], tones: [] as number[], playing: false }));
+vi.mock('../src/audioEngine', () => ({
+  unlockAudio: () => {},
+  AudioEngine: class {
+    constructor() { audio.made++; audio.muted = []; }
+    setPartMixState(id: string, state: string) { audio.muted = audio.muted.filter((x) => x !== id); if (state === 'muted') audio.muted.push(id); }
+    previewNote(midi: number) { audio.tones.push(midi); }
+    isPlaying() { return audio.playing; }
+    play() { audio.playing = true; }
+    pause() { audio.playing = false; }
+    getCurrentBeat() { return 0; }
+    getPausedBeat() { return 0; }
+    setPausedBeat() {}
+    visualBeat() { return 0; }
+    tick() {}
+    dispose() {}
+  },
+}));
+
+vi.mock('../src/palette', () => ({ colorForPart: () => 'red' }));
+
+const note = (step: string, type: string, long: number, word = '') => `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>${long}</duration><voice>1</voice><type>${type}</type>${word ? `<lyric number="1"><syllabic>single</syllabic><text>${word}</text></lyric>` : ''}</note>`;
+const head = '<attributes><divisions>2</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>';
+const part = (id: string, first: string, second: string) => `<part id="${id}"><measure number="1">${head}${first}</measure><measure number="2">${second}</measure></part>`;
+const half = (a: string, b: string, words = ['', '']) => note(a, 'half', 4, words[0]) + note(b, 'half', 4, words[1]);
+const printed = `<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Soprano 1</part-name></score-part><score-part id="P2"><part-name>Bass</part-name></score-part></part-list>${part('P1', half('C', 'D', ['la', 'lu']), half('E', 'E'))}${part('P2', half('F', 'F'), half('G', 'G'))}</score-partwise>`;
+const staff = [[0, 0, 10, 0], [1, 0, 10, 0], [2, 0, 10, 0], [3, 0, 10, 0], [4, 0, 10, 0], [5, 0, 10, 0], [6, 0, 10, 0], [7, 0, 10, 0], [8, 0, 10, 0]];
+const comparison = (): Comparison => ({
+  printed, divided: null, lines: [{ part: 0, extra: false }, { part: 1, extra: false }],
+  systems: [{ page: 1, numbers: ['1', '2'], widths: [30, 30], staves: [staff, staff], of: [0, 1], notes: [[[[0, 0.3], [2, 0.7]], [[0, 0.2], [2, 0.6]]], [[[0, 0.3], [2, 0.7]], [[0, 0.2], [2, 0.6]]]] }],
+} as unknown as Comparison);
+const stops: Stop[] = [{ measure: 0, parts: [0], why: ['Ton unsicher'], codes: ['uncertainNotes'] }, { measure: 1, parts: [1], why: ['Bogen unsicher'], codes: ['unmatched_slur'] }];
+
+let view: ScanCompare, kept: Edits[], take: HTMLButtonElement, taken: number;
+const side = () => view.root.querySelector<HTMLElement>('.tx-side')!;
+const says = () => side().querySelector('h2')!.textContent;
+const press = (name: string, where: HTMLElement = view.root) => {
+  const b = [...where.querySelectorAll('button')].find((x) => (x.getAttribute('aria-label') ?? x.textContent) === name);
+  if (!b) throw Error(`no button "${name}" among ${[...where.querySelectorAll('button')].map((x) => x.getAttribute('aria-label') ?? x.textContent).join(' | ')}`);
+  b.click();
+};
+const has = (name: string) => [...side().querySelectorAll('button')].some((x) => (x.getAttribute('aria-label') ?? x.textContent) === name);
+const key = (k: string, more: KeyboardEventInit = {}) => view.stage.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...more }));
+const show = async (places = stops, readings: Reading[] = []) => {
+  kept = []; taken = 0;
+  take = createButton({ text: tr('import'), onClick: () => { taken++; } });
+  view = new ScanCompare({ ...comparison(), readings }, places, {
+    load: () => new Promise(() => {}), song: () => ({ parts: [{ id: 'a' }, { id: 'b' }], measures: [{ startBeat: 0 }, { startBeat: 4 }], totalBeats: 8 } as unknown as Score),
+    sung: [0, 1], parts: [0, 1], mayPlay: () => true, onEdit: (e) => kept.push(structuredClone(e)), take, told: document.createElement('div'),
+  });
+  document.body.replaceChildren(view.root);
+  await view.open();
+};
+beforeEach(() => {
+  audio.tones.length = 0; audio.playing = false;
+  document.documentElement.style.setProperty('--tw-breakpoint-panel', '900px');
+  const Watcher = class { observe() {} disconnect() {} unobserve() {} };
+  vi.stubGlobal('ResizeObserver', Watcher); vi.stubGlobal('IntersectionObserver', Watcher);
+  vi.stubGlobal('CSS', { escape: (s: string) => s });
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  Element.prototype.scrollTo = function () {} as never;
+  return show();
+});
+afterEach(() => { view.dispose(); vi.unstubAllGlobals(); });
+
+test('one always sees how much is left, goes from place to place, and at the end the song is the one thing to press', () => {
+  expect(says()).toBe(tr('left', { n: 2 }));
+  expect(side().textContent).toContain(tr('seenOf', { n: 0, m: 2 }));
+  expect(take.isConnected).toBe(true); // nobody has to look first
+  press(tr('firstPlace'));
+  expect([view.stage.dataset.view, says()]).toEqual(['band', tr('askNotes')]);
+  press(tr('yesRight'));
+  expect(says()).toBe(tr('askBows'));
+  expect(side().querySelectorAll('.tx-progress [data-seen]')).toHaveLength(1);
+  press(tr('yesRight'));
+  expect([view.stage.dataset.view, says()]).toEqual(['beside', tr('allSeen')]);
+  expect(kept.at(-1)!.settled).toEqual([0, 1]);
+  expect(view.stage.querySelectorAll('.tx-doubt[data-settled]').length).toBeGreaterThan(0);
+  take.click();
+  expect(taken).toBe(1);
+});
+test('a measure is opened by pressing it on either side; the way back is one button', () => {
+  view.stage.querySelectorAll('.tx-notes')[1].querySelector<SVGElement>('.tx-cell[data-measure="0"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect([view.look.band, view.look.line, view.look.measure, view.look.stop]).toEqual([true, 1, 0, -1]);
+  expect(says()).toBe(tr('whatWrong'));
+  press(tr('backToOverview'), view.root.querySelector<HTMLElement>('.tx-head')!);
+  expect(view.look.band).toBe(false);
+});
+test('whatever is changed is said and asks for a yes; taking it back leaves nothing', () => {
+  view.enter(1, 0);
+  key('Enter');
+  expect(says()).toMatch(/^F, /);
+  key('ArrowUp');
+  expect(says()).toBe(tr('pitchNow', { a: 'F', b: 'G' }));
+  key('ArrowUp');
+  expect(side().textContent).toContain(tr('pitchNow', { a: 'F', b: 'A' })); // one change, not two
+  expect(side().textContent).not.toContain(tr('moreChanges', { n: 1 }));
+  expect(audio.tones).toEqual([65, 67, 69]);
+  press(tr('acceptIt'));
+  expect(says()).toBe(tr('accepted'));
+  expect(kept.at(-1)!.cells).toHaveLength(1);
+  key('z', { metaKey: true });
+  expect(kept.at(-1)!.cells).toEqual([]);
+  // There and back again is no change.
+  key('Enter'); key('ArrowUp'); key('ArrowDown');
+  expect(has(tr('acceptIt'))).toBe(false);
+});
+test('a note that is missing is put in, and a measure that does not add up can not be accepted', () => {
+  view.go(0);
+  key('Enter');
+  press(tr('length4'));
+  expect(says()).toBe(`${tr('measure', { n: '1' })}: ${tr('missingLength', { x: `1 ${tr('length4')}` })}`);
+  expect(has(tr('acceptIt'))).toBe(false);
+  key('Enter');
+  expect(view.isOpen(0)).toBe(true);
+  press(tr('mend_note'));
+  expect([says(), view.look.picked!.event]).toEqual([tr('noteAdded'), 1]); // the new one is picked, to be put right
+  press(tr('acceptIt'));
+  expect([view.isOpen(0), view.look.stop]).toEqual([false, 1]); // settled with it, on to the next
+  expect(kept.at(-1)!.cells[0].notes).toHaveLength(3);
+});
+test('a bow is drawn from note to note, moved and removed', () => {
+  view.enter(1, 0);
+  press(tr('addBow'));
+  expect(says()).toBe(tr('whereBegins'));
+  const w = { measure: 0, part: 1, staff: '1', voice: '1' };
+  view.aim({ ...w, event: 0 });
+  expect(says()).toBe(tr('whereEnds'));
+  view.aim({ ...w, event: 1 });
+  expect(says()).toBe(tr('tieAdded')); // both are an F
+  expect(has(tr('acceptIt'))).toBe(true);
+  press(tr('moveEnd'));
+  view.aim({ ...w, measure: 1, event: 0 });
+  expect(says()).toBe(tr('bowMoved'));
+  expect(view.look.bow!.tie).toBe(false);
+  expect(view.stage.querySelectorAll('.tx-bow')).toHaveLength(1);
+  press(tr('removeBow'));
+  expect([says(), view.edits.bows(1)]).toEqual([tr('slurGone'), []]);
+});
+test('syllables are written in the notes: a hyphen, a space and an underscore each go on to the next note', () => {
+  view.enter(0, 0);
+  const type = (text: string) => { for (const c of text) { const f = document.activeElement as HTMLInputElement; if (f.dispatchEvent(new InputEvent('beforeinput', { data: c, bubbles: true, cancelable: true }))) f.value = f.selectionStart === 0 && f.selectionEnd === f.value.length ? c : f.value + c; } };
+  const words = (measure: number) => view.edits.show({ measure, part: 0, staff: '1', voice: '1' }).map((n) => n.words.get('1') ?? '');
+  view.typeAt({ measure: 0, part: 0, staff: '1', voice: '1', event: 0 }, '1');
+  type('A-');
+  expect((document.activeElement as HTMLInputElement).value).toBe('lu');
+  type('men_');
+  expect([words(0), view.look.picked!.measure]).toEqual([['A-', 'men_'], 1]);
+  type('_'); // held over this one as well
+  type('so ');
+  expect(words(1)).toEqual(['', 'so']);
+  expect(view.stage.querySelectorAll('.tx-tape input')).toHaveLength(0);
+  expect(has(tr('acceptIt'))).toBe(true);
+});
+test('a voice is turned off where its name stands; in the band one hears the voice one looks at', () => {
+  press(tr('voiceOff', { v: 'Bass' }));
+  expect(view.stage.querySelector('[data-voice="1"]')!.getAttribute('aria-pressed')).toBe('false');
+  press(tr('play'));
+  expect(audio.muted).toEqual(['b']);
+  press(tr('allOn'));
+  expect(audio.muted).toEqual([]);
+  view.enter(1, 0);
+  press(tr('play'));
+  expect(audio.muted).toEqual(['a']);
+  press(tr('allVoices'));
+  expect(audio.muted).toEqual([]);
+});
+test('where a second reading exists, the first and the second are put side by side to choose from', async () => {
+  view.dispose();
+  await show(stops, [{ measure: 0, part: 0, notes: [['2', 'C4'], ['2', 'E4']] }]);
+  press(tr('firstPlace'));
+  expect(says()).toBe(tr('askReading'));
+  press(tr('secondReading'));
+  const pitches = () => view.edits.show({ measure: 0, part: 0, staff: '1', voice: '1' }).map((n) => n.pitches[0]);
+  expect([pitches(), says()]).toEqual([['C4', 'E4'], tr('readingTaken')]);
+  press(tr('acceptIt'));
+  expect([view.isOpen(0), kept.at(-1)!.cells.length]).toEqual([false, 1]);
+});
+test('names are short beside a line on a phone', () => {
+  expect(['Soprano 1', 'Bass', 'Vocal Percussion', 'Alto 2', ''].map(shortName)).toEqual(['S1', 'Ba', 'VP', 'A2', '–']);
+});

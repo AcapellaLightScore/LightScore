@@ -119,7 +119,7 @@ test('our notes take the places of the printed ones; whole rests and a change of
  const [alt,bass]=ours.systems[0],signs=(s:string)=>(s.match(/<use/g)??[]).length;
  expect(ours.lines.map(l=>[l.name,l.part,l.ruled])).toEqual([['Alt',0,5],['Bass',1,5]]);
  expect(alt[0]).toContain('>A&lt;b-</text>');expect(alt[0]).toContain(`x="${(15*SPACE).toFixed(1)}"`);
- expect(alt[0].match(/class="clef"/g)).toHaveLength(2);expect(alt[1].match(/class="note tx-n\d+"/g)).toHaveLength(2);
+ expect(alt[0].match(/class="clef"/g)).toHaveLength(2);expect(alt[1].match(/class="note tx-n\d+x\d+x\d+"/g)).toHaveLength(2);
  for(const measure of bass)expect(measure).toContain('mRest');expect(signs(ours.glyphs)).toBe(0);expect(ours.glyphs).toMatch(/id="tx-g/);
  await expect(engrave(xml,[{...system,numbers:['1']}],i=>i)).rejects.toThrow();
  // One line set anew is drawn as the whole piece would have it, with the clef, key and time that hold there.

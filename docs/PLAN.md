@@ -3598,6 +3598,12 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    it has another file by then, the scan does not push it aside (`song_changed`).
    Checked on 47 stored readings: 2,820 random corrections, no broken measure, tie or slur left; one line set anew in about 0.2 s on
    the longest piece. `tools/app_e2e` goes the whole way: correct, take over, correct again, update the song.
+   **Correcting, second design built 2026-12-24 (owner approved a clickable draft, D66):** overview and one voice as a band
+   (`src/scanBand.ts`), side panel `src/scanFix.ts`, player `src/scanPlayer.ts`, controller `src/scanCompare.ts`. New: ties and slurs
+   drawn, moved and removed (`ties`, `bows` in a correction); syllables written in the notes; notes and rests put in; a clear yes after
+   every change; progress up to "Take over". Checked with 5,640 random corrections on 47 stored readings: no broken measure, tie or slur,
+   and no measure that does not add up left without a suggestion. Not tried yet: a real phone, and the sound by ear.
+   Still open: free text (always as a suggestion first), and the wavering lines on the card.
    Limits: notes are picked under "As printed", not with the voices divided; a measure keeps its length; bars, keys, slurs and dynamics
    cannot be changed; two people correcting the same voice of the same measure: the later one counts. In measures 7 and 8 of one
    piece with several verses (voices meeting on one note) the check could not match all lines, not looked into further.

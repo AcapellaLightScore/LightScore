@@ -48,6 +48,11 @@
 }
 /* The typed writing percentage must interpolate from hidden to completed ink. */
 
+@keyframes scan-aim {
+  to {
+    opacity: var(--ds-scan-aim-strength);
+  }
+}
 @keyframes ink-write {
   from {
     --written: var(--ds-ink-write-written-start);
@@ -84,36 +89,93 @@
   stroke-width: var(--ds-scan-sounding-stroke);
 }
 
-/* A scan beside its original. Both sides share one drawing space, so the same frames and the same light lie on both. */
+/* A scan that is checked. Photo and notes share one drawing space, so the same frames and the same light lie on both. */
+.tx-head { grid-area: bar; }
+.tx-stage { grid-area: stage; }
+.tx-side { grid-area: side; }
+.tx-player { grid-area: play; }
+.tx-check {
+  --tx-names: var(--ds-scan-voice-column);
+}
+@media (width < theme(--breakpoint-panel)) {
+  .tx-check {
+    --tx-names: var(--ds-scan-voice-column-phone);
+  }
+  /* The same height all along, so that the notes stay where they are while the questions change. */
+  .tx-side[data-view=band] {
+    height: var(--ds-scan-side-height-phone);
+  }
+  .tx-check[data-view=over] {
+    --ds-scan-side-height-phone: var(--ds-scan-side-height-overview);
+  }
+}
+/* A system that is clearly shorter ends earlier; the names keep their width. */
 .tx-pair {
-  width: calc(var(--tx-share, 1) * 100%);
+  width: calc(var(--tx-names) + (100% - var(--tx-names)) * var(--tx-share, 1));
 }
-.tx-stage[data-view=beside] .tx-pair {
-  grid-template-columns: var(--ds-scan-beside);
+.tx-stage[data-view=beside] .tx-pair,
+.tx-heads {
+  grid-template-columns: var(--tx-names) var(--ds-scan-side-room) var(--ds-scan-side-room);
 }
+.tx-check:has(> [data-view=below]) .tx-heads,
 .tx-stage[data-view=below] .tx-pair {
+  grid-template-columns: var(--tx-names) var(--ds-scan-side-room);
   margin-bottom: var(--ds-space-content);
 }
-.tx-stage[data-view=one] .tx-pair {
-  width: auto;
-  grid-template-columns: var(--tx-columns);
+.tx-stage[data-view=below] .tx-voices {
+  grid-row: 1 / 3;
+}
+.tx-stage[data-view=below] .tx-pair > :is(.tx-strip, .tx-notes) {
+  grid-column: 2;
+}
+.tx-stage[data-view=band] {
+  display: flex;
+  overflow-y: hidden;
+}
+.tx-voices .ic {
+  flex: none;
+  width: var(--ds-space-action);
+  height: var(--ds-space-action);
+  color: var(--tx-voice);
+}
+.tx-voices [aria-pressed=false] .ic {
+  color: var(--ds-ink-secondary);
+}
+.tx-voices button {
+  overflow-wrap: anywhere;
+}
+.tx-voice-name::before {
+  content: "";
+  display: inline-block;
+  width: var(--ds-space-inline);
+  height: var(--ds-space-inline);
+  margin-right: var(--ds-space-small);
+  border-radius: var(--ds-radius-round);
+  background: var(--tx-voice);
+}
+.tx-pair[data-off] .tx-notes,
+.tx-mute {
+  opacity: var(--ds-scan-off-strength);
+}
+.tx-pair[data-off] .tx-mute {
+  opacity: 1;
 }
 /* A hair taller than its row, so that no gap shows between two strips of the same page. */
 .tx-strip canvas {
   transform: scaleY(var(--ds-scan-strip-overlap));
   transform-origin: top;
 }
-.tx-strip,
-.tx-notes {
+.tx-pair > :is(.tx-strip, .tx-notes) {
   box-shadow: calc(-1 * var(--ds-space-compact)) 0 0 var(--tx-voice);
 }
-.tx-strip:empty {
+.tx-pair > .tx-strip:empty {
   box-shadow: none;
 }
 .tx-strip canvas:not([data-ready]) {
   background: var(--ds-surface-sunken);
 }
-.tx-strip svg {
+.tx-strip svg,
+.tx-marks {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -124,9 +186,6 @@
   width: 100%;
   height: auto;
   overflow: visible;
-}
-.tx-stage[data-view=one] .tx-notes svg {
-  clip-path: inset(calc(-1 * var(--ds-space-page)) 0);
 }
 .tx-ours {
   color: var(--tx-voice);
@@ -167,6 +226,7 @@
 }
 .tx-cell,
 .tx-doubt,
+.tx-tick,
 .tx-now {
   vector-effect: non-scaling-stroke;
 }
@@ -174,8 +234,11 @@
   fill: transparent;
   cursor: pointer;
 }
-.tx-stage[data-view=one] .tx-cell {
-  cursor: default;
+@media (hover: hover) {
+  .tx-cell:hover {
+    fill: var(--ds-transcription-accent);
+    fill-opacity: var(--ds-scan-hover-strength);
+  }
 }
 .tx-cell.tx-lit {
   fill: var(--ds-transcription-accent);
@@ -183,11 +246,26 @@
   stroke: var(--ds-transcription-accent);
   stroke-width: var(--ds-scan-doubt-stroke);
 }
-.tx-doubt {
+/* Worth a look: dashed. Looked at: a quiet line with a tick. Does not add up: a full line in the colour of an error. */
+.tx-doubt,
+.tx-tick {
   fill: none;
   stroke: var(--ds-transcription-accent);
   stroke-width: var(--ds-scan-doubt-stroke);
+  pointer-events: none;
+}
+.tx-doubt {
   stroke-dasharray: var(--ds-scan-doubt-dash);
+}
+.tx-tick {
+  visibility: hidden;
+  stroke-width: var(--ds-scan-tick-stroke);
+}
+.tx-doubt[data-settled],
+.tx-tick[data-settled] {
+  visibility: visible;
+  stroke: var(--ds-success);
+  stroke-dasharray: none;
 }
 /* The photo stays as bright as it is, whatever the theme: its marks need the darker tone. */
 .tx-strip :is(.tx-doubt, .tx-lit) {
@@ -196,29 +274,15 @@
 .tx-strip .tx-lit {
   fill: var(--ds-scan-photo-mark);
 }
-.tx-doubt[data-settled] {
-  visibility: hidden;
+.tx-strip :is(.tx-doubt, .tx-tick)[data-settled] {
+  stroke: var(--ds-scan-photo-seen);
 }
-/* The note one is changing: white, like what sounds. */
-.tx-ours .tx-picked,
-.tx-ours .tx-picked :is(path, polygon, polyline, rect, use) {
-  color: var(--ds-canvas-mask);
-  fill: var(--ds-canvas-mask);
-  stroke: var(--ds-canvas-mask);
+.tx-doubt.tx-wrong {
+  stroke: var(--ds-danger);
+  stroke-dasharray: none;
 }
-.tx-tools [hidden],
-.tx-row [hidden] {
+.tx-doubt.tx-gone {
   display: none;
-}
-.tx-signs {
-  grid-template-columns: var(--ds-scan-sign-columns);
-}
-.tx-words label {
-  grid-template-columns: var(--ds-scan-word-columns);
-}
-.tx-sign {
-  width: var(--ds-space-section);
-  height: var(--ds-space-section);
 }
 .tx-now {
   visibility: hidden;
@@ -233,13 +297,155 @@
 .tx-now[data-on] {
   visibility: visible;
 }
-.tx-legend li::before {
-  content: "";
-  display: inline-block;
-  width: var(--ds-scan-legend-line);
-  height: var(--ds-space-compact);
-  margin-right: var(--ds-space-control);
+
+/* The tape: one voice, large, with everything one can take hold of lying over its notes. */
+.tx-tape {
+  gap: var(--tx-tape-gap);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tx-tape .tx-notes {
+  cursor: pointer;
+  touch-action: pan-x;
+}
+.tx-tape .tx-curve {
+  display: none;
+}
+.tx-tape .tx-marks {
+  overflow: visible;
+  pointer-events: none;
+}
+.tx-focus {
+  fill: var(--ds-transcription-accent);
+  fill-opacity: var(--ds-scan-focus-strength);
+}
+.tx-strip .tx-focus {
+  fill: var(--ds-scan-photo-mark);
+}
+.tx-focus.tx-seen {
+  fill: var(--ds-success);
+}
+.tx-number,
+.tx-off {
+  font-family: var(--ds-font-auth-body);
+  fill: var(--ds-ink-secondary);
+  stroke: none;
+}
+.tx-number {
+  font-size: var(--ds-scan-number-size);
+}
+.tx-off {
+  font-size: var(--ds-scan-off-size);
+  font-weight: var(--ds-weight-label);
+  fill: var(--ds-danger);
+}
+.tx-halo {
+  fill: var(--ds-ink);
+  fill-opacity: var(--ds-scan-halo-strength);
+  stroke: var(--ds-ink);
+  stroke-width: var(--ds-scan-doubt-stroke);
+}
+.tx-bow {
+  fill: var(--tx-voice);
+  stroke: var(--tx-voice);
+  stroke-width: var(--ds-scan-bow-stroke);
+}
+.tx-bow.tx-picked-bow {
+  fill: var(--ds-ink);
+  stroke: var(--ds-ink);
+}
+.tx-bow-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: var(--ds-scan-bow-reach);
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.tx-grip {
+  fill: var(--ds-surface);
+  stroke: var(--ds-ink);
+  stroke-width: var(--ds-scan-doubt-stroke);
+}
+.tx-grip.tx-new {
+  fill: var(--ds-transcription-accent);
+}
+.tx-reach {
+  fill: transparent;
+  pointer-events: all;
+  touch-action: none;
+  cursor: grab;
+}
+.tx-extender {
+  stroke: var(--ds-ink-secondary);
+  stroke-width: var(--ds-scan-barline-stroke);
+}
+.tx-aim {
+  animation: var(--ds-scan-aim-animation);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tx-aim {
+    animation: none;
+  }
+}
+/* The note one is changing: white, like what sounds. */
+.tx-ours .tx-picked,
+.tx-ours .tx-picked :is(path, polygon, polyline, rect, use) {
+  color: var(--ds-canvas-mask);
+  fill: var(--ds-canvas-mask);
+  stroke: var(--ds-canvas-mask);
+}
+.tx-word {
+  grid-template-columns: var(--ds-scan-word-columns);
+}
+.tx-sign {
+  width: var(--ds-space-section);
+  height: var(--ds-space-section);
+}
+.tx-side svg:not(.ic, .tx-sign) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.tx-changed,
+.tx-warn {
+  box-shadow: inset var(--ds-space-compact) 0 0 var(--ds-success);
+}
+.tx-warn {
+  box-shadow: inset var(--ds-space-compact) 0 0 var(--ds-danger);
+}
+.tx-done .ic {
+  flex: none;
+  width: var(--ds-space-heading);
+  height: var(--ds-space-heading);
+  color: var(--ds-success);
+}
+.tx-progress span {
+  flex: 1;
+  height: var(--ds-space-snug);
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-surface-hover);
+}
+.tx-progress [data-seen] {
+  background: var(--ds-success);
+}
+.tx-progress [data-here]:not([data-seen]) {
+  background: var(--ds-transcription-accent);
+}
+.tx-seen-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--ds-space-group);
+  height: var(--ds-space-group);
+  border: var(--ds-stroke-focus) dashed var(--ds-transcription-accent);
   border-radius: var(--ds-radius-round);
-  vertical-align: middle;
-  background: var(--tx-voice);
+}
+.tx-seen-mark[data-seen] {
+  border: 0;
+  color: var(--ds-surface);
+  background: var(--ds-success);
+}
+.tx-seen-mark .ic {
+  width: var(--ds-space-row);
+  height: var(--ds-space-row);
 }

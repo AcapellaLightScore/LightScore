@@ -181,6 +181,17 @@ stand in the same column as the others, below on a phone. A place that is settle
 in plain words ("First", "Second"), only where there is one, and never as a judgement. What was changed carries no mark of its own:
 the notes are simply the ones that count. Corrections are kept by themselves; the song they came from changes only on "Update the song".
 
+**D66 (owner, 24 Dec, adds to D62 and D65).** Owner on the clickable draft: "Ansonsten großartig, würde ich so einbauen", with these
+points added. Two levels: the overview (all lines, original and notes beside each other) and one voice as a band, the photo above our
+notes. "Back to the overview" stands at the head of the band, always at the same place. What one presses is what one changes: a note
+is dragged or moved with the arrows, a bow is pulled at its ends, a syllable is written where it stands (double press), with MuseScore's
+keys: a hyphen, a space and an underscore each go on to the next note. Every change is said in words ("C is now D") and asks for one
+clear answer, "Take it like this", with "Take back" beside it. A measure that does not add up can not be accepted and is not kept; the
+panel says what is missing or too much and offers the ways out ("Put a note in"). A note that was not read is put in beside a
+neighbour. Uncertain places are a row of strokes that fill; once all are seen, "Take over" is the one large button. Taking over
+earlier stays possible at any time: looking is optional. A voice is turned off where its name stands; in the band one hears that voice
+or all. Our choice, not the owner's words: the names of the buttons, and that accepting a change in an uncertain place settles it.
+
 **D67 (owner, 24 Dec, replaces D59 and the song cards of D45 B, D51 and D56).** The repertoire is a table with music on it. The
 ground is linen, only here; paper is only music. Every piece is a booklet in the shape of a printed choral edition: composer,
 title, the voices' lines through the whole piece, and what it is written for. The fold is on the left, the sheets behind the cover
@@ -191,6 +202,6 @@ buttons for adding became one that asks. Covers in ivory were tried and dropped:
 
 **D68 (asked for by the owner, 24 Dec, adds to D67).** A booklet opens into the player. It is picked up, turns its cover and grows until
 its open pages are the screen (two on a wide screen, one on an upright one); the voices' lines run on across them, and the player
-appears on the paper. In the index a booklet stands up out of its row first. "Repertoire" goes the same way back. It takes about
-as long as reading the piece does anyway: under a second, on the device that opened it only. Someone who asked for less motion gets
-a plain change.
+appears on the paper. In the index a booklet stands up out of its row first. "Repertoire" goes the same way back. The piece
+is read and laid out meanwhile, so that it takes under a second in all, on the device that opened it only. Someone who asked for less
+motion gets a plain change.
