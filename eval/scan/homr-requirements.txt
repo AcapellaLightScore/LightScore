@@ -1,4 +1,4 @@
-# The environment homr was measured in (harness-v37). homr's console log is parsed, so its version is fixed.
+# The environment homr was measured in (harness-v37 and v38). homr's console log is parsed, so its version is fixed.
 certifi==2026.11.20
 charset-normalizer==3.5.3
 colorlog==6.12.0

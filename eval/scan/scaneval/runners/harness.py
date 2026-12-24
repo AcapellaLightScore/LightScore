@@ -52,7 +52,7 @@ from .. import homr as homr_mod
 from .base import RunOutput, Runner
 from .llm_solo import SYSTEM as SOLO_SYSTEM
 
-HARNESS_VERSION = "harness-v37"  # v37: a plain treble clef inside a treble8 part (Human Heart, lead m23-m30) from homr, only with the model's answer on the opening clef and the printed changes found in the staff before and in the last staff (_plain_clefs_from_second_reading); v36: +escalate asks only as many systems as an estimated 15 ct per piece allow (+esccap=<ct>, 0 = all), and cells the stronger model read the same way lose their mark; v35: option +escalate: the systems with marked cells go to a stronger model (default gpt-6.2-sol, effort high), which may change only the marked cells (scaneval.escalate, escalate-v3 rules), before the output files are written; off unless asked for; v34: plain-treble measures after homr's treble8 in the same system move down with the change when the part wrote them an octave high too (Daft Punk p9s1 m71-m72, run 2026-12-18_v33-daft); an octave shift moves a grace note too, to the octave nearer its main note (arbiter.shift_octave); v33: a change to a treble clef with an 8 below inside a part, read from homr system by system (overview treble, homr treble8, the notes an octave above homr's): moved down, clef written; where homr's 8 begins the arbiter is asked on a crop of the clef; HARNESS_SYSTEM_CLEFS=0 off; arbiter and clef questions given up after 120 s per attempt and asked again (HARNESS_ARBITER_TIME_LIMIT); v32: percussion staves listed by the overview and read in a job of their own (one call per system, PercText), written in the standard (scaneval.percussion: Vocal Percussion / Body Percussion), HARNESS_PERC=0 off; v31: homr's piano (a braced two-staff part under the voices) added to the output as part "Piano", HARNESS_PIANO=0 off; v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
+HARNESS_VERSION = "harness-v38"  # v38: slurs, read by homr and laid on the notes of the reading by code (scaneval.slurs; no prompt changed, HARNESS_SLURS=0 off); v37: a plain treble clef inside a treble8 part (Human Heart, lead m23-m30) from homr, only with the model's answer on the opening clef and the printed changes found in the staff before and in the last staff (_plain_clefs_from_second_reading); v36: +escalate asks only as many systems as an estimated 15 ct per piece allow (+esccap=<ct>, 0 = all), and cells the stronger model read the same way lose their mark; v35: option +escalate: the systems with marked cells go to a stronger model (default gpt-6.2-sol, effort high), which may change only the marked cells (scaneval.escalate, escalate-v3 rules), before the output files are written; off unless asked for; v34: plain-treble measures after homr's treble8 in the same system move down with the change when the part wrote them an octave high too (Daft Punk p9s1 m71-m72, run 2026-12-18_v33-daft); an octave shift moves a grace note too, to the octave nearer its main note (arbiter.shift_octave); v33: a change to a treble clef with an 8 below inside a part, read from homr system by system (overview treble, homr treble8, the notes an octave above homr's): moved down, clef written; where homr's 8 begins the arbiter is asked on a crop of the clef; HARNESS_SYSTEM_CLEFS=0 off; arbiter and clef questions given up after 120 s per attempt and asked again (HARNESS_ARBITER_TIME_LIMIT); v32: percussion staves listed by the overview and read in a job of their own (one call per system, PercText), written in the standard (scaneval.percussion: Vocal Percussion / Body Percussion), HARNESS_PERC=0 off; v31: homr's piano (a braced two-staff part under the voices) added to the output as part "Piano", HARNESS_PIANO=0 off; v30: PDF pages never reordered, a pickup in the first system numbered from m0; every system's key checked against homr's key signatures (clear majority, ARBITER_SYSTEM_KEYS=0 off); v29: a grace note the second reading lacks marks its cell "grace" (escalation looks at it; ARBITER_GRACE=0 switches it off); sign disputes built but off (ARBITER_SIGNS=1); v28: arbiter-v2, one question per differing note where the notehead is found (measure question when the notes disagree; ARBITER_NOTES=0 switches it off); v27: a natural the LLM wrote on a letter the key leaves natural is kept when homr moves the note (Sandman m29); the log keeps the reading before the second channel; v26: on two-staff systems the repair is told homr's length of every measure (a 1-beat piece is a measure of its own), and two staves count also when read as 2 parts; v25: systems with fewer staves than parts (two voices per staff): measure count from both staves, homr staves split into upper/lower voice for the second reading, pickup and split measures not reported as duration problems; v24: implausible printed accidentals rewritten (flat on a sharp note -> natural, double sign -> single; scoretext.implausible_accidentals); v23: a dispute that cannot be cropped takes homr's pitches (same rhythm only), cell stays marked "unchecked"; v22: a divided measure is rewritten where the fresh reading and the second reading agree against the first (arbiter.check_overrules); v21: a misread key change inside a system no longer overrules the two systems after it; v20: integration surface, content-bound cache; v19: photo gate (resolution, blur) logged for every photo, +gate stops before model calls; v18: measures per system checked against the second reading's barline count; v17: opening key checked against the second reading; v16: staffwarp-v7 (perspective as last resort, sharpening, faint lines drawn in); v15: divided cells confirmed by homr pitches or by a fresh reading of the measure; v14: divided voices also written as lines of their own (prediction.split.musicxml), evaluation compares that way; v13: clef per part in every prompt; a system off by a constant is decided by an arbiter vote; v12: a part written an octave off in one system is corrected from the second reading; v11: marks per cell by second-reading confirmation, robustness fixes; v10: two-stage straightening + slices; v3: divisi; retries; v5: pages per photo; v6: renumber, key check; v7: rhythm scale; v8: +homr; v9: normal check
 PREP_VERSION = "prep-v2"
 
 _ABS_ACC = scoretext.SPEC[scoretext.SPEC.index("            accidentals:"):scoretext.SPEC.index("  rest ")]
@@ -1461,6 +1461,30 @@ def _perc_tracks(workdir: Path, staves: list[dict], units: list[tuple[str, str]]
              merged[str(p["id"]).strip()]) for p in staves]
 
 
+def _add_slurs(workdir: Path, final: str, units: list[tuple[str, str]], files: list[tuple[Path, list[int] | None]]) -> dict:
+    """The slurs of the second reading written into the MusicXML files (path, part of every line; None:
+    the parts as they are). The notes are those of final, cut into systems as the units are."""
+    from .. import slurs
+    m = re.search(r"PARTS:(.*)", final)
+    part_ids = [p.partition("=")[0].strip() for p in m.group(1).split(";") if "=" in p] if m else []
+    lines = _measure_lines(final)
+    sizes = [len(_measure_lines(text)) for _, text in units]
+    if sum(sizes) != len(lines):  # a measure read twice was merged: the systems cannot be told apart
+        raise ValueError(f"{sum(sizes)} measures in the systems, {len(lines)} in the piece")
+    cut, at = [], 0
+    for (label, _), n in zip(units, sizes):
+        cut.append((label, "\n".join(lines[at:at + n])))
+        at += n
+    logs = {label: f.read_text() for label, _ in units if (f := workdir / "homr" / f"{label}.homr.log").exists()}
+    found, rep = slurs.find(cut, logs, part_ids)
+    rep["written"] = 0
+    for path, of in files:
+        text, n = slurs.add(path.read_text(encoding="utf-8"), found, part_ids, of)
+        path.write_text(text, encoding="utf-8")
+        rep["written"] = max(rep["written"], n)
+    return rep
+
+
 def write_outputs(workdir: Path, final: str, units: list[tuple[str, str]], perc_tracks: list[tuple], homr: bool,
                   notes: list[str], outdir: Path | None = None) -> dict:
     """The MusicXML files of a finished reading: prediction.musicxml, prediction.split.musicxml (only if
@@ -1472,6 +1496,7 @@ def write_outputs(workdir: Path, final: str, units: list[tuple[str, str]], perc_
     out, split_file = outdir / "prediction.musicxml", outdir / "prediction.split.musicxml"
     rep = scoretext.to_musicxml(final, out, pitch_mode="written")
     lines_added, part_names, split_names, split_extra, perc_report = {}, [], [], [], None
+    split_of: list[int] = []  # for every line of the split file the part it comes from
     try:  # the same piece with divided voices as lines of their own (what a singer's app needs)
         from .. import divisi
         sc, _ = scoretext.parse(final, "written")
@@ -1480,12 +1505,21 @@ def write_outputs(workdir: Path, final: str, units: list[tuple[str, str]], perc_
         if need:
             names = part_names
             lines_added = {names[i]: n for i, n in need.items()}
-            sp = divisi.split(sc, need)[0]
+            sp, layout = divisi.split(sc, need)
+            split_of = [i for i, _ in layout]
             sp.write("musicxml", fp=str(split_file))
             split_names = [pt.partName for pt in sp.parts]
             split_extra = [int(need.get(i, 0)) for i in range(len(names))]
     except Exception as e:
         notes.append(f"split of divided voices failed: {e!r}"[:200])
+    slur_report = None
+    if homr and os.environ.get("HARNESS_SLURS", "1") != "0":
+        try:  # the slurs as homr read them, on the notes of this reading (scaneval.slurs)
+            slur_report = _add_slurs(workdir, final, units, [(out, None)] + ([(split_file, split_of)] if split_names else []))
+            if slur_report["written"]:
+                notes.append(f"slurs from the second reading: {slur_report['written']}")
+        except Exception as e:
+            notes.append(f"slurs from the second reading failed: {e!r}"[:200])
     if perc_tracks:
         try:
             from .. import percussion
@@ -1524,7 +1558,8 @@ def write_outputs(workdir: Path, final: str, units: list[tuple[str, str]], perc_
         notes.append(f"sung version failed: {e!r}"[:200])
     return {"measures": rep.measures, "bad_tokens": len(rep.bad_tokens), "duration_mismatches": len(rep.duration_mismatches),
             "lines_added": lines_added, "part_names": part_names, "split_part_names": split_names,
-            "split_extra_lines": split_extra, "sung": sung_report, "piano": piano_report, "percussion": perc_report}
+            "split_extra_lines": split_extra, "sung": sung_report, "piano": piano_report, "percussion": perc_report,
+            "slurs": slur_report}
 
 
 def rewrite_outputs(workdir: Path, final: str, outdir: Path, notes: list[str]) -> dict:

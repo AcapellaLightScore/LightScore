@@ -119,6 +119,68 @@ def _choose_verses(m, occurrence: int, vmap: dict[str, int]) -> None:
                     n.remove(ly)
 
 
+_SOME = "some-verses"  # set on both ends of a slur that only some verses need, while unfold runs
+
+
+def _slur_pairs(measures: list):
+    """Every complete slur of a part: (box, element) of its start and its end, and the notes under it
+    without the first one."""
+    open_: dict[tuple, tuple] = {}
+    sung: dict[str, list] = {}
+    for m in measures:
+        for note in m.iter("note"):
+            voice = note.findtext("voice", "1")
+            line = sung.setdefault(voice, [])
+            line.append(note)
+            for box in note.findall("notations"):
+                for s in sorted(box.findall("slur"), key=lambda s: s.get("type") != "stop"):
+                    n = (voice, s.get("number", "1"))
+                    if s.get("type") == "start":
+                        open_[n] = (box, s, len(line))
+                    elif s.get("type") == "stop" and n in open_:
+                        first, t, at = open_.pop(n)
+                        yield (first, t), (box, s), line[at:]
+
+
+def _mark_some_verses(measures: list, vmap: dict[str, int]) -> None:
+    """Where one verse holds a syllable and another sings two, the page prints one (often dashed) slur
+    for the verses that hold (In the Bleak: "In the", "What__")."""
+    def text(note, verse: str) -> bool:
+        return any((ly.get("number") or "1") == verse and (ly.findtext("text") or "").strip() for ly in note.findall("lyric"))
+
+    for (_, s), (_, t), under in list(_slur_pairs(measures)):
+        verses = [any(text(n, v) for n in under) for v in vmap]
+        if any(verses) and not all(verses):
+            s.set(_SOME, "1")
+            t.set(_SOME, "1")
+
+
+def _tidy_slurs(measures: list, jumps: set[int]) -> None:
+    """A slur whose other end lies beyond a jump (index of the first measure after it) loses the half that
+    is left; a slur for some verses goes where the verse sung here has a syllable under it."""
+    open_: dict[tuple, tuple] = {}  # (voice, number) -> where it began
+    for j, m in enumerate(measures):
+        if j in jumps:
+            for box, s in open_.values():
+                box.remove(s)
+            open_ = {}
+        for note in m.iter("note"):
+            for box in note.findall("notations"):
+                for s in sorted(box.findall("slur"), key=lambda s: s.get("type") != "stop"):
+                    n = (note.findtext("voice", "1"), s.get("number", "1"))
+                    if s.get("type") == "start":
+                        open_[n] = (box, s)
+                    elif s.get("type") == "stop" and open_.pop(n, None) is None and jumps:
+                        box.remove(s)
+    for (box, s), (end, t), under in list(_slur_pairs(measures)):
+        if s.get(_SOME) and any((ly.findtext("text") or "").strip() for n in under for ly in n.findall("lyric")):
+            box.remove(s)
+            end.remove(t)
+    for m in measures:
+        for s in m.iter("slur"):
+            s.attrib.pop(_SOME, None)
+
+
 def unfold(root) -> Unfolded:
     """Unfold the tree in place (see the module docstring)."""
     parts = root.findall("part")
@@ -138,8 +200,10 @@ def unfold(root) -> Unfolded:
     for p in parts:
         ms = p.findall("measure")
         before, after = _attr_states(ms)
+        if len(vmap) > 1:
+            _mark_some_verses(ms, vmap)
         seen: Counter = Counter()
-        new = []
+        new, jumps = [], set()
         prev = None
         for j, k in enumerate(order):
             if k >= len(ms):
@@ -148,6 +212,7 @@ def unfold(root) -> Unfolded:
             seen[k] += 1
             _strip_structure(m)
             if prev is not None and k != prev + 1:
+                jumps.add(len(new))
                 need, have, own = before[k], after[prev], _leading_attrs(m)
                 diff = [key for key in need if key not in own and not _same(need[key], have.get(key))]
                 if diff:
@@ -165,6 +230,7 @@ def unfold(root) -> Unfolded:
                 m.attrib.pop("implicit", None)
             new.append(m)
             prev = k
+        _tidy_slurs(new, jumps)
         for m in ms:
             p.remove(m)
         for m in new:

@@ -23,8 +23,8 @@ code; `tests/transcription-engine.test.ts` only reads two files here to keep nam
 | [LIGHTSCORE.md](LIGHTSCORE.md) | **Start here.** State of the system, numbers, the one call for integration, limits (German) |
 | [LOGBUCH.md](LOGBUCH.md) | Development log with every experiment and dead end, chronological (German) |
 | [BRIEFING.md](BRIEFING.md) | Review briefing of 9 Dec 2026, superseded, kept for the reasoning (German) |
-| `scaneval/` | The package: metric (`evaluate.py`, `events.py`, `marking.py`), intermediate format (`scoretext.py`, `structure.py`), output as sung (`sung.py`, `unfold.py`), pipeline (`runners/harness.py`, `staffwarp.py`, `perspective.py`, `homr.py`, `arbiter.py`, `divisi.py`, `gate.py`), integration call (`api.py`), model access (`llm.py`), CLI (`cli.py`) |
-| `tests/` | 259 tests without the private data (350 more with it), no network, no paid calls |
+| `scaneval/` | The package: metric (`evaluate.py`, `events.py`, `marking.py`), intermediate format (`scoretext.py`, `structure.py`), slurs from the second reading (`slurs.py`), output as sung (`sung.py`, `unfold.py`), pipeline (`runners/harness.py`, `staffwarp.py`, `perspective.py`, `homr.py`, `arbiter.py`, `divisi.py`, `gate.py`), integration call (`api.py`), model access (`llm.py`), CLI (`cli.py`) |
+| `tests/` | 294 tests without the private data (350 more with it), no network, no paid calls |
 | `benchmark/manifest.yaml` | The pieces: ids, difficulty, input files, dev/test split (file names only) |
 | `benchmark/gt_report.md` | Size of each ground truth (parts, measures, notes) |
 | `results/results.jsonl` | All measured runs up to 21 Dec 2026 (379 rows: method, piece, metrics, cost, time) |
@@ -34,6 +34,7 @@ code; `tests/transcription-engine.test.ts` only reads two files here to keep nam
 | `tools/structure_check.py` | Round trip of repeat signs, endings, jump marks and verses through ScoreText v2 on every ground truth (free) |
 | `tools/rerender.py` | Write stored readings (`work/*/scoretext.txt`) again with the current output code and score old against new (free) |
 | `tools/sung_check.py` | Check the sung output (`scaneval/sung.py`) against the development ground truths: slurs and extender lines put back, text of one line restored from the others (free) |
+| `tools/slur_runs.py` | Slurs on stored runs: printed, read, right, and that notes and lyrics stay the same with them (free) |
 | `tools/app_e2e/` | One photo and one PDF page through the whole app with stored model answers, compared with the Mac's result (free; needs the image of `npm run scan:local`) |
 | `tools/sung_runs.py` | The sung output on stored runs: notes without a syllable, lyric accuracy printed vs sung (free) |
 | `experiments/` | Written reports of single investigations and their one-off scripts, kept to read, not to run: they fit the code of their day, and `<SCANEVAL_DATA>` and `<SCRATCH>` stand for local folders. Images, readings and other data taken from scores stay in the private data folder; `2026-12-13_two-metrics/` is complete (report, table, chart without notes) |
@@ -49,7 +50,7 @@ uv sync --extra dev --extra llm      # Python >= 3.12; creates .venv here (gitig
 uv run --extra dev --extra llm pytest -q
 ```
 
-Without the private data, 259 tests run and 350 skip (they read ground truth).
+Without the private data, 294 tests run and 350 skip (they read ground truth).
 
 ## Private data: `SCANEVAL_DATA`
 

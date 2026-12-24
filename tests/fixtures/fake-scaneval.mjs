@@ -20,7 +20,7 @@ const finish=(extra={})=>{
  if(ok){writeFileSync(files.musicxml,xml('plain'));if(divided)writeFileSync(files.split_musicxml,xml('split'));source?copyFileSync(source,files.sung_musicxml):writeFileSync(files.sung_musicxml,mode==='bad-music'?'<score-partwise/>':xml('sung'));}
  writeFileSync(join(out,'result.json'),JSON.stringify({ok,workdir:out,...(ok?files:{musicxml:null,split_musicxml:null,sung_musicxml:null}),sung_unresolved:0,parts:['S'],split_parts:divided?[{name:'S 1',part:0,extra:true},{name:'S',part:0,extra:false}]:[],
   uncertain:ok?[{first:0,last:0,part:0,split_parts:[0],code:'disagree',why:'private detail'}]:[],photos:[],rejected:[],second_reading:'ok',second_reading_systems:[1,1],failed_systems:[],complete:ok,
-  places:mode==='odd-places'?{printed:'?'}:places,compare:mode==='odd-compare'?[{page:'?'}]:compare,error_kind:null,error:null,escalation:{},notes:[],cost_usd:0.21,seconds:1.5,version:'harness-v37',...extra}));
+  places:mode==='odd-places'?{printed:'?'}:places,compare:mode==='odd-compare'?[{page:'?'}]:compare,error_kind:null,error:null,escalation:{},notes:[],cost_usd:0.21,seconds:1.5,version:'harness-v38',...extra}));
  process.exit(ok?0:1);
 };
 if(mode==='crash')process.exit(3);
