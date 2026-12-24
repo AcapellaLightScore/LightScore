@@ -2,7 +2,8 @@ import type { ScanSystem } from './scanStrip';
 
 export const SPACE = 12; // units per staff space in everything drawn here
 const VEROVIO = 180; // its staff space at scale 100
-const LYRICS = 7.5, VERSE = 1.7, DYNAMICS = 4.9; // staff spaces below the middle line
+export const LYRICS = 7.5, VERSE = 1.7;
+const DYNAMICS = 4.9; // staff spaces below the middle line
 
 /** Our notes, set so that every measure is as wide as the printed one and every note stands under or beside the printed. */
 export interface Notes {
@@ -10,6 +11,8 @@ export interface Notes {
   glyphs: string;
   /** Per system, staff line and measure an SVG fragment; x from the system's first barline, y from the middle line. */
   systems: string[][][];
+  /** Per system where each note or rest stands, by its name; same units. */
+  heads: Map<string, [number, number]>[];
   /** Per staff line of the score. */
   lines: { part: number; name: string; ruled: number }[];
   /** Per staff line and measure what is written there, to tell apart divided voices that sing the same. */
@@ -21,11 +24,12 @@ interface Read { doc: Document; beats: Map<string, number>; syllables: Map<strin
 const children = (el: Element, tag: string) => [...el.children].filter((c) => c.localName === tag);
 const text = (el: Element, path: string) => el.querySelector(path)?.textContent?.trim() ?? '';
 
+/** A name that stays while other measures change. */
+export const noteName = (part: number, measure: number, nth: number) => `n${part}x${measure}x${nth}`;
 /** Gives every note a name of its own, so that beats and syllables come from the file and only the drawing from Verovio. */
 function read(doc: Document): Read {
   const beats = new Map<string, number>(), syllables = new Map<string, Syllable[]>(), lines: Read['lines'] = [], written: string[][] = [];
   const names = [...doc.querySelectorAll('part-list > score-part > part-name')].map((n) => n.textContent?.trim() ?? '');
-  let named = 0;
   [...doc.querySelectorAll('score-partwise > part')].forEach((part, p) => {
     const staves = Math.max(1, ...[...part.querySelectorAll('attributes > staves')].map((s) => Number(s.textContent) || 1)), first = lines.length;
     for (let i = 0; i < staves; i++) { lines.push({ part: p, name: names[p] ?? '' }); written.push([]); }
@@ -33,7 +37,7 @@ function read(doc: Document): Read {
     if (text(part, 'attributes > clef > sign') === 'percussion') part.querySelectorAll('attributes > key').forEach((k) => k.remove());
     let divisions = 1;
     children(part, 'measure').forEach((measure, m) => {
-      let at = 0, before = 0;
+      let at = 0, before = 0, nth = 0;
       for (let i = 0; i < staves; i++) written[first + i][m] = '';
       for (const el of measure.children) {
         if (el.localName === 'attributes') divisions = Number(text(el, 'divisions')) || divisions;
@@ -41,7 +45,7 @@ function read(doc: Document): Read {
         if (el.localName === 'forward') at += long;
         if (el.localName === 'backup') at -= long;
         if (el.localName !== 'note') continue;
-        const id = `n${named++}`, grace = children(el, 'grace').length > 0;
+        const id = noteName(p, m, nth++), grace = children(el, 'grace').length > 0;
         el.setAttribute('id', id);
         if (!children(el, 'chord').length) { before = at; if (!grace) at += long; }
         if (!grace) beats.set(id, before);
@@ -98,15 +102,17 @@ export async function engrave(source: string | Document, systems: ScanSystem[], 
   const engraved = read(typeof source === 'string' ? new DOMParser().parseFromString(source, 'application/xml') : source), { doc, lines, written } = engraved;
   const toolkit = await engraver();
   if (!again) {
-    const ruled = lines.map(() => 5), glyphs = new Map<string, string>(), drawn = set(toolkit, doc.cloneNode(true) as Document, systems, lineOf, engraved, ruled, glyphs);
-    return { glyphs: named(glyphs), systems: drawn, lines: lines.map((l, i) => ({ ...l, ruled: ruled[i] })), written };
+    const ruled = lines.map(() => 5), glyphs = new Map<string, string>(), { drawn, heads } = set(toolkit, doc.cloneNode(true) as Document, systems, lineOf, engraved, ruled, glyphs);
+    return { glyphs: named(glyphs), systems: drawn, heads, lines: lines.map((l, i) => ({ ...l, ruled: ruled[i] })), written };
   }
-  const { before } = again, out = { ...before, systems: [...before.systems], written };
+  const { before } = again, out = { ...before, systems: [...before.systems], heads: [...before.heads], written };
   for (const i of again.systems) {
     // With its neighbours, so that ties and slurs from one line to the next stay.
     const a = Math.max(0, i - 1), b = Math.min(systems.length, i + 2), start = (n: number) => systems.slice(0, n).reduce((at, s) => at + s.numbers.length, 0);
     const ruled = lines.map((_, l) => before.lines[l]?.ruled ?? 5), glyphs = new Map<string, string>();
-    out.systems[i] = set(toolkit, cut(doc, start(a), start(b)), systems.slice(a, b), lineOf, engraved, ruled, glyphs)[i - a];
+    const { drawn, heads } = set(toolkit, cut(doc, start(a), start(b)), systems.slice(a, b), lineOf, engraved, ruled, glyphs);
+    out.systems[i] = drawn[i - a];
+    out.heads[i] = heads[i - a];
     for (const id of glyphs.keys()) if (out.glyphs.includes(`id="tx-g${id}"`)) glyphs.delete(id);
     out.glyphs += named(glyphs);
   }
@@ -114,7 +120,7 @@ export async function engrave(source: string | Document, systems: ScanSystem[], 
 }
 const named = (glyphs: Map<string, string>) => [...glyphs].map(([id, g]) => `<g id="tx-g${id}">${g}</g>`).join('');
 
-function set(toolkit: Toolkit, doc: Document, systems: ScanSystem[], lineOf: (line: number) => number | null, { beats, syllables }: Read, ruled: number[], glyphs: Map<string, string>): string[][][] {
+function set(toolkit: Toolkit, doc: Document, systems: ScanSystem[], lineOf: (line: number) => number | null, { beats, syllables }: Read, ruled: number[], glyphs: Map<string, string>): { drawn: string[][][]; heads: Notes['heads'] } {
   const starts = new Set<number>();
   systems.reduce((at, s) => { starts.add(at); return at + s.numbers.length; }, 0);
   for (const part of doc.querySelectorAll('score-partwise > part')) children(part, 'measure').forEach((m, i) => {
@@ -124,21 +130,23 @@ function set(toolkit: Toolkit, doc: Document, systems: ScanSystem[], lineOf: (li
   doc.querySelectorAll('part-group,multiple-rest').forEach((el) => el.remove());
   toolkit.setOptions({ pageWidth: 4200, pageHeight: 60000, scale: 100, breaks: 'encoded', header: 'none', footer: 'none', svgViewBox: true, noJustification: true, spacingLinear: 0.3 });
   if (!toolkit.loadData(new XMLSerializer().serializeToString(doc))) throw new Error('engrave');
-  const parser = new DOMParser(), drawn: string[][][] = [];
+  const parser = new DOMParser(), drawn: string[][][] = [], heads: Notes['heads'] = [];
   for (let page = 1; page <= toolkit.getPageCount(); page++) {
     const svg = parser.parseFromString(toolkit.renderToSVG(page), 'image/svg+xml');
     for (const g of svg.querySelectorAll('defs > g')) glyphs.set(g.id.split('-')[0], g.innerHTML);
     for (const system of svg.querySelectorAll('g.system')) {
       const printed = systems[drawn.length];
-      if (printed) drawn.push(place(system, printed, lineOf, beats, syllables, ruled));
+      if (!printed) continue;
+      heads.push(new Map());
+      drawn.push(place(system, printed, lineOf, beats, syllables, ruled, heads[heads.length - 1]));
     }
   }
   if (drawn.length !== systems.length || drawn.some((s, i) => s.some((l) => l.length !== systems[i].numbers.length))) throw new Error('engrave');
-  return drawn;
+  return { drawn, heads };
 }
 
 /** Moves what Verovio drew for one system onto the printed one: signs keep their shape, only the room between them changes. */
-function place(system: Element, printed: ScanSystem, lineOf: (line: number) => number | null, beats: Map<string, number>, syllables: Map<string, Syllable[]>, ruled: number[]): string[][] {
+function place(system: Element, printed: ScanSystem, lineOf: (line: number) => number | null, beats: Map<string, number>, syllables: Map<string, Syllable[]>, ruled: number[], found: Notes['heads'][number]): string[][] {
   const K = SPACE / VEROVIO, k = K.toFixed(5), lines: string[][] = [], serializer = new XMLSerializer();
   const grid = [0];
   for (const w of printed.widths) grid.push(grid[grid.length - 1] + w * SPACE);
@@ -185,7 +193,7 @@ function place(system: Element, printed: ScanSystem, lineOf: (line: number) => n
       const copy = el.cloneNode(true) as Element;
       copy.querySelectorAll('title,desc,g.verse').forEach((e) => e.remove());
       for (const e of [copy, ...copy.querySelectorAll('*')]) {
-        if (/^n\d+$/.test(e.id)) e.setAttribute('class', `${e.getAttribute('class') ?? ''} tx-${e.id}`);
+        if (/^n\d+x\d+x\d+$/.test(e.id)) e.setAttribute('class', `${e.getAttribute('class') ?? ''} tx-${e.id}`);
         e.removeAttribute('id');
         if (e.localName !== 'use') continue;
         const id = (e.getAttribute('xlink:href') ?? e.getAttribute('href') ?? '').slice(1).split('-')[0];
@@ -214,10 +222,11 @@ function place(system: Element, printed: ScanSystem, lineOf: (line: number) => n
             if (use) { const [x, y] = where(use), i = home(el, y); put(i, markup(el), maps[i].near(x) - K * x, y, DYNAMICS * SPACE); }
           } else if (is === 'mRest') {
             const x = center(el);
-            if (x !== null) put(home(el, 0), markup(el), (left + right) / 2 + (mi ? 0 : 5 * SPACE) - K * x);
+            if (x !== null) { const to = (left + right) / 2 + (mi ? 0 : 5 * SPACE); put(home(el, 0), markup(el), to - K * x); found.set(el.id, [to, 0]); }
           } else if (['note', 'chord', 'rest'].includes(is) && center(el) !== null) {
             const x = center(el)!, i = home(el, 0), to = maps[i].x(x);
             put(i, markup(el), to - K * x);
+            for (const n of [el, ...el.querySelectorAll('g.note')]) { const use = n.querySelector('g.notehead use') ?? n.querySelector('use'); if (n.id && use) found.set(n.id, [to, K * (where(use)[1] - middle[i])]); }
             const words = [el, ...el.querySelectorAll('g.note')].map((n) => syllables.get(n.id)).find(Boolean) ?? [];
             for (const w of words) out[i] += `<text class="tx-syllable" x="${to.toFixed(1)}" y="${((LYRICS + w.verse * VERSE) * SPACE).toFixed(1)}">${escaped(w.text)}</text>`;
           } else walk(el);
@@ -238,7 +247,7 @@ function place(system: Element, printed: ScanSystem, lineOf: (line: number) => n
             if (w > 0 && w < 16) moved = mapped(moved, (v) => a + 6 + ((v - a) * Math.max(8, right - 12 - a)) / w, (v) => v);
           }
           const thick = el.getAttribute('stroke-width'), fill = el.getAttribute('fill') === 'none' ? ' fill="none"' : '';
-          out[i] += `<${tag} ${name}="${moved}"${thick ? ` stroke-width="${(Number(thick) * K).toFixed(2)}"` : ''}${fill}/>`;
+          out[i] += `<${tag}${curve ? ' class="tx-curve"' : ''} ${name}="${moved}"${thick ? ` stroke-width="${(Number(thick) * K).toFixed(2)}"` : ''}${fill}/>`;
         }
       }
     };

@@ -104,19 +104,46 @@ export function scanScoreRecipe() {
     bar: "tx-bar tw:absolute tw:top-flush tw:left-flush tw:pointer-events-none tw:w-(--ds-scan-bar-width) tw:ml-(--ds-scan-bar-offset) tw:bg-(image:--ds-scan-bar-light) tw:[&[hidden]]:hidden!",
   } as const;
 }
+/** The side of a scan that is being checked: what is asked, what was changed, what to press for it. */
 export function scanFixRecipe() {
   return {
-    settling: "tw:grid tw:justify-items-start tw:gap-control tw:mt-control",
-    readings: "tw:grid tw:gap-control tw:[&:empty]:hidden",
-    changing: "tw:grid tw:gap-control",
-    hint: "tw:m-flush tw:text-body-small tw:text-ink-secondary",
-    tools: "tx-tools tw:grid tw:gap-control",
-    name: "tw:m-flush tw:text-body tw:text-ink",
-    row: "tx-row tw:flex tw:flex-wrap tw:items-center tw:gap-x-content",
-    signs: "tx-row tx-signs tw:grid tw:justify-items-center tw:touch:gap-y-compact tw:[&_button[aria-pressed=true]]:text-ink tw:[&_button[aria-pressed=true]]:[box-shadow:var(--ds-scan-pressed-line)]",
-    label: "tw:m-flush tw:w-full tw:text-body-small tw:text-ink-secondary",
-    words: "tx-words tw:grid tw:gap-inline tw:[&:empty]:hidden",
+    root: "tx-side tw:min-w-flush tw:min-h-flush tw:overflow-y-auto tw:overscroll-contain tw:flex tw:flex-col tw:gap-group tw:p-compact tw:max-panel:gap-control tw:max-panel:max-h-scan-side-height-phone tw:max-panel:frame-top-reading-review-top-rule tw:max-panel:pt-control",
+    spoken: "tw:sr-only",
+    title: "tw:grid tw:gap-compact",
+    heading: "tw:m-flush tw:font-auth-body tw:text-position tw:font-weight-label tw:leading-leading-label tw:text-ink tw:wrap-anywhere tw:text-balance",
+    center: "tw:flex-1 tw:text-center",
+    done: "tx-done tw:flex tw:items-center tw:gap-inline",
+    kick: "tw:m-flush tw:text-body-small tw:font-weight-label tw:text-transcription-accent",
+    text: "tw:m-flush tw:text-body tw:text-ink-secondary tw:text-pretty",
+    small: "tw:m-flush tw:block tw:text-body-small tw:text-ink-secondary",
+    label: "tw:m-flush tw:font-auth-body tw:text-body-small tw:font-weight-body tw:text-ink-secondary",
+    group: "tw:grid tw:gap-snug tw:justify-items-stretch",
+    keys: "tx-keys tw:flex tw:flex-wrap tw:gap-snug",
+    lengths: "tx-keys tw:flex tw:gap-compact tw:[&_button]:flex-1",
+    choice: "tx-choice tw:flex tw:flex-wrap tw:gap-compact tw:p-compact tw:rounded-card tw:bg-surface-sunken tw:[&_button]:flex-1",
+    pair: "tw:grid tw:gap-inline tw:max-panel:[grid-template-columns:var(--ds-scan-button-columns)]",
+    quiet: "tw:flex tw:flex-wrap tw:gap-x-compact",
+    apart: "tw:flex tw:justify-between",
+    name: "tw:flex tw:items-center tw:gap-control",
     word: "tw:grid tw:items-center tw:gap-control tw:text-body-small tw:text-ink-secondary",
+    readings: "tw:grid tw:gap-inline",
+    progress: "tw:flex tw:gap-compact",
+    list: "tw:list-none tw:m-flush tw:p-flush",
+    entry: "tw:min-w-flush tw:flex-1",
+    views: "tw:grid tw:gap-control tw:mt-auto",
+    changed: "tw:grid tw:gap-control tw:p-content tw:rounded-card tw:bg-surface-sunken",
+    warn: "tw:grid tw:gap-control tw:justify-items-start tw:p-content tw:rounded-card tw:bg-surface-sunken",
+  } as const;
+}
+/** Listening while a scan is checked: one bar below the notes. */
+export function scanPlayerRecipe() {
+  return {
+    root: "tx-player tw:flex tw:flex-wrap tw:items-center tw:gap-content tw:pt-control tw:max-panel:gap-inline tw:max-panel:flex-nowrap tw:max-panel:frame-top-reading-review-top-rule",
+    place: "tw:text-body-small tw:tabular-nums tw:text-ink-secondary tw:min-w-stage tw:[&:empty]:hidden",
+    who: "tw:min-w-flush tw:max-panel:flex-1",
+    hint: "tw:m-flush tw:text-body-small tw:text-ink-secondary",
+    choice: "tx-choice tw:flex tw:gap-compact tw:p-compact tw:rounded-card tw:bg-surface-sunken",
+    slow: "tw:ml-auto",
   } as const;
 }
 export function scanListenRecipe() {
@@ -131,27 +158,39 @@ export function scanListenRecipe() {
   } as const;
 }
 
-/** The original and the notes beside each other: what is pressed stands at the side, never between the two. */
+/** Checking a scan: a head line, the notes, what one can do beside them, and the player below; nothing stands between the photo and the notes. */
 export function scanCompareRecipe() {
   return {
-    held: "tw:max-panel:sticky tw:max-panel:top-flush tw:max-panel:z-dialog tw:max-panel:bg-surface tw:max-panel:[background-image:var(--ds-material-fibre)]",
-    stage: "tx-stage tw:relative tw:w-full tw:min-w-flush tw:overflow-auto tw:h-transcription-score-wrap-max-height tw:max-panel:h-scan-stage-height-phone tw:px-control tw:focus-visible:[outline:var(--ds-job-focus-outline)]",
+    root: "tx-check tw:grid tw:h-transcription-score-wrap-max-height tw:min-h-flush tw:gap-x-section tw:[grid-template:var(--ds-scan-check-layout)] tw:max-panel:[grid-template:var(--ds-scan-check-layout-phone)] tw:max-panel:gap-x-flush",
+    bar: "tx-head tw:min-w-flush tw:flex tw:items-center tw:gap-control tw:pb-control tw:max-panel:gap-snug tw:max-panel:pb-small tw:max-panel:[&[data-view=over]]:hidden",
+    heads: "tx-heads tw:grid tw:flex-1 tw:min-w-flush tw:gap-x-content tw:items-center tw:text-body-small tw:text-ink-secondary",
+    undo: "tw:ml-auto tw:flex-none",
+    last: "tw:flex tw:items-center",
+    voice: "tx-voice-name tw:min-w-flush tw:truncate tw:text-body tw:font-weight-label tw:text-ink",
+    where: "tw:text-body tw:text-ink-secondary tw:tabular-nums tw:whitespace-nowrap tw:max-panel:hidden",
+    long: "tw:max-panel:hidden",
+    brief: "tw:hidden tw:max-panel:inline",
+    stage: "tx-stage tw:relative tw:w-full tw:min-w-flush tw:min-h-flush tw:overflow-auto tw:focus-visible:[outline:var(--ds-job-focus-outline)]",
     glyphs: "tw:absolute tw:w-flush tw:h-flush",
     system: "tx-system tw:mb-page",
     head: "tw:m-flush tw:mb-control tw:text-body-small tw:font-weight-body tw:font-auth-body tw:text-ink-secondary",
-    pair: "tx-pair tw:grid tw:gap-x-section tw:items-start",
+    pair: "tx-pair tw:grid tw:gap-x-content tw:items-center",
+    voices: "tx-voices tw:grid tw:justify-items-start tw:self-center",
     photo: "tx-strip tw:relative",
     canvas: "tw:block tw:w-full",
     ours: "tx-notes tw:relative tw:text-ink",
     note: "tw:m-flush tw:mb-control tw:text-body-small tw:text-ink-secondary",
-    controls: "tw:grid tw:gap-section tw:mt-section tw:max-panel:order-first tw:max-panel:mt-flush",
-    group: "tx-group tw:min-w-flush tw:max-panel:scroll-mt-scan-stage-height-phone",
-    choice: "tw:grid tw:justify-items-start",
-    steps: "tw:flex tw:items-center tw:gap-control tw:[&:empty]:hidden",
-    arrow: "tx-arrow",
-    count: "tw:flex-1 tw:text-center tw:text-body tw:tabular-nums",
-    why: "tx-why tw:mt-control tw:text-body-small tw:text-ink-secondary tw:[&_p]:m-flush tw:[&_p:first-child:not(:last-child)]:text-ink",
-    legend: "tx-legend tw:list-none tw:m-flush tw:p-flush tw:grid tw:gap-inline tw:text-body-small tw:max-panel:flex tw:max-panel:flex-wrap tw:max-panel:gap-x-content",
+  } as const;
+}
+/** One voice of a scan as a tape, the photo above the notes. */
+export function scanBandRecipe() {
+  return {
+    tape: "tx-tape tw:relative tw:flex tw:w-max tw:my-auto",
+    block: "tx-block tw:relative tw:flex-none",
+    photo: "tx-strip tw:relative tw:overflow-hidden",
+    canvas: "tw:block tw:w-full tw:h-full",
+    missing: "tw:m-flush tw:p-content tw:text-body-small tw:text-ink-secondary",
+    ours: "tx-notes tw:relative tw:text-ink tw:bg-surface-sunken",
   } as const;
 }
 

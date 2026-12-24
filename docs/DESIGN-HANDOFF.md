@@ -7,7 +7,7 @@ piece of work: what changed, what the owner decided, what is open.
 ## Read first
 1. `AGENTS.md` (guardrails, binding), then `docs/agents/design-system.md`, `design-primitives.md`,
    `renderer-themes.md`, `playback-performance.md`.
-2. `docs/adr/0004-shared-design-system.md`, D50 to D59, D61, D63 and D64: the owner's latest design decisions.
+2. `docs/adr/0004-shared-design-system.md`, D50 to D59, D61, D63, D64 and D66: the owner's latest design decisions.
 3. The design section of `docs/CHANGES-2026-12.md`: what changed and why, and what was tried and dropped.
    It is on another branch: `git show origin/design-scan:docs/CHANGES-2026-12.md`.
 4. `docs/PLAN.md` is a long log: search it, do not read it whole.

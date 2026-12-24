@@ -3,7 +3,7 @@
  * should read instead, and is laid over the notes as printed, with divided voices, and as sung. The page and the server
  * use the same code, so what one sees and hears here is what becomes the song.
  *
- * A measure keeps its length: what one note gains, the next one gives.
+ * Only the note one changes changes. A measure that no longer adds up says so and is kept (and heard) only once it does.
  */
 
 /** A note, chord or rest after the correction. What is left out stays as it was read. */
@@ -14,14 +14,23 @@ export interface EditedNote {
   length?: string;
   /** As they sound, lowest first ("F#4"); empty: a rest. */
   pitches?: string[];
-  /** Syllables that changed; "-" at the end joins the next one, empty takes it away. */
+  /** Syllables that changed; "-" at the end joins the next one, "_" holds it on over the notes after it, empty takes it away. */
   words?: { verse: string; text: string }[];
+  /** Per head: held on to the same pitch in the next note. */
+  ties?: boolean[];
+  /** The ends of slurs on this note, all of them: "(a" begins slur a, ")a" ends it, "~a" begins one that runs over the edge. */
+  bows?: string[];
 }
 export interface CellEdit { measure: number; part: number; staff: string; voice: string; notes: EditedNote[] }
 /** settled: printed measures someone has looked at. */
 export interface Edits { cells: CellEdit[]; settled: number[] }
 export interface Reading { measure: number; part: number; notes: [string, string][] }
 export interface Where { measure: number; part: number; staff: string; voice: string }
+export interface Spot extends Where { event: number }
+/** A slur or a tie as one line from note to note; to: null, it runs over the edge of the last page. */
+export interface Bow { id: string; tie: boolean; from: Spot; to: Spot | null }
+/** One way to make a measure add up again after the note `event` got longer or shorter. */
+export type Mend = { kind: 'rest' } | { kind: 'note' } | { kind: 'even' } | { kind: 'halve' } | { kind: 'longer' | 'shorter' | 'gone'; event: number; pitch: string | null };
 
 const QUARTER = 10080;
 const TYPES: Record<string, string> = { '1': 'whole', '2': 'half', '4': 'quarter', '8': 'eighth', '16': '16th', '32': '32nd', '64': '64th' };
@@ -67,7 +76,9 @@ interface Event {
   length: string | null; pitches: string[]; rest: boolean; drum: boolean;
   /** Per head: held on to the next note. */
   ties: boolean[];
+  bows: string[];
 }
+interface Slur { id: string; start: Element; stop: Element | null; from: Event; to: Event | null; bar: number; last: number; staff: string }
 interface Voice { staff: string; voice: string; events: Event[] }
 interface Bar { el: Element; voices: Voice[]; fifths: number; beat: number; divisions: number; length: number }
 
@@ -83,7 +94,7 @@ function lengthOf(note: Element): string | null {
 /** The measures of a part with their voices. */
 function readPart(part: Element): Bar[] {
   let divisions = 1, fifths = 0, beat = QUARTER;
-  return children(part, 'measure').map((el) => {
+  const bars = children(part, 'measure').map((el) => {
     const voices: Voice[] = [];
     let at = 0, end = 0, last: Event | null = null, graces: Element[] = [];
     for (const e of el.children) {
@@ -111,7 +122,7 @@ function readPart(part: Element): Bar[] {
       const staff = text(e, 'staff') || '1', name = text(e, 'voice') || '1', rest = !!child(e, 'rest');
       let voice = voices.find((v) => v.staff === staff && v.voice === name);
       if (!voice) voices.push((voice = { staff, voice: name, events: [] }));
-      last = { heads: [e], graces, onset: at, ticks, length: lengthOf(e), pitches: rest ? [] : [pitchOf(e)], rest, drum: !!child(e, 'unpitched'), ties: [held] };
+      last = { heads: [e], graces, onset: at, ticks, length: lengthOf(e), pitches: rest ? [] : [pitchOf(e)], rest, drum: !!child(e, 'unpitched'), ties: [held], bows: [] };
       voice.events.push(last);
       graces = [];
       at += ticks;
@@ -126,6 +137,37 @@ function readPart(part: Element): Bar[] {
     }
     return { el, voices, fifths, beat, divisions, length: end };
   });
+  slursOf(bars);
+  return bars;
+}
+/** The slurs of a part, with both ends; names their ends on the notes. An end without its beginning is left out. */
+function slursOf(bars: Bar[]): Slur[] {
+  const open = new Map<string, Slur>(), all: Slur[] = [];
+  bars.forEach((bar, m) => bar.voices.forEach((v) => v.events.forEach((e) => {
+    e.bows = [];
+    for (const h of [...e.graces, ...e.heads]) {
+      const marks = [...h.getElementsByTagName('slur')], name = (s: Element) => v.voice + '|' + (s.getAttribute('number') ?? '1');
+      for (const s of marks) {
+        const slur = s.getAttribute('type') === 'stop' ? open.get(name(s)) : undefined;
+        if (!slur) continue;
+        Object.assign(slur, { stop: s, to: e, last: m });
+        open.delete(name(s));
+      }
+      for (const s of marks) {
+        if (s.getAttribute('type') !== 'start') continue;
+        const slur: Slur = { id: 'r' + all.length, start: s, stop: null, from: e, to: null, bar: m, last: m, staff: v.staff };
+        all.push(slur);
+        open.set(name(s), slur);
+      }
+    }
+  })));
+  for (const s of all) {
+    // From a grace note to its own note: nothing one could move. Without an end: only where it runs over the last edge.
+    if (s.to === s.from || (!s.to && s.bar < bars.length - 1)) continue;
+    s.from.bows.push((s.to ? '(' : '~') + s.id);
+    s.to?.bows.push(')' + s.id);
+  }
+  return all;
 }
 const partsOf = (doc: Document) => children(doc.documentElement, 'part');
 const same = (v: Voice, w: Where) => v.staff === w.staff && v.voice === w.voice;
@@ -138,14 +180,21 @@ const wordsOf = (e: Event) => new Map(e.heads.flatMap((h) => lyricsOf(h)).map((l
 /* ------------------------------------------------------------------ editing */
 
 /** An event as it stands after the corrections. */
-export interface Shown { from: number | null; length: string | null; ticks: number; pitches: string[]; rest: boolean; drum: boolean; ties: boolean[]; words: Map<string, string> }
+export interface Shown { from: number | null; length: string | null; ticks: number; pitches: string[]; rest: boolean; drum: boolean; ties: boolean[]; bows: string[]; words: Map<string, string> }
+
+interface State { cells: Map<string, CellEdit>; whole: Map<string, CellEdit | null>; settled: Set<number> }
+/** What differs from what was read, in kinds a person would name. */
+export interface Change extends Where { kinds: ('pitch' | 'length' | 'bow' | 'word')[] }
 
 /** The notes as printed and what people changed in them. */
 export class ScanEdits {
   private parts: Bar[][];
   private cells = new Map<string, CellEdit>();
+  /** Voices of measures that do not add up at the moment, and how they read when they last did. */
+  private whole = new Map<string, CellEdit | null>();
   private settledSet: Set<number>;
-  private past: Edits[] = [];
+  private past: State[] = [];
+  private named = 0;
 
   constructor(private doc: Document, edits: Edits = { cells: [], settled: [] }) {
     this.parts = partsOf(doc).map(readPart);
@@ -153,8 +202,32 @@ export class ScanEdits {
     for (const c of edits.cells) if (this.events(c)) this.cells.set(key(c), c);
   }
 
-  get edits(): Edits { return { cells: [...this.cells.values()], settled: [...this.settledSet].sort((a, b) => a - b) }; }
+  /** What is kept and becomes the song: only measures that add up. */
+  get edits(): Edits {
+    const cells = new Map<string, CellEdit>(this.cells);
+    for (const [k, c] of this.whole) if (c) cells.set(k, c); else cells.delete(k);
+    return { cells: [...cells.values()], settled: [...this.settledSet].sort((a, b) => a - b) };
+  }
+  /** What is shown: also what does not add up yet. */
+  get drawn(): CellEdit[] { return [...this.cells.values()]; }
   get canUndo() { return this.past.length > 0; }
+  /** How many steps can be taken back. */
+  get steps() { return this.past.length; }
+  /** Makes everything since then one step. */
+  join(steps: number) { if (this.past.length > steps + 1) this.past.length = steps + 1; }
+  get changes(): Change[] {
+    return [...this.cells.values()].map((c) => {
+      const events = this.events(c)!, kinds = new Set<Change['kinds'][number]>();
+      for (const n of c.notes) {
+        if (n.from === null || n.length) kinds.add('length');
+        if (n.from === null ? n.pitches?.length && c.notes.length === events.length : n.pitches) kinds.add('pitch');
+        if (n.ties || (n.bows && n.from !== null)) kinds.add('bow');
+        if (n.words) kinds.add('word');
+      }
+      if (c.notes.length < events.length) kinds.add('length');
+      return { measure: c.measure, part: c.part, staff: c.staff, voice: c.voice, kinds: (['pitch', 'length', 'bow', 'word'] as const).filter((k) => kinds.has(k)) };
+    }).sort((a, b) => a.measure - b.measure || a.part - b.part);
+  }
   isSettled(measure: number) { return this.settledSet.has(measure); }
   isChanged(measure: number) { return [...this.cells.values()].some((c) => c.measure === measure); }
   voicesIn(measure: number, part: number): Where[] { return (this.parts[part]?.[measure]?.voices ?? []).map((v) => ({ measure, part, staff: v.staff, voice: v.voice })); }
@@ -172,12 +245,14 @@ export class ScanEdits {
     return found.size ? [...found].sort((a, b) => Number(a) - Number(b) || a.localeCompare(b)) : ['1'];
   }
 
-  private remember() { this.past.push(this.edits); if (this.past.length > 200) this.past.shift(); }
+  private remember() { this.past.push({ cells: new Map(this.cells), whole: new Map(this.whole), settled: new Set(this.settledSet) }); if (this.past.length > 200) this.past.shift(); }
   undo() {
     const before = this.past.pop();
     if (!before) return;
-    this.cells = new Map(before.cells.map((c) => [key(c), c]));
-    this.settledSet = new Set(before.settled);
+    this.cells = before.cells;
+    this.whole = before.whole;
+    this.settledSet = before.settled;
+    this.known.clear();
   }
   settle(measure: number, on: boolean) {
     this.remember();
@@ -187,7 +262,8 @@ export class ScanEdits {
   /** Back to what was read. */
   reset(measure: number) {
     this.remember();
-    for (const [k, c] of this.cells) if (c.measure === measure) this.cells.delete(k);
+    for (const [k, c] of this.cells) if (c.measure === measure) { this.cells.delete(k); this.whole.delete(k); }
+    this.known.clear();
   }
 
   private write(w: Where, notes: Shown[]) {
@@ -198,11 +274,18 @@ export class ScanEdits {
       if (!was || n.pitches.join() !== was.pitches.join() || n.rest !== was.rest) out.pitches = n.rest ? [] : n.pitches;
       const words = [...new Set([...n.words.keys(), ...(was?.words.keys() ?? [])])].filter((v) => (n.words.get(v) ?? '') !== (was?.words.get(v) ?? ''));
       if (words.length && !n.rest) out.words = words.map((verse) => ({ verse, text: n.words.get(verse) ?? '' }));
+      const [plain] = shownNotes(events, [out]);
+      if (n.ties.join() !== plain.ties.join()) out.ties = n.ties;
+      if (n.bows.join() !== plain.bows.join()) out.bows = n.bows;
       return out;
     });
     const plain = edited.length === events.length && edited.every((n, i) => n.from === i && Object.keys(n).length === 1);
-    if (plain) this.cells.delete(key(w));
-    else this.cells.set(key(w), { measure: w.measure, part: w.part, staff: w.staff, voice: w.voice, notes: edited });
+    const k = key(w), before = this.cells.get(k) ?? null;
+    this.known.delete(w.part);
+    if (plain) this.cells.delete(k);
+    else this.cells.set(k, { measure: w.measure, part: w.part, staff: w.staff, voice: w.voice, notes: edited });
+    if (!this.off(w)) this.whole.delete(k);
+    else if (!this.whole.has(k)) this.whole.set(k, before);
   }
 
   /** What a note on this line sounds like without a sign of its own. */
@@ -276,35 +359,92 @@ export class ScanEdits {
   }
   private forget() { this.past.pop(); return false; }
 
-  /** Whether a length can be given here. */
-  fits(w: Where, i: number, length: string) { return !!relengthen(this.show(w), i, length); }
-  setLength(w: Where, i: number, length: string): boolean {
-    const next = relengthen(this.show(w), i, length);
-    if (!next) return false;
-    this.remember();
-    this.write(w, next);
-    return true;
+  /** How much a voice is too long (more than 0) or too short for its measure. */
+  off(w: Where): number {
+    const now = sum(this.show(w).map((n) => n.ticks)), read = sum((this.events(w) ?? []).map((e) => e.ticks));
+    if (now === read) return 0;
+    const all = this.parts.map((p) => p[w.measure]?.length ?? 0).filter(Boolean).sort((a, b) => a - b), usual = all[all.length >> 1];
+    return now === usual ? 0 : now - (read === usual ? read : usual);
   }
-  /** Two of half the length; the syllable stays with the first. */
-  split(w: Where, i: number): boolean {
-    const notes = this.show(w), n = notes[i], half = n && BY_TICKS.get(n.ticks / 2);
-    if (!half) return false;
+  /** Measures that do not add up. */
+  get open(): (Where & { off: number })[] { return [...this.whole.keys()].map((k) => this.cells.get(k)!).filter(Boolean).map((c) => ({ measure: c.measure, part: c.part, staff: c.staff, voice: c.voice, off: this.off(c) })); }
+  setLength(w: Where, i: number, length: string): boolean {
+    const notes = this.show(w), n = notes[i];
+    if (!n || n.length === length) return false;
     this.remember();
-    notes.splice(i, 1, { ...n, length: half, ticks: n.ticks / 2, ties: n.ties.map(() => false) }, { ...n, from: null, length: half, ticks: n.ticks / 2, words: new Map() });
+    notes[i] = { ...n, length, ticks: ticksOf(length) };
     this.write(w, notes);
     return true;
   }
-  /** Takes one head of a chord away, or the whole note: its time goes to the one before (else the one after). */
+  /** What would make the measure add up again, the most likely first. */
+  mends(w: Where, i: number): Mend[] {
+    const off = this.off(w), notes = this.show(w), out: Mend[] = [], later = notes.map((_, n) => n).filter((n) => n > i), pitch = (n: number) => notes[n].pitches[notes[n].pitches.length - 1] ?? null;
+    if (off < 0) {
+      // More missing than one note can last: the longest that fits, and then one is asked again.
+      if (notes.some((n) => n.pitches.length)) out.push({ kind: 'note' });
+      out.push({ kind: 'rest' });
+      if (notes[i + 1] && BY_TICKS.has(notes[i + 1].ticks - off)) out.push({ kind: 'longer', event: i + 1, pitch: pitch(i + 1) });
+    } else if (off > 0) {
+      // A note put in beside another as long: most likely both share the time of the one.
+      const two = notes[i], twin = notes[i + 1];
+      if (two && twin && two.ticks === off && twin.ticks === off && (two.from === null || twin.from === null) && BY_TICKS.has(off / 2)) out.push({ kind: 'halve' });
+      const shorter = later.find((n) => BY_TICKS.has(notes[n].ticks - off)), gone = later.find((n) => notes[n].ticks === off);
+      if (shorter !== undefined) out.push({ kind: 'shorter', event: shorter, pitch: pitch(shorter) });
+      if (gone !== undefined) out.push({ kind: 'gone', event: gone, pitch: pitch(gone) });
+    }
+    if (!out.length && off > 0) {
+      // Nothing after it gives way (it is the last note): what stands before it, and in the end the note itself.
+      const back = notes.map((_, n) => n).filter((n) => n <= i).sort((a, b) => Number(a === i) - Number(b === i) || b - a), shorter = back.find((n) => BY_TICKS.has(notes[n].ticks - off)), gone = back.find((n) => n !== i && notes[n].ticks === off);
+      if (shorter !== undefined) out.push({ kind: 'shorter', event: shorter, pitch: pitch(shorter) });
+      if (gone !== undefined) out.push({ kind: 'gone', event: gone, pitch: pitch(gone) });
+    }
+    if (!out.length && off > 0 && sum(later.map((n) => notes[n].ticks)) >= off) out.push({ kind: 'even' });
+    return out;
+  }
+  mend(w: Where, i: number, m: Mend) {
+    const off = this.off(w);
+    let notes = this.show(w);
+    if (!off) return;
+    this.remember();
+    if (m.kind === 'rest') notes.splice(i + 1, 0, ...fill(-off).map(rest));
+    else if (m.kind === 'note') notes.splice(i + 1, 0, this.like(notes, i, fill(-off)[0]));
+    else if (m.kind === 'halve') for (const k of [i, i + 1]) notes[k] = { ...notes[k], length: BY_TICKS.get(off / 2)!, ticks: off / 2 };
+    else if (m.kind === 'gone') notes.splice(m.event, 1);
+    else if (m.kind === 'even') {
+      // What follows gives, one after the other; a rest stands in where no single length would do.
+      const after = notes.slice(i + 1);
+      let more = off;
+      while (after.length && more >= after[0].ticks) more -= after.shift()!.ticks;
+      const next = more ? after.shift() : undefined, [first, ...others] = next ? fill(next.ticks - more) : [];
+      notes = [...notes.slice(0, i + 1), ...(next && first ? [{ ...next, length: first, ticks: ticksOf(first) }, ...others.map(rest)] : []), ...after];
+    } else {
+      const ticks = notes[m.event].ticks - off;
+      notes[m.event] = { ...notes[m.event], length: BY_TICKS.get(ticks)!, ticks };
+    }
+    this.write(w, notes);
+  }
+  /** A new note as high as the one at i (or the nearest), without a syllable of its own. */
+  private like(notes: Shown[], i: number, length: string): Shown {
+    const near = [...notes.slice(0, i + 1).reverse(), ...notes.slice(i + 1)].find((n) => n.pitches.length)!;
+    return { ...near, from: null, length, ticks: ticksOf(length), ties: near.pitches.map(() => false), bows: [], words: new Map() };
+  }
+  /** A note that was not read: right behind (or before) this one. It takes the room that is missing, else it is as long. */
+  add(w: Where, i: number, before = false): boolean {
+    const notes = this.show(w), n = notes[i], off = this.off(w), length = (off < 0 ? fill(-off)[0] : undefined) ?? n?.length ?? BY_TICKS.get(n?.ticks ?? 0);
+    if (!n || !length || n.drum || !notes.some((x) => x.pitches.length)) return false;
+    this.remember();
+    notes.splice(before ? i : i + 1, 0, this.like(notes, i, length));
+    this.write(w, notes);
+    return true;
+  }
+  /** Takes one head of a chord away, or the whole note. The only one of a measure becomes a rest. */
   remove(w: Where, i: number, head: number): boolean {
     const notes = this.show(w), n = notes[i];
-    if (!n || (notes.length < 2 && n.pitches.length < 2)) return false;
+    if (!n) return false;
+    if (notes.length < 2 && n.pitches.length < 2) return !n.rest && this.toggleRest(w, i);
     this.remember();
     if (n.pitches.length > 1) notes[i] = { ...n, pitches: n.pitches.filter((_, k) => k !== head), ties: n.ties.filter((_, k) => k !== head) };
-    else {
-      const to = notes[i - 1] ? i - 1 : i + 1, long = notes[to].ticks + n.ticks, length = BY_TICKS.get(long);
-      if (length) notes[to] = { ...notes[to], length, ticks: long };
-      notes.splice(i, 1, ...(length ? [] : fill(n.ticks).map(rest)));
-    }
+    else notes.splice(i, 1);
     this.write(w, notes);
     return true;
   }
@@ -314,7 +454,7 @@ export class ScanEdits {
     if (!n) return false;
     if (!n.rest) {
       this.remember();
-      notes[i] = { ...n, rest: true, pitches: [], ties: [], words: new Map() };
+      notes[i] = { ...n, rest: true, pitches: [], ties: [], bows: [], words: new Map() };
       this.write(w, notes);
       return true;
     }
@@ -322,10 +462,11 @@ export class ScanEdits {
     const pitches = was && !was.rest ? was.pitches : around ? [around.pitches[around.pitches.length - 1]] : null, length = n.length ?? BY_TICKS.get(n.ticks);
     if (!pitches || !length || (was?.drum && was.rest)) return false;
     this.remember();
-    notes[i] = { ...n, length, rest: false, pitches, ties: was && !was.rest ? was.ties : pitches.map(() => false), words: was?.words ?? new Map(), drum: was?.drum ?? false };
+    notes[i] = { ...n, length, rest: false, pitches, ties: was && !was.rest ? was.ties : pitches.map(() => false), bows: was?.bows ?? [], words: was?.words ?? new Map(), drum: was?.drum ?? false };
     this.write(w, notes);
     return true;
   }
+  get length() { return Math.max(0, ...this.parts.map((p) => p.length)); }
   private near(w: Where): Shown[] {
     for (let d = 1; d < 40; d++) for (const measure of [w.measure - d, w.measure + d]) {
       const at = { ...w, measure }, notes = this.events(at) ? this.show(at) : [];
@@ -338,12 +479,84 @@ export class ScanEdits {
     if (!n || n.rest || (n.words.get(verse) ?? '') === clean) return false;
     this.remember();
     const words = new Map(n.words);
-    if (clean && clean !== '-') words.set(verse, clean);
+    if (clean && !/^[-_]+$/.test(clean)) words.set(verse, clean);
     else words.delete(verse);
     notes[i] = { ...n, words };
     this.write(w, notes);
     return true;
   }
+
+  /** The note after this one, over the barline too. */
+  private next(at: Spot): Spot | null {
+    if (this.show(at)[at.event + 1]) return { ...at, event: at.event + 1 };
+    const measure = at.measure + 1, there = this.voicesIn(measure, at.part).filter((v) => v.staff === at.staff), w = there.find((v) => v.voice === at.voice) ?? there[0];
+    return w && this.show(w).length ? { ...w, event: 0 } : null;
+  }
+  private known = new Map<number, Bow[]>();
+  /** All slurs and ties of a part, as they stand now. */
+  bows(part: number): Bow[] {
+    const known = this.known.get(part);
+    if (known) return known;
+    const out: Bow[] = [], ends = new Map<string, Spot>(), order: [string, Spot][] = [];
+    (this.parts[part] ?? []).forEach((_, measure) => this.voicesIn(measure, part).forEach((w) => this.show(w).forEach((n, event) => {
+      const at: Spot = { ...w, event };
+      if (n.rest) return;
+      for (const b of n.bows) if (b[0] === ')') ends.set(b.slice(1), at); else order.push([b, at]);
+      if (!n.ties.some(Boolean)) return;
+      const to = this.next(at), there = to && this.show(to)[to.event], held = there && n.pitches.some((p, k) => n.ties[k] && there.pitches.includes(p));
+      if (held || !to) out.push({ id: '=' + key(at) + '|' + event, tie: true, from: at, to: held ? to : null });
+    })));
+    for (const [b, from] of order) {
+      const to = ends.get(b.slice(1)) ?? null;
+      if (to || b[0] === '~') out.push({ id: b.slice(1), tie: false, from, to });
+    }
+    this.known.set(part, out);
+    return out;
+  }
+  /** The slur or tie between two notes. */
+  bowAt(from: Spot, to: Spot | null): Bow | undefined {
+    const like = (a: Spot | null, b: Spot | null) => (!a || !b ? a === b : spotKey(a) === spotKey(b));
+    return this.bows(from.part).find((b) => like(b.from, from) && like(b.to, to));
+  }
+  bowsOn(at: Spot): Bow[] { return this.bows(at.part).filter((b) => spotKey(b.from) === spotKey(at) || (b.to && spotKey(b.to) === spotKey(at))); }
+  /** Whether a bow can lead from one note to another. */
+  canBow(from: Spot, to: Spot | null): boolean {
+    const a = this.show(from)[from.event], b = to && this.show(to)[to.event];
+    if (!a || a.rest || (to && (!b || b.rest || to.part !== from.part || to.staff !== from.staff))) return false;
+    if (!to) return from.measure === this.parts[from.part].length - 1;
+    return to.measure > from.measure || (to.measure === from.measure && to.voice === from.voice && to.event > from.event);
+  }
+  private patch(at: Spot, change: (n: Shown) => Partial<Shown>) {
+    const notes = this.show(at);
+    notes[at.event] = { ...notes[at.event], ...change(notes[at.event]) };
+    this.write(at, notes);
+  }
+  private unbow(b: Bow) {
+    if (b.tie) {
+      const there = b.to && this.show(b.to)[b.to.event].pitches;
+      this.patch(b.from, (n) => ({ ties: n.ties.map((on, k) => on && !!there && !there.includes(n.pitches[k])) }));
+    } else for (const at of [b.from, b.to]) if (at) this.patch(at, (n) => ({ bows: n.bows.filter((x) => x.slice(1) !== b.id) }));
+  }
+  /**
+   * A bow from note to note, or over the edge. Between two notes that follow each other on one pitch it is a tie,
+   * otherwise a slur: nobody has to know the difference. instead: the bow it takes the place of.
+   */
+  bow(from: Spot, to: Spot | null, instead?: Bow): Bow | null {
+    if (!this.canBow(from, to) || this.bowAt(from, to)) return null;
+    this.remember();
+    if (instead) this.unbow(instead);
+    const next = this.next(from), a = this.show(from)[from.event], b = to && this.show(to)[to.event];
+    if (to && b && next && spotKey(next) === spotKey(to) && a.pitches.some((p) => b.pitches.includes(p))) this.patch(from, (n) => ({ ties: n.pitches.map((p, k) => n.ties[k] || b.pitches.includes(p)) }));
+    else {
+      const used = new Set([...this.cells.values()].flatMap((c) => c.notes.flatMap((n) => (n.bows ?? []).map((x) => x.slice(1)))));
+      let id = '';
+      do id = 'n' + (Date.now() % 1e9).toString(36) + (this.named++).toString(36); while (used.has(id));
+      this.patch(from, (n) => ({ bows: [...n.bows, (to ? '(' : '~') + id] }));
+      if (to) this.patch(to, (n) => ({ bows: [...n.bows, ')' + id] }));
+    }
+    return this.bowAt(from, to) ?? null;
+  }
+  removeBow(b: Bow) { this.remember(); this.unbow(b); }
 
   /** The voice another reading of a part belongs to; none where the part has several. */
   private voiceOf(r: Reading): Where | null {
@@ -365,7 +578,8 @@ export class ScanEdits {
   /** Takes another reading; the syllables stay with the notes they belong to. null: back to ours. */
   take(measure: number, part: number, reading: Reading | null) {
     this.remember();
-    for (const w of this.voicesIn(measure, part)) this.cells.delete(key(w));
+    for (const w of this.voicesIn(measure, part)) { this.cells.delete(key(w)); this.whole.delete(key(w)); }
+    this.known.delete(part);
     const w = reading && this.voiceOf(reading), events = w && this.events(w);
     if (!w || !events) return;
     const theirs = reading.notes.map(([length, p]) => ({ length, ticks: ticksOf(length), pitches: p ? p.split(' ') : [] })), from: (number | null)[] = theirs.map(() => null);
@@ -384,43 +598,22 @@ export class ScanEdits {
     }
     this.write(w, theirs.map((t, i) => {
       const was = from[i] === null ? undefined : shownNotes(events, [{ from: from[i] }])[0], alike = was && was.pitches.length === t.pitches.length;
-      return { from: from[i], length: t.length, ticks: t.ticks, pitches: t.pitches, rest: !t.pitches.length, drum: false, ties: alike ? was.ties : t.pitches.map(() => false), words: t.pitches.length ? was?.words ?? new Map() : new Map() };
+      return { from: from[i], length: t.length, ticks: t.ticks, pitches: t.pitches, rest: !t.pitches.length, drum: false, ties: alike ? was.ties : t.pitches.map(() => false), bows: t.pitches.length ? was?.bows ?? [] : [], words: t.pitches.length ? was?.words ?? new Map() : new Map() };
     }));
   }
 }
 const key = (w: Where) => [w.measure, w.part, w.staff, w.voice].join('|');
+export const spotKey = (s: Spot) => key(s) + '|' + s.event;
 const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
-const rest = (length: string): Shown => ({ from: null, length, ticks: ticksOf(length), pitches: [], rest: true, drum: false, ties: [], words: new Map() });
+const rest = (length: string): Shown => ({ from: null, length, ticks: ticksOf(length), pitches: [], rest: true, drum: false, ties: [], bows: [], words: new Map() });
 
 function shownNotes(events: Event[], notes: EditedNote[]): Shown[] {
   return notes.map((n) => {
     const was = n.from === null ? undefined : events[n.from], pitches = n.pitches ?? was?.pitches ?? [], isRest = n.pitches ? !n.pitches.length : was?.rest ?? true;
     const words = new Map(was && !isRest ? wordsOf(was) : []);
     for (const w of n.words ?? []) if (w.text) words.set(w.verse, w.text); else words.delete(w.verse);
-    return { from: n.from, length: n.length ?? was?.length ?? null, ticks: n.length ? ticksOf(n.length) : was?.ticks ?? 0, pitches: [...pitches], rest: isRest, drum: !!was?.drum && !n.pitches?.length && !isRest, ties: pitches.map((_, k) => (was && was.pitches.length === pitches.length ? was.ties[k] : false)), words };
+    return { from: n.from, length: n.length ?? was?.length ?? null, ticks: n.length ? ticksOf(n.length) : was?.ticks ?? 0, pitches: [...pitches], rest: isRest, drum: !!was?.drum && !n.pitches?.length && !isRest, ties: n.ties?.length === pitches.length ? [...n.ties] : pitches.map((_, k) => (was && was.pitches.length === pitches.length ? was.ties[k] : false)), bows: isRest ? [] : [...(n.bows ?? was?.bows ?? [])], words };
   });
-}
-
-/** One note longer or shorter; the next gives or takes, a rest stands in where no single length would do. null: no room. */
-function relengthen(notes: Shown[], i: number, length: string): Shown[] | null {
-  const n = notes[i];
-  if (!n) return null;
-  let more = ticksOf(length) - n.ticks;
-  if (!more) return n.length === length ? null : [...notes.slice(0, i), { ...n, length }, ...notes.slice(i + 1)];
-  if (more > sum(notes.slice(i + 1).map((x) => x.ticks))) return null;
-  const out = [...notes.slice(0, i), { ...n, length, ticks: ticksOf(length) }], after = notes.slice(i + 1);
-  while (after.length && more >= after[0].ticks) more -= after.shift()!.ticks;
-  const next = after.shift();
-  if (more && !next) out.push(...fill(-more).map(rest)); // the last one got shorter
-  else if (next) {
-    const long = next.ticks - more, whole = BY_TICKS.get(long);
-    if (!more) out.push(next);
-    else if (whole) out.push({ ...next, length: whole, ticks: long });
-    else if (next.rest) out.push(...fill(long).map(rest));
-    else if (more < 0) out.push(...fill(-more).map(rest), next);
-    else { const [first, ...others] = fill(long); out.push({ ...next, length: first, ticks: ticksOf(first) }, ...others.map(rest)); }
-  }
-  return [...out, ...after];
 }
 
 /* ------------------------------------------------------------------ writing */
@@ -582,6 +775,25 @@ function signs(bar: Bar) {
   }
 }
 
+const tidy = (h: Element) => { for (const n of children(h, 'notations')) if (!n.children.length) n.remove(); };
+const cut = (h: Element, type: string) => {
+  for (const t of [...children(h, 'tie'), ...h.getElementsByTagName('tied')]) if (t.getAttribute('type') === type) t.remove();
+  tidy(h);
+};
+/** A mark among the notations of a note, ends before beginnings. */
+function mark(h: Element, tag: string, type: string, number = '') {
+  const box = child(h, 'notations') ?? put(h, 'notations'), el = h.ownerDocument!.createElement(tag);
+  el.setAttribute('type', type);
+  if (number) el.setAttribute('number', number);
+  const first = type === 'stop' ? children(box, tag)[0] : undefined;
+  if (first) box.insertBefore(el, first); else box.append(el);
+}
+function tie(h: Element, type: string) {
+  if (children(h, 'tie').some((t) => t.getAttribute('type') === type)) return;
+  const el = put(h, 'tie', undefined, { type }), first = children(h, 'tie')[0];
+  if (type === 'stop' && first !== el) h.insertBefore(el, first);
+  mark(h, 'tied', type);
+}
 /** Takes away ties near a correction whose other end is no longer there. */
 function ties(bars: Bar[], touched: Set<number>) {
   const starts: { h: Element; name: string; at: number; bar: number; mate: string }[] = [], stops: typeof starts = [];
@@ -593,12 +805,9 @@ function ties(bars: Bar[], touched: Set<number>) {
     }
     from += bar.length;
   });
-  const cut = (h: Element, type: string) => {
-    for (const t of [...children(h, 'tie'), ...h.getElementsByTagName('tied')]) if (t.getAttribute('type') === type) t.remove();
-    for (const n of children(h, 'notations')) if (!n.children.length) n.remove();
-  };
   const ends = new Set(stops.map((s) => s.mate)), begins = new Set(starts.map((s) => s.mate)), near = (m: number) => touched.has(m) || (touched.has(m + 1) && m + 1 < bars.length);
-  for (const s of starts) if (near(s.bar) && !ends.has(s.mate)) cut(s.h, 'start');
+  // The last note of all may be held on over the edge of the page.
+  for (const s of starts) if (near(s.bar) && !ends.has(s.mate) && !s.mate.endsWith('|' + from)) cut(s.h, 'start');
   for (const s of stops) if ((touched.has(s.bar) || touched.has(s.bar - 1)) && !begins.has(s.mate)) cut(s.h, 'stop');
 }
 
@@ -620,8 +829,10 @@ function setWordOn(note: Element, verse: string, word: string, number: string, l
     l.append(note.ownerDocument!.createElement('text'));
   }
   l.removeAttribute('color');
-  const joins = word.endsWith('-') && word.length > 1, [spoken, ...others] = children(l, 'text');
-  spoken.textContent = joins ? word.slice(0, -1) : word;
+  const joins = word.endsWith('-') && word.length > 1, held = word.endsWith('_') && word.length > 1, [spoken, ...others] = children(l, 'text');
+  spoken.textContent = joins || held ? word.slice(0, -1) : word;
+  children(l, 'extend').forEach((e) => e.remove());
+  if (held) { const e = l.ownerDocument!.createElement('extend'); e.setAttribute('type', 'start'); l.append(e); }
   spoken.removeAttribute('color');
   others.forEach((o) => o.remove());
   children(l, 'elision').forEach((e) => e.remove());
@@ -643,7 +854,15 @@ function syllabic(l: Element, joined: boolean, joins: boolean) {
 export function applyEdits(doc: Document, printed: Document, cells: CellEdit[], partOf: (part: number) => number | null, measureOf: (measure: number) => number | null): void {
   if (!cells.length) return;
   const original = partsOf(printed).map(readPart), plain = doc === printed;
-  const files = partsOf(doc).map((el, i) => ({ el, bars: readPart(el), of: partOf(i), touched: new Set<number>(), words: [] as { h: Element; verse: string; text: string }[] }));
+  const files = partsOf(doc).map((el, i) => ({ el, bars: readPart(el), of: partOf(i), touched: new Set<number>(), words: [] as { h: Element; verse: string; text: string }[], holds: [] as { m: number; voice: Voice; event: Event; on: Map<string, boolean> }[] }));
+  // Slurs lead from measure to measure: which are to go and which to come is settled before anything moves.
+  const shown = new ScanEdits(printed, { cells, settled: [] }), lines = [...new Set(cells.filter((c) => c.notes.some((n) => n.bows)).map((c) => c.part))].map((part) => {
+    const now = shown.bows(part).filter((b) => !b.tie), kept = new Set(now.map((b) => b.id));
+    const spot = (s: Spot) => { const notes = shown.show(s); return { ...s, onset: sum(notes.slice(0, s.event).map((n) => n.ticks)) + (original[part][s.measure].voices.find((v) => same(v, s))?.events[0]?.onset ?? 0), pitches: notes[s.event].pitches }; };
+    const events = (e: Event | null) => e && { onset: e.onset, pitches: e.pitches };
+    return { part, gone: slursOf(original[part]).filter((s) => s.to !== s.from && !kept.has(s.id) && (s.to || s.bar === original[part].length - 1)).map((s) => ({ staff: s.staff, from: s.bar, to: s.last, start: events(s.from)!, end: events(s.to), voice: original[part][s.bar].voices.find((v) => v.events.includes(s.from))!.voice })),
+      drawn: now.filter((b) => b.id[0] === 'n').map((b) => ({ from: spot(b.from), to: b.to && spot(b.to) })) };
+  });
   const places = new Map<number, number[]>();
   files[0]?.bars.forEach((_, m) => { const p = measureOf(m); if (p !== null) places.set(p, [...(places.get(p) ?? []), m]); });
   const several = new Set(original.flatMap((p) => p.flatMap((b) => b.voices.flatMap((v) => v.events.flatMap((e) => [...wordsOf(e).keys()]))))).size > 1;
@@ -654,6 +873,28 @@ export function applyEdits(doc: Document, printed: Document, cells: CellEdit[], 
       if (found.size) return found;
     }
     return new Set<string>();
+  };
+  /** The slurs of a printed part in a line of this file, wherever its measures are sung. before: how the line read. */
+  const before = new Map(files.map((f) => [f.bars, slursOf(f.bars)]));
+  const slur = (bars: Bar[], line: (typeof lines)[number]) => {
+    /** Where a slur over these measures lies in this file; none where they are not sung one after the other. */
+    const runs = (from: number, to: number) => (places.get(from) ?? []).flatMap((m) => (Array.from({ length: to - from + 1 }, (_, i) => measureOf(m + i) === from + i).every(Boolean) && bars[m + to - from] ? [m] : []));
+    const find = (m: number, s: { staff: string; voice: string; onset: number; pitches: string[] }) => {
+      const here = bars[m].voices.filter((v) => (plain ? v.voice === s.voice : true) && (v.staff === s.staff || !bars[m].voices.some((x) => x.staff === s.staff)));
+      return here.flatMap((v) => v.events).find((e) => e.onset === s.onset && !e.rest && e.heads.some((h) => s.pitches.includes(pitchOf(h))));
+    };
+    const gone = before.get(bars)!.filter((s) => line.gone.some((g) => measureOf(s.bar) === g.from && s.from.onset === g.start.onset && s.from.pitches.some((p) => g.start.pitches.includes(p)) && (!plain || (s.staff === g.staff && bars[s.bar].voices.some((v) => v.voice === g.voice))) && (g.end ? !!s.to && measureOf(s.last) === g.to && s.to.onset === g.end.onset : !s.to)));
+    for (const s of gone) for (const el of [s.start, s.stop]) { const h = el?.closest('note'); el?.remove(); if (h) tidy(h); }
+    const left = slursOf(bars).map((s) => ({ from: s.bar, to: s.last, number: s.start.getAttribute('number') ?? '1' }));
+    for (const d of line.drawn) for (const m of runs(d.from.measure, d.to?.measure ?? d.from.measure)) {
+      const last = m + (d.to?.measure ?? d.from.measure) - d.from.measure, a = find(m, d.from), b = d.to && find(last, d.to);
+      if (!a || (d.to ? !b : m < bars.length - 1)) continue;
+      const taken = new Set(left.filter((s) => s.from <= last && s.to >= m).map((s) => s.number)), number = Array.from({ length: 16 }, (_, i) => String(i + 1)).find((n) => !taken.has(n));
+      if (!number) continue;
+      mark(leadOf(a.heads), 'slur', 'start', number);
+      if (b) mark(leadOf(b.heads), 'slur', 'stop', number);
+      left.push({ from: m, to: last, number });
+    }
   };
   for (const cell of cells) {
     const at = original[cell.part]?.[cell.measure], before = at?.voices.find((v) => same(v, cell))?.events;
@@ -677,17 +918,17 @@ export function applyEdits(doc: Document, printed: Document, cells: CellEdit[], 
           }
           return;
         }
-        const lines = files.filter((f) => f.of === cell.part);
+        const sisters = files.filter((f) => f.of === cell.part);
         for (const voice of bar.voices) {
           if (voice.staff !== cell.staff && at.voices.some((v) => v.staff !== cell.staff)) continue;
           if (plain && voice.voice !== cell.voice) continue;
-          const owner = plain ? cell.voice : ownerOf(voice, at.voices.filter((v) => v.staff === cell.staff), () => lines.flatMap((f) => f.bars[m]?.voices.filter((v) => v.staff === voice.staff) ?? []));
+          const owner = plain ? cell.voice : ownerOf(voice, at.voices.filter((v) => v.staff === cell.staff), () => sisters.flatMap((f) => f.bars[m]?.voices.filter((v) => v.staff === voice.staff) ?? []));
           if (owner !== cell.voice) {
             // Two voices that take turns are sung by one line: it follows both, as far as only pitches change.
-            const other = at.voices.find((v) => v.staff === cell.staff && v.voice === owner)?.events ?? [], order = lines.indexOf(file);
+            const other = at.voices.find((v) => v.staff === cell.staff && v.voice === owner)?.events ?? [], order = sisters.indexOf(file);
             const targets = voice.events.map((src): Target => {
               const was = src.rest ? undefined : before.find((x) => x.onset === src.onset && x.ticks === src.ticks && x.pitches.some((q) => src.pitches.includes(q))), n = was && cell.notes.find((x) => x.from === before.indexOf(was));
-              return !n?.pitches?.length || n.length || other.some((x) => x.onset === src.onset && !x.rest) ? { src } : { src, pitches: heardOf(n.pitches, src, was!, order, lines.length) };
+              return !n?.pitches?.length || n.length || other.some((x) => x.onset === src.onset && !x.rest) ? { src } : { src, pitches: heardOf(n.pitches, src, was!, order, sisters.length) };
             });
             if (owner !== null && targets.some((t) => t.pitches)) { writeVoice(file.el, bar, voice, targets); file.touched.add(m); }
             continue;
@@ -696,7 +937,7 @@ export function applyEdits(doc: Document, printed: Document, cells: CellEdit[], 
             const was = n.from === null ? null : before[n.from];
             const src = plain ? (was ? voice.events[n.from!] : null) : was && voice.events.find((e) => e.onset === was.onset) || null;
             let pitches = n.pitches ?? (src ? undefined : was?.rest ? [] : was?.pitches);
-            if (pitches?.length && !plain) pitches = heardOf(pitches, src, was, lines.indexOf(file), lines.length);
+            if (pitches?.length && !plain) pitches = heardOf(pitches, src, was, sisters.indexOf(file), sisters.length);
             return { src, length: n.length ?? (src?.ticks === was?.ticks ? undefined : was?.length ?? BY_TICKS.get(was?.ticks ?? 0)), pitches };
           });
           if (!plain && new Set(targets.map((t) => t.src).filter(Boolean)).size !== targets.filter((t) => t.src).length) continue;
@@ -705,6 +946,10 @@ export function applyEdits(doc: Document, printed: Document, cells: CellEdit[], 
           cell.notes.forEach((n, i) => {
             const h = voice.events[i].heads.find((x) => lyricsOf(x).length) ?? leadOf(voice.events[i].heads);
             mine.add(h);
+            if (n.ties && !voice.events[i].rest) {
+              const pitches = n.pitches ?? (n.from === null ? [] : before[n.from].pitches);
+              file.holds.push({ m, voice, event: voice.events[i], on: new Map(pitches.map((p, k) => [p, n.ties![k] ?? false])) });
+            }
             for (const w of n.words ?? []) {
               if (voice.events[i].rest) continue;
               const has = lyricsOf(h);
@@ -718,6 +963,13 @@ export function applyEdits(doc: Document, printed: Document, cells: CellEdit[], 
   }
   for (const file of files) {
     for (const { h, verse, text: word } of file.words) if (h.parentNode && !child(h, 'rest')) setWordOn(h, verse, word, plain ? (/^\d+$/.test(verse) ? verse : '1') : '1', () => [...file.el.getElementsByTagName('lyric')].filter((l) => text(l, 'text') && (!plain || verseOf(l) === verse)));
+    for (const { m, voice, event, on } of file.holds) for (const h of event.heads) {
+      const p = pitchOf(h), next = voice.events[voice.events.indexOf(event) + 1] ?? file.bars[m + 1]?.voices.filter((v) => v.staff === voice.staff).map((v) => v.events[0]).find((e) => e && !e.rest && e.heads.some((x) => pitchOf(x) === p));
+      const there = next?.heads.find((x) => pitchOf(x) === p);
+      if (!on.get(p)) cut(h, 'start');
+      else if (there || (!next && m === file.bars.length - 1)) { tie(h, 'start'); if (there) tie(there, 'stop'); }
+    }
+    for (const line of lines) if (line.part === file.of) slur(file.bars, line);
     if (!file.touched.size) continue;
     ties(file.bars, file.touched);
     for (const m of file.touched) signs(file.bars[m]);

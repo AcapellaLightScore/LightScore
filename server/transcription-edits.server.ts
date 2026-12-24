@@ -9,6 +9,7 @@ const length=z.string().max(4).refine(l=>{try{return ticksOf(l)>0;}catch{return 
 const note=z.object({
  from:index.max(1000).nullable(),length:length.optional(),pitches:z.array(z.string().regex(/^[A-G](##|#|bb|b)?[0-8]$/)).max(16).optional(),
  words:z.array(z.object({verse:z.string().max(20),text:z.string().max(80)}).strict()).max(20).optional(),
+ /** Ties per head; the ends of slurs, see EditedNote. */ties:z.array(z.boolean()).max(16).optional(),bows:z.array(z.string().regex(/^[()~][a-z0-9]{1,18}$/)).max(16).optional(),
 }).strict();
 const cell=z.object({measure:index.max(10000),part:index.max(64),staff:z.string().max(10),voice:z.string().max(10),notes:z.array(note).max(1000)}).strict();
 /** What changed since the last time: requests are small, and two people can work on different measures. */

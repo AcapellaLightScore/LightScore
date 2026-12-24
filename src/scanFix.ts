@@ -1,10 +1,14 @@
-import { createButton, createIconButton, createInput, updateButton } from './design-system/dom';
+import { createButton, createInput, updateButton, type ButtonOptions } from './design-system/dom';
 import { scanFixRecipe } from './design-system/recipes/shell';
+import { matchBreakpoint } from './design-system/theme';
 import { lang, tr } from './i18n';
-import { parsePitch, type Reading, type ScanEdits, type Shown, type Where } from './scan-edit';
+import { icon } from './icons';
+import { parsePitch, type Mend, type Reading, type Spot } from './scan-edit';
+import type { ScanCompare } from './scanCompare';
 
 /** One head of one note of the printed score. */
-export interface Picked extends Where { event: number; head: number }
+export interface Picked extends Spot { head: number }
+type Tab = 'pitch' | 'length' | 'bow' | 'word';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
   const e = document.createElement(tag);
@@ -12,14 +16,15 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
   if (text) e.textContent = text;
   return e;
 };
-const drawing = (svg: string) => document.createRange().createContextualFragment(`<svg viewBox="0 0 24 24" aria-hidden="true" class="tx-sign">${svg}</svg>`);
+const drawing = (svg: string, box = '0 0 24 24') => document.createRange().createContextualFragment(`<svg viewBox="${box}" aria-hidden="true" class="tx-sign">${svg}</svg>`);
 const head = (open: boolean) => `<ellipse cx="10" cy="18.5" rx="3.6" ry="2.7" transform="rotate(-20 10 18.5)" fill="${open ? 'none' : 'currentColor'}" stroke="currentColor" stroke-width="1.5"/>`;
 const stem = '<path d="M13.4 17.6V4" stroke="currentColor" stroke-width="1.5" fill="none"/>', flag = (y: number) => `<path d="M13.4 ${y}c.6 3.4 5 3.6 3.6 8.4" stroke="currentColor" stroke-width="1.6" fill="none"/>`;
 const NOTES: [string, string][] = [
   ['1', '<ellipse cx="12" cy="13" rx="4.8" ry="3.1" fill="none" stroke="currentColor" stroke-width="2"/>'],
   ['2', head(true) + stem], ['4', head(false) + stem], ['8', head(false) + stem + flag(4)], ['16', head(false) + stem + flag(4) + flag(8)],
 ];
-const SIGNS: [number, string][] = [[-1, '♭'], [0, '♮'], [1, '♯']];
+const BOW = '<path d="M1 11C7 1 19 1 25 11C19 4 7 4 1 11Z" fill="currentColor"/>';
+const SIGNS: [number, string, string][] = [[-1, '♭', 'flat'], [0, '♮', 'natural'], [1, '♯', 'sharp']];
 
 /** As singers say it: "Fis" in German, "F♯" in English. */
 export function spokenPitch(name: string): string {
@@ -29,250 +34,291 @@ export function spokenPitch(name: string): string {
   const vowel = step === 'A' || step === 'E';
   return alter > 0 ? step + 'is'.repeat(alter) : alter < 0 ? step + (vowel ? 's' : 'es') + 'es'.repeat(-alter - 1) : step;
 }
+/** "punktierte Viertel"; several: "2 eighths". */
+export function lengthName(length: string, n = 1): string {
+  const [, base, dot, three] = /^(\d+)(\.?)(t?)$/.exec(length)!, plain = tr('length' + base) + (n > 1 && lang !== 'de' ? 's' : '');
+  return dot ? tr('dottedNote', { n: plain }) : three ? `${plain} (${tr('triplet')})` : plain;
+}
 
-/** Everything that settles or changes one measure. It stands beside the notes; what it changes is drawn elsewhere. */
+/**
+ * The side of a scan that is being checked. It always says one thing: how much there is still to look at, what is asked
+ * here, or what was just changed, and what to press for it.
+ */
 export class ScanFix {
-  /** For the place one is looking at: is it right, or does the other reading fit? */
-  readonly settling = el('div', scanFixRecipe().settling);
-  /** For the note that was picked. */
-  readonly changing = el('div', scanFixRecipe().changing);
-  picked: Picked | null = null;
-  /** Whether the notes shown are the ones that can be picked. */
-  open = true;
-  private measure: number | null = null;
-  private parts: number[] | null = null;
-  private doubted = false;
-  private right: HTMLButtonElement;
-  private other = el('div', scanFixRecipe().readings);
-  private hint = el('p', scanFixRecipe().hint);
-  private tools = el('div', scanFixRecipe().tools);
-  private name = el('p', scanFixRecipe().name);
-  private pitch: HTMLElement;
-  private signs = new Map<number, HTMLButtonElement>();
-  private lengths = new Map<string, HTMLButtonElement>();
-  private dot: HTMLButtonElement;
-  private three: HTMLButtonElement;
-  private halve: HTMLButtonElement;
-  private silent: HTMLButtonElement;
-  private gone: HTMLButtonElement;
-  private words = el('div', scanFixRecipe().words);
-  private back: HTMLButtonElement;
-  private fresh: HTMLButtonElement;
+  readonly root = el('aside', scanFixRecipe().root);
+  private tab: Tab = 'pitch';
+  private pictures = new Map<string, SVGSVGElement | null>();
+  private heard = '';
+  private told = el('p', scanFixRecipe().spoken);
 
-  constructor(private edits: ScanEdits, private options: {
-    readings: Reading[];
-    partName: (part: number) => string;
-    /** Something reads differently now. */
-    changed: () => void;
-    /** Another note is picked, or none. */
-    moved: () => void;
-    /** The place is settled: on to the next open one. */
-    next: () => void;
-  }) {
-    const r = scanFixRecipe();
-    const word = (text: string, run: () => void) => createButton({ text, variant: 'transcription-language', onClick: run });
-    const sign = (label: string, content: Node, run: () => void) => {
-      const b = createIconButton({ label, icon: content, variant: 'transcription', size: 'compact', onClick: run });
-      return b;
-    };
-    const row = (label: string, ...content: HTMLElement[]) => {
-      const box = el('div', content[0]?.dataset.ds === 'icon-button' ? r.signs : r.row);
-      box.setAttribute('role', 'group');
-      box.setAttribute('aria-label', label);
-      box.append(...content);
-      return box;
-    };
-    this.right = createButton({ text: tr('settle'), size: 'compact', pressed: false, onClick: () => {
-      if (this.measure === null) return;
-      const on = !this.edits.isSettled(this.measure);
-      this.edits.settle(this.measure, on);
-      this.options.changed();
-      if (on) this.options.next();
-    } });
-    this.settling.append(this.other, this.right);
-
-    this.name.setAttribute('aria-live', 'polite');
-    this.pitch = row(tr('pitch'), sign(tr('lower'), document.createTextNode('↓'), () => this.move(-1)), sign(tr('higher'), document.createTextNode('↑'), () => this.move(1)));
-    for (const [alter, text] of SIGNS) {
-      const b = sign(tr(alter < 0 ? 'flat' : alter ? 'sharp' : 'natural'), document.createTextNode(text), () => this.act((p) => this.keepHead(p, () => this.edits.sign(p, p.event, p.head, alter))));
-      this.signs.set(alter, b);
-      this.pitch.append(b);
-    }
-    for (const [value, picture] of NOTES) this.lengths.set(value, sign(tr('length' + value), drawing(picture), () => this.lengthen({ base: value })));
-    this.dot = sign(tr('dotted'), drawing(head(false) + stem + '<circle cx="18" cy="18" r="1.7" fill="currentColor"/>'), () => this.lengthen({ dot: true }));
-    this.three = sign(tr('triplet'), document.createTextNode('3'), () => this.lengthen({ three: true }));
-    const length = row(tr('length'), ...this.lengths.values(), this.dot, this.three);
-    this.halve = word(tr('split'), () => this.act((p) => this.edits.split(p, p.event)));
-    this.silent = word(tr('toRest'), () => this.act((p) => this.edits.toggleRest(p, p.event)));
-    this.gone = word(tr('takeAway'), () => this.act((p) => this.edits.remove(p, p.event, p.head)));
-    this.back = word(tr('undo'), () => this.undo());
-    this.fresh = word(tr('asRead'), () => { if (this.measure !== null) { this.edits.reset(this.measure); this.after(); } });
-    this.tools.append(this.name, this.pitch, length, row(tr('note'), this.halve, this.silent, this.gone), this.words);
-    this.changing.append(this.hint, this.tools, row(tr('undo'), this.back, this.fresh));
-    this.render();
+  constructor(private c: ScanCompare) {
+    this.told.setAttribute('role', 'status');
+    this.root.setAttribute('aria-label', tr('checking'));
   }
 
-  /** The measure one is looking at; parts: whose are uncertain, null: all. */
-  look(measure: number | null, doubted: boolean, parts: number[] | null) {
-    this.measure = measure;
-    this.doubted = doubted;
-    this.parts = parts;
-    if (this.picked && this.picked.measure !== measure) this.picked = null;
-    this.render();
+  /* what the panel is made of */
+  private title(text: string, more: { kick?: string; about?: string; done?: boolean } = {}) {
+    const r = scanFixRecipe(), box = el('div', r.title), h = el('h2', r.heading);
+    if (more.kick) box.append(el('p', r.kick, more.kick));
+    if (more.done) { h.append(document.createRange().createContextualFragment(icon('check'))); h.classList.add(...r.done.split(' ')); }
+    h.append(text);
+    box.append(h);
+    if (more.about) box.append(el('p', r.text, more.about));
+    return box;
   }
-  pick(picked: Picked | null) {
-    this.picked = picked;
-    if (picked) this.measure = picked.measure;
-    this.render();
-    this.options.moved();
+  /** name: finds the button again when the panel is built anew, so that the focus stays. */
+  private button(name: string, text: string, run: () => void, options: Partial<ButtonOptions> = {}) {
+    const b = createButton({ text, variant: options.intent ? 'standard' : 'scan-key', size: 'full-width', ...options, onClick: run });
+    b.dataset.do = name;
+    return b;
   }
-  /** What is picked, as it reads now. */
-  get note(): Shown | undefined { return this.picked ? this.edits.show(this.picked)[this.picked.event] : undefined; }
-
-  /** To the note beside, over the barline too. */
-  walk(by: number): boolean {
-    const p = this.picked;
-    if (!p) return false;
-    const event = p.event + by, here = this.edits.show(p);
-    if (here[event]) { this.pick({ ...p, event, head: Math.min(p.head, Math.max(0, here[event].pitches.length - 1)) }); return true; }
-    const next = { ...p, measure: p.measure + by }, there = this.edits.show(next);
-    const at = there.length ? next : this.edits.voicesIn(next.measure, p.part)[0], notes = at && this.edits.show(at);
-    if (!notes?.length) return false;
-    this.pick({ ...at, event: by > 0 ? 0 : notes.length - 1, head: 0 });
-    return true;
+  private first(name: string, text: string, run: () => void, disabled = false) { return this.button(name, text, run, { intent: 'primary', disabled }); }
+  private quiet(name: string, text: string, run: () => void, disabled = false) { return this.button(name, text, run, { variant: 'scan-quiet', disabled }); }
+  private key(name: string, label: string, content: string | Node, run: () => void, pressed?: boolean, disabled = false) {
+    const b = createButton({ text: '', variant: 'scan-key', pressed, disabled, onClick: run, attrs: { 'aria-label': label, title: label } });
+    b.append(content);
+    b.dataset.do = name;
+    return b;
   }
-  /** The first note of the first voice, then of the next, then none. */
-  through(measure: number, parts: number) {
-    const voices = Array.from({ length: parts }, (_, part) => this.edits.voicesIn(measure, part)).flat(), p = this.picked;
-    const at = p ? voices.findIndex((v) => v.part === p.part && v.staff === p.staff && v.voice === p.voice) + 1 : 0;
-    this.pick(voices[at] ? { ...voices[at], event: 0, head: 0 } : null);
+  private wide(name: string, text: string, run: () => void, picture?: Node) {
+    const b = createButton({ text: '', variant: 'scan-key', onClick: run });
+    if (picture) b.append(picture);
+    b.append(text);
+    b.dataset.do = name;
+    return b;
   }
-  /** Keys that change the picked note. True: it was one of them. */
-  key(key: string): boolean {
-    if (!this.picked) return false;
-    if (key === 'ArrowUp' || key === 'ArrowDown') this.move(key === 'ArrowUp' ? 1 : -1);
-    else if (key === 'Delete' || key === 'Backspace') this.act((p) => !this.note?.rest && this.edits.toggleRest(p, p.event));
-    else if (key === 'Escape') this.pick(null);
-    else return false;
-    return true;
+  private row(label: string, content: Element[], cls: string = scanFixRecipe().keys) {
+    const box = el('div', cls);
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', label);
+    box.append(...content);
+    return box;
   }
-  undo() {
-    if (!this.edits.canUndo) return;
-    this.edits.undo();
-    this.after();
-  }
-
-  private move(by: number) { this.act((p) => this.keepHead(p, () => this.edits.move(p, p.event, p.head, by))); }
-  /** In a chord the changed head can come to stand elsewhere. */
-  private keepHead(p: Picked, run: () => boolean) {
-    const before = this.edits.show(p)[p.event].pitches;
-    if (!run()) return false;
-    const now = this.edits.show(p)[p.event].pitches, at = now.findIndex((x) => !before.includes(x));
-    if (at >= 0) this.picked = { ...p, head: at };
-    return true;
-  }
-  private act(run: (p: Picked) => boolean) { if (this.picked && run(this.picked)) this.after(); }
-  private after() {
-    const p = this.picked;
-    if (p) {
-      const notes = this.edits.show(p), event = Math.min(p.event, notes.length - 1);
-      this.picked = event < 0 ? null : { ...p, event, head: Math.min(p.head, Math.max(0, notes[event].pitches.length - 1)) };
-    }
-    this.render();
-    this.options.changed();
-  }
-  /** The length with one thing about it changed. */
-  private wanted(change: { base?: string; dot?: boolean; three?: boolean }): string | null {
-    const m = /^(\d+)(\.?)(t?)$/.exec(this.note?.length ?? '');
-    if (!m) return change.base ?? null;
-    const three = change.three ? !m[3] : !!m[3], dot = !three && (change.dot ? !m[2] : !change.base && !!m[2]);
-    return (change.base ?? m[1]) + (dot ? '.' : '') + (three && !change.dot ? 't' : '');
-  }
-  private can(change: Parameters<ScanFix['wanted']>[0]) {
-    const length = this.wanted(change);
-    try { return !!length && !!this.picked && this.edits.fits(this.picked, this.picked.event, length); } catch { return false; }
-  }
-  private lengthen(change: Parameters<ScanFix['wanted']>[0]) {
-    const length = this.wanted(change);
-    this.act((p) => !!length && this.can(change) && this.edits.setLength(p, p.event, length));
-  }
+  private pair(...content: Element[]) { const box = el('div', scanFixRecipe().pair); box.append(...content); return box; }
 
   render() {
-    const m = this.measure, note = this.note;
-    this.settling.hidden = m === null || !this.doubted;
-    if (m !== null && this.doubted) {
-      updateButton(this.right, { pressed: this.edits.isSettled(m) });
-      this.renderReadings(m);
+    const { c } = this, { look } = c, at = document.activeElement as HTMLElement | null, was = at && this.root.contains(at) ? at.dataset.do : undefined;
+    const from = was && at instanceof HTMLInputElement ? [at.selectionStart, at.selectionEnd] : null, typed = at instanceof HTMLInputElement ? at.value : '';
+    const content = !look.band ? this.overview() : look.draw ? this.drawing() : [...this.changed(), ...(look.picked ? this.tools() : look.bow ? this.bow() : look.stop >= 0 ? this.stop() : this.free())];
+    this.root.replaceChildren(this.told, ...content);
+    this.root.dataset.view = look.band ? 'band' : 'over';
+    if (was) {
+      const again = this.root.querySelector<HTMLElement>(`[data-do="${CSS.escape(was)}"]`) ?? this.root.querySelector<HTMLElement>('[data-ds=button]:not(:disabled)');
+      again?.focus({ preventScroll: true });
+      if (from && again instanceof HTMLInputElement && again.value === typed) again.setSelectionRange(from[0], from[1]);
     }
-    this.tools.hidden = !note;
-    this.hint.hidden = !!note;
-    this.hint.textContent = tr(this.open ? 'changeHint' : 'changeElsewhere');
-    updateButton(this.back, { disabled: !this.edits.canUndo });
-    this.back.hidden = !this.edits.canUndo;
-    this.fresh.hidden = m === null || !this.edits.isChanged(m);
-    this.fresh.textContent = tr('asRead');
-    if (!note || !this.picked) return;
-    const [, base = '', dot = '', three = ''] = /^(\d+)(\.?)(t?)$/.exec(note.length ?? '') ?? [], pitch = note.pitches[this.picked.head];
-    const long = base ? tr('length' + base) : '';
-    this.name.textContent = [note.rest ? tr('rest') : note.drum || !pitch ? tr('note') : spokenPitch(pitch), long && (dot ? tr('dottedNote', { n: long }) : three ? `${long} (${tr('triplet')})` : long)].filter(Boolean).join(', ');
-    this.pitch.hidden = note.rest || note.drum;
-    if (pitch && !note.drum) for (const [alter, b] of this.signs) updateButton(b, { pressed: parsePitch(pitch).alter === alter });
-    for (const [value, b] of this.lengths) updateButton(b, { pressed: value === base, disabled: value !== base && !this.can({ base: value }) });
-    updateButton(this.dot, { pressed: !!dot, disabled: !this.can({ dot: true }) });
-    updateButton(this.three, { pressed: !!three, disabled: !this.can({ three: true }) });
-    this.three.hidden = !three && !this.can({ three: true });
-    this.silent.textContent = tr(note.rest ? 'toNote' : 'toRest');
-    this.halve.hidden = note.rest;
-    this.gone.hidden = note.rest && this.edits.show(this.picked).length < 2;
-    this.renderWords(note);
+    // Said once, for those who hear the page.
+    const say = this.root.querySelector('h2')?.textContent ?? '';
+    if (say !== this.heard) { this.heard = say; this.told.textContent = say; }
   }
-  /** A choice only where another reading exists. The notes change at once, so one can compare them with the picture. */
-  private renderReadings(measure: number) {
-    const all = this.edits.readings(this.options.readings, measure).filter((x) => !this.parts || this.parts.includes(x.part));
-    const parts = [...new Set(all.map((x) => x.part))].sort((a, b) => a - b), r = scanFixRecipe();
-    this.other.replaceChildren(...parts.map((part) => {
-      const row = el('div', r.row), theirs = all.filter((x) => x.part === part), taken = theirs.find((x) => this.edits.reads(x));
-      row.setAttribute('role', 'group');
-      const label = this.options.partName(part) + ': ' + tr('readingChoice');
-      row.setAttribute('aria-label', label);
-      row.append(el('p', r.label, label));
-      const choose = (reading: Reading | null) => { this.picked = null; this.edits.take(measure, part, reading); this.after(); this.options.moved(); };
-      const own = !this.edits.edits.cells.some((c) => c.measure === measure && c.part === part);
-      row.append(createButton({ text: tr('firstReading'), variant: 'transcription-language', pressed: own, onClick: () => { if (!own) choose(null); } }));
-      theirs.forEach((reading, i) => row.append(createButton({ text: tr(i ? 'thirdReading' : 'secondReading'), variant: 'transcription-language', pressed: taken === reading, onClick: () => { if (taken !== reading) choose(reading); } })));
-      return row;
-    }));
+
+  /* ---------------------------------------------------------------- the whole piece */
+
+  private progress() {
+    const { c } = this, box = el('div', 'tx-progress ' + scanFixRecipe().progress);
+    box.setAttribute('role', 'img');
+    box.setAttribute('aria-label', tr('seenOf', { n: c.stops.length - c.openStops.length, m: c.stops.length }));
+    c.stops.forEach((_, i) => { const part = el('span'); if (!c.isOpen(i)) part.dataset.seen = ''; if (i === c.look.stop && c.look.band) part.dataset.here = ''; box.append(part); });
+    return box;
   }
-  private renderWords(note: Shown) {
-    const p = this.picked!, verses = note.rest ? [] : this.edits.verses(p), inputs = [...this.words.querySelectorAll('input')];
-    if (inputs.map((i) => i.dataset.verse).join() !== verses.join()) {
-      this.words.replaceChildren(...verses.map((verse) => {
-        const label = el('label', scanFixRecipe().word, verses.length > 1 ? tr('verse', { n: verse }) : tr('syllable')), input = createInput({ variant: 'transcription', type: 'text' });
-        input.dataset.verse = verse;
-        input.autocomplete = 'off';
-        input.spellcheck = false;
-        input.maxLength = 80;
-        const keep = () => { const at = this.picked; if (at && this.edits.setWord(at, at.event, verse, input.value)) this.after(); };
-        input.addEventListener('change', keep);
-        input.addEventListener('keydown', (event) => {
-          if (event.key !== 'Enter') return;
-          event.preventDefault();
-          keep();
-          // On to the next note that is sung: a line of text can be typed in one go.
-          while (this.walk(1) && this.note?.rest);
-          const next = this.words.querySelector<HTMLInputElement>(`input[data-verse="${CSS.escape(verse)}"]`);
-          next?.focus();
-          next?.select();
-        });
-        label.append(input);
-        return label;
-      }));
+  private overview(): Element[] {
+    const { c } = this, r = scanFixRecipe(), { take, told } = c.options, open = c.openStops.length, total = c.stops.length, wrong = c.wrong[0], out: Element[] = [];
+    if (total) out.push(this.progress());
+    if (wrong) {
+      out.push(this.title(tr('measureOff'), { about: tr('measureOffText', { v: c.nameOf(c.lineOfSpot(wrong)), n: c.number(wrong.measure), x: c.offBy(wrong.off) }) }));
+      out.push(this.first('wrong', tr('lookAtMeasure'), () => c.enter(c.lineOfSpot(wrong), wrong.measure)));
+    } else if (open) {
+      out.push(this.title(tr('left', { n: open }), { kick: tr('seenOf', { n: total - open, m: total }), about: tr('leftText') }));
+      out.push(this.first('stops', tr(open < total ? 'nextPlace' : 'firstPlace'), () => c.next(-1)));
+    } else out.push(this.title(tr(total ? 'allSeen' : 'looksGood'), { done: true, about: tr(take.hidden ? 'inSong' : total ? 'allSeenText' : 'noSpots') }));
+    // The one thing left to do is the one that stands out.
+    updateButton(take, open || wrong ? { variant: 'scan-key' } : { variant: 'standard', intent: 'primary', size: 'full-width' });
+    out.push(take);
+    if (told.childElementCount) out.push(told);
+    if (total) out.push(this.list(tr('places'), c.stops.map((s, i) => ({ text: `${tr('measure', { n: c.number(s.measure) })}, ${s.parts?.length ? s.parts.map((p) => c.nameOf(c.notes.lines.findIndex((l) => l.part === p))).join(', ') : tr('allVoices')}`, about: c.isOpen(i) ? this.question(i).short : tr('seen'), seen: !c.isOpen(i), run: () => c.go(i) }))));
+    const changes = c.edits.changes;
+    if (changes.length) out.push(this.list(tr('changedList'), changes.map((x) => ({ text: `${tr('measure', { n: c.number(x.measure) })}, ${c.nameOf(c.lineOfSpot(x))}`, about: x.kinds.map((k) => tr('kind_' + k)).join(', '), run: () => c.enter(c.lineOfSpot(x), x.measure) }))));
+    out.push(el('p', r.text, tr('tapHint')));
+    const choices = this.row(tr('view'), (['beside', 'below'] as const).map((a) => this.button('lay-' + a, tr(a), () => c.lay(a), { variant: 'scan-key', size: 'standard', pressed: c.arrangement === a })), r.choice), box = el('div', r.views);
+    box.append(choices);
+    if (c.canDivide) box.append(this.row(tr('ourNotes'), [false, true].map((d) => this.button('set-' + d, tr(d ? 'voicesApart' : 'asPrinted'), () => void c.use(d), { variant: 'scan-key', size: 'standard', pressed: c.divided === d })), r.choice));
+    out.push(box);
+    return out;
+  }
+  private list(label: string, items: { text: string; about: string; seen?: boolean; run: () => void }[]) {
+    const r = scanFixRecipe(), box = el('section', r.group), ul = el('ul', r.list);
+    for (const [i, item] of items.entries()) {
+      const li = el('li'), b = this.button(label + i, '', item.run, { variant: 'review-item', size: 'standard' }), words = el('span', r.entry, item.text);
+      if (item.seen !== undefined) { const dot = el('span', 'tx-seen-mark'); dot.toggleAttribute('data-seen', item.seen); if (item.seen) dot.append(document.createRange().createContextualFragment(icon('check'))); b.append(dot); }
+      words.append(el('small', r.small, item.about));
+      b.append(words);
+      li.append(b);
+      ul.append(li);
     }
-    for (const input of this.words.querySelectorAll('input')) {
-      const value = note.words.get(input.dataset.verse!) ?? '';
-      if (input.value !== value && (document.activeElement !== input || input.dataset.of !== this.place())) input.value = value;
-      input.dataset.of = this.place();
-    }
+    box.append(el('h3', r.label, label), ul);
+    return box;
   }
-  private place() { const p = this.picked!; return [p.measure, p.part, p.staff, p.voice, p.event].join(); }
+
+  /* ---------------------------------------------------------------- one place */
+
+  /** What is asked at a place follows from why it is one. */
+  private question(i: number): { ask: string; short: string; bows: boolean } {
+    const { codes } = this.c.stops[i], has = (r: RegExp) => codes.some((c) => r.test(c));
+    if (has(/tie|slur/)) return { ask: tr('askBows'), short: tr('shortBows'), bows: true };
+    if (has(/Rhythm|duration|alignment|meter/)) return { ask: tr('askRhythm'), short: tr('shortRhythm'), bows: false };
+    if (has(/Sign/)) return { ask: tr('askSign'), short: tr('shortSign'), bows: false };
+    if (has(/Notes/)) return { ask: tr('askNotes'), short: tr('shortNotes'), bows: false };
+    if (has(/lyric/)) return { ask: tr('askWords'), short: tr('shortWords'), bows: false };
+    return { ask: tr('askMeasure'), short: tr('shortMeasure'), bows: false };
+  }
+  /** After any change: what is different now, and a yes to it. A measure that does not add up comes first. */
+  private changed(): Element[] {
+    const { c } = this, r = scanFixRecipe(), fresh = c.fresh, wrong = c.wrong[0], out: Element[] = [];
+    if (wrong) {
+      const line = c.lineOfSpot(wrong), here = line === c.look.line, p = c.look.picked, last = here && p && p.measure === wrong.measure && p.voice === wrong.voice ? p.event : c.edits.show(wrong).length - 1, box = el('div', 'tx-warn ' + r.warn);
+      box.append(el('h2', r.heading, `${here ? '' : c.nameOf(line) + ', '}${tr('measure', { n: c.number(wrong.measure) })}: ${c.offBy(wrong.off)}`));
+      if (here) box.append(this.row(tr('measureOff'), c.edits.mends(wrong, last).map((m, i) => this.wide('mend' + i, this.mendName(m), () => c.mend(wrong, last, m)))));
+      else box.append(this.wide('wrong', tr('lookAtMeasure'), () => c.enter(line, wrong.measure)));
+      box.append(this.quiet('back', tr('undo'), () => c.undo(), !c.edits.canUndo));
+      out.push(box);
+    } else if (fresh.length) {
+      const box = el('div', 'tx-changed ' + r.changed);
+      box.append(this.title(fresh[fresh.length - 1], { kick: tr('changedNow'), about: fresh.length > 1 ? tr('moreChanges', { n: fresh.length - 1 }) : undefined }));
+      box.append(this.pair(this.first('accept', tr('acceptIt'), () => c.accept()), this.button('back', tr('undo'), () => c.undo())));
+      out.push(box);
+    }
+    return out;
+  }
+  private mendName(m: Mend): string {
+    if (m.kind === 'longer' || m.kind === 'shorter' || m.kind === 'gone') return tr('mend_' + m.kind, { v: m.pitch ? spokenPitch(m.pitch) : tr('rest') });
+    return tr('mend_' + m.kind);
+  }
+  private get asks() { return !this.c.fresh.length && !this.c.wrong.length; }
+
+  private stop(): Element[] {
+    const { c } = this, r = scanFixRecipe(), i = c.look.stop, stop = c.stops[i], q = this.question(i), part = c.notes.lines[c.look.line].part, out: Element[] = [], open = c.isOpen(i);
+    const readings = c.edits.readings(c.readings, stop.measure).filter((x) => x.part === part), kick = tr('stopOf', { n: i + 1, m: c.stops.length });
+    if (this.asks) {
+      out.push(this.progress(), this.title(open ? readings.length ? tr('askReading') : q.ask : tr('seenAlready'), { kick, about: open ? stop.why.join(' · ') : undefined }));
+      if (stop.parts && stop.parts.length > 1) out.push(this.row(tr('voices'), stop.parts.map((p) => { const line = c.notes.lines.findIndex((l) => l.part === p); return this.button('voice' + p, c.nameOf(line), () => c.go(i, line), { variant: 'scan-key', size: 'standard', pressed: line === c.look.line }); })));
+    }
+    if (readings.length) out.push(this.choices(part, stop.measure, readings));
+    if (this.asks) {
+      const yes = this.first('accept', tr(!open ? 'goOn' : readings.length ? 'thisRight' : 'yesRight'), () => c.accept());
+      out.push(readings.length || !open ? yes : this.pair(yes, this.button('no', tr('noChange'), () => this.wrongHere(q.bows))));
+    }
+    out.push(el('p', r.text, tr('orTap')));
+    if (this.asks) {
+      const about = el('div', r.apart);
+      about.append(this.quiet('before', '‹ ' + tr('before'), () => c.go(i - 1), !i), this.quiet('later', tr('later') + ' ›', () => (i + 1 < c.stops.length ? c.go(i + 1) : c.leave())));
+      out.push(about);
+    }
+    return out;
+  }
+  /** "No": right to what is most likely wrong. */
+  private wrongHere(bows: boolean) {
+    const { c } = this, { measure, line } = c.look, own = bows ? c.edits.bows(c.notes.lines[line].part).find((b) => b.from.measure === measure || b.to?.measure === measure) : undefined;
+    if (own) { c.pickBow(own); return; }
+    if (bows) { c.startBow(); return; }
+    const w = c.voices(line, measure)[0];
+    if (w) c.pick({ ...w, event: 0, head: 0 }, true);
+  }
+  /** The readings as notes, to be compared with the photo. The one that is pressed stands in the measure at once. */
+  private choices(part: number, measure: number, readings: Reading[]) {
+    const { c } = this, r = scanFixRecipe(), own = !c.edits.drawn.some((x) => x.measure === measure && x.part === part), taken = readings.find((x) => c.edits.reads(x)), line = c.look.line;
+    return this.row(tr('askReading'), [null, ...readings].map((reading, i) => {
+      const id = [measure, part, i].join(), label = tr(['firstReading', 'secondReading', 'thirdReading'][Math.min(2, i)]), pressed = reading ? taken === reading : own;
+      const b = createButton({ text: '', variant: 'scan-choice', pressed, attrs: { 'aria-label': label }, onClick: () => { if (!pressed) c.take(part, reading); } });
+      b.dataset.do = 'reading' + i;
+      const known = this.pictures.get(id);
+      if (known) b.append(known.cloneNode(true)); else b.append(label);
+      if (known === undefined) {
+        this.pictures.set(id, null);
+        void c.small(line, measure, reading).then((svg) => { if (!svg) return; this.pictures.set(id, svg); this.render(); }).catch((e) => console.error('Reading could not be drawn', e));
+      }
+      return b;
+    }), r.readings);
+  }
+  private free(): Element[] {
+    const { c } = this, r = scanFixRecipe();
+    if (!this.asks) return [el('p', r.text, tr('orTap'))];
+    if (c.accepted) return [this.title(tr('accepted'), { done: true, about: tr('acceptedText') }), this.first('leave', tr('backToOverview'), () => c.leave()), ...(c.openStops.length ? [this.button('stops', tr('nextPlace'), () => c.next(-1))] : [])];
+    return [this.title(tr('whatWrong'), { about: tr('whatWrongText') }), this.pair(this.button('draw', tr('addBow'), () => c.startBow()), this.button('leave', tr('backToOverview'), () => c.leave()))];
+  }
+
+  /* ---------------------------------------------------------------- one note */
+
+  private tools(): Element[] {
+    const { c } = this, r = scanFixRecipe(), p = c.look.picked!, note = c.note;
+    if (!note) return [];
+    const [, base = '', dot = '', three = ''] = /^(\d+)(\.?)(t?)$/.exec(note.length ?? '') ?? [], pitch = note.pitches[p.head], sung = !note.rest && !note.drum && !!pitch, out: Element[] = [];
+    const name = el('div', r.name), h = el('h2', r.heading + ' ' + r.center, [note.rest ? tr('rest') : sung ? spokenPitch(pitch) : tr('note'), base ? lengthName(note.length!) : ''].filter(Boolean).join(', '));
+    name.append(this.key('previous', tr('previousNote'), '‹', () => c.walk(-1)), h, this.key('following', tr('nextNote'), '›', () => c.walk(1)));
+    out.push(name);
+    const tabs: [Tab, string][] = [...(sung ? [['pitch', 'pitchTab'] as [Tab, string]] : []), ['length', 'length'], ...(note.rest ? [] : [['bow', 'slurName'], ['word', 'syllable']] as [Tab, string][])], tab = tabs.some(([t]) => t === this.tab) ? this.tab : tabs[0][0], phone = matchBreakpoint('panel', 'below').matches;
+    if (phone) out.push(this.row(tr('change'), tabs.map(([t, text]) => this.button('tab-' + t, tr(text), () => { this.tab = t; this.render(); }, { variant: 'scan-key', size: 'standard', pressed: t === tab })), r.choice));
+    const part = (t: Tab, label: string, ...content: Element[]) => { if (phone && t !== tab) return; const box = el('div', r.group); if (!phone) box.append(el('h3', r.label, label)); box.append(...content); out.push(box); };
+    if (sung) {
+      const { alter } = parsePitch(pitch);
+      part('pitch', tr('pitchTab'), this.row(tr('pitch'), [this.key('higher', tr('higher'), '↑', () => c.move(1)), this.key('lower', tr('lower'), '↓', () => c.move(-1)), ...SIGNS.map(([a, text, label]) => this.key(label, tr(label), text, () => c.sign(a), alter === a))]));
+    }
+    const dotted = (b: string) => b !== '64', length = (b: string) => b + (b === base ? '' : three && ['2', '4', '8', '16', '32'].includes(b) ? 't' : '');
+    part('length', tr('length'), this.row(tr('length'), [...NOTES.map(([value, picture]) => this.key('length' + value, tr('length' + value), drawing(picture), () => c.setLength(length(value)), value === base)),
+      this.key('dot', tr('dotted'), drawing(head(false) + stem + '<circle cx="18" cy="18" r="1.7" fill="currentColor"/>'), () => c.setLength(base + (dot ? '' : '.')), !!dot, !base || !!three || !dotted(base)),
+      this.key('three', tr('triplet'), '3', () => c.setLength(base + (three ? '' : 't')), !!three, !base || !!dot || base === '1' || base === '64')], r.lengths));
+    if (!note.rest) {
+      const bows = c.edits.bowsOn(p);
+      part('bow', tr('slurName'), this.row(tr('slurName'), [this.wide('bow', tr('bowFrom'), () => c.startBow(p), drawing(BOW, '0 0 26 12')), ...bows.slice(0, 2).map((b, i) => this.wide('bow' + i, tr(bows.length > 1 ? (b.tie ? 'tieChange' : 'slurChange') : 'bowChange'), () => c.pickBow(b)))]));
+      part('word', tr('syllable'), ...this.words(p), el('p', r.small, tr('syllableKeys')));
+    }
+    part('length', tr('insert'), this.row(tr('insert'), [this.wide('add-before', tr('noteBefore'), () => c.addNote(true)), this.wide('add-behind', tr('noteBehind'), () => c.addNote(false))]));
+    const rest = el('div', r.quiet);
+    rest.append(this.quiet('silent', tr(note.rest ? 'toNote' : 'toRest'), () => c.toggleRest()), this.quiet('gone', tr('takeAway'), () => c.removeNote()));
+    if (this.asks) rest.append(this.quiet('done', tr('done'), () => c.pick(null)));
+    out.push(rest);
+    return out;
+  }
+  private words(p: Picked): Element[] {
+    const { c } = this, r = scanFixRecipe(), verses = c.edits.verses(p), note = c.note!;
+    return verses.map((verse) => {
+      const input = createInput({ variant: 'transcription', type: 'text', value: note.words.get(verse) ?? '', attrs: { placeholder: tr('noSyllable') } }), label = verses.length > 1 ? tr('verse', { n: verse }) : tr('syllable');
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.maxLength = 80;
+      input.dataset.do = 'word' + verse;
+      input.setAttribute('autocapitalize', 'off');
+      const spot = { ...p };
+      input.addEventListener('change', () => c.word(spot, verse, input.value));
+      c.syllables(input, { spot: () => spot, verse, held: c.holding, go: (to, held) => {
+        if (!to) { input.blur(); return; }
+        c.holding = held;
+        c.pick({ ...to, head: 0 });
+        const next = this.root.querySelector<HTMLInputElement>(`input[data-do="word${CSS.escape(verse)}"]`);
+        next?.focus();
+        next?.select();
+      } });
+      if (verses.length < 2) { input.setAttribute('aria-label', label); return input; }
+      const box = el('label', 'tx-word ' + r.word, label);
+      box.append(input);
+      return box;
+    });
+  }
+
+  /* ---------------------------------------------------------------- a bow */
+
+  private drawing(): Element[] {
+    const { c } = this, { asks, instead } = c.look.draw!, ends = asks === 'to';
+    return [this.title(tr(ends ? 'whereEnds' : 'whereBegins'), { about: tr(ends ? 'tapLast' : 'tapFirst'), kick: instead ? tr('bowChange') : undefined }), ...(c.overEdge ? [this.button('edge', tr('overEdge'), () => c.aim(null))] : []), this.quiet('cancel', tr('cancel'), () => c.stopDrawing())];
+  }
+  private bow(): Element[] {
+    const { c } = this, r = scanFixRecipe(), b = c.look.bow!, say = (s: Spot) => { const n = c.edits.show(s)[s.event]; return n.pitches.length ? spokenPitch(n.pitches[n.pitches.length - 1]) : tr('note'); }, a = say(b.from), out: Element[] = [];
+    const about = !b.to ? tr('edgeText', { a }) : b.tie ? tr('tieText', { a }) : tr('slurText', { a, b: say(b.to) });
+    if (this.asks) out.push(this.title(tr(b.tie ? 'tieName' : 'slurName'), { about })); else out.push(el('p', r.text, about));
+    out.push(this.pair(this.button('start', tr('moveStart'), () => c.startBow(null, b, 'from')), this.button('end', tr('moveEnd'), () => c.startBow(null, b, 'to'))));
+    const rest = el('div', r.quiet);
+    rest.append(this.quiet('gone', tr('removeBow'), () => c.removeBow()));
+    if (this.asks) rest.append(this.quiet('done', tr('done'), () => c.pickBow(null)));
+    out.push(rest);
+    return out;
+  }
 }

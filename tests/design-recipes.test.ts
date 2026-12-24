@@ -134,7 +134,7 @@ describe("pure recipes", () => {
         "hint",
         "error",
       ]);
-      if (["search", "numeric", "repeated-name"].includes(variant)) {
+      if (["search", "numeric", "repeated-name", "scan-word"].includes(variant)) {
         expect(slots.control).toContain("tw:rounded-card");
         expect(slots.control).not.toContain("tw:border-0");
       } else if (!["player-volume", "library-search"].includes(variant) && !variant.startsWith("panel-")) {

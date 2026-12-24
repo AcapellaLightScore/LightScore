@@ -41,6 +41,7 @@ export const buttonVariants = [
   "account-link",
   "password-toggle",
   "tile", "review-item", "transcription-language", "domain-language",
+  "scan-key", "scan-quiet", "scan-voice", "scan-choice",
 ] as const;
 export type ButtonVariant = (typeof buttonVariants)[number];
 /** D08: ordinary actions share one shape; intent and density are independent. */
@@ -77,7 +78,7 @@ export const fieldVariants = [
   "ruled-account",
   "domain",
   "domain-create",
-  "transcription",
+  "transcription", "scan-word",
 ] as const;
 export type FieldVariant = (typeof fieldVariants)[number];
 export interface FieldOptions {
@@ -112,6 +113,11 @@ const parityButtonShapes = {
   tile: "tw:flex-1 tw:min-w-flush tw:min-h-upload-tile-height tw:max-score:min-h-upload-tile-phone-height tw:flex-col tw:px-inline tw:py-action tw:whitespace-normal tw:rounded-tile tw:bg-surface tw:text-ink tw:border-rule-strong tw:text-button tw:font-weight-label tw:font-auth-body tw:leading-leading-body " + printStyles.raised + " " + printStyles.press + " tw:material-paper:[&[aria-pressed='true']_.ic]:text-transcription-accent",
   "review-item": "tw:min-h-control-height tw:w-full tw:mb-compact tw:justify-start tw:items-baseline tw:text-left tw:whitespace-normal tw:py-control tw:px-flush tw:border-0 tw:border-b-(length:--ds-stroke-thin) tw:rounded-field tw:border-rule-strong tw:bg-transparent tw:text-ink tw:font-auth-body tw:font-weight-body tw:text-body-small tw:leading-leading-field",
   "transcription-language": "tx-language-chip tw:min-h-toolbar-dense tw:rounded-field tw:px-flush tw:py-compact tw:border-0 tw:bg-transparent tw:font-auth-mono tw:font-weight-body tw:text-small tw:leading-leading-field",
+  // Checking a scan: keys that change a note, a voice that is turned on and off, a reading to choose.
+  "scan-key": "tw:min-h-control-height-touch tw:min-w-control-target-touch tw:rounded-icon tw:px-inline tw:py-compact tw:border-0 tw:font-auth-body tw:text-body tw:leading-leading-label tw:whitespace-nowrap",
+  "scan-quiet": "tw:min-h-control-height-touch tw:min-w-control-target-touch tw:rounded-icon tw:px-small tw:py-compact tw:border-0 tw:font-auth-body tw:font-weight-body tw:text-body tw:leading-leading-label tw:whitespace-nowrap tw:bg-transparent tw:text-ink-secondary tw:hover:text-ink tw:hover:bg-surface-overlay",
+  "scan-voice": "tw:min-h-panel tw:max-w-full tw:rounded-control tw:px-snug tw:py-compact tw:border-0 tw:font-auth-body tw:text-body-small tw:leading-leading-label tw:text-left tw:bg-transparent tw:hover:bg-surface-overlay",
+  "scan-choice": "tw:min-h-stage tw:w-full tw:rounded-card tw:p-small tw:border-(length:--ds-stroke-focus) tw:border-solid tw:font-auth-body tw:font-weight-body tw:text-body tw:leading-leading-label tw:bg-surface-raised tw:text-ink tw:hover:bg-surface-hover",
 } as const;
 const buttonShapes = {
   "account-link": "tw:min-h-control-height-touch tw:min-w-control-target-touch tw:rounded-card tw:px-small tw:py-compact tw:text-body tw:font-weight-body tw:font-control",
@@ -173,8 +179,11 @@ function buttonRecipeStyles({
     const shape = parityButtonShapes[variant as keyof typeof parityButtonShapes];
     return [controlBase, ["tile", "review-item", "domain-language"].includes(variant) ? actionDisabled : disabledRecipe, "tw:inline-flex tw:gap-small tw:cursor-pointer", variant === "review-item" ? "tw:border-solid" : "tw:items-center tw:justify-center " + (["tile"].includes(variant) ? "tw:border-(length:--ds-stroke-thin) tw:border-solid" : ""), shape,
       (variant === "transcription-language" || variant === "domain-language") ? pressed ? "tw:text-ink" : "tw:text-ink-secondary" : "",
+      variant === "scan-key" ? pressed ? "tw:bg-ink tw:text-surface-sunken tw:font-weight-label" : "tw:bg-surface-overlay tw:text-ink tw:font-weight-body tw:hover:bg-surface-hover" : "",
+      variant === "scan-voice" ? pressed ? "tw:text-ink tw:font-weight-label" : "tw:text-ink-secondary tw:font-weight-body tw:line-through" : "",
+      variant === "scan-choice" ? pressed ? "tw:border-transcription-accent" : "tw:border-transparent" : "",
       variant === "tile" && pressed ? "tw:border-transcription-accent tw:shadow-transcription-selected" : "",
-      ["review-item", "transcription-language", "domain-language"].includes(variant) ? "tw:touch:min-h-control-target-touch tw:touch:min-w-control-target-touch" : ""].join(" ");
+      ["review-item", "transcription-language", "domain-language", "scan-voice"].includes(variant) ? "tw:touch:min-h-control-target-touch tw:touch:min-w-control-target-touch" : ""].join(" ");
   }
   if (variant !== "standard") missingArea(variant);
   return [controlBase, actionDisabled,
@@ -218,7 +227,7 @@ function fieldRecipeStyles(
   if (variant.startsWith("panel-") || ["player-volume", "account-password", "library-search"].includes(variant)) missingArea(variant);
   const domain = variant === "domain" || variant === "domain-create";
   const prompt = variant === "library-prompt";
-  const ruled = !["search", "numeric", "repeated-name"].includes(variant);
+  const ruled = !["search", "numeric", "repeated-name", "scan-word"].includes(variant);
   return {
     root: "tw:normal-case " + (variant === "domain-create" ? "tw:flex tw:flex-wrap tw:items-center tw:gap-(--ds-domain-label-gap) tw:min-w-flush" : variant === "ruled-account" ? "tw:block tw:mt-group tw:min-w-flush tw:font-auth-body " + (invalid ? "tw:mb-content" : "tw:mb-group")  : "tw:grid tw:gap-snug tw:min-w-flush " + (variant === "ruled" || variant === "transcription" ? "tw:font-auth-body" : "tw:font-body")),
     label:
@@ -241,6 +250,8 @@ function fieldRecipeStyles(
             : ruled
               ? "tw:border-ink-secondary tw:focus:border-focus"
               : "tw:border-rule-strong tw:focus:border-ink-secondary",
+      // A syllable is written where it stands, in the notes.
+      variant === "scan-word" ? "tw:absolute tw:max-w-(--ds-scan-word-width) tw:[transform:var(--ds-scan-word-shift)] tw:text-center tw:select-text" : "",
       ruled && !domain ? "tw:focus:shadow-focus" : "",
       "tw:focus:outline-none",
       ruled && !domain ? printStyles.hollow + (invalid ? " " + printStyles.hollowInvalid : "") : "",
