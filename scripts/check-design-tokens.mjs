@@ -232,8 +232,9 @@ export function scanDesignFile(file, source, options = {}) {
     }
   }
   function checkSink(node) {
+    // (Each declaration once per sink: following every path to it takes forever in a long file.)
     function computed(n, seen = new Set()) {
-      if (ts.isIdentifier(n) && declarations.has(n.text)) { if(!seen.has(n.text)) { const next = new Set([...seen,n.text]); computed(declarations.get(n.text), next); } return; }
+      if (ts.isIdentifier(n) && declarations.has(n.text)) { if(!seen.has(n.text)) { seen.add(n.text); computed(declarations.get(n.text), seen); } return; }
       if (ts.isNumericLiteral(n) && /^0x[\da-f]+$/i.test(n.getText(ast))) add('numeric-color-at-sink', context(node), n.getText(ast));
       if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken && /['"](?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\(/i.test(n.getText(ast))) add('computed-color-at-sink', context(node), n.getText(ast));
       if (ts.isTemplateExpression(n) && /(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\(/i.test(n.head.text)) add('computed-color-at-sink', context(node), n.getText(ast));
