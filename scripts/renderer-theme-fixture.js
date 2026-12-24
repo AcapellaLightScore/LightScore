@@ -4,8 +4,8 @@
     window.requestAnimationFrame = fn => { queue.set(++id, fn); return id; };
     window.cancelAnimationFrame = id => queue.delete(id);
     performance.now = () => 0;
-    const modules = await Promise.all(['theme', 'palette', 'pianoRoll', 'staffView', 'overview', 'artwork', 'lantern', 'goldInk', 'lightRibbons', 'lightName', 'paper', 'musicxml', 'exportPdf'].map(n => import('/src/' + n + '.ts')));
-    const [theme, palette, roll, staff, overview, art, lantern, gold, ribbons, name, paper, xml, pdf] = modules;
+    const modules = await Promise.all(['theme', 'palette', 'pianoRoll', 'staffView', 'overview', 'artwork', 'lantern', 'goldInk', 'lightRibbons', 'lightName', 'paper', 'musicxml', 'exportPdf', 'booklet', 'strands'].map(n => import('/src/' + n + '.ts')));
+    const [theme, palette, roll, staff, overview, art, lantern, gold, ribbons, name, paper, xml, pdf, booklet, strands] = modules;
     const generated = count => `<?xml version="1.0"?><score-partwise version="4.0"><work><work-title>Theme fixture ${count}</work-title></work><part-list>${Array.from({ length: count }, (_, i) => `<score-part id="P${i}"><part-name>Voice ${i + 1}</part-name></score-part>`).join('')}</part-list>${Array.from({ length: count }, (_, i) => `<part id="P${i}">${Array.from({ length: 4 }, (_, m) => `<measure number="${m + 1}">${m === 0 ? '<attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction><direction-type><dynamics><mf/></dynamics></direction-type></direction><direction><direction-type><words>dolce</words></direction-type></direction>' : ''}${Array.from({ length: 4 }, (_, j) => `<note><pitch><step>${['C', 'D', 'E', 'G'][(i + j + m) % 4]}</step><octave>${i % 3 === 0 ? 3 : 4}</octave></pitch><duration>1</duration><type>quarter</type><lyric><syllabic>single</syllabic><text>${['Light', 'Score', 'sing', 'on'][j]}</text></lyric></note>`).join('')}</measure>`).join('')}</part>`).join('')}</score-partwise>`;
     const fixtures = Object.fromEntries([1, 4, 8, 12, 16].map(n => [n, generated(n)]));
     let dispose = () => { };
@@ -41,7 +41,7 @@
                 for (const count of [1, 4, 8, 12, 16]) {
                     const c = canvas(300, 300);
                     c.style.display = 'inline-block';
-                    art.drawCover(c.getContext('2d'), 300, 300, art.coverDataFromScore(xml.parseMusicXML(fixtures[count])));
+                    booklet.paintStrands(c.getContext('2d'), strands.strandsFromScore(xml.parseMusicXML(fixtures[count])), strands.coverBox(300, 300, 90), strands.coverNib(300));
                 }
             }
             else if (mode === 'light') {
