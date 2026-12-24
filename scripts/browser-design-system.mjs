@@ -726,13 +726,11 @@ export async function verifyOwnerComponents() {
     const normal=document.querySelector(`[data-specimen="field/ruled/input/normal"] [data-renderer="${renderer}"] input`);
     const boxed=document.querySelector(`[data-specimen="field/search/input/normal"] [data-renderer="${renderer}"] input`);
     // D56: on paper a form is a hollow in the card: a rim on all sides and a darker floor (its relief picture is drawn
-    // by the app, not on this page). Velvet keeps the writing line of D09.
+    // by the app, not on this page).
     const form=getComputedStyle(normal),rim=['Top','Right','Bottom','Left'].map(side=>form[`border${side}Width`]);
-    if(document.documentElement.dataset.theme==='night-paper') {
-      const probe=document.body.appendChild(document.createElement('div'));probe.style.background='var(--ds-print-hollow-surface)';
-      const floor=getComputedStyle(probe).backgroundColor;probe.remove();
-      if(rim.includes('0px')||floor==='rgba(0, 0, 0, 0)'||form.backgroundColor!==floor) throw Error(`Forms on paper must be hollows: rim ${rim}, floor ${form.backgroundColor} instead of ${floor}`);
-    } else if(rim[0]!=='0px'||rim[2]==='0px') throw Error('Normal forms must use writing lines');
+    const probe=document.body.appendChild(document.createElement('div'));probe.style.background='var(--ds-print-hollow-surface)';
+    const floor=getComputedStyle(probe).backgroundColor;probe.remove();
+    if(rim.includes('0px')||floor==='rgba(0, 0, 0, 0)'||form.backgroundColor!==floor) throw Error(`Forms on paper must be hollows: rim ${rim}, floor ${form.backgroundColor} instead of ${floor}`);
     if(getComputedStyle(boxed).borderTopWidth==='0px') throw Error('Search must use a box');
     const luminance=paint=>{
       const channels=paint.match(/[\d.]+/g).map(Number);
@@ -753,9 +751,8 @@ export async function verifyOwnerComponents() {
     const off=parts(false),on=parts(true);
     if(contrast(off.track,off.thumb)<3)throw Error(`${renderer} switch off thumb contrast below 3:1`);
     // On paper the ivory disc on the gold floor stays below 3:1 (D56, the owner's choice): there the floor tells
-    // on from off, so the two floors must differ by 3:1. Velvet keeps the contrast of its thumb.
-    if(document.documentElement.dataset.theme==='night-paper') {if(contrast(on.track,off.track)<3)throw Error(`${renderer} switch floors on and off below 3:1`);}
-    else if(contrast(on.track,on.thumb)<3)throw Error(`${renderer} switch on thumb contrast below 3:1`);
+    // on from off, so the two floors must differ by 3:1.
+    if(contrast(on.track,off.track)<3)throw Error(`${renderer} switch floors on and off below 3:1`);
     const shared=document.querySelector(`[data-specimen="switch/shared-device/true"] [data-renderer="${renderer}"] [role=switch]`);
     if(!shared || getComputedStyle(shared).display==='none') throw Error('Immediate shared-device setting must show a switch');
     const jobs=document.querySelector(`[data-specimen="empty/jobs-hidden"] [data-renderer="${renderer}"] section`);

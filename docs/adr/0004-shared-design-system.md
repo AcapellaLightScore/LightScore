@@ -167,3 +167,6 @@ close-up of one measure, which stepping to an uncertain place opens by itself. O
 marks which line is which and says nothing about right or wrong. Uncertain places are framed with a dashed line on both sides.
 Nothing stands between original and notes: all controls are at the side, below on a phone. Scans without this data keep the
 earlier view, with the original always as photographed; the version drawn in light is gone.
+
+**D63 (owner, 24 Dec, amends D04 and D55).** Velvet is removed; night paper is the only look. Its tokens, the wave
+backdrop and all drawing for a ground that is not paper went with it; a device that kept it shows night paper.

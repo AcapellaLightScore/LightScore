@@ -2,7 +2,7 @@ import { readTheme, breakpoint, memoizeByTheme } from './design-system/theme';
 import { backingSize } from './pixels';
 import type { MeasureInfo, NoteEvent, PartInfo, Score, ScoreMark } from './score';
 import type { PartMixState } from './audioEngine';
-import { MARK_WEIGHT, INK1, PAPER, paper, stageFill, playheadBeam, readingStrip, drawQueryMark } from './theme';
+import { MARK_WEIGHT, INK1, PAPER, paper, readingStrip, drawQueryMark } from './theme';
 import { backlight, NIGHT_PAPER, paintPaper, paperKind, paperRepeatPx, STILL } from './paper';
 import { Afterglow } from './afterglow';
 import { SliceRing } from './sliceRing';
@@ -631,8 +631,6 @@ export class StaffView {
   private theme = readTheme();
   // D51: the margin's staves, clefs and names printed into its paper (printMaterial.ts).
   private marginInk: InkLayer | null = null;
-  private shadeRevision = -1;
-  private pastShade = '';
   private canvas: HTMLCanvasElement;
   private score: Score;
   // Where a written beat sounds: with swing (swing.ts) the notation stays as written, but each note
@@ -958,10 +956,6 @@ export class StaffView {
   /** `moving`: the music is scrolling by itself, so it is shown between device pixels too (see renderLogical). */
   render(displayBeat: number, playheadBeat: number, moving = false, playing = false) {
     this.theme = readTheme();
-    if (this.shadeRevision !== this.theme.revision) {
-      this.shadeRevision = this.theme.revision;
-      this.pastShade = this.theme.color('score-past').rgba(Number(this.theme.roles['score-past-alpha']));
-    }
     const ctx = this.ctx2d;
     if (this.fill === 1) {
       this.renderLogical(displayBeat, playheadBeat, moving, playing);
@@ -1006,25 +1000,14 @@ export class StaffView {
     const part = moving && ring ? exact - shift : 0;
     const gridBeat = ring ? (this.playheadX() - shift / k) / this.pixelsPerBeat : displayBeat;
 
-    if ((this.theme.material.surface === 'paper')) {
-      // The music is printed on the paper: it lies under the notes anchored to beat 0 and the top
-      // of the staves, moving and stretching with them; around the reading line the lamp behind it
-      // shows its inside.
-      const frame = { x: this.beatToX(0, gridBeat) + part / k, y: STAFF_RULER_HEIGHT_PX - this.scrollY, sx: this.pixelsPerBeat / BASE_PIXELS_PER_BEAT, sy: 1 };
-      // (The margin and the ruler are painted over the rest.)
-      // (The paper runs on under the margin too: one sheet, sliding under the voices.)
-      this.paintPaperArea(ctx, L, width, height, frame, part > 0);
-      if (playheadPx > G - 60 && playheadPx < width + 160) backlight(ctx, playheadPx, STAFF_RULER_HEIGHT_PX, height - STAFF_RULER_HEIGHT_PX, frame, PAPER_BACKLIGHT);
-    } else {
-      ctx.fillStyle = stageFill(ctx, height);
-      ctx.fillRect(0, 0, width, height);
-      if (this.paperCache) {
-        // No paper here: its cache's memory back (a zero-sized canvas holds none).
-        this.paperCache.width = this.paperCache.height = 0;
-        this.paperCache = null;
-        this.paperStamp = '';
-      }
-    }
+    // The music is printed on the paper: it lies under the notes anchored to beat 0 and the top
+    // of the staves, moving and stretching with them; around the reading line the lamp behind it
+    // shows its inside.
+    const frame = { x: this.beatToX(0, gridBeat) + part / k, y: STAFF_RULER_HEIGHT_PX - this.scrollY, sx: this.pixelsPerBeat / BASE_PIXELS_PER_BEAT, sy: 1 };
+    // (The margin and the ruler are painted over the rest.)
+    // (The paper runs on under the margin too: one sheet, sliding under the voices.)
+    this.paintPaperArea(ctx, L, width, height, frame, part > 0);
+    if (playheadPx > G - 60 && playheadPx < width + 160) backlight(ctx, playheadPx, STAFF_RULER_HEIGHT_PX, height - STAFF_RULER_HEIGHT_PX, frame, PAPER_BACKLIGHT);
 
     if (ring) this.showMusic(ctx, layouts, shift, part, gridBeat, playheadBeat, playing, width, height);
     else {
@@ -1046,13 +1029,7 @@ export class StaffView {
     this.drawTempoMarks(ctx, gridBeat, gridBeat - (this.playheadX() - G) / this.pixelsPerBeat, gridBeat + (width - this.playheadX()) / this.pixelsPerBeat);
     ctx.restore();
 
-    // Played music steps back, as in the piano roll. (On paper the stage's box does it instead: the
-    // music fades continuously into its shadow toward the left -- stage.css.)
-    if (playheadPx > G && this.theme.material.surface !== 'paper') {
-      ctx.fillStyle = this.pastShade;
-      ctx.fillRect(G, STAFF_RULER_HEIGHT_PX, Math.min(width, playheadPx) - G, height - STAFF_RULER_HEIGHT_PX);
-    }
-
+    // Played music steps back, as in the piano roll: it fades into the stage's shadow (stage.css).
     this.showMargin(ctx, layouts, startBeat, height);
     if (ring) {
       this.drawRulerGround(ctx);
@@ -1066,26 +1043,13 @@ export class StaffView {
 
     // Playhead, positioned from playheadBeat (the actual sounding position), not displayBeat.
     if (playheadPx >= G - 16 && playheadPx <= width + 16) {
-      if ((this.theme.material.surface === 'paper')) {
-        // As on the punched roll: the lamp behind the paper shows as a faint strip along the line.
-        // The line starts on the note ground (the ruler lies above it, D53); its marker is a fold of
-        // paper, and the lamp catches the edges facing it (the ruler's, the level's below).
-        readingStrip(ctx, playheadPx, STAFF_RULER_HEIGHT_PX, height - STAFF_RULER_HEIGHT_PX);
-        ctx.fillStyle = paper(0.72);
-        ctx.fillRect(playheadPx - 0.5, STAFF_RULER_HEIGHT_PX, 1, height - STAFF_RULER_HEIGHT_PX);
-        drawPlayheadMarker(ctx, playheadPx, STAFF_RULER_HEIGHT_PX, height, this.theme);
-      } else {
-        playheadBeam(ctx, playheadPx, 0, height);
-        ctx.fillStyle = PAPER;
-        ctx.fillRect(playheadPx - 1, 0, 2, height);
-        ctx.fillStyle = PAPER;
-        ctx.beginPath();
-        ctx.moveTo(playheadPx - 6, 0);
-        ctx.lineTo(playheadPx + 6, 0);
-        ctx.lineTo(playheadPx, 8);
-        ctx.closePath();
-        ctx.fill();
-      }
+      // As on the punched roll: the lamp behind the paper shows as a faint strip along the line.
+      // The line starts on the note ground (the ruler lies above it, D53); its marker is a fold of
+      // paper, and the lamp catches the edges facing it (the ruler's, the level's below).
+      readingStrip(ctx, playheadPx, STAFF_RULER_HEIGHT_PX, height - STAFF_RULER_HEIGHT_PX);
+      ctx.fillStyle = paper(0.72);
+      ctx.fillRect(playheadPx - 0.5, STAFF_RULER_HEIGHT_PX, 1, height - STAFF_RULER_HEIGHT_PX);
+      drawPlayheadMarker(ctx, playheadPx, STAFF_RULER_HEIGHT_PX, height, this.theme);
     }
   }
 
@@ -1416,46 +1380,32 @@ export class StaffView {
    * voices (into the box's shadow, D53) instead of stopping at it; otherwise at the margin.
    */
   private musicLeft(): number {
-    return this.theme.material.surface === 'paper' ? 0 : this.gutterPx;
+    return 0;
   }
 
   /** Where the box's shadow over the left of the stage has fully lifted (paper): just before the line. */
   private marginFadeEnd(): number {
-    return this.theme.material.surface === 'paper' ? Math.max(this.gutterPx + 28, this.playheadX() - 6) : this.gutterPx + 28;
+    return Math.max(this.gutterPx + 28, this.playheadX() - 6);
   }
 
   /** The pinned left margin: voice name above each staff, then clef and key signature on it. */
   private drawMargin(onto: CanvasRenderingContext2D, layouts: PartLayout[], startBeat: number, height: number) {
     let ctx = onto;
     const G = this.gutterPx;
-    const ground = this.theme.color(this.theme.material.surface === 'paper' ? 'page-background' : 'canvas-surface');
     // The pinned margin is a strip of its own: its paper stays put.
     // (On paper the music's own paper runs under it, D53.)
-    if (this.theme.material.surface !== 'paper') {
-      ctx.fillStyle = ground.css;
-      ctx.fillRect(0, STAFF_RULER_HEIGHT_PX, G, height - STAFF_RULER_HEIGHT_PX);
-    }
     // Music scrolling into the margin fades out instead of stopping at a hard edge. On paper the
     // whole left of the stage lies in the box's shadow (D53): the staves and the music sink into it
     // continuously, from the reading line's approach to under the voices; only the clefs, keys and
     // names lie on top (drawn after it).
-    const shadowed = this.theme.material.surface === 'paper';
-    if (shadowed) {
-      const end = this.marginFadeEnd();
-      // The stage's shadow, as the stage behind the canvas shows it.
-      const shade = this.theme.color('print-stage-shadow');
-      // Never quite dark: the staves and notes stay faintly there until they pass under the voices.
-      const fall = ctx.createLinearGradient(0, 0, end, 0);
-      for (let i = 0; i <= 10; i++) fall.addColorStop(i / 10, shade.rgba(Number((0.78 * (1 - (i / 10) ** 1.4)).toFixed(3))));
-      ctx.fillStyle = fall;
-      ctx.fillRect(0, STAFF_RULER_HEIGHT_PX, end, height - STAFF_RULER_HEIGHT_PX);
-    } else {
-      const fade = ctx.createLinearGradient(G, 0, G + 28, 0);
-      fade.addColorStop(0, ground.rgba(1));
-      fade.addColorStop(1, ground.rgba(0));
-      ctx.fillStyle = fade;
-      ctx.fillRect(G, STAFF_RULER_HEIGHT_PX, 28, height - STAFF_RULER_HEIGHT_PX);
-    }
+    const end = this.marginFadeEnd();
+    // The stage's shadow, as the stage behind the canvas shows it.
+    const shade = this.theme.color('print-stage-shadow');
+    // Never quite dark: the staves and notes stay faintly there until they pass under the voices.
+    const fall = ctx.createLinearGradient(0, 0, end, 0);
+    for (let i = 0; i <= 10; i++) fall.addColorStop(i / 10, shade.rgba(Number((0.78 * (1 - (i / 10) ** 1.4)).toFixed(3))));
+    ctx.fillStyle = fall;
+    ctx.fillRect(0, STAFF_RULER_HEIGHT_PX, end, height - STAFF_RULER_HEIGHT_PX);
 
     const measure = this.measureAtOrBefore(startBeat);
     const fifths = measure ? this.transposedFifths(measure.fifths) : 0;
@@ -1471,8 +1421,6 @@ export class StaffView {
       const bottomLineY = layout.topY + STAFF_HEIGHT_PX;
       const dimmed = this.dimmedParts.has(layout.partId);
       ctx.globalAlpha = dimmed ? 0.5 : 1;
-      ctx.fillStyle = paper(0.22);
-      if (!shadowed) for (let i = 0; i < 5; i++) ctx.fillRect(0, Math.round(layout.topY + i * SP), G + 28, 1);
       ctx.fillStyle = paper(0.8);
       ctx.font = `${SP * 4}px ${this.theme.fonts.music}`;
       ctx.textBaseline = 'alphabetic';

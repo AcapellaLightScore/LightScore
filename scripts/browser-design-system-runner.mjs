@@ -34,7 +34,7 @@ try {
     await verifyMainMenuPolicy(page, {width:1440,height:900});
     console.log("Wide coarse-pointer tablet keeps centered main menus PASS");
   } finally { await touch.close(); }
-  for (const theme of ["papier", "samt"])
+  for (const theme of ["papier"])
     for (const viewport of [
       { width: 1440, height: 900 },
       { width: 768, height: 1024 },

@@ -88,10 +88,9 @@ function paint(ctx: CanvasRenderingContext2D, w: number, h: number, lines: Lines
 /** One picture at time t (seconds). */
 export function drawGrowth(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, g: GrowthPicture) {
   const theme = readTheme();
-  const paper = theme.material.surface === 'paper';
   const role = (name: string) => Number(theme.roles[name]);
   ctx.clearRect(0, 0, w, h);
-  if (paper) paintPaper(ctx, 0, 0, w, h, STILL, 'surface', NIGHT_PAPER);
+  paintPaper(ctx, 0, 0, w, h, STILL, 'surface', NIGHT_PAPER);
   pageMarks(ctx, w, h, g.pages);
 
   const run = w - 2 * MARGIN;
@@ -181,7 +180,7 @@ export function drawGrowth(ctx: CanvasRenderingContext2D, w: number, h: number, 
         ctx.lineWidth = Math.max(0.7, nib * 0.36);
         ctx.stroke();
         ctx.globalCompositeOperation = 'lighter';
-        const r = paper ? nib * 5.2 : Math.max(1, Math.min(nib * 5.2, py, h - py)); // (nothing covers its rim without a window)
+        const r = nib * 5.2;
         const beat = 0.75 + 0.25 * Math.sin(t * 2.1 + phase * 1.7);
         const spot = ctx.createRadialGradient(px, py, 0, px, py, r);
         spot.addColorStop(0, withAlpha(color, role('ribbon-spot-alpha') * g.light * beat));

@@ -1,7 +1,7 @@
 # Design system
 
 `src/design-system/tokens.css` is the authored design-value source. It defines primitive
-pigments, shared theme-independent roles and complete varying semantic mappings for `night-paper` and `velvet`, the
+pigments, shared theme-independent roles and a complete semantic mapping for `night-paper`, the
 orthogonal Revival type preset and Tailwind's semantic adapter.
 AICAP-28 owner decisions now unify the foundation families; the decision contract below supersedes historical parity guidance for those roles.
 
@@ -70,7 +70,7 @@ policy). Color scheme comes from the token block. Copy an existing block to reta
 complete key set, then change role values there: player disc, selected pills, voice materials,
 library cover ground, sheens and renderer effects are included. Shared roles supply geometry
 and typography; they do not hide an extra display palette. Existing translated labels remain;
-`menuLabel: null` keeps experimental Velvet out of the main appearance choices. New entries can use their registry label.
+`menuLabel: null` keeps an entry out of the main appearance choices. New entries can use their registry label.
 
 Components never select a theme ID. CSS material recipes query `material-family` and
 `color-scheme`; renderers consume the typed `material-strategy` role for paper kind and
@@ -89,8 +89,8 @@ hydration; Vite uses the identical serializer for the offline shell. Do not seri
 functions. JS literal inference supplies the public types; no hand-maintained theme union or
 second declaration registry exists. The resolver remains safe to import on the server.
 
-Use `setThemePreference('system' | 'night-paper' | 'velvet')`. Existing device
-URLs/storage (`papier`, `samt`, `auto`) remain compatible; a stored `pergament` means night paper (D55).
+Use `setThemePreference('system' | 'night-paper')`. Existing device
+URLs/storage (`papier`, `auto`) remain compatible; a stored `pergament` (D55) or `samt` (D63) means night paper.
 There is no light look: `system` is night paper whatever the OS appearance. `data-theme` chooses the colors; `data-type` selects the orthogonal
 Revival preset. Only `data-theme` selects the theme; `data-start`/`data-title` are independent title drafts.
 
@@ -263,9 +263,9 @@ The guard is local AST analysis with the limitations above, not an interprocedur
 | Decision | Contract |
 | --- | --- |
 | D01 | One accent family per theme: `accent`, `transcription-accent`, `accent-offline`, `accent-invitation` and domain gold all resolve to one accent. Main-app night gold `#d4ad65` is retained. Admin's independently authored palette supplies no design precedent. |
-| D02 | One paper hierarchy, with intentional sunken/page/raised/overlay/hover shades. Admin uses `surface`, `ink`, `ink-secondary` and `rule-strong`; canvas elevations and stage stops consume the same hierarchy. Night layers retain the main app's warm dark paper. Velvet retains its experimental wave/glass materials. Texture, transmission, occlusion and glow remain distinct material inputs. |
+| D02 | One paper hierarchy, with intentional sunken/page/raised/overlay/hover shades. Admin uses `surface`, `ink`, `ink-secondary` and `rule-strong`; canvas elevations and stage stops consume the same hierarchy. Night layers retain the main app's warm dark paper. Texture, transmission, occlusion and glow remain distinct material inputs. |
 | D03 | Default type is antique for named brand (`Baltimore Black Slope`) and piece-title (`Modern Antique`) roles. Atkinson Hyperlegible supplies body, controls, instructional headings, forms, lyrics and monospace information. The compatibility `revival` preset name now means this mixed policy. Remington no longer overrides body/control/mono. Auth branding explicitly uses `font-brand`. |
-| D04 | The supported main look is Night paper (Parchment until D55), with the current title. `theme/resolver.js` catalogues Velvet, earlier/staff/stage titles, earlier ribbon, alternate paper kinds, Bodoni and gel overrides in `experimentalPresets`. Legacy URLs/storage remain readable; active IDs are exposed as `data-experimental`, menus identify experimental appearance, and the paper menu is explicitly experimental in EN/DE. Experimental Velvet preserves its earlier title (`defaultStart: heute`). |
+| D04 | The supported main look is Night paper (Parchment until D55), with the current title. `theme/resolver.js` catalogues earlier/staff/stage titles, earlier ribbon, alternate paper kinds, Bodoni and gel overrides in `experimentalPresets`. Legacy URLs/storage remain readable; active IDs are exposed as `data-experimental`, menus identify experimental appearance, and the paper menu is explicitly experimental in EN/DE. Experimental Velvet preserves its earlier title (`defaultStart: heute`). |
 | D05 B | Hold every requested appearance change throughout the player, including stopped/paused playback. `setAppearanceRehearsing(true)` enters the hold; repertoire or landing entry calls `false`, including membership loss. `requestAppearanceChange(category, apply)` keeps the last request per category. Explicit theme choices, OS changes, cross-tab theme/type/title changes and paper switches use this boundary. A manual choice shows EN/DE deferred guidance. A queued explicit preference takes precedence over subsequent OS changes. Renderers still support immediate snapshot changes outside a rehearsal; no audio or session lifecycle is changed. |
 | D07 | `gold-ink-deep`, `gold-ink`, `gold-ink-light` are the single ink family. Material/wordmark aliases share those stops. Quiet music marks end in the deep stop; the brand and decorative leaf can use the brighter highlight. Existing main-app material pigments are retained where legible; gradients/interpolation algorithms are unchanged. |
 | D10 (tokens) | `control-height-touch` / `control-target-touch` = 44px, `control-height-compact` = 32px; `control-padding-inline/block` = 16/8px, `-compact` = 10/4px; `control-gap` / `control-gap-compact` = 8/6px. Matching spacing utilities exist. `tw:touch:` means width ≤ `panel` (900px) **or any coarse pointer**, including hybrid laptops. Standard/full-width controls use 44px; explicit compact variants restore ≥44px min-height AND min-width plus ordinary padding/gap under `touch`. Music-specific shapes remain distinct. |
@@ -301,6 +301,7 @@ The guard is local AST analysis with the limitations above, not an interprocedur
 | D58 (owner, 24 Dec) | The light breathes with the dynamics, each voice by itself. **The lamp is always the same**; only the light coming through the notes tells soft from loud (owner: it is rarely a unison louder or softer, one voice may be the brighter one). In the piano roll the voices' light follows the printed dynamics and hairpins, from the curve the sound follows (`dynamics.ts` → `loudnessLight.ts`, -1 pp … 0 mf … 1 ff): soft notes glimmer in their own colour, loud ones go white and spill further onto the paper, notes to come already show it a little (the voice's colour dimmed, or raised toward its own full strength; never mixed with white, which looks milky). Very gently the surface follows too, by the mean of the voices shown and without steps: a veil over the canvas (`#roll-breath`) whose opacity alone changes and which leaves the lamp at the reading line clear. Where nothing is printed the picture is the same as before, pixel for pixel. Roles `material-lantern-hot-*`, `-halo-*`, `-glass-*`, `score-breath-*`. No hatching per voice (owner). (A line in memory of Mary Hallock-Greenewalt is kept for later, see `docs/DESIGN-HANDOFF.md`.) |
 | D59 (owner, 24 Dec: "the edges of the song cards still look unintended") | One line per edge. A song's card is one piece of thick card with a worn, rounded edge; its outline (a mask), its lit and shaded slopes (a border image) and the shadow it casts all come from one relief (`printMaterial.ts` CARDS), so they never run apart. Dropped: the deckle cut along straight sides, the bevel that followed the box instead of the cut, and the second sheet lying askew underneath, which read as a slipped line. The focus ring lies around the card. |
 | D61 (owner, 24 Dec: "I quite like the soft running into each other; with many voices you get something like a rainbow") | One pitch, one hole. Voices singing the same pitch at the same time share one hole in the roll, cut once; behind it their colours run softly into each other, the higher voice on top (`sharedHoles.ts`). Alone, a voice fills the hole; another joining widens into it from nothing, and a note struck again narrows and opens anew, so every beginning and end is seen without a line. The colours are added as light is (linear), so many voices make a rainbow, not mud. Velvet lays slim beads side by side. The same syllable sung together is one word in neutral paper white; with different ones the higher voice's word goes above the hole, the lower one's below (`rollWords.ts`). What is printed is what lights up; only words crowded by their own voice appear while sung. Dropped: panes with ribs of paper between them (restless), dots for who sings along, warm white light for "together" (nobody finds their own colour). |
+| D63 (owner, 24 Dec, amends D04, D55) | Velvet, the earlier look (wave ground, glass panels), is removed; night paper is the only look. It could only be reached by `?design=samt`, and every design change had to be carried over to it. Removed with it: its token block and pigments, the wave backdrop, `theme.material.surface` and the drawing for a ground that is not paper. A device that kept it shows night paper. The gel roll (`?roll=gel`), earlier titles and Bodoni remain. Checks that swap looks use the test-only theme of `tests/theme-extension-fixture.mjs`. |
 
 Retained compatibility role names preserve consumer APIs, not independently authored palettes.
 Category feedback colors remain pending their separate owner review. Material
@@ -343,7 +344,7 @@ Primitives, parity decisions, adapter examples and browser-check APIs:
 ### Administration link
 
 `account-link` preserves Chromium’s former dark native link color (`rgb(158,158,255)`)
-for Night paper and Velvet.
+for Night paper.
 The color is a complete theme role, so added themes can choose their own link paint.
 
 ### Print layer
@@ -403,7 +404,7 @@ keyboard, theme-extension, renderer and admin browser journeys remain the regres
 checks dialog/menu geometry and persistent actionable toasts at 1440, 768, 390, 360 and 844px
 widths in both supported themes, including no overlap with the real player controls.
 `node scripts/browser-review-visuals.mjs` captures the actual player tour, the landing appearance
-release and Velvet title; set `BROWSER_EVIDENCE` to an external directory. Its optional
+release; set `BROWSER_EVIDENCE` to an external directory. Its optional
 `REVIEW_BASELINE_REF` reads tracked source through a test-only Vite transform for comparison,
 without changing the checkout. The standard isolated `npm run test:browser` also runs
 `browser-review-routes.mjs`: localized 404 language/recovery and revoked-sysadmin in-app

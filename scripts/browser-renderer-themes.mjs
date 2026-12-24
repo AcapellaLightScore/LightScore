@@ -5,12 +5,13 @@ import { createHash } from 'node:crypto';
 import { createServer } from 'vite';
 import tailwind from '@tailwindcss/vite';
 import { chromium } from 'playwright';
+import { themeExtensionPlugin } from '../tests/theme-extension-fixture.mjs';
 
 // A real canvas/browser boundary, with deterministic clocks, fonts and animation frames.
 // Mutations are Vite transforms in this disposable harness; never edits to the owner preview.
 const mutant = process.env.P2_MUTANT;
 const mutations = {
-  staff: ['/src/staffView.ts', 'this.shadeRevision !== this.theme.revision', 'this.shadeRevision === -1'],
+  staff: ['/src/staffView.ts', '|${this.theme.revision}|${fontEpoch}|${this.pixelsPerBeat}`', '|${fontEpoch}|${this.pixelsPerBeat}`'],
   roll: ['/src/pianoRoll.ts', 'this.themeRevision !== this.theme.revision', 'this.themeRevision === -1'],
   lantern: ['/src/pianoRoll.ts', 'if (LANTERN) this.lantern ??= new Lantern();\n    else this.lantern = null;', '/* construction-only Lantern */'],
   paper: ['/src/paper.ts', 'made.clear(); composed.clear(); patterns = new WeakMap();', '/* stale paper tiles */'],
@@ -30,7 +31,7 @@ await fs.mkdir(evidence, { recursive: true });
 const fixture = await fs.readFile(new URL('./renderer-theme-fixture.js', import.meta.url), 'utf8');
 const server = await createServer({
   root: process.cwd(), configFile: false, cacheDir: path.join(evidence, 'vite-cache'),
-  plugins: [tailwind(), {
+  plugins: [themeExtensionPlugin(), tailwind(), {
     name: 'renderer-regression', enforce: 'pre',
     configureServer(server) {
       server.middlewares.use('/renderer-test.html', (_req, res) => {
@@ -98,8 +99,8 @@ try {
     }
     results.push({ label, canvases: actual.length, sha256: digest(actual.join('|')) });
   }
-  const themes = ['night-paper', 'velvet'];
-  const modes = (process.env.P2_MODES?.split(',') || ['roll', 'staff', 'overview', 'paper', 'gel', 'stage-fill', 'cover', 'light', 'stage', 'title-staff', 'ribbons', 'backdrop']);
+  const themes = ['night-paper', 'test-aurora'];
+  const modes = (process.env.P2_MODES?.split(',') || ['roll', 'staff', 'overview', 'paper', 'gel', 'stage-fill', 'cover', 'light', 'stage', 'title-staff', 'ribbons']);
   for (const from of themes) for (const to of themes) {
     if (from === to) continue;
     for (const mode of modes) {

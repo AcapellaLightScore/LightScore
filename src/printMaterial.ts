@@ -12,7 +12,7 @@
 // This module generates the textures once per material input and publishes them as live CSS
 // inputs (`--ds-print-*-live`, consumed by roles in tokens.css), and supplies the canvas helpers
 // (printInPlace, InkLayer, gouache) to the sheet view and the covers. Strengths and colours come from each
-// theme's `print-*` roles; a theme without paper (Velvet) publishes nothing.
+// theme's `print-*` roles; a theme without wear publishes nothing.
 
 import { matchBreakpoint, readTheme, subscribeTheme, type ThemeSnapshot } from './design-system/theme';
 import { EDGE_REPEAT, reliefPicture, type Relief } from './relief';
@@ -140,7 +140,7 @@ type Area = { x: number; y: number; w: number; h: number };
 
 /** Whether this theme prints its music (a paper theme with a wear strength). */
 export function printsMusic(theme: ThemeSnapshot = readTheme()) {
-  return theme.material.surface === 'paper' && role(theme, 'print-music-wear') > 0;
+  return role(theme, 'print-music-wear') > 0;
 }
 
 /**
@@ -224,7 +224,7 @@ let edge: HTMLCanvasElement | null = null;
 
 /** Whether this theme paints its covers in gouache (a body of paint; night paper). */
 export function paintsGouache(theme: ThemeSnapshot = readTheme()) {
-  return theme.material.surface === 'paper' && role(theme, 'print-gouache-rim') > 0;
+  return role(theme, 'print-gouache-rim') > 0;
 }
 
 /**
@@ -328,7 +328,7 @@ const cardShape = (h: number): Relief => ({ w: EDGE_REPEAT + 76, h, r: 18, pad: 
 const CARDS = { card: cardShape(EDGE_REPEAT + 76), 'card-low': cardShape(86) };
 let withCards = false;
 function applyCards(theme: ThemeSnapshot) {
-  if (!withCards || !appliedKey || theme.material.surface !== 'paper') return;
+  if (!withCards || !appliedKey) return;
   const name = matchBreakpoint('compact', 'max').matches ? 'card-low' : 'card';
   const root = document.documentElement.style;
   if (root.getPropertyValue(`--ds-print-relief-${name}-live`)) return;
@@ -417,10 +417,10 @@ function applyCss(theme: ThemeSnapshot) {
   const root = document.documentElement.style;
   const strengths = ['print-type-wear', 'print-type-wear-fine', 'print-solid-voids', 'print-foil-crinkle'].map((r) => role(theme, r));
   const extra = ['print-tooth', 'print-gold-deboss', 'print-relief'].map((r) => role(theme, r));
-  const key = JSON.stringify([theme.material.surface, strengths, extra, theme.color('canvas-mask').css, theme.color('page-background').css, theme.color('score-row-shadow').css, theme.color('material-light-warm').css, ...(['print-relief-light', 'print-relief-dark', 'print-card-cut', 'print-card-sheet'] as const).map((r) => theme.color(r).css)]);
+  const key = JSON.stringify([strengths, extra, theme.color('canvas-mask').css, theme.color('page-background').css, theme.color('score-row-shadow').css, theme.color('material-light-warm').css, ...(['print-relief-light', 'print-relief-dark', 'print-card-cut', 'print-card-sheet'] as const).map((r) => theme.color(r).css)]);
   if (key === appliedKey) return;
   appliedKey = key;
-  if (theme.material.surface !== 'paper' || strengths.every((s) => !s)) {
+  if (strengths.every((s) => !s)) {
     for (const name of LIVE) root.removeProperty(`--ds-print-${name}-live`);
     return;
   }

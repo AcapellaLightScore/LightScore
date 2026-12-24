@@ -1,6 +1,6 @@
 import { Afterglow } from './afterglow';
 import { normalizeColor } from './design-system/theme/color';
-import { memoizeByTheme, readTheme, subscribeTheme, type ThemeSnapshot } from './design-system/theme';
+import { memoizeByTheme, readTheme, subscribeTheme } from './design-system/theme';
 import { backingSize } from './pixels';
 import type { NoteEvent, Score, SlurArc } from './score';
 import { getBeatMarkers } from './score';
@@ -48,12 +48,11 @@ const LYRIC_STYLE: 'score' | 'plain' = 'score';
 // lantern.ts) -- the piano roll's origin, the perforated player-piano roll. 'gel': glossy beads on
 // the stage. The paper design (design.ts) comes with the lantern; a device can also pick either with
 // ?roll=lantern or ?roll=gel.
-const noteStyle = (theme: ThemeSnapshot) => deviceChoice('roll', 'ai-capella-roll', ['lantern', 'gel'] as const, theme.material.surface === 'paper' ? 'lantern' : 'gel');
-let LANTERN: boolean, LANTERN_PAPER: string, LANTERN_VOID: string, PAST_SHADE: string;
+const noteStyle = () => deviceChoice('roll', 'ai-capella-roll', ['lantern', 'gel'] as const, 'lantern');
+let LANTERN: boolean, LANTERN_PAPER: string, LANTERN_VOID: string;
 subscribeTheme(theme => {
-  LANTERN = noteStyle(theme) === 'lantern'; LANTERN_PAPER = theme.color('material-paper-ground').css;
+  LANTERN = noteStyle() === 'lantern'; LANTERN_PAPER = theme.color('material-paper-ground').css;
   LANTERN_VOID = theme.color('score-lantern-cavity').css;
-  PAST_SHADE = theme.color('score-past').rgba(Number(theme.roles['score-past-alpha']));
 }, { immediate: true });
 // How strongly the lamp shows the paper's inside around the reading line (paper.ts backlight).
 const PAPER_BACKLIGHT = 0.3;
@@ -118,7 +117,6 @@ type Box = { x0: number; y0: number; x1: number; y1: number };
 // to read as one soft fade.
 const WORD_CLEARANCE_PX = [1, 2.2, 3.4, 4.6, 5.8, 7];
 // Laid over everything left of the playhead: played notes step back.
-const PAST_FADE_PX = 72; // lantern: the shade fades in over this width left of the playhead
 const MAX_DPR = 2; // native Retina density; only caps 3x phones, doesn't soften a normal laptop screen
 const BUFFER_SPAN_MULTIPLIER = 3; // scrolling-content buffer covers this many viewport-widths of beats
 const MAX_BUFFER_DEVICE_PX = 8192; // defensive cap on the content buffer's width in device px (see ensureContentBuffer)
@@ -886,26 +884,8 @@ export class PianoRoll {
     if (LANTERN) drawLoopRegion();
 
     const playheadXPos = this.snapToDevicePx(beatToX(playheadBeat));
-    // Played music steps back (one rect over it -- with the lantern a soft edge instead, which
-    // leaves the lamp's glow whole); the notes sounding right now light up.
-    // (On paper the stage's box does it instead: the music fades continuously into its shadow toward
-    // the left -- stage.css.)
-    if (playheadXPos > 0 && this.theme.material.surface !== 'paper') {
-      const end = Math.min(width, playheadXPos);
-      // The shade is even up to the fade, which only spans the last PAST_FADE_PX: a flat fill there
-      // and the gradient over just that strip -- a gradient across the whole played area costs
-      // many times more to fill, every frame.
-      const fadeFrom = LANTERN ? Math.max(0, playheadXPos - PAST_FADE_PX) : end;
-      ctx.fillStyle = PAST_SHADE;
-      if (fadeFrom > 0) ctx.fillRect(0, 0, Math.min(fadeFrom, end), contentAreaHeight);
-      if (LANTERN && end > fadeFrom) {
-        const fade = ctx.createLinearGradient(playheadXPos - PAST_FADE_PX, 0, playheadXPos, 0);
-        fade.addColorStop(0, PAST_SHADE);
-        fade.addColorStop(1, this.theme.color('score-past').rgba(0));
-        ctx.fillStyle = fade;
-        ctx.fillRect(fadeFrom, 0, end - fadeFrom, contentAreaHeight);
-      }
-    }
+    // Played music steps back: it fades continuously into the stage's shadow toward the left
+    // (stage.css); the notes sounding right now light up.
     // The lamp shows the paper's inside around the reading line -- on the paper only, not in its holes.
     if (lit && lampPaper && this.contentBuffer) {
       const lp = lampPaper;
@@ -953,21 +933,11 @@ export class PianoRoll {
       if (!LANTERN) playheadBeam(ctx, playheadXPos, 0, height);
       // On paper the line starts on the note ground (the ruler lies above it, D53); its marker is a
       // fold of paper, and the lamp catches the edges facing it (the ruler's, the level's below).
-      const onPaper = this.theme.material.surface === 'paper';
-      const top = onPaper ? RULER_HEIGHT_PX : 0;
+      const top = RULER_HEIGHT_PX;
       ctx.fillStyle = LANTERN ? paper(Number(readTheme().roles['score-lantern-playhead-alpha'])) : PAPER;
       if (LANTERN) ctx.fillRect(playheadXPos - 0.5, top, 1, height - top);
       else ctx.fillRect(playheadXPos - 1, top, 2, height - top);
-      if (onPaper) drawPlayheadMarker(ctx, playheadXPos, RULER_HEIGHT_PX, height, this.theme);
-      else {
-        ctx.fillStyle = PAPER;
-        ctx.beginPath();
-        ctx.moveTo(playheadXPos - 6, 0);
-        ctx.lineTo(playheadXPos + 6, 0);
-        ctx.lineTo(playheadXPos, 8);
-        ctx.closePath();
-        ctx.fill();
-      }
+      drawPlayheadMarker(ctx, playheadXPos, RULER_HEIGHT_PX, height, this.theme);
     }
   }
 

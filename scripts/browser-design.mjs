@@ -6,7 +6,7 @@ import { assertPlayerContrast } from './browser-themes.mjs';
 // by browser-phase2b and the real-Postgres integration suite.
 export async function captureDesign(browser, lead, member, base, evidence) {
   const root = `${evidence}/shots`;
-  const themes = [ ['dark', 'dark', 'auto'], ['light', 'light', 'auto'], ['papier', 'light', 'papier'], ['samt', 'dark', 'samt'] ];
+  const themes = [ ['dark', 'dark', 'auto'], ['light', 'light', 'auto'], ['papier', 'light', 'papier'] ];
   const backgrounds = {};
   async function settle(page) {
     await page.evaluate(() => document.fonts.ready);
@@ -30,9 +30,8 @@ export async function captureDesign(browser, lead, member, base, evidence) {
     await page.goto(base);
     await page.locator('input[name=email]').waitFor();
     backgrounds[theme] = await page.locator('.account-stage').evaluate(el => getComputedStyle(el).backgroundColor);
-    // D55: one look, dark. A light OS shows night paper; only velvet has a ground of its own.
+    // D55: one look, dark. A light OS shows night paper.
     if (theme === 'light' || theme === 'papier') assert.equal(backgrounds[theme], backgrounds.dark, `${theme}: a light OS must show night paper`);
-    if (theme === 'samt') assert.notEqual(backgrounds.samt, backgrounds.dark, 'Velvet must differ from night paper');
     await shot(page,`${prefix}-signin`);
     await page.getByRole('button',{name:language === 'en' ? 'Create account' : 'Konto erstellen',exact:true}).click();
     await shot(page,`${prefix}-signup`);

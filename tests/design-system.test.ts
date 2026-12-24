@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { themeRegistry, themeBootstrapScript } from '../src/design-system/theme/bootstrap';
 import { normalizeColor } from '../src/design-system/theme/color';
+import { testTheme } from './theme-extension-fixture.mjs';
 import { withAlpha, towardPaper, towardInk } from '../src/theme';
 
 const tokenSchemes = (await import('node:fs')).readFileSync('src/design-system/tokens.css','utf8').match(/:root\[data-theme="[^"]+"\][^{]*\{[^}]+\}/g)?.join('\n') ?? '';
@@ -22,7 +23,7 @@ describe('one early appearance resolver', () => {
     expect(dom.window.document.documentElement.dataset.theme).toBe('night-paper');
     dom.window.close();
   });
-  it.each(['pergament','parchment'])('a device that kept the given-up %s falls back to night paper', kept => {
+  it.each(['pergament','parchment','samt','velvet'])('a device that kept the given-up %s falls back to night paper', kept => {
     for (const dom of [boot('',kept,true), boot('?design='+kept,null,true)]) {
       expect(dom.window.document.documentElement.dataset.theme).toBe('night-paper');
       expect(dom.window.document.documentElement.dataset.experimental).toBeUndefined();
@@ -126,7 +127,6 @@ describe('theme source contracts M1/M2/M6/M7 and m1/m3/m4/m6/N2', () => {
       expect(data.theme).toBe(theme.id);
       expect(data.design).toBeUndefined();
       expect(data.ground).toBeUndefined();
-      if (theme.defaultStart) expect(data.start).toBeUndefined();
       dom.window.close();
     }
   });
@@ -197,19 +197,21 @@ describe('client theme lifecycle API', () => {
       expect(api.breakpoint('panel')).toBe('900px');
       const query=vi.fn(()=>media);vi.stubGlobal('matchMedia',query);Object.defineProperty(dom.window,'matchMedia',{value:query,configurable:true});
       api.matchBreakpoint('panel','below');expect(query).toHaveBeenCalledWith('(width < 900px)');
+      // Swapping needs a second look: the test-only one, never registered in the app.
+      ((await import('../src/design-system/theme/bootstrap')).themeRegistry as unknown as object[]).push(testTheme);
       dom.window.history.replaceState(null,'','/?design=papier&schrift=bodoni');
-      dom.window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-design',newValue:'samt'}));
+      dom.window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-design',newValue:testTheme.storage}));
       expect(new URL(dom.window.location.href).searchParams.has('design')).toBe(false);
       expect(new URL(dom.window.location.href).searchParams.get('schrift')).toBe('bodoni');
-      expect(api.readTheme().id).toBe('velvet');
+      expect(api.readTheme().id).toBe(testTheme.id);
       api.setThemePreference('night-paper');
       expect(api.readTheme().id).toBe('night-paper');
       expect(dom.window.localStorage.getItem('ai-capella-design')).toBe('papier');
       dom.window.document.documentElement.dataset.themePreference='system';
       for(const notify of mediaListeners)notify();
       expect(api.readTheme().id).toBe('night-paper');
-      dom.window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-design',newValue:'samt'}));
-      expect(api.readTheme().id).toBe('velvet');
+      dom.window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'ai-capella-design',newValue:testTheme.storage}));
+      expect(api.readTheme().id).toBe(testTheme.id);
       const revision=api.getThemeRevision();
       await new Promise(resolve=>setTimeout(resolve,0));
       expect(api.getThemeRevision()).toBe(revision); // observer must not double-notify
@@ -272,7 +274,7 @@ it('builds a loud fourth theme from every resolved paint alias', async () => {
   const paint = new Map<string,string>(); block.walkDecls(d=>{paint.set(d.prop,d.value);});
   expect(paint.get('--ds-accent')).not.toMatch(/var\(--pigment-/);
   expect(paint.get('--ds-ink')).toMatch(/rgba\(/);
-  expect(paint.get('--ds-artwork-cover-ground')).toMatch(/rgba\(/);
+  expect(paint.get('--ds-surface-sunken')).toMatch(/rgba\(/);
   expect(paint.get('--ds-voice-fallback-saturation')).toBe('92');
   expect(paint.get('--ds-voice-fallback-lightness')).toBe('50');
   expect(paint.size).toBeGreaterThan(200);
@@ -319,14 +321,4 @@ it('keeps native unbounded size utilities independent of the zero-spacing scale'
     expect(css).toContain(`${prop}: none`);
     expect(css,`${prop} must not collapse to the zero-spacing token`).not.toMatch(new RegExp(`${prop}:\\s*var\\(--ds-space-`));
   }
-});
-
-
-it('retains the earlier title for the experimental Velvet look', () => {
-  const dom = boot('?design=samt');
-  const root = dom.window.document.documentElement;
-  expect(themeRegistry.find(theme => theme.id === 'velvet')?.defaultStart).toBe('heute');
-  expect(root.dataset.start).toBeUndefined();
-  expect(root.dataset.experimental).toContain('earlier-title');
-  dom.window.close();
 });

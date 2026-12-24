@@ -1,11 +1,11 @@
 import { themeRegistry, themePreference, bootstrapTheme } from './design-system/theme/bootstrap';
 import { initializeTheme, setThemePreference, systemTheme, subscribeTheme } from './design-system/theme';
 // Which look this device shows. The default is what the whole choir sees; a device can switch to
-// another by opening the app with ?design=samt (or ?logo=1, ?roll=gel), and keeps it until opened
-// with the default again (?design=auto). There is one look, dark, whatever the device's light or dark
+// another by opening the app with ?logo=1 or ?roll=gel, and keeps it until opened with the default
+// again. There is one look, dark, whatever the device's light or dark
 // mode: the light one, parchment, was given up in December 2026 (D55).
+// Velvet ('samt') went the same way (D63).
 //
-// 'samt': velvet ground with slow waves, glass panels, gel notes ("Samt & Glas"; ?design=samt only).
 // 'papier': night paper everywhere, vellum overlays, embossed buttons, the punched roll lit from
 //           behind, and the title screen's voice lines written by a pen ("Papier & Feder").
 
@@ -42,8 +42,6 @@ export let DESIGN: Design = appearance ? legacyDesign(appearance.id) : 'papier';
 export function setDesignChoice(next: DesignChoice) {
   return setThemePreference(themePreference(next));
 }
-export let PAPER_DESIGN = DESIGN === 'papier';
-
 /** The two drafts of the pen-written title animation (see artwork.ts drawPenRibbons); '2' was chosen. */
 export type LogoDraft = '1' | '2';
 export const LOGO_DRAFT: LogoDraft = deviceChoice('logo', 'ai-capella-logo', ['1', '2'] as const, '2');
@@ -81,6 +79,5 @@ export let REVIVAL_TYPE = appearance?.revival ?? true;
 subscribeTheme(theme => {
   DESIGN_CHOICE = theme.preference === 'system' ? 'auto' : legacyDesign(theme.preference);
   DESIGN = legacyDesign(theme.id);
-  PAPER_DESIGN = theme.material.surface === 'paper';
   REVIVAL_TYPE = theme.type === 'revival';
 }, { immediate: true });

@@ -8,7 +8,7 @@ The eight-entry `spectrum` preserves small-score spacing. `extendedSpectrum` res
 sixteen roles directly for larger scores; extending `spectrum.length` would recolor small pieces.
 Neutral numbers/names remain available when pigments or overview callouts coincide.
 
-A snapshot selects paper versus waves from `material-fibre`; every look is dark and light is added to it (D55). The formulas, trace paths,
+The ground is always paper (D63); every look is dark and light is added to it (D55). The formulas, trace paths,
 notation geometry and animation timing remain in their original renderer modules. CSS minifiers may
 serialize sRGB tokens as named colors; the accessor resolves valid names through a cached canvas
 on the snapshot cold path and still rejects invalid/contextual values. The traced
@@ -70,8 +70,8 @@ checks complete role resolution across screens and canvas renderers.
 
 `npm run test:browser:renderer-themes` starts a disposable Vite fixture and Playwright browser,
 using isolated storage for retained/fresh instances. It compares exact canvas pixels for all
-both directed swaps between night-paper and velvet, including velvet-start
-rolls, staff, overview, paper, gel shades, stage fill, covers, title layers, ribbons and backdrop.
+both directed swaps between night-paper and the test-only theme, including test-theme-start
+rolls, staff, overview, paper, gel shades, stage fill, covers, title layers and ribbons.
 It checks the production DOM voice/repaint subscriber, idle completion ordering, warm frame
 attribute/style reads, and rasterized PDF job-start print freeze. CI runs it after Chromium
 installation. `pdftoppm` is used in CI; local environments may use Python PyMuPDF as a fallback.
@@ -85,7 +85,7 @@ The roll drops/creates its
 Lantern as its style changes; title ribbons select the current/earlier draft from the snapshot
 and dispose/recreate their interactive field when that strategy changes. Explicit title drafts
 and roll overrides remain device choices. Covers have no retained color state; title layers
-and backdrop already invalidate through their theme subscriptions.
+already invalidate through their theme subscriptions.
 
 ### Canvas reset constants
 

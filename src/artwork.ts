@@ -21,46 +21,6 @@ export interface RibbonOptions {
   bead?: number;
 }
 
-/**
- * The title screen's moving voice lines: one ribbon per voice in the voice spectrum, parting in
- * the middle and meeting at both ends, with small beads travelling along them like notes. Drawn
- * into a transparent canvas; both ends fade out so the ribbons melt into whatever is behind.
- */
-export function drawRibbons(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, o: RibbonOptions) {
-  ctx.clearRect(0, 0, w, h);
-  const steps = 120;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineCap = 'round';
-  for (let i = 0; i < o.voices; i++) {
-    const color = colorForPart(i, o.voices);
-    const pts = ribbonPoints(i, o, t, steps);
-    const trace = () => {
-      ctx.beginPath();
-      pts.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    };
-    trace();
-    ctx.strokeStyle = withAlpha(color, Number(readTheme().roles['artwork-line-shadow-alpha']));
-    ctx.lineWidth = o.halo ?? 14;
-    ctx.stroke();
-    trace();
-    ctx.strokeStyle = withAlpha(color, Number(readTheme().roles['artwork-line-ink-alpha']));
-    ctx.lineWidth = o.line ?? 2.4;
-    ctx.stroke();
-    for (let b = 0; b < 3; b++) {
-      const u = (((t * (0.035 + i * 0.006) + b / 3 + i * 0.13) % 1) + 1) % 1;
-      const [bx, by] = pts[Math.round(u * steps)];
-      const a = Math.sin(Math.PI * u);
-      ctx.fillStyle = withAlpha(color, Number(readTheme().roles['artwork-glint-alpha']) * a);
-      ctx.beginPath();
-      ctx.arc(bx, by, (o.bead ?? 3.2) * (0.6 + 0.4 * a), 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  ctx.restore();
-  fadeEnds(ctx, w, h, o, 0.22, 0.12);
-}
-
 /** One voice's ribbon at time t: parting from the others in the middle, meeting them at both ends. */
 export function ribbonPoints(i: number, o: RibbonOptions, t: number, steps: number, swing = 1): Pt[] {
   const k = i - (o.voices - 1) / 2;
@@ -183,38 +143,19 @@ export function drawMark(ctx: CanvasRenderingContext2D, size: number, withTile: 
   }
   const x0 = size * (withTile ? 0.19 : 0.06);
   const x1 = size * (withTile ? 0.81 : 0.94);
-  if ((readTheme().material.surface === 'paper')) {
-    // Written with a pointed pen, as in the title animation (and the app icon, public/icon-*.png).
-    for (let i = 0; i < 4; i++) {
-      const k = i - 1.5;
-      const pts: Pt[] = [];
-      for (let s = 0; s <= 48; s++) {
-        const u = s / 48;
-        const env = Math.sin(Math.PI * u);
-        pts.push([x0 + (x1 - x0) * u, size * 0.5 + k * size * (withTile ? 0.105 : 0.12) * env + Math.sin(u * Math.PI * 2 + i * 0.9) * size * 0.03 * env]);
-      }
-      const stroke = new Path2D();
-      pointedPen(stroke, pts, { w: Math.max(2, size * (withTile ? 0.052 : 0.07)), hair: Math.max(0.9, size * 0.018), taper: 0.12 });
-      ctx.fillStyle = colorForPart(i, 4);
-      ctx.fill(stroke, 'nonzero');
-    }
-    return;
-  }
-  ctx.lineCap = 'round';
-  ctx.lineWidth = Math.max(1.5, size * (withTile ? 0.05 : 0.065));
+  // Written with a pointed pen, as in the title animation (and the app icon, public/icon-*.png).
   for (let i = 0; i < 4; i++) {
     const k = i - 1.5;
-    ctx.beginPath();
+    const pts: Pt[] = [];
     for (let s = 0; s <= 48; s++) {
       const u = s / 48;
       const env = Math.sin(Math.PI * u);
-      const x = x0 + (x1 - x0) * u;
-      const y = size * 0.5 + k * size * (withTile ? 0.078 : 0.1) * env + Math.sin(u * Math.PI * 2 + i * 0.9) * size * 0.028 * env;
-      if (s) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
+      pts.push([x0 + (x1 - x0) * u, size * 0.5 + k * size * (withTile ? 0.105 : 0.12) * env + Math.sin(u * Math.PI * 2 + i * 0.9) * size * 0.03 * env]);
     }
-    ctx.strokeStyle = colorForPart(i, 4);
-    ctx.stroke();
+    const stroke = new Path2D();
+    pointedPen(stroke, pts, { w: Math.max(2, size * (withTile ? 0.052 : 0.07)), hair: Math.max(0.9, size * 0.018), taper: 0.12 });
+    ctx.fillStyle = colorForPart(i, 4);
+    ctx.fill(stroke, 'nonzero');
   }
 }
 
@@ -252,56 +193,7 @@ export function coverDataFromScore(score: Score): CoverData {
  * glows (top voice and bottom voice). Same piece, same picture, on every device.
  */
 export function drawCover(ctx: CanvasRenderingContext2D, w: number, h: number, data: CoverData) {
-  if ((readTheme().material.surface === 'paper')) {
-    drawPenCover(ctx, w, h, data);
-    return;
-  }
-  const count = data.contours.length;
-  ctx.fillStyle = readTheme().color('artwork-cover-ground').css;
-  ctx.fillRect(0, 0, w, h);
-  if (!count) return;
-  const top = colorForPart(0, count);
-  const bottom = colorForPart(count - 1, count);
-  const g1 = ctx.createRadialGradient(w * 0.82, h * 0.12, 0, w * 0.82, h * 0.12, w * 0.75);
-  g1.addColorStop(0, withAlpha(top, Number(readTheme().roles['artwork-cover-top-alpha'])));
-  g1.addColorStop(1, withAlpha(top, 0));
-  ctx.fillStyle = g1;
-  ctx.fillRect(0, 0, w, h);
-  const g2 = ctx.createRadialGradient(w * 0.12, h * 1.05, 0, w * 0.12, h * 1.05, w * 0.8);
-  g2.addColorStop(0, withAlpha(bottom, Number(readTheme().roles['artwork-cover-bottom-alpha'])));
-  g2.addColorStop(1, withAlpha(bottom, 0));
-  ctx.fillStyle = g2;
-  ctx.fillRect(0, 0, w, h);
-
-  const scale = Math.max(0.6, Math.min(1.4, w / 260));
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  data.contours.forEach((contour, i) => {
-    const color = colorForPart(i, count);
-    const n = contour.length - 1;
-    const pts = contour.map((m, k) => [w * 0.05 + (k / n) * w * 0.9, h * 0.86 - ((m - data.lo) / (data.hi - data.lo)) * h * 0.72] as const);
-    const trace = () => {
-      ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      for (let j = 1; j < pts.length; j++) {
-        const [px, py] = pts[j - 1];
-        const [x, y] = pts[j];
-        ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2);
-      }
-      ctx.lineTo(pts[n][0], pts[n][1]);
-    };
-    trace();
-    ctx.strokeStyle = withAlpha(color, Number(readTheme().roles['artwork-cover-voice-shadow-alpha']));
-    ctx.lineWidth = 7 * scale;
-    ctx.stroke();
-    trace();
-    ctx.strokeStyle = withAlpha(color, Number(readTheme().roles['artwork-cover-voice-alpha']));
-    ctx.lineWidth = 1.7 * scale;
-    ctx.stroke();
-  });
-  ctx.restore();
+  drawPenCover(ctx, w, h, data);
 }
 
 /** The covers' smoothing (quadratic curves through the midpoints), sampled. */
@@ -380,7 +272,7 @@ export function cutWindow(ctx: CanvasRenderingContext2D, w: number, h: number) {
 }
 
 /**
- * Runs drawRibbons on `canvas` every frame (~30fps) until the returned stop function is called.
+ * Draws the voice lines on `canvas` every frame (~30fps) until the returned stop function is called.
  * Draws a single still frame for people who ask for reduced motion, and skips frames while the
  * tab is hidden.
  */
@@ -397,7 +289,7 @@ const SWARM_DUR = 2.4;
 
 export function animateRibbons(canvas: HTMLCanvasElement, layout: (w: number, h: number) => RibbonOptions, timing: RibbonTiming = {}): () => void {
   const { after, pace = 1, swarm = false, onFront } = timing;
-  // (In the paper design the lines are first written by a pen -- see drawPenRibbons.)
+  // (The lines are first written by a pen -- see drawPenRibbons.)
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let raf = 0;
   let last = 0;
@@ -430,11 +322,11 @@ export function animateRibbons(canvas: HTMLCanvasElement, layout: (w: number, h:
       if (onFront && sec > 0 && sec < done) onFront(o.x0 + Math.max(...progress) * (o.x1 - o.x0));
       const lit = Math.min(1, Math.max(0, (sec - done) / 1.4));
       drawLightRibbons(prepared.ctx, prepared.w, prepared.h, 12 + sec, o, progress, lit * lit * (3 - 2 * lit), field, now / 1000);
-    } else if ((readTheme().material.surface === 'paper')) {
+    } else {
       const { progress, done } = writing(LOGO_DRAFT, o.voices, sec);
       const glow = Math.min(1, Math.max(0, (sec - done) / 1.4));
       drawPenRibbons(prepared.ctx, prepared.w, prepared.h, 12 + sec, o, progress, glow * glow * (3 - 2 * glow), LOGO_DRAFT);
-    } else drawRibbons(prepared.ctx, prepared.w, prepared.h, still ? 12 : 12 + sec, o);
+    }
   };
   raf = requestAnimationFrame(frame);
   const onResize = () => {
