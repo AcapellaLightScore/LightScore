@@ -712,7 +712,6 @@
   --ds-transcription-language-border-bottom: var(--ds-space-hairline) solid var(--ds-rule-strong);
   --ds-transcription-job-border: var(--ds-space-hairline) solid var(--ds-rule);
   --ds-transcription-job-background: var(--ds-material-card,var(--ds-surface));
-  --ds-transcription-segment-skipped-border-top: var(--ds-space-tight) dotted var(--ds-ink-secondary);
   --ds-job-focus-outline: var(--ds-space-micro) solid var(--ds-transcription-accent);
   --ds-transcription-glyph-warning-border: var(--ds-space-hairline) solid currentColor;
   --ds-transcription-review-panel-border-top: var(--ds-space-hairline) solid var(--ds-rule-strong);
@@ -1314,7 +1313,6 @@
   --ds-transcription-language-border-bottom: var(--ds-space-hairline) solid var(--ds-rule-strong);
   --ds-transcription-job-border: var(--ds-space-hairline) solid var(--ds-rule);
   --ds-transcription-job-background: var(--ds-material-card,var(--ds-surface));
-  --ds-transcription-segment-skipped-border-top: var(--ds-space-tight) dotted var(--ds-ink-secondary);
   --ds-job-focus-outline: var(--ds-space-micro) solid var(--ds-transcription-accent);
   --ds-transcription-glyph-warning-border: var(--ds-space-hairline) solid currentColor;
   --ds-transcription-review-panel-border-top: var(--ds-space-hairline) solid var(--ds-rule-strong);
@@ -2159,8 +2157,9 @@
   --ds-transcription-photo-img-width: 180px;
   --ds-transcription-photo-img-height: 130px;
   --ds-transcription-job-margin: var(--ds-space-control) var(--ds-space-none);
-  --ds-transcription-segments-margin: var(--ds-space-content) var(--ds-space-none);
-  --ds-job-running-motion: tx-pulse 1.5s ease-in-out infinite;
+  --ds-transcription-segments-margin: var(--ds-space-small) var(--ds-space-none) var(--ds-space-none);
+  --ds-scan-card-columns: minmax(0, 1fr) auto;
+  --ds-scan-growth-height: clamp(var(--ds-space-stage), 9vw, calc(var(--ds-space-page) * 2));
   --ds-transcription-job-summary-padding: var(--ds-space-none) var(--ds-space-control);
   --ds-review-columns: minmax(0,1fr) 320px;
   --ds-transcription-score-wrap-max-height: calc(100dvh - 110px);
@@ -2201,7 +2200,6 @@
   --ds-stage-ignite-opacity-end: 1;
   --ds-transcription-flash-opacity: .4;
   --ds-transcription-flash-opacity-end: .06;
-  --ds-transcription-pulse-opacity: .35;
 }
 
 /* Installed browser artwork uses the stable default-theme roles, generated at the CSS boundary. */
@@ -2247,7 +2245,6 @@
   --animate-title-written-motion: var(--ds-title-written-motion);
   --animate-title-name-lit-title-light-animation: var(--ds-title-name-lit-title-light-animation);
   --animate-review-flash-motion: var(--ds-review-flash-motion);
-  --animate-job-running-motion: var(--ds-job-running-motion);
   --aspect-library-cover-aspect-ratio: var(--ds-library-cover-aspect-ratio);
   --color-account-link: var(--ds-account-link);
   --color-accent: var(--ds-accent);
@@ -2373,7 +2370,6 @@
   --frame-top-domain-heading-border-top: var(--ds-domain-heading-border-top);
   --frame-top-player-duck-border-top: var(--ds-player-duck-border-top);
   --frame-top-reading-review-top-rule: var(--ds-transcription-review-panel-border-top);
-  --frame-top-reading-skipped-top-rule: var(--ds-transcription-segment-skipped-border-top);
   --frame-all-transcription-glyph-warning-border: var(--ds-transcription-glyph-warning-border);
   --frame-all-transcription-job-border: var(--ds-transcription-job-border);
   --grid-template-columns-paper-options: var(--ds-library-paper-option-grid-template-columns);
@@ -2685,6 +2681,7 @@
   --spacing-reading-score-wrap-min-height-phone: var(--ds-reading-score-wrap-min-height-phone);
   --spacing-transcription-score-wrap-padding-top: var(--ds-transcription-score-wrap-padding-top);
   --spacing-transcription-segments-margin: var(--ds-transcription-segments-margin);
+  --spacing-scan-growth-height: var(--ds-scan-growth-height);
   --spacing-transcription-tile-icon-height: var(--ds-size-transcription-title);
   --spacing-transcription-tile-icon-width: var(--ds-size-transcription-title);
   --spacing-upload-tile-height: var(--ds-upload-tile-height);

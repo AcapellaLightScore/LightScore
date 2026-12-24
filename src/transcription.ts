@@ -22,7 +22,11 @@ import { ensembleById, canEditPieces } from "./ensembles";
 import { icon, type IconName } from "./icons";
 import { lang, tr } from "./i18n";
 import { safeSvg } from "./safe-svg";
+import { ScanGrowth } from "./scanGrowth";
+import { coverDataFromScore } from "./artwork";
+import { parseMusicXML } from "./musicxml";
 import {
+  growthOf,
   jobPresentation,
   reorderPhotos,
   reviewItems,
@@ -137,6 +141,39 @@ export function installTranscription(options: {
   host.classList.add(...transcriptionJobRecipe().list.split(" "));
   const socket = options.socket;
   const jobMenus: (() => void)[] = [];
+  // Each scan's lines keep growing while its card is built anew.
+  const growths = new Map<string, ScanGrowth>();
+  function growthFor(job: TranscriptionJob) {
+    let growth = growths.get(job.id);
+    if (!growth) {
+      const canvas = el("canvas", undefined, transcriptionJobRecipe().growth);
+      canvas.setAttribute("aria-hidden", "true");
+      growths.set(job.id, (growth = new ScanGrowth(canvas, job.id)));
+    }
+    growth.update(growthOf(job));
+    if (job.state === "completed") void showOwnLines(job, growth);
+    return growth;
+  }
+  const asked = new Set<string>();
+  /** A finished scan shows the piece's own voice lines, as its song card will. */
+  async function showOwnLines(job: TranscriptionJob, growth: ScanGrowth) {
+    if (asked.has(job.id)) return;
+    asked.add(job.id);
+    try {
+      const xml = await (await resource(`${base()}/transcriptions/${job.id}/result`)).text();
+      growth.become(coverDataFromScore(parseMusicXML(xml)));
+    } catch {
+      growth.become(null);
+    }
+  }
+  function endGrowths(keep: (id: string) => boolean = () => false) {
+    for (const [id, growth] of growths)
+      if (!keep(id)) {
+        growth.dispose();
+        growths.delete(id);
+        asked.delete(id);
+      }
+  }
   const base = () => `/ensembles/${scope}`;
   async function refresh(pages = historyPages) {
     const e = scope,
@@ -175,6 +212,7 @@ export function installTranscription(options: {
       jobs = [];
       historyPages=1;nextCursor=null;
       host.replaceChildren();
+      endGrowths();
     }
     const allowed = canTranscribe(scope);
     entry.hidden = !allowed;
@@ -184,6 +222,7 @@ export function installTranscription(options: {
       jobs = [];
       historyPages=1;nextCursor=null;
       host.replaceChildren();
+      endGrowths();
       dialog?.close();
     }
     if (importButton) {
@@ -203,6 +242,7 @@ export function installTranscription(options: {
     jobMenus.splice(0).forEach((dispose) => dispose());
     host.replaceChildren();
     const visible = jobs.filter((j) => !j.imported_piece_id);
+    endGrowths((id) => visible.some((j) => j.id === id));
     host.hidden = !canTranscribe(scope) || !visible.length;
     if (!visible.length) return;
     host.append(el("h2", tr("work")));
@@ -218,6 +258,7 @@ export function installTranscription(options: {
       card.append(status);
       const segments = el("div", undefined, transcriptionJobRecipe().segments);
       segments.setAttribute("aria-label", p.text);
+      segments.append(growthFor(j).canvas);
       p.segments.forEach((s, i) => {
         const bar = el("span", undefined, transcriptionJobRecipe().segment + " " + s);
         bar.title = tr("page", { n: i + 1 });
@@ -998,6 +1039,7 @@ export function installTranscription(options: {
     refresh: sync,
     dispose() {
       jobMenus.splice(0).forEach((dispose) => dispose());
+      endGrowths();
       clearInterval(timer);
       socket.off("connect", sync);
       socket.off("transcription:progress", onProgress);

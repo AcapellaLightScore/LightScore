@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { test,expect,vi } from 'vitest';
-import { jobPresentation,reorderPhotos,reviewItems,type TranscriptionJob } from '../src/transcription-model';
+import { growthOf,jobPresentation,reorderPhotos,reviewItems,type TranscriptionJob } from '../src/transcription-model';
 import { tr } from '../src/i18n';
 const job=(patch:Partial<TranscriptionJob>={}):TranscriptionJob=>({id:'job',state:'queued',stage:'queued',pages:[{page_number:0,source_page:1,object_id:'source',content_type:'image/png',state:'queued'}],...patch});
 for(const language of ['de','en'] as const){
@@ -8,6 +8,15 @@ for(const language of ['de','en'] as const){
  for(const reason of ['provider_refusal','provider_timeout','rate_limited','invalid_output','truncated','cancelled','permission_revoked','emergency_stop','processing_paused','model_unavailable','provider_account_error','render_failed','assembly_failed','infrastructure_error','abandoned','sandbox_unavailable'])test(`${language} terminal ${reason}`,()=>{const p=jobPresentation(job({state:'failed',failure_reason:reason}),language);expect(p.text).toContain(tr(reason,{},language));expect(p.text).not.toContain(reason);});
  for(const stage of ['uploading','assembling','validating','processing_paused'])test(`${language} stage ${stage}`,()=>expect(jobPresentation(job({stage}),language).text).toBe(tr(stage==='processing_paused'?'paused':stage,{},language)));
 }
+test('a scan grows only over pages that are really read',()=>{
+ const grown=(state:string,pages:string[],stage='reading')=>growthOf(job({state,stage,pages:pages.map((s,i)=>({page_number:i,source_page:i+1,state:s,object_id:'o',content_type:'image/png'}))}));
+ expect(grown('queued',['queued','queued'])).toMatchObject({solid:0,front:0,mood:'waiting'});
+ expect(grown('running',['completed','running','queued','queued'])).toMatchObject({solid:.25,front:.5,mood:'growing'});
+ expect(grown('running',['running','running'])).toMatchObject({solid:0,front:1,mood:'growing'});
+ expect(grown('running',['completed','skipped'],'assembling')).toMatchObject({solid:.94,front:1,mood:'growing'});
+ expect(grown('failed',['completed','failed'])).toMatchObject({solid:.5,front:.5,mood:'stopped'});
+ expect(grown('completed',['completed','completed'])).toMatchObject({solid:1,front:1,mood:'done'});
+});
 test('page segments preserve source order and reading number',()=>{const j=job({state:'running',pages:['completed','skipped','running','failed','cancelled','queued'].map((state,i)=>({page_number:i,source_page:i+1,object_id:'source',content_type:'image/png',state}))});expect(jobPresentation(j,'en')).toEqual({text:'Reading page 3 of 6',segments:['completed','skipped','running','failed','failed','queued']});expect(jobPresentation({...j,imported_piece_id:'piece'},'en').text).toBe('Added to repertoire');});
 test('reordering is immutable, supports both directions and bounds',()=>{const list=['a','b','c'];expect(reorderPhotos(list,0,2)).toEqual(['b','c','a']);expect(reorderPhotos(list,2,0)).toEqual(['c','a','b']);expect(reorderPhotos(list,-1,0)).toEqual(list);expect(reorderPhotos(list,0,3)).toEqual(list);expect(list).toEqual(['a','b','c']);});
 test('repeated printed measures map by source page and part',()=>{const measures=[{measure:1,part:'S',page:1,localMeasure:'1',model:'fake',promptVersion:'fake'},{measure:5,part:'A',page:2,localMeasure:'1',model:'fake',promptVersion:'fake'}];const items=reviewItems({measures,validation:{structurallyValid:true,accuracy:'unknown',reviewRequired:true,errors:[],warnings:[{code:'measure_duration',measure:5,part:'A'}],uncertainties:[{page:2,part:'A',measure:'1',message:'check'}]}});expect(items.map(i=>[i.kind,i.measure,i.part,i.page])).toEqual([['warning',5,'A',2],['uncertainty',5,'A',2]]);});
