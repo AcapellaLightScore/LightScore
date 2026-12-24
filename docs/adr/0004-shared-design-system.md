@@ -153,3 +153,7 @@ ground; "As photographed" shows the photo itself. While listening, a soft white 
 turn white, never the voices' colours. In the original the measure being played comes forward: its real printed signs, cut along its
 slanted barlines and curved staves, without a frame. The notes are not offered as a file, and there is no technical report:
 what it said that helps is written in plain sentences.
+
+**D61 (owner, 24 Dec).** Voices on one pitch share one hole in the roll, and their colours run softly into each other, the higher voice on
+top; holes are never cut into holes, and no lines are drawn in one (a first draft with ribs of paper between panes looked restless).
+Their words: one if they are the same, otherwise above and below the hole. A word that lights up is one that was printed.

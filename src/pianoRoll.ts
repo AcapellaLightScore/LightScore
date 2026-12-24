@@ -1,4 +1,5 @@
 import { Afterglow } from './afterglow';
+import { normalizeColor } from './design-system/theme/color';
 import { memoizeByTheme, readTheme, subscribeTheme, type ThemeSnapshot } from './design-system/theme';
 import { backingSize } from './pixels';
 import type { NoteEvent, Score, SlurArc } from './score';
@@ -10,6 +11,8 @@ import { loudnessLight, type LoudnessLight } from './loudnessLight';
 import { deviceChoice } from './design';
 import { drawRulerSignature, signatureChanges, transposeFifths, type SignatureChange } from './signatures';
 import { reliefPicture } from './relief';
+import { placeWords, type WordPlace } from './rollWords';
+import { blendStrands, sharedHoles, type Pane, type SharedHole, type Strand } from './sharedHoles';
 import { KEYS_PAD, pianoKeys } from './pianoKeys';
 import { drawPlayheadMarker, printInPlace, printsMusic, RULER_WEAR } from './printMaterial';
 import type { VoiceLight } from './voice/voiceLight';
@@ -56,6 +59,7 @@ subscribeTheme(theme => {
 const PAPER_BACKLIGHT = 0.3;
 // The voices' colour filters behind the holes are soft anyway -- painted at reduced resolution.
 const GLASS_SCALE = 0.75;
+const GLASS_SPILL_PX = 1.5; // a shared hole's light reaches this far past it, under the paper
 // The lamp sits at the playhead. After a jump the view itself travels there (main.ts), which
 // carries the lamp along -- it has no glide of its own.
 
@@ -103,10 +107,11 @@ export function shareLyrics(notes: NoteEvent[]): NoteEvent[] {
   return out;
 }
 
-type Sounding = Flare & { note: NoteEvent };
+// (x, y, w, h: its light -- in a shared hole its pane; `row`: the upper edge of its row's pills.)
+type Sounding = Flare & { note: NoteEvent; row: number };
 // A word under the notes as painted: a syllable's bitmap, or a hyphen or extender line (no bitmap).
 type Word = { bmp?: { canvas: HTMLCanvasElement }; x: number; y: number; w: number; h: number; color: string };
-type LaidPart = { partId: string; dimmed: boolean; color: string; pills: [number, number, number][]; words: Word[] } | null;
+type LaidPart = { partId: string; dimmed: boolean; color: string; pills: [number, number, number][]; beads: [number, number, number, number][]; words: Word[] } | null;
 type Box = { x0: number; y0: number; x1: number; y1: number };
 // Slurs fade out toward the words they pass (clearOfWords): fully clear right at a word, at their
 // full strength beyond the last of these distances from it (px) -- in rounded steps fine enough
@@ -185,6 +190,9 @@ export class PianoRoll {
   private beatMarkers: ReturnType<typeof getBeatMarkers>;
   private signatureAt: Map<number, SignatureChange>; // by bar start beat
   private notesByPart: Map<string, NoteEvent[]>;
+  // Of the voices shown (D61): the holes they share, and where their syllables are printed.
+  private shared: { holes: SharedHole[]; of: Map<NoteEvent, SharedHole>; light: Map<SharedHole, { key: string; canvas: HTMLCanvasElement }> } | null = null;
+  private words: { key: string; places: Map<NoteEvent, WordPlace> } | null = null;
   private slursByPart: Map<string, SlurArc[]>;
   private dpr = 1;
   private previewNote: { startBeat: number; midi: number } | null = null;
@@ -324,6 +332,7 @@ export class PianoRoll {
     if (same(hidden, this.hiddenParts) && same(dimmed, this.dimmedParts)) return;
     this.hiddenParts = hidden;
     this.dimmedParts = dimmed;
+    this.shared = this.words = null;
     this.loudness?.follow(this.score.parts.map((p) => p.id).filter((id) => !hidden.has(id) && !dimmed.has(id)));
     this.invalidateBuffers();
   }
@@ -997,6 +1006,34 @@ export class PianoRoll {
     this.breath.style.opacity = Math.abs(surface).toFixed(3);
   }
 
+  /** The voices with holes of their own in the paper: those neither hidden nor turned down. */
+  private openParts(): { id: string; notes: NoteEvent[] }[] {
+    return this.score.parts.filter((p) => !this.hiddenParts.has(p.id) && !this.dimmedParts.has(p.id)).map((p) => ({ id: p.id, notes: this.notesByPart.get(p.id) ?? [] }));
+  }
+
+  private sharing() {
+    if (!this.shared) {
+      const holes = sharedHoles(this.openParts());
+      this.shared = { holes, of: new Map(holes.flatMap((hole) => hole.notes.map((note) => [note, hole] as const))), light: new Map() };
+    }
+    return this.shared;
+  }
+
+  /** Where the syllables are printed, at this zoom and row height. */
+  private wordPlaces(fontPx: number): Map<NoteEvent, WordPlace> {
+    const key = `${this.theme.revision}|${this.pixelsPerBeat}|${fontPx.toFixed(1)}|${this.basePitchMax}`;
+    if (this.words?.key !== key) {
+      const widths = new Map<string, number>();
+      const width = (text: string) => {
+        let w = widths.get(text);
+        if (w === undefined) widths.set(text, (w = this.lyricWidth(text, fontPx, 550)));
+        return w;
+      };
+      this.words = { key, places: placeWords(this.openParts(), this.pixelsPerBeat, this.basePitchMax + ROW_PADDING_SEMITONES, width) };
+    }
+    return this.words.places;
+  }
+
   /** The notes sounding at the playhead, and those whose light still fades: their pills (in content-area coordinates), colour and note. */
   private soundingNotes(beat: number, beatToX: (b: number) => number, rowHeight: number, areaHeight: number, scale: number): Sounding[] {
     const pillH = this.pillHeight(rowHeight) * scale;
@@ -1023,12 +1060,23 @@ export class PianoRoll {
         const y = (this.rowY(note.midi + this.transpose) - rowHeight - this.scrollY + BAR_PAD_PX) * scale;
         if (y + pillH < 0 || y > areaHeight) continue;
         const loud = this.loudness?.voice(part.id, Math.min(beat, note.startBeat + note.durationBeats)) ?? 0;
-        out.push({ x: x + 1, y, w: Math.max(w - 3, 7), h: pillH, color, level, loud, note });
+        const pane = this.paneAt(note, beat);
+        const top = pane ? paneY(pane.top, pillH) : 0;
+        const h = pane ? paneY(pane.bottom, pillH) - top : pillH;
+        out.push({ x: x + 1, y: y + top, w: Math.max(w - 3, 7), h, color, level, loud, note, row: y });
       }
       // In the part's own order, as the buffer drew them (drawSoundingNotes relies on it).
       out.splice(first, out.length - first, ...out.slice(first).reverse());
     }
     return out;
+  }
+
+  /** The pane a note shines through at a beat, if it shares its hole. */
+  private paneAt(note: NoteEvent, beat: number): Pane | undefined {
+    const panes = this.sharing().of.get(note)?.panes.filter((p) => p.note === note);
+    // A bead (gel) is one piece: as slim all along as where most voices lie beside it.
+    if (!LANTERN) return panes?.reduce((slim, p) => (p.bottom - p.top < slim.bottom - slim.top ? p : slim));
+    return panes?.find((p) => beat < p.to) ?? panes?.[panes.length - 1];
   }
 
   /** Every hole in reach of the lamp's white-hot band, about to sound, sounding or just sung, with its own loudness. */
@@ -1052,9 +1100,23 @@ export class PianoRoll {
         const note = notes[i];
         const end = note.startBeat + note.durationBeats;
         if (end < from) continue;
+        const y = (this.rowY(note.midi + this.transpose) - rowHeight - this.scrollY + BAR_PAD_PX) * scale;
+        const hole = this.sharing().of.get(note);
+        if (hole) {
+          // Through its panes; the band reaches 2 px past a hole (lantern.ts), but not into the next pane.
+          for (const p of hole.panes) {
+            if (p.note !== note) continue;
+            const x0 = beatToX(p.from) + (p.from > hole.from ? 2 : 1);
+            const x1 = beatToX(p.to) - 2;
+            const y0 = y + paneY(p.top, h) + (p.top > 0 ? 2 : 0);
+            const y1 = y + paneY(p.bottom, h) - (p.bottom < 1 ? 2 : 0);
+            out.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0, loud: this.loudness?.voice(part.id, Math.max(p.from, Math.min(beat, p.to))) ?? 0 });
+          }
+          continue;
+        }
         out.push({
           x: beatToX(note.startBeat) + 1,
-          y: (this.rowY(note.midi + this.transpose) - rowHeight - this.scrollY + BAR_PAD_PX) * scale,
+          y,
           w: Math.max(note.durationBeats * this.pixelsPerBeat - 3, 7),
           h,
           loud: this.loudness?.voice(part.id, Math.max(note.startBeat, Math.min(beat, end))) ?? 0,
@@ -1066,9 +1128,9 @@ export class PianoRoll {
 
   /** Lights up the notes sounding at the playhead (the lantern lights their holes itself) and the syllables being sung. */
   private drawSoundingNotes(ctx: CanvasRenderingContext2D, sounding: Sounding[], rowHeight: number, scale: number) {
-    // As in the buffer: where two sounding notes share a row and their syllables would overlap (two
-    // voices on one pitch, singing different words), only the first one's is lit -- the one the
-    // buffer printed there.
+    // Exactly where the buffer printed them. (Only where a voice's own words leave each other no room
+    // is a syllable shown while it is sung without having been printed: the first, if they overlap.)
+    const places = this.wordPlaces(lyricFontPx(rowHeight));
     const lane = new Map<number, [number, number][]>();
     for (const s of sounding) {
       if (!LANTERN) {
@@ -1081,19 +1143,21 @@ export class PianoRoll {
         ctx.restore();
       }
       // The syllable being sung lights up in its lane (drawn over the buffer's quieter copy).
-      if (s.note.lyric) {
+      const place = s.note.lyric && places.get(s.note);
+      if (place) {
         // Same size and weight as the buffer's copy underneath, so it covers it exactly.
-        const bmp = this.getLyricBitmap(s.note.lyric, PAPER, lyricFontPx(rowHeight), 550);
-        const row = Math.round(s.y);
-        const used = lane.get(row) ?? [];
-        const x1 = s.x + 1;
+        const bmp = this.getLyricBitmap(s.note.lyric!, PAPER, lyricFontPx(rowHeight), 550);
+        const x1 = s.x - 1 + place.x - s.note.startBeat * this.pixelsPerBeat;
         const x2 = x1 + bmp.cssWidth;
-        if (used.some(([a, b]) => x1 < b + 3 && a < x2 + 3)) continue;
+        const row = Math.round(s.row) - (place.above ? 1 : 0);
+        const used = lane.get(row) ?? [];
+        if (place.crowded && used.some(([a, b]) => x1 < b + 3 && a < x2 + 3)) continue;
         used.push([x1, x2]);
         lane.set(row, used);
+        const y = s.row + (this.pillHeight(rowHeight) + 1 - (place.above ? rowHeight : 0)) * scale;
         // Scaled as the buffer under it is: only in height (during a follow-the-music glide).
         ctx.globalAlpha = s.level;
-        ctx.drawImage(bmp.canvas, x1, s.y + s.h + scale, bmp.cssWidth, bmp.cssHeight * scale);
+        ctx.drawImage(bmp.canvas, x1, y, bmp.cssWidth, bmp.cssHeight * scale);
         ctx.globalAlpha = 1;
       }
     }
@@ -1424,8 +1488,10 @@ export class PianoRoll {
     // Notes: dimmed (ducked) parts first, then normal/soloed parts on top, so a soloed voice is
     // never partly covered by a dimmed pill at the same pitch/time. One fill() per part.
     const pillH = this.pillHeight(rowHeight);
-    const lyricLane = new Map<number, [number, number][]>(); // per row: x-ranges already holding an under-note syllable
+    const { of: sharedOf } = this.sharing();
+    const zero = localBeatToX(0);
     const fontPx = lyricFontPx(rowHeight);
+    const places = this.wordPlaces(fontPx);
     const score = LYRIC_STYLE === 'score';
     // First where everything of each part goes -- its holes and its words (syllables, hyphens,
     // extenders) -- so that the slurs, painted before them, can leave every voice's words clear.
@@ -1435,6 +1501,7 @@ export class PianoRoll {
       const dimmed = this.dimmedParts.has(partId);
       const color = this.partColor(partId);
       const pills: [number, number, number][] = [];
+      const beads: [number, number, number, number][] = []; // gel, on a pitch shared with another voice
       const lyricNotes: { note: NoteEvent; x: number; y: number; index: number }[] = [];
       for (let index = 0; index < notes.length; index++) {
         const note = notes[index];
@@ -1444,32 +1511,34 @@ export class PianoRoll {
         if (x + w < -10 || x > widthCss + 10) continue;
         const y = this.rowY(midi) - rowHeight + BAR_PAD_PX;
         // (A pill's edge line and a lit one's glow reach a little past it.)
-        if (x + Math.max(w - 3, 7) + 1 >= lo - SLICE_PILL_REACH_PX && x + 1 <= hi + SLICE_PILL_REACH_PX) pills.push([x + 1, y, Math.max(w - 3, 7)]);
+        if (x + Math.max(w - 3, 7) + 1 >= lo - SLICE_PILL_REACH_PX && x + 1 <= hi + SLICE_PILL_REACH_PX) {
+          const pane = sharedOf.has(note) && !LANTERN ? this.paneAt(note, note.startBeat) : undefined;
+          if (pane) beads.push([x + 1, y + paneY(pane.top, pillH) + (pane.top ? 0.5 : 0), Math.max(w - 3, 7), paneY(pane.bottom, pillH) - paneY(pane.top, pillH) - 0.5]);
+          else if (!sharedOf.has(note)) pills.push([x + 1, y, Math.max(w - 3, 7)]);
+        }
         if (!dimmed && note.lyric) lyricNotes.push({ note, x, y, index });
       }
 
-      // Syllables from cached bitmaps (re-shaping text per note per rebuild adds up fast), always in
-      // the lane under their note -- skipped there if another voice already printed a syllable at
-      // that spot (unison voices would print over each other).
+      // Syllables from cached bitmaps (re-shaping text per note per rebuild adds up fast), where
+      // rollWords.ts gave each its place.
       const textColor = score ? towardPaper(color, Number(readTheme().roles['score-lyric-tint-mix'])) : paper(Number(readTheme().roles['score-lyric-paper-alpha']));
       const words: Word[] = [];
       for (let i = 0; i < lyricNotes.length; i++) {
-        const { note, x, y, index } = lyricNotes[i];
+        const { note, y, index } = lyricNotes[i];
+        const place = places.get(note);
+        if (!place || place.crowded) continue;
+        const x1 = zero + place.x;
         // Painting one slice (prepareNextBuffer): syllables well away from it are left out -- not
-        // even their bitmaps made, which for a new stretch of music took a whole frame -- but those
-        // near it still take their place in the lane, and a held one's extender may reach in.
+        // even their bitmaps made, which for a new stretch of music took a whole frame -- but a held
+        // one's extender may reach in.
         // (So may the hyphen to a word's next syllable, which sits midway between the two.)
-        if (slice && (x > slice.x1 + SLICE_LYRIC_REACH_PX || (x < slice.x0 - SLICE_LYRIC_REACH_PX && !note.lyricExtend && !note.lyricJoin))) continue;
-        const bmp = this.getLyricBitmap(note.lyric!, textColor, fontPx, 550);
-        const row = Math.round(y);
-        const used = lyricLane.get(row) ?? [];
-        const x1 = x + 2;
+        if (slice && (x1 > slice.x1 + SLICE_LYRIC_REACH_PX || (x1 < slice.x0 - SLICE_LYRIC_REACH_PX && !note.lyricExtend && !note.lyricJoin))) continue;
+        const wordColor = place.together ? paper(Number(readTheme().roles['score-lyric-paper-alpha'])) : textColor;
+        const bmp = this.getLyricBitmap(note.lyric!, wordColor, fontPx, 550);
         const x2 = x1 + bmp.cssWidth;
-        if (used.some(([a, b]) => x1 < b + 3 && a < x2 + 3)) continue;
-        used.push([x1, x2]);
-        lyricLane.set(row, used);
-        const top = y + pillH + 1;
-        words.push({ bmp, x: x1, y: top, w: bmp.cssWidth, h: bmp.cssHeight, color: textColor });
+        const until = zero + place.until;
+        const top = y + pillH + 1 - (place.above ? rowHeight : 0);
+        words.push({ bmp, x: x1, y: top, w: bmp.cssWidth, h: bmp.cssHeight, color: wordColor });
         if (!score) continue;
         const mid = top + bmp.cssHeight * 0.58;
         // The word's next syllable, and the notes its syllable is held over, are its own voice's
@@ -1479,9 +1548,9 @@ export class PianoRoll {
         if (nextSyllable) {
           // Hyphen, centred in the space before the word's next syllable.
           const gapStart = x2 + 3;
-          const gapEnd = nextSyllable.x - 1;
+          const gapEnd = Math.min(nextSyllable.x - 1, until);
           const dash = Math.min(fontPx * 0.55, gapEnd - gapStart - 2);
-          if (dash >= 3) words.push({ x: Math.round((gapStart + gapEnd - dash) / 2), y: Math.round(mid), w: dash, h: Math.max(1, fontPx * 0.09), color: textColor });
+          if (dash >= 3) words.push({ x: Math.round((gapStart + gapEnd - dash) / 2), y: Math.round(mid), w: dash, h: Math.max(1, fontPx * 0.09), color: wordColor });
         } else if (note.lyricExtend) {
           // Extender: a line under the held syllable to the end of its last note.
           let last = note;
@@ -1491,12 +1560,12 @@ export class PianoRoll {
             if (n.lyric || n.startBeat > last.startBeat + last.durationBeats + SAME) break; // its next word, or a rest
             if (n.startBeat + n.durationBeats > last.startBeat + last.durationBeats) last = n;
           }
-          const end = localBeatToX(last.startBeat + last.durationBeats) - 4;
+          const end = Math.min(localBeatToX(last.startBeat + last.durationBeats) - 4, until);
           const base = top + bmp.cssHeight - 2;
-          if (end > x2 + 6) words.push({ x: x2 + 3, y: Math.round(base), w: end - x2 - 3, h: 1, color: textColor });
+          if (end > x2 + 6) words.push({ x: x2 + 3, y: Math.round(base), w: end - x2 - 3, h: 1, color: wordColor });
         }
       }
-      return { partId, dimmed, color, pills, words };
+      return { partId, dimmed, color, pills, beads, words };
     };
     const laid: LaidPart[] = [];
     for (const part of this.score.parts) if (!this.hiddenParts.has(part.id) && this.dimmedParts.has(part.id)) laid.push(layOut(part.id)!);
@@ -1510,7 +1579,7 @@ export class PianoRoll {
 
     for (const part of laid) {
       if (!part) continue;
-      const { partId, dimmed, color, pills, words } = part;
+      const { partId, dimmed, color, pills, beads } = part;
       // Lantern: slurs are print on the paper, under the holes, which are then cut out of it (a
       // turned-down voice's are only marked); gel: beads with threads over them.
       if (LANTERN) {
@@ -1520,9 +1589,13 @@ export class PianoRoll {
       }
       ctx.globalAlpha = dimmed ? DIMMED_ALPHA : 1;
       if (!LANTERN) for (const [px, py, pw] of pills) gelPill(ctx, px, py, pw, pillH, color);
+      if (!LANTERN) for (const [px, py, pw, ph] of beads) gelPill(ctx, px, py, pw, ph, color);
       if (!LANTERN) this.paintSlurThreads(ctx, partId, localBeatToX, slurLo, slurHi, rowHeight, color, dimmed, clear);
       ctx.globalAlpha = 1;
-      for (const w of words) {
+    }
+    if (LANTERN) cutHoles(ctx, this.sharedPills(zero, rowHeight, lo, hi).map((s) => s.pill), pillH, this.dpr);
+    for (const part of laid) {
+      for (const w of part?.words ?? []) {
         if (w.x + w.w < lo || w.x > hi) continue;
         if (w.bmp) ctx.drawImage(w.bmp.canvas, w.x, w.y, w.w, w.h);
         else {
@@ -1534,10 +1607,53 @@ export class PianoRoll {
 
   }
 
+  /** The holes several voices share (D61) that reach into lo..hi, as [x, y, w] px. */
+  private sharedPills(zero: number, rowHeight: number, lo: number, hi: number): { hole: SharedHole; pill: [number, number, number] }[] {
+    const out: { hole: SharedHole; pill: [number, number, number] }[] = [];
+    for (const hole of this.sharing().holes) {
+      const x = zero + hole.from * this.pixelsPerBeat + 1;
+      const w = Math.max((hole.to - hole.from) * this.pixelsPerBeat - 3, 7);
+      if (x + w < lo - 10 || x > hi + 10) continue;
+      out.push({ hole, pill: [x, this.rowY(hole.midi + this.transpose) - rowHeight + BAR_PAD_PX, w] });
+    }
+    return out;
+  }
+
+  /** The voices' colours behind a shared hole, w x h px, running into each other: painted once per zoom and kept. */
+  private sharedLight(hole: SharedHole, w: number, h: number): HTMLCanvasElement {
+    const { light } = this.sharing();
+    const parts = this.score.parts.filter((part) => hole.panes.some((p) => p.partId === part.id));
+    const key = [w, h, this.theme.revision, ...parts.map((part) => this.partColor(part.id))].join('|');
+    const kept = light.get(hole);
+    if (kept?.key === key) return kept.canvas;
+    const X = (beat: number) => (beat - hole.from) * this.pixelsPerBeat;
+    const strands = parts.map(({ id }): Strand => {
+      const panes = hole.panes.filter((p) => p.partId === id);
+      const at = (beat: number) => {
+        const { r, g, b } = normalizeColor(this.glassColor(this.partColor(id), this.loudness?.voice(id, beat) ?? 0));
+        return [r, g, b] as const;
+      };
+      return [...new Set(panes.map((p) => p.note))].map((note) => {
+        const own = panes.filter((p) => p.note === note);
+        const [from, to] = [own[0].from, own[own.length - 1].to];
+        // (From edge to edge where it is the hole's own first or last.)
+        return { from: from === hole.from ? 0 : X(from) - 1.5, to: to === hole.to ? w : X(to) - 1.5, begin: at(from), end: at(from + (to - from) * 0.98) };
+      });
+    });
+    const { data, width, height } = blendStrands(strands, w, h, wallShade(h), GLASS_SCALE, GLASS_SPILL_PX);
+    const canvas = kept?.canvas ?? document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d')!.putImageData(new ImageData(data, width, height), 0, 0);
+    light.set(hole, { key, canvas });
+    return canvas;
+  }
+
   /** Lantern style: each hole's colour filter, in the voice's colour (a turned-down voice has no holes -- see markHoles). */
   private paintGlass(ctx: CanvasRenderingContext2D, originBeat: number, widthCss: number, rowHeight: number, lo = 0, hi = widthCss) {
     ctx.clearRect(0, 0, widthCss, this.contentHeightPx());
     const pillH = this.pillHeight(rowHeight);
+    const { of: sharedOf } = this.sharing();
     for (const part of this.score.parts) {
       if (this.hiddenParts.has(part.id) || this.dimmedParts.has(part.id)) continue;
       const notes = this.notesByPart.get(part.id);
@@ -1549,7 +1665,7 @@ export class PianoRoll {
       for (const note of notes) {
         const x = (note.startBeat - originBeat) * this.pixelsPerBeat;
         const w = note.durationBeats * this.pixelsPerBeat;
-        if (x + w < lo - 10 || x > hi + 10) continue;
+        if (x + w < lo - 10 || x > hi + 10 || sharedOf.has(note)) continue;
         const y = this.rowY(note.midi + this.transpose) - rowHeight + BAR_PAD_PX;
         const pw = Math.max(w - 3, 7);
         const from = this.glassColor(color, this.loudness?.voice(part.id, note.startBeat) ?? 0);
@@ -1572,6 +1688,15 @@ export class PianoRoll {
         ctx.fillStyle = fill;
         ctx.fill(path);
       }
+    }
+    for (const { hole, pill: [x, y, w] } of this.sharedPills(-originBeat * this.pixelsPerBeat, rowHeight, lo, hi)) {
+      const d = GLASS_SPILL_PX;
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(x - d, y - d, w + 2 * d, pillH + 2 * d, pillH / 2 + d);
+      ctx.clip();
+      ctx.drawImage(this.sharedLight(hole, w, pillH), x - d, y - d, w + 2 * d, pillH + 2 * d);
+      ctx.restore();
     }
   }
 
@@ -1745,15 +1870,20 @@ export class PianoRoll {
   }
 
   /** A syllable rendered once and cached, in the given colour, size and weight. */
+  private lyricWidth(text: string, fontPx: number, weight: number): number {
+    const measurer = (this.lyricMeasureCtx ??= document.createElement('canvas').getContext('2d')!);
+    const font = `${weight} ${fontPx.toFixed(1)}px ${this.theme.fonts['canvas-text']}`;
+    measurer.font = font;
+    return Math.ceil(measurer.measureText(text).width) + 2;
+  }
+
   private getLyricBitmap(text: string, color: string, fontPx: number, weight: number): { canvas: HTMLCanvasElement; cssWidth: number; cssHeight: number } {
     const key = `${this.theme.revision}|${color}|${fontPx.toFixed(1)}|${weight}|${text}`;
     const cached = this.lyricBitmaps.get(key);
     if (cached) return cached;
 
     const font = `${weight} ${fontPx.toFixed(1)}px ${this.theme.fonts['canvas-text']}`;
-    const measurer = (this.lyricMeasureCtx ??= document.createElement('canvas').getContext('2d')!);
-    measurer.font = font;
-    const cssWidth = Math.ceil(measurer.measureText(text).width) + 2;
+    const cssWidth = this.lyricWidth(text, fontPx, weight);
     const cssHeight = Math.ceil(fontPx * 1.2);
 
     const bmp = document.createElement('canvas');
@@ -1913,6 +2043,18 @@ function stampSlots(ctx: CanvasRenderingContext2D, pills: [number, number, numbe
     ctx.drawImage(stamp, 0, 0, cap * s, stamp.height, left, top, cap, H);
     ctx.drawImage(stamp, stamp.width - cap * s, 0, cap * s, stamp.height, x + w - end, top, cap, H);
   }
+}
+
+/** What the shadow of a hole's upper wall covers of a hole of height h (px): the voices sharing it divide the rest. */
+function wallShade(h: number): number {
+  return Math.min(1, h / 13) * 2.2 * Number(readTheme().roles['score-hole-depth']);
+}
+
+/** Where a pane's edge (0 the hole's upper one, 1 its lower one) lies in a hole of height h. */
+function paneY(at: number, h: number): number {
+  if (at === 0 || at === 1) return at * h;
+  const shade = wallShade(h);
+  return shade + at * (h - shade);
 }
 
 /**
