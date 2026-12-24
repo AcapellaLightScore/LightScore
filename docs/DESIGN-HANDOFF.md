@@ -69,7 +69,6 @@ see a change, otherwise one command per block. Design questions with pictures, n
   the server ignores it so far. For the scan chat: pass that share on in the job and use it as `solid` in `growthOf`.
 - How uncertain places look in the review is being worked on in the scan chat; a design decision may follow (owner, 24 Dec).
 - D58 (the light breathes with the dynamics; homage line in the library) is a draft shown to the owner on 24 Dec.
-- Sound, owner to decide (singing chat's area): `dynamics.ts` ignores a hairpin that ends right on a printed dynamic (most
-  do): the level stays put and jumps at its end. The light glides (`glideIntoMarks`), the sound does not yet; to correct it,
-  make that the only behaviour.
+- Sound, for the singing chat to know (owner agreed, 24 Dec): `dynamics.ts` ignored a hairpin that ends right on a printed
+  dynamic (most do): the level stayed put and jumped at its end. It now glides, for the light and the sound alike.
 - Decided, not open (owner, 24 Dec): the list of running scans in the library ("In Arbeit") stays wider than the song cards.

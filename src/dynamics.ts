@@ -18,7 +18,7 @@ type Point = { beat: number; level: number; ramp?: boolean }; // ramp: reached g
  *  gives the gain (1 = mf) a note starting at that beat plays at. Accents (sf, fz...) set the
  *  level for what follows like a plain f; a part without any dynamics of its own follows the
  *  ones printed in other parts (some arrangements mark them once, over the top staff). */
-export function dynamicLevels(score: Score, { glideIntoMarks = false } = {}): (partId: string, beat: number) => number {
+export function dynamicLevels(score: Score): (partId: string, beat: number) => number {
   const marks = (score.marks ?? []).filter((m) => m.kind === 'dynamic' || m.kind === 'wedge');
   const curves = new Map<string, Point[]>();
   const build = (own: typeof marks): Point[] => {
@@ -40,9 +40,8 @@ export function dynamicLevels(score: Score, { glideIntoMarks = false } = {}): (p
       points.push({ beat: w.beat, level: from }, { beat: w.endBeat, level: to, ramp: true });
     }
     // Where a hairpin ends right on a printed dynamic (as they mostly do), its ramp must come first:
-    // otherwise the level stays put through the whole hairpin and jumps at its end. The light glides
-    // (loudnessLight.ts); the sound still jumps until the owner decides (docs/DESIGN-HANDOFF.md, "Open").
-    return points.sort((a, b) => a.beat - b.beat || (glideIntoMarks ? Number(b.ramp ?? false) - Number(a.ramp ?? false) : 0));
+    // otherwise the level stays put through the whole hairpin and jumps at its end.
+    return points.sort((a, b) => a.beat - b.beat || Number(b.ramp ?? false) - Number(a.ramp ?? false));
   };
   const byPart = new Map<string, typeof marks>();
   for (const m of marks) {

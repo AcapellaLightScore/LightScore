@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { dynamicLevels } from '../src/dynamics';
 import { loudnessLight } from '../src/loudnessLight';
 import type { Score } from '../src/score';
 
@@ -38,4 +39,14 @@ test('the surface follows the voices shown, without a jump', () => {
   }
   light.follow([]);
   expect(light.surface(20)).toBe(0);
+});
+
+test('a hairpin glides into the dynamic printed at its end, up and down', () => {
+  const hairpin = (from: string, to: string, text: string) => dynamicLevels(piece([
+    dynamic('S', 0, from), { kind: 'wedge', partId: 'S', beat: 8, endBeat: 16, text }, dynamic('S', 16, to),
+  ] as Score['marks']));
+  const up = hairpin('p', 'f', 'crescendo');
+  expect([0, 8, 12, 16, 20].map((beat) => up('S', beat).toFixed(3))).toEqual(['0.750', '0.750', '0.935', '1.120', '1.120']);
+  const down = hairpin('f', 'p', 'diminuendo');
+  expect([0, 8, 12, 16, 20].map((beat) => down('S', beat).toFixed(3))).toEqual(['1.120', '1.120', '0.935', '0.750', '0.750']);
 });

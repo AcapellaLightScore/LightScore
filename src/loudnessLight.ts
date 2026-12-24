@@ -26,7 +26,7 @@ const lightOf = (gain: number) => (gain < 1 ? Math.max(-1, (gain - 1) / (1 - QUI
 /** null where nothing is printed: the light then stays exactly as it is. */
 export function loudnessLight(score: Score): LoudnessLight | null {
   if (!score.marks?.some((m) => m.kind === 'dynamic' || m.kind === 'wedge')) return null;
-  const gain = dynamicLevels(score, { glideIntoMarks: true });
+  const gain = dynamicLevels(score);
   const voice = (partId: string, beat: number) => lightOf(gain(partId, beat));
   const count = Math.ceil(score.totalBeats * SAMPLES_PER_BEAT) + 1;
   const curves = new Map(score.parts.map((p) => [p.id, Float32Array.from({ length: count }, (_, i) => voice(p.id, i / SAMPLES_PER_BEAT))]));
