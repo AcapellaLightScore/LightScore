@@ -174,3 +174,9 @@ backdrop and all drawing for a ground that is not paper went with it; a device t
 **D64 (owner, 24 Dec, amends D04 and D63).** The other earlier variants are removed as well: the earlier title screen and its line
 draft, the title drafts "Die erste Zeile" and "Die Bühne", the gel roll and the Bodoni type. What a device or a link still asks
 for of them is ignored. The paper kinds in the menu stay.
+
+**D65 (24 Dec, adds to D62).** The owner asked for single places to be settled and changed, without a full notation editor; the details
+below were chosen while building. All of it stays optional. A press on a note, on our side or in the original, picks it; the controls
+stand in the same column as the others, below on a phone. A place that is settled loses its dashed line. A second reading is offered
+in plain words ("First", "Second"), only where there is one, and never as a judgement. What was changed carries no mark of its own:
+the notes are simply the ones that count. Corrections are kept by themselves; the song they came from changes only on "Update the song".

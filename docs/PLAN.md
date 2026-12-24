@@ -3589,12 +3589,12 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    (`compare`, `eval/scan/scaneval/compare.py`: no model call, notes and harness version unchanged); it is kept with the job, not copied
    into the song. Measured with eight stored scans; beats that stand more than a head beside their printed column: 0 to 4 of 1000 on
    PDFs and most photos, 65 of 2180 on the most creased one. Scans finished before keep the earlier view.
-   **Correcting a scan, step 2 built 2026-12-24 (owner, D65):** "That's right" settles an uncertain place; where a second reading
+   **Correcting a scan, step 2 built 2026-12-24 (owner's go-ahead, D65):** "That's right" settles an uncertain place; where a second reading
    exists it can be chosen (`readings`, `eval/scan/scaneval/readings.py`, no model call); and any note in any measure can be
    changed: pitch, sign, length, rest, split, remove, syllable, undo. A correction replaces one voice of one printed measure
    (`src/scan-edit.ts`, one file for page and server) and is kept beside the reading (`provenance.edits` of the job);
    `result_xml` is never overwritten, `/result?read=1` gives it. The printed, divided and sung versions are derived from it, so a
-   repeated measure is corrected every time it is sung. A song taken over before changes only on "Update song", as a new version; if
+   repeated measure is corrected every time it is sung. A song taken over before changes only on "Update the song", as a new version; if
    it has another file by then, the scan does not push it aside (`song_changed`).
    Checked on 47 stored readings: 2,820 random corrections, no broken measure, tie or slur left; one line set anew in about 0.2 s on
    the longest piece. `tools/app_e2e` goes the whole way: correct, take over, correct again, update the song.
