@@ -64,4 +64,4 @@ see a change, otherwise one command per block. Design questions with pictures, n
   before). Fixed one possible cause, the picture's clock following single odd readings; waiting for the `?fps=1` numbers. After it: still a slight stutter.
 - D56 (23 Dec) is built; the owner's look at the real app is pending. Chromium only: border images, masks and the
   windows are not checked in Safari; the cover over a password manager's own colour (`:autofill`) only by imitation.
-- The list of running scans in the library ("In Arbeit") is wider than the song cards below it (it was before D56 too).
+- Decided, not open (owner, 24 Dec): the list of running scans in the library ("In Arbeit") stays wider than the song cards.
