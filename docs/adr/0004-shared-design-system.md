@@ -70,7 +70,7 @@ branding can use the bright stop. D22 merges A01 to `#795315` and A02 to `#e8d8b
 D03 uses antique brand/piece titles and modern Atkinson instructional/body/control/lyric text.
 D04 supports two main themes and the current title; legacy Velvet/title/ribbon/paper/Bodoni/gel
 looks survive only as named experimental presets. Keeping legacy URLs avoids breaking device
-preferences while making their support status explicit.
+preferences while making their support status explicit. (Only the paper kinds are left: D63, D64.)
 
 D05 B chooses rehearsal stability over immediate appearance feedback. All explicit, OS and
 cross-tab theme requests, type/title requests and paper choices queue throughout the player,
@@ -170,3 +170,7 @@ earlier view, with the original always as photographed; the version drawn in lig
 
 **D63 (owner, 24 Dec, amends D04 and D55).** Velvet is removed; night paper is the only look. Its tokens, the wave
 backdrop and all drawing for a ground that is not paper went with it; a device that kept it shows night paper.
+
+**D64 (owner, 24 Dec, amends D04 and D63).** The other earlier variants are removed as well: the earlier title screen and its line
+draft, the title drafts "Die erste Zeile" and "Die Bühne", the gel roll and the Bodoni type. What a device or a link still asks
+for of them is ignored. The paper kinds in the menu stay.

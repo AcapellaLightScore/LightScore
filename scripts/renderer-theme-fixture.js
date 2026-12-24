@@ -4,8 +4,8 @@
     window.requestAnimationFrame = fn => { queue.set(++id, fn); return id; };
     window.cancelAnimationFrame = id => queue.delete(id);
     performance.now = () => 0;
-    const modules = await Promise.all(['theme', 'palette', 'pianoRoll', 'staffView', 'overview', 'artwork', 'lantern', 'goldInk', 'lightRibbons', 'lightName', 'titleStage', 'titleStaff', 'paper', 'musicxml', 'exportPdf'].map(n => import('/src/' + n + '.ts')));
-    const [theme, palette, roll, staff, overview, art, lantern, gold, ribbons, name, stage, titleStaff, paper, xml, pdf] = modules;
+    const modules = await Promise.all(['theme', 'palette', 'pianoRoll', 'staffView', 'overview', 'artwork', 'lantern', 'goldInk', 'lightRibbons', 'lightName', 'paper', 'musicxml', 'exportPdf'].map(n => import('/src/' + n + '.ts')));
+    const [theme, palette, roll, staff, overview, art, lantern, gold, ribbons, name, paper, xml, pdf] = modules;
     const generated = count => `<?xml version="1.0"?><score-partwise version="4.0"><work><work-title>Theme fixture ${count}</work-title></work><part-list>${Array.from({ length: count }, (_, i) => `<score-part id="P${i}"><part-name>Voice ${i + 1}</part-name></score-part>`).join('')}</part-list>${Array.from({ length: count }, (_, i) => `<part id="P${i}">${Array.from({ length: 4 }, (_, m) => `<measure number="${m + 1}">${m === 0 ? '<attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction><direction-type><dynamics><mf/></dynamics></direction-type></direction><direction><direction-type><words>dolce</words></direction-type></direction>' : ''}${Array.from({ length: 4 }, (_, j) => `<note><pitch><step>${['C', 'D', 'E', 'G'][(i + j + m) % 4]}</step><octave>${i % 3 === 0 ? 3 : 4}</octave></pitch><duration>1</duration><type>quarter</type><lyric><syllabic>single</syllabic><text>${['Light', 'Score', 'sing', 'on'][j]}</text></lyric></note>`).join('')}</measure>`).join('')}</part>`).join('')}</score-partwise>`;
     const fixtures = Object.fromEntries([1, 4, 8, 12, 16].map(n => [n, generated(n)]));
     let dispose = () => { };
@@ -57,22 +57,17 @@
                 l.under(ctx, 1200, 200, 400, g => { score.parts.forEach((p, i) => { g.fillStyle = color(p.id); g.fillRect(100, 20 + i * 12, 1000, 10); }); }, [{ x: 380, y: 70, w: 80, h: 20, color: color('P0') }]);
                 l.over(ctx);
             }
-            else if (mode === 'stage' || mode === 'title-staff') {
+            else if (mode === 'title') {
                 const parent = document.createElement('div');
                 parent.style.cssText = 'position:relative;width:1280px;height:740px';
                 document.body.append(parent);
                 const host = document.createElement('div');
                 host.style.cssText = 'position:absolute;left:220px;top:150px;font-size:96px';
                 parent.append(host);
-                const c = document.createElement('canvas');
-                c.style.cssText = 'position:absolute;inset:0;width:1280px;height:740px';
-                parent.append(c);
-                const title = name.lightScoreName(host, mode === 'stage' ? 'stage' : 'staff');
-                const stop = mode === 'stage' ? stage.animateStage(c, title) : titleStaff.animateStaff(c, title);
-                dispose = () => { stop(); title.dispose(); };
+                const title = name.lightScoreName(host);
+                dispose = () => title.dispose();
                 await document.fonts.ready;
                 await new Promise(r => setTimeout(r, 150));
-                title.push();
                 tick(0);
                 await Promise.resolve();
                 tick(20000);

@@ -3,9 +3,8 @@ import type { Score } from './score';
 import { colorForPart } from './palette';
 import { withAlpha } from './theme';
 import { NIGHT_PAPER, paintPaper, STILL } from './paper';
-import { LOGO_DRAFT, type LogoDraft } from './design';
 import { drawLightRibbons, RibbonField } from './lightRibbons';
-import { broadNib, pointAlong, pointedPen, type Pt } from './pen';
+import { broadNib, pointedPen, type Pt } from './pen';
 import { gouache, paintsGouache } from './printMaterial';
 import { reliefPicture } from './relief';
 
@@ -55,73 +54,10 @@ export function fadeEnds(ctx: CanvasRenderingContext2D, w: number, h: number, o:
   ctx.restore();
 }
 
-/**
- * Paper design: the title screen's voice lines written by a pen, left to right, while they already
- * sway gently. `progress[i]` is how far voice i has been written (0..1); `glow` (0..1) brings in
- * what follows once every line has arrived: the lines swing out fully, glow and carry their beads,
- * as the ribbons always have.
- *   draft '1': a broad nib, all voices written together;
- *   draft '2': a pointed pen, the voices one after another from the highest down -- like the
- *              starting tones, then the chord.
- */
-export function drawPenRibbons(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, o: RibbonOptions, progress: number[], glow: number, draft: LogoDraft) {
-  ctx.clearRect(0, 0, w, h);
-  const steps = 140;
-  const line = o.line ?? 2.4;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (let i = 0; i < o.voices; i++) {
-    const p = progress[i];
-    if (p <= 0) continue;
-    const color = colorForPart(i, o.voices);
-    const pts = ribbonPoints(i, o, t, steps, 0.6 + 0.4 * glow);
-    if (glow > 0) {
-      ctx.beginPath();
-      pts.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-      ctx.strokeStyle = withAlpha(color, Number(readTheme().roles['artwork-ribbon-shadow-alpha']) * glow);
-      ctx.lineWidth = o.halo ?? 14;
-      ctx.stroke();
-    }
-    const stroke = new Path2D();
-    if (draft === '1') broadNib(stroke, pts, { w: line * 3.1, angle: 30, floor: 0.14, taper: 0.06, upTo: p });
-    else pointedPen(stroke, pts, { w: line * 3.4, hair: Math.max(0.8, line * 0.34), taper: 0.06, upTo: p });
-    ctx.fillStyle = withAlpha(color, Number(readTheme().roles['artwork-ribbon-ink-alpha']));
-    ctx.fill(stroke, 'nonzero');
-    if (p < 1) {
-      // The pen's point: a small bright spot where the ink is going down.
-      const [px, py] = pointAlong(pts, p);
-      const spot = ctx.createRadialGradient(px, py, 0, px, py, line * 5);
-      spot.addColorStop(0, withAlpha(color, Number(readTheme().roles['artwork-ribbon-flare-alpha'])));
-      spot.addColorStop(1, withAlpha(color, 0));
-      ctx.fillStyle = spot;
-      ctx.fillRect(px - line * 5, py - line * 5, line * 10, line * 10);
-      ctx.fillStyle = readTheme().color('artwork-nib').rgba(Number(readTheme().roles['artwork-nib-alpha']));
-      ctx.beginPath();
-      ctx.arc(px, py, Math.max(1.2, line * 0.6), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    if (glow > 0) {
-      for (let b = 0; b < 3; b++) {
-        const u = (((t * (0.035 + i * 0.006) + b / 3 + i * 0.13) % 1) + 1) % 1;
-        const [bx, by] = pts[Math.round(u * steps)];
-        const a = Math.sin(Math.PI * u) * glow;
-        ctx.fillStyle = withAlpha(color, Number(readTheme().roles['artwork-glint-alpha']) * a);
-        ctx.beginPath();
-        ctx.arc(bx, by, (o.bead ?? 3.2) * (0.6 + 0.4 * a), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  }
-  ctx.restore();
-  fadeEnds(ctx, w, h, o, 0.08, 0.08);
-}
-
 /** How far each voice has been written `sec` seconds into the title animation, and when all are done. */
-export function writing(draft: LogoDraft, voices: number, sec: number): { progress: number[]; done: number } {
-  const start = (i: number) => (draft === '1' ? i * 0.12 : i * 0.42);
-  const dur = draft === '1' ? 2.4 : 1.35;
+function writing(voices: number, sec: number): { progress: number[]; done: number } {
+  const start = (i: number) => i * 0.42;
+  const dur = 1.35;
   const ease = (u: number) => 0.35 * u * u * (3 - 2 * u) + 0.65 * u;
   const progress = Array.from({ length: voices }, (_, i) => ease(Math.min(1, Math.max(0, (sec - start(i)) / dur))));
   return { progress, done: start(voices - 1) + dur };
@@ -289,26 +225,18 @@ const SWARM_DUR = 2.4;
 
 export function animateRibbons(canvas: HTMLCanvasElement, layout: (w: number, h: number) => RibbonOptions, timing: RibbonTiming = {}): () => void {
   const { after, pace = 1, swarm = false, onFront } = timing;
-  // (The lines are first written by a pen -- see drawPenRibbons.)
+  // (The lines are first written by a pen, then turned into light -- see lightRibbons.ts.)
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let raf = 0;
   let last = 0;
   // The lines are written from `after` on (at once when there is nothing to wait for).
   let start = after ? Infinity : performance.now();
   void after?.then(() => (start = performance.now()));
-  // The draft title screen: lines of light that answer the pointer (see lightRibbons.ts).
-  let field: RibbonField | null = null;
-  const syncField = () => {
-    const current = readTheme().titleDraft === 'current';
-    if (current && !still && canvas.parentElement) field ??= new RibbonField(canvas.parentElement, canvas);
-    else { field?.dispose(); field = null; }
-    return current;
-  };
-  syncField();
+  // Lines of light that answer the pointer (see lightRibbons.ts).
+  const field = !still && canvas.parentElement ? new RibbonField(canvas.parentElement, canvas) : null;
   const frame = (now: number) => {
-    const current = syncField();
     raf = still ? 0 : requestAnimationFrame(frame);
-    // About 30 frames a second; the interactive draft runs at the full rate (strings, sparks).
+    // About 30 frames a second; the interactive lines run at the full rate (strings, sparks).
     if (!still && (document.hidden || now - last < (field ? 0 : 32))) return;
     field?.step(Math.min(0.1, (now - last) / 1000), now / 1000);
     last = now;
@@ -317,16 +245,10 @@ export function animateRibbons(canvas: HTMLCanvasElement, layout: (w: number, h:
     // `pace` below 1: the lines are written, and sway, more slowly and calmly.
     const sec = still ? 99 : Math.max(0, (now - start) / 1000) * pace;
     const o = layout(prepared.w, prepared.h);
-    if (current) {
-      const { progress, done } = swarm ? swarmWriting(o.voices, sec) : writing(LOGO_DRAFT, o.voices, sec);
-      if (onFront && sec > 0 && sec < done) onFront(o.x0 + Math.max(...progress) * (o.x1 - o.x0));
-      const lit = Math.min(1, Math.max(0, (sec - done) / 1.4));
-      drawLightRibbons(prepared.ctx, prepared.w, prepared.h, 12 + sec, o, progress, lit * lit * (3 - 2 * lit), field, now / 1000);
-    } else {
-      const { progress, done } = writing(LOGO_DRAFT, o.voices, sec);
-      const glow = Math.min(1, Math.max(0, (sec - done) / 1.4));
-      drawPenRibbons(prepared.ctx, prepared.w, prepared.h, 12 + sec, o, progress, glow * glow * (3 - 2 * glow), LOGO_DRAFT);
-    }
+    const { progress, done } = swarm ? swarmWriting(o.voices, sec) : writing(o.voices, sec);
+    if (onFront && sec > 0 && sec < done) onFront(o.x0 + Math.max(...progress) * (o.x1 - o.x0));
+    const lit = Math.min(1, Math.max(0, (sec - done) / 1.4));
+    drawLightRibbons(prepared.ctx, prepared.w, prepared.h, 12 + sec, o, progress, lit * lit * (3 - 2 * lit), field, now / 1000);
   };
   raf = requestAnimationFrame(frame);
   const onResize = () => {

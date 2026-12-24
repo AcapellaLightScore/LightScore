@@ -1,5 +1,5 @@
 import { titleArtworkRecipe } from "./design-system/recipes/shell";
-import { matchBreakpoint, readTheme, memoizeByTheme, subscribeTheme, getThemeRevision } from './design-system/theme';
+import { readTheme, memoizeByTheme, subscribeTheme, getThemeRevision } from './design-system/theme';
 // The title screen's name, LightScore: "Light" moves, "Score" holds. "Score" appears in the middle,
 // in embossed gold; the voice lines of light come in with it, a loose swarm, and as their tips reach
 // its S they push it aside to its place (push(), called from main.ts). Meanwhile "Light" is written
@@ -138,31 +138,18 @@ function penPath(art: LightArt): PenPoint[] {
 }
 
 export interface TitleName {
-  shown: Promise<void>; // "Score" is up (in the middle, or in its place on the staff)
-  written: Promise<void>; // the pen has finished "Light"
+  shown: Promise<void>; // "Score" is up, in the middle
   scoreLeft(): number; // where its S begins, viewport px
-  push(): void; // glide "Score" aside (staff: leave it), and set the pen to "Light"
-  /** "Score"'s baseline and cap height, and the name's extent -- viewport px (the staff's frame). */
-  geometry(): { baseline: number; capTop: number; left: number; right: number; lightRight: number; scoreLeft: number } | null;
-  nib(): { x: number; y: number } | null; // where the pen of light is right now, viewport px
+  push(): void; // glide "Score" aside, and set the pen to "Light"
   dispose(): void;
-  ignite(): void; // stage: the light comes on -- "Light", a shadow in the dark until now, lights up
 }
 
-/** How the name comes in: with the swarm of voice lines (the default title), on the ruled staff
- *  (titleStaff.ts), or on the dark stage (titleStage.ts: "Light" there whole but unlit, no pen). */
-export type TitleMode = 'swarm' | 'staff' | 'stage';
-
-/**
- * Replaces `host`'s text with the name (it stays readable for screen readers as a label). On the
- * staff and the stage "Score" appears in its place rather than in the middle, and holds still.
- */
-export function lightScoreName(host: HTMLElement, mode: TitleMode = 'swarm'): TitleName {
-  const staff = mode !== 'swarm';
+/** Replaces `host`'s text with the name (it stays readable for screen readers as a label). */
+export function lightScoreName(host: HTMLElement): TitleName {
   host.textContent = '';
   host.setAttribute('aria-label', 'LightScore');
   const wrap = document.createElement('span');
-  wrap.className = titleArtworkRecipe().root + (mode === "staff" ? " staff" : mode === "stage" ? " on-stage" : "");
+  wrap.className = titleArtworkRecipe().root;
   wrap.setAttribute('aria-hidden', 'true');
   const light = document.createElement('canvas');
   light.className = titleArtworkRecipe().light;
@@ -188,13 +175,6 @@ export function lightScoreName(host: HTMLElement, mode: TitleMode = 'swarm'): Ti
   let leftCache: number | null = null;
   let shownNow!: () => void;
   const shown = new Promise<void>((resolve) => (shownNow = resolve));
-  let writtenNow!: () => void;
-  const written = new Promise<void>((resolve) => (writtenNow = resolve));
-  let nibAt: { x: number; y: number } | null = null; // css px in the light canvas
-  let capAscent = 0;
-  let scoreBaseline = 0; // css px in the score canvas
-  let rects: { light: DOMRect; score: DOMRect } | null = null;
-  const measured = () => (rects ??= { light: light.getBoundingClientRect(), score: score.getBoundingClientRect() });
 
   const push = () => {
     if (glided || !art) return;
@@ -207,9 +187,6 @@ export function lightScoreName(host: HTMLElement, mode: TitleMode = 'swarm'): Ti
 
   const finish = () => {
     done = true;
-    nibAt = null;
-    writtenNow();
-    wrap.classList.add('light-written');
     wrap.classList.add('light-settled');
     const ctx = light.getContext('2d')!;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -225,10 +202,6 @@ export function lightScoreName(host: HTMLElement, mode: TitleMode = 'swarm'): Ti
     if (reduce || t > end + FINISH_SEC) {
       finish();
       return;
-    }
-    if (t > end) {
-      wrap.classList.add('light-written');
-      writtenNow();
     }
     const dpr = art.dpr;
     // What the nib has covered since the last frame joins the written part.
@@ -267,7 +240,6 @@ export function lightScoreName(host: HTMLElement, mode: TitleMode = 'swarm'): Ti
     glow(ctx, revealed, dpr, art.size);
 
     // The nib: a bright point where the pen is, dimming while it is lifted and after the last stroke.
-    nibAt = nib && t <= end ? { x: nib.x, y: nib.y } : null;
     if (nib) {
       const lifted = next && !next.dot && t < next.t ? Math.max(0, 1 - (t - (masked > 0 ? path[masked - 1].t : 0)) / 0.08) : 1;
       const fade = t > end ? Math.max(0, 1 - (t - end) / FINISH_SEC) : 1;
@@ -296,20 +268,12 @@ export function lightScoreName(host: HTMLElement, mode: TitleMode = 'swarm'): Ti
     const probe = document.createElement('canvas').getContext('2d')!;
     probe.font = `400 ${base * LIGHT_SCALE}px ${readTheme().fonts.script}`;
     const lightW = probe.measureText('Light').width;
-    // On a phone's staff the name starts the line and leaves its end to the voices (titleStaff.ts).
-    const narrowStaff = mode === 'staff' && matchBreakpoint('wordmark', 'below').matches;
-    const fit = Math.min(1, (window.innerWidth * (narrowStaff ? 0.62 : 0.9)) / (lightW + base * (GAP + 2.95)));
-    wrap.style.marginLeft = narrowStaff ? readTheme().roles['light-name-letter-spacing'] : '';
-    host.style.alignSelf = narrowStaff ? 'stretch' : '';
+    const fit = Math.min(1, (window.innerWidth * 0.9) / (lightW + base * (GAP + 2.95)));
     const size = base * fit;
 
     const ink = renderInk(score, 'Score', size, BRAND_WEIGHT, 'gold-ink');
     inkPad = ink.pad;
     leftCache = null;
-    rects = null;
-    scoreBaseline = ink.baseline;
-    probe.font = `${BRAND_WEIGHT} ${size}px ${readTheme().fonts.brand}`;
-    capAscent = probe.measureText('S').actualBoundingBoxAscent;
     art = renderLight(size * LIGHT_SCALE, dpr);
     path = penPath(art);
     light.width = art.core.width;
@@ -334,29 +298,23 @@ export function lightScoreName(host: HTMLElement, mode: TitleMode = 'swarm'): Ti
     score.style.left = `${art.width + size * GAP - ink.pad}px`;
     score.style.top = `${baseline - ink.baseline}px`;
     // In the middle of the name's box, before it glides aside.
-    scoreShift = staff ? 0 : (art.width + size * GAP + scoreW) / 2 - (art.width + size * GAP + scoreW / 2);
+    scoreShift = (art.width + size * GAP + scoreW) / 2 - (art.width + size * GAP + scoreW / 2);
     if (!glided) score.style.transform = `translateX(${scoreShift}px)`;
-    window.dispatchEvent(new Event('design-title-layout'));
   };
 
   const fonts = Promise.all([loadScriptFont(), document.fonts.load(`${BRAND_WEIGHT} 100px ${readTheme().fonts.brand}`).catch(() => undefined)]);
   void fonts.then(() => {
     if (disposed) return;
     layout();
-    if (reduce || mode === 'stage') {
+    if (reduce) {
       glided = true;
       score.style.transform = '';
       finish();
-      if (mode === 'stage') {
-        wrap.classList.add('score-in');
-        shownNow();
-      }
       return;
     }
     wrap.classList.add('score-in');
     shownNow();
     fallbackTimer = window.setTimeout(push, PUSH_FALLBACK_SEC * 1000);
-    // (The staff calls push() itself once it is ruled; the fallback is only for when it can't.)
   });
   // Should the typefaces never arrive, the voice lines needn't wait for ever.
   const shownTimer = window.setTimeout(shownNow, 6000);
@@ -380,23 +338,7 @@ export function lightScoreName(host: HTMLElement, mode: TitleMode = 'swarm'): Ti
   return {
     dispose: () => { stopTheme(); disposed = true; done = true; cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(fallbackTimer); clearTimeout(shownTimer); window.removeEventListener('resize', onResize); },
     shown,
-    written,
     scoreLeft: () => (leftCache ??= score.getBoundingClientRect().left + inkPad),
     push,
-    geometry: () => {
-      if (!art) return null;
-      const r = measured();
-      const baseline = r.score.top + scoreBaseline;
-      return {
-        baseline,
-        capTop: baseline - capAscent,
-        left: r.light.left + art.pad,
-        right: r.score.right - inkPad,
-        lightRight: r.light.left + art.pad + art.width,
-        scoreLeft: r.score.left + inkPad,
-      };
-    },
-    ignite: () => wrap.classList.add('lit'),
-    nib: () => (nibAt ? { x: measured().light.left + nibAt.x, y: measured().light.top + nibAt.y } : null),
   };
 }

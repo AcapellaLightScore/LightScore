@@ -17,7 +17,7 @@ export function AccountStage({ language, onLanguage, children }: { language: Lan
     let stop = () => {};
     void Promise.all([import('./lightName'), import('./artwork')]).then(([{ lightScoreName }, { animateRibbons }]) => {
       if (stopped || !name.current || !ribbons.current) return;
-      const mark = lightScoreName(name.current, 'swarm');
+      const mark = lightScoreName(name.current);
       const stopRibbons = animateRibbons(ribbons.current, (w, h) => ({ voices: 5, x0: -80, x1: w + 80, cy: h * .3, gap: 26, amp: 45, line: 1.4, halo: 9 }), { swarm: true, pace: .72 });
       stop = () => { stopRibbons(); mark.dispose(); };
       void mark.shown.then(() => mark.push());

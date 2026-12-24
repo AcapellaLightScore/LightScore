@@ -1391,7 +1391,6 @@ export class StaffView {
   /** The pinned left margin: voice name above each staff, then clef and key signature on it. */
   private drawMargin(onto: CanvasRenderingContext2D, layouts: PartLayout[], startBeat: number, height: number) {
     let ctx = onto;
-    const G = this.gutterPx;
     // The pinned margin is a strip of its own: its paper stays put.
     // (On paper the music's own paper runs under it, D53.)
     // Music scrolling into the margin fades out instead of stopping at a hard edge. On paper the

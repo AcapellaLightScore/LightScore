@@ -17,7 +17,7 @@ database), emulates a 360x740 phone at 3x with touch, throttles the CPU, taps Pl
 one JSON per scenario plus `summary.md`. Scenarios: `roll-demo`, `staff-demo` (six voices,
 `public/evening-rise.musicxml`), `roll-dense`, `staff-dense` (eight voices, 160 bars, from
 `scripts/perf-dense-score.mjs`), `roll-dense-voice` (the sung sound), `roll-dense-mixer` (a voice
-switched every two seconds), `roll-dense-gel` (gel notes instead of the lantern), `roll-dense-dynamics` (printed dynamics and
+switched every two seconds), `roll-dense-dynamics` (printed dynamics and
 hairpins in every voice, which the light follows).
 
 | Number | Meaning |

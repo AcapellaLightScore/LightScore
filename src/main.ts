@@ -44,13 +44,11 @@ import { icon } from './icons';
 import { countLabel, keyName, lang, setLang, t, type MessageKey } from './i18n';
 import { subscribeRendererTheme } from './rendererTheme';
 import { canvasFontsReady } from './theme';
-import { DESIGN_CHOICE, setDesignChoice, START_DRAFT, START_STAFF, START_STAGE, type DesignChoice } from './design';
+import { DESIGN_CHOICE, setDesignChoice, type DesignChoice } from './design';
 import { initPrintMaterial } from './printMaterial';
 import { initPaper, paintSwatch, PAPER_KINDS, paperKind, setPaperKind, type PaperKind } from './paper';
 import { applyPercussion } from './percussion';
 import { lightScoreName, type TitleName } from './lightName';
-import { animateStaff } from './titleStaff';
-import { animateStage } from './titleStage';
 import { notePixelSizes, observePixelSize } from './pixels';
 import { createPowerHint } from './powerHint';
 import { attachReorder } from './reorder';
@@ -375,13 +373,7 @@ function setViewMode(mode: 'landing' | 'library' | 'player') {
   setAppearanceRehearsing(mode === 'player');
   closeOverlay();
   // Back in the repertoire: a look the device turned to meanwhile can be shown now.
-  if (mode === 'landing' && !stopLandingRibbons && START_STAGE && titleName) {
-    // Draft: the dark stage and its spotlight (titleStage.ts).
-    stopLandingRibbons = animateStage(document.querySelector<HTMLCanvasElement>('#landing-ribbons')!, titleName);
-  } else if (mode === 'landing' && !stopLandingRibbons && START_STAFF && titleName) {
-    // Draft: the title as the first line of a score (titleStaff.ts).
-    stopLandingRibbons = animateStaff(document.querySelector<HTMLCanvasElement>('#landing-ribbons')!, titleName);
-  } else if (mode === 'landing' && !stopLandingRibbons) {
+  if (mode === 'landing' && !stopLandingRibbons) {
     stopLandingRibbons = animateRibbons(
       document.querySelector<HTMLCanvasElement>('#landing-ribbons')!,
       (w, h) =>
@@ -4168,7 +4160,7 @@ window.addEventListener('pagehide', noteSeen);
 // than half an hour ago (above), or this is the reload right after switching modes, ensembles or
 // the look from inside the app: then it goes straight on in that mode.
 // The title screen's name, written before anything else moves there (the voice lines wait for it).
-if (START_DRAFT) titleName = lightScoreName(document.querySelector<HTMLElement>('.landing-name')!, START_STAGE ? 'stage' : START_STAFF ? 'staff' : 'swarm');
+titleName = lightScoreName(document.querySelector<HTMLElement>('.landing-name')!);
 const storedMode = localStorage.getItem(MODE_STORAGE_KEY);
 const switchedMode = sessionStorage.getItem(MODE_SWITCH_KEY);
 sessionStorage.removeItem(MODE_SWITCH_KEY);

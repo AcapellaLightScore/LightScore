@@ -71,26 +71,23 @@ checks complete role resolution across screens and canvas renderers.
 `npm run test:browser:renderer-themes` starts a disposable Vite fixture and Playwright browser,
 using isolated storage for retained/fresh instances. It compares exact canvas pixels for all
 both directed swaps between night-paper and the test-only theme, including test-theme-start
-rolls, staff, overview, paper, gel shades, stage fill, covers, title layers and ribbons.
+rolls, staff, overview, paper, covers, the title's name and ribbons.
 It checks the production DOM voice/repaint subscriber, idle completion ordering, warm frame
 attribute/style reads, and rasterized PDF job-start print freeze. CI runs it after Chromium
 installation. `pdftoppm` is used in CI; local environments may use Python PyMuPDF as a fallback.
 
-`P2_MUTANT=roll|paper|overview|stage|lantern npm run test:browser:renderer-themes` applies the
-reviewer's stale-cache or construction-only Lantern mutation inside the fixture's Vite
+`P2_MUTANT=roll|staff|paper|overview npm run test:browser:renderer-themes` applies the
+reviewer's stale-cache mutation inside the fixture's Vite
 transform. Each invocation must fail at the affected pixel comparison. It never edits the
 owner preview's source. `BROWSER_EVIDENCE` selects the external artifact directory.
 
-The roll drops/creates its
-Lantern as its style changes; title ribbons select the current/earlier draft from the snapshot
-and dispose/recreate their interactive field when that strategy changes. Explicit title drafts
-and roll overrides remain device choices. Covers have no retained color state; title layers
-already invalidate through their theme subscriptions.
+There is one roll (the lantern's) and one title (D64). Covers have no retained color state; the
+title's name already invalidates through its theme subscription.
 
 ### Canvas reset constants
 
 The eight remaining literal `globalAlpha = 1` writes reset drawing state before the next
-layer; they do not choose paint strength. The two `shadowBlur = 0` writes in `lightName.ts`
-and `titleStage.ts` end the glow pass so the crisp foreground is drawn without shadow.
-These are canvas state resets, independent of theme. Staff (12) and roll (18) sounding-note
-glow blur are design values and now consume `score-staff-glow-blur` / `score-roll-glow-blur`.
+layer; they do not choose paint strength. The `shadowBlur = 0` write in `lightName.ts`
+ends the glow pass so the crisp foreground is drawn without shadow.
+These are canvas state resets, independent of theme. The staff's sounding-note glow blur (12)
+is a design value and consumes `score-staff-glow-blur`.

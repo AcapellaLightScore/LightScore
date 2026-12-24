@@ -31,7 +31,6 @@ const SCENARIOS = {
   'roll-dense-mixer': { piece: 'dense', view: 'roll', fromBar: 40, mixer: true },
   // The voice light (D54) on: a sung recording stands in for the microphone, one voice on Solo.
   'roll-dense-voicelight': { piece: 'dense', view: 'roll', fromBar: 40, voiceLight: true },
-  'roll-dense-gel': { piece: 'dense', view: 'roll', fromBar: 40, theme: 'gel' },
   'staff-demo': { piece: 'demo', view: 'staff' },
   'staff-dense': { piece: 'dense', view: 'staff', fromBar: 40 },
 };
@@ -314,10 +313,9 @@ try {
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
       await page.addInitScript(collectors);
-      await page.addInitScript(({ sound, theme }) => {
+      await page.addInitScript(({ sound }) => {
         localStorage.setItem('ai-capella-lang', 'en');
         if (sound) localStorage.setItem('ai-capella-sound', sound);
-        if (theme === 'gel') localStorage.setItem('ai-capella-roll', 'gel');
       }, scenario);
       await page.routeWebSocket('**', (ws) => ws.close());
       await page.goto(`${base}owner.html`);

@@ -8,19 +8,12 @@ export type { ThemeId, ThemePreference, Color };
 
 export const colorRoles = [
   'gold-ink-deep', 'gold-ink', 'gold-ink-light',
-  'canvas-mask', 'material-gel-gloss-color', 'score-overview-past',
+  'canvas-mask', 'score-overview-past',
   'material-paper-ground',
   'material-paper-swatch-glow', 'material-paper-swatch-line', 'title-name-ink', 'title-name-glow',
   'title-name-flare-core', 'title-name-flare-edge', 'title-name-nib', 'ribbon-flare-core',
   'ribbon-flare-edge', 'ribbon-highlight', 'ribbon-nib', 'ribbon-spark',
-  'stage-mote-core', 'stage-mote-edge', 'stage-beam-core', 'stage-beam-middle',
-  'stage-beam-outer', 'stage-beam-edge', 'stage-pool-core', 'stage-pool-edge',
-  'stage-haze-core', 'stage-haze-edge', 'stage-grain-strand', 'stage-grain-fleck',
-  'stage-halo-core', 'stage-halo-middle', 'stage-halo-edge', 'stage-staff-light',
-  'stage-dust', 'stage-note-highlight', 'title-staff-lamp-core', 'title-staff-lamp-edge',
-  'title-staff-reading-line', 'title-staff-note-highlight', 'title-staff-ink', 'title-staff-afterglow',
-  'title-staff-nib', 'title-staff-flare-core', 'title-staff-flare-edge', 'artwork-nib',
-  'material-gel-deep', 'material-wordmark-rim', 'score-lantern-cavity', 'score-row-shadow', 'print-stage-shadow', 'score-voice-light-core',
+  'material-wordmark-rim', 'score-lantern-cavity', 'score-row-shadow', 'print-stage-shadow', 'score-voice-light-core',
   'score-hole-edge', 'score-hole-wall', 'print-relief-light', 'print-relief-dark', 'print-card-cut', 'print-card-sheet',
   'score-key-ivory', 'score-key-ivory-worn', 'score-key-gloss', 'score-key-grain', 'score-key-nose', 'score-key-ebony', 'score-key-ebony-lit',
   'score-key-separator', 'score-key-shadow', 'material-lantern-occlusion',
@@ -35,15 +28,15 @@ export const colorRoles = [
   'feedback-survey', 'browser-chrome', 'score-query', 'score-paper',
   'score-key-light', 'score-key-dark', 'score-key-light-ink',
   'score-key-dark-ink', 'score-lyric', 'score-ruler', 'canvas-surface-sunken',
-  'canvas-surface', 'canvas-surface-raised', 'canvas-surface-overlay', 'score-stage-top',
-  'score-stage-middle', 'score-stage-bottom', 'material-gold-deep', 'material-gold-mid',
+  'canvas-surface', 'canvas-surface-raised', 'canvas-surface-overlay',
+  'material-gold-deep', 'material-gold-mid',
   'material-gold-light', 'material-wordmark-ink', 'material-wordmark-gold-deep', 'material-wordmark-gold-mid',
   'material-wordmark-gold-light', 'material-light-warm', 'material-light-hot', 'material-lamp',
   'material-paper-fibre-light', 'material-paper-fibre-ink', 'material-paper-lamp',
 ] as const;
 export const fontRoles = ['body', 'control', 'mono', 'display', 'heading', 'song-title', 'mark', 'brand', 'script', 'music', 'auth-body', 'auth-display', 'auth-mono', 'canvas-text', 'canvas-mono', 'canvas-display'] as const;
 export type ThemeSnapshot = Readonly<{
-  revision: number; id: ThemeId; preference: ThemePreference; type: string; titleDraft: 'current' | 'earlier';
+  revision: number; id: ThemeId; preference: ThemePreference;
   color: (role: typeof colorRoles[number]) => Color;
   colors: Readonly<Record<typeof colorRoles[number], Color>>;
   fonts: Readonly<Record<typeof fontRoles[number], string>>;
@@ -79,7 +72,7 @@ export function setAppearanceRehearsing(next: boolean) {
 }
 
 let observedKey = '';
-const attributeKey = () => ['theme', 'type', 'themePreference', 'start', 'title', 'experimental'].map(key => document.documentElement.dataset[key]).join('|');
+const attributeKey = () => ['theme', 'themePreference', 'experimental'].map(key => document.documentElement.dataset[key]).join('|');
 let dispatching = false;
 function deliver(listener: (theme: ThemeSnapshot) => void, theme: ThemeSnapshot) {
   try { listener(theme); }
@@ -131,23 +124,16 @@ export function initializeTheme() {
     applyThemePreference('system');
   });
   window.addEventListener('storage', event => {
-    if (event.key !== 'ai-capella-design' && event.key !== 'ai-capella-schrift' && event.key !== 'ai-capella-start' && event.key !== null) return;
+    if (event.key !== 'ai-capella-design' && event.key !== null) return;
     forgetInitialThemeQuery();
     // Cross-tab choices use stored values, not this tab's initial URL override.
-    const preference = event.key === 'ai-capella-design' || event.key === null ? themePreference(event.newValue) : requestedTheme ?? themePreference(document.documentElement.dataset.themePreference ?? null);
-    if (event.key !== 'ai-capella-design') {
-      const url = new URL(window.location.href);
-      if (event.key === 'ai-capella-schrift' || event.key === null) url.searchParams.delete('schrift');
-      if (event.key === 'ai-capella-start' || event.key === null) url.searchParams.delete('start');
-      window.history.replaceState(window.history.state, '', url);
-    }
-    applyThemePreference(preference);
+    applyThemePreference(themePreference(event.newValue));
   });
   observedKey = attributeKey();
   revision++;
   window.addEventListener('design-material-change', refresh);
   new MutationObserver(() => { if (observedKey === attributeKey()) return; updateChrome(); refresh(); }).observe(document.documentElement, {
-    attributes: true, attributeFilter: ['data-theme', 'data-type', 'data-theme-preference', 'data-start', 'data-title', 'data-experimental'],
+    attributes: true, attributeFilter: ['data-theme', 'data-theme-preference', 'data-experimental'],
   });
   // Token edits in dev invalidate the snapshot as well as the browser's CSS.
   if (import.meta.hot) import.meta.hot.on('vite:afterUpdate', refresh);
@@ -204,7 +190,7 @@ export function readTheme(): ThemeSnapshot {
   const colors = Object.freeze(Object.fromEntries(colorRoles.map(role => [role, concreteColor(value(role))]))) as ThemeSnapshot['colors'];
   const fonts = Object.freeze(Object.fromEntries(fontRoles.map(role => [role, value('font-' + role)]))) as ThemeSnapshot['fonts'];
   snapshot = Object.freeze({
-    revision, id: root.dataset.theme as ThemeId, preference: root.dataset.themePreference as ThemePreference, type: root.dataset.type ?? 'bodoni', titleDraft: root.dataset.start === 'neu' ? 'current' : 'earlier',
+    revision, id: root.dataset.theme as ThemeId, preference: root.dataset.themePreference as ThemePreference,
     color: (role: typeof colorRoles[number]) => colors[role],
     colors, fonts, spectrum: Object.freeze(Array.from({ length: 8 }, (_, i) => concreteColor(value(`voice-${i + 1}`)))),
     extendedSpectrum: Object.freeze(Array.from({ length: 16 }, (_, i) => concreteColor(value(`voice-${i + 1}`)))),

@@ -1,7 +1,6 @@
 import { readTheme } from './design-system/theme';
 // Letters written in ink, for the title screen's name (lightName.ts: the "Score" of LightScore).
-// The letters are the app's Bodoni -- itself a pointed-pen letter, thick downstrokes and hairlines --
-// traced as if with a fountain pen: each letter set down by hand (a hair of tilt and lift), the ink
+// The letters are the app's brand face, traced as if with a fountain pen: each letter set down by hand (a hair of tilt and lift), the ink
 // feathered into the paper's fibres at the edges, a little denser along them where it pooled while
 // drying. Rendered once into a canvas (and again on resize); the page shows it with a soft shadow
 // beneath, so it hovers (style.css).
