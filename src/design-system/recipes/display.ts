@@ -2,7 +2,7 @@ import { normalizeRecipe } from "./normalize";
 import { buttonRecipe, type ButtonOptions, type ControlDensity } from "./controls";
 
 export const cardVariants = [
-  "library",
+  "library", "library-row",
   "surface",
   "raised",
   "material",
@@ -21,7 +21,7 @@ export const feedbackIntents = [
 ] as const;
 export type FeedbackIntent = (typeof feedbackIntents)[number];
 export interface FeedbackOptions {
-  variant?: "standard" | "admin" | "account" | "library" | "account-delete" | "offline-prepared";
+  variant?: "standard" | "admin" | "account" | "library" | "account-delete" | "offline-prepared" | "offline-prepared-row";
   intent?: FeedbackIntent;
 }
 /** Shared toggle appearances used by account and transcription controls. */
@@ -54,10 +54,10 @@ export interface TableOptions {
 /** Shared appearances; screen-owned data/selection/sorting stay outside recipes. */
 export type ToggleItemOptions = ButtonOptions;
 function missingArea(name:string):never { throw Error("Use app recipes for " + name); }
-export function createDisplayRecipes(extensions: {card?:()=>string; badge?:(kind:'prepared'|'tag')=>string; accountError?:()=>string} = {}) {
+export function createDisplayRecipes(extensions: {card?:(form:'booklet'|'row')=>string; badge?:(kind:'prepared'|'prepared-row'|'tag')=>string; accountError?:()=>string} = {}) {
 
 function cardRecipeStyles({ variant = "surface" }: CardOptions = {}) {
-  if (variant === "library") return extensions.card?.() ?? missingArea("library card");
+  if (variant === "library" || variant === "library-row") return extensions.card?.(variant === "library" ? "booklet" : "row") ?? missingArea("library card");
   if (variant === "tour" || variant === "power-hint") return "tw:box-border tw:m-flush tw:border-(length:--ds-stroke-thin) tw:border-solid tw:border-rule-strong tw:bg-surface tw:text-ink tw:font-control tw:leading-leading-body " + (variant === "tour" ? "ds-tour-note tw:absolute tw:left-flush tw:top-flush tw:w-tour-note-width tw:opacity-opacity-hidden tw:motion-panel-tour-transition tw:[&.shown]:opacity-opacity-visible tw:[&.shown]:duration-note-in tw:px-action tw:pt-row tw:pb-control tw:rounded-tile tw:shadow-note-shadow" : "ds-power-note tw:fixed tw:left-1/2 tw:bottom-toast-bottom tw:z-note tw:w-power-note-width tw:[transform:var(--ds-panel-note-enter-transform)] tw:opacity-opacity-hidden tw:motion-panel-toast-transition tw:[&.show]:opacity-opacity-visible tw:[&.show]:[transform:var(--ds-panel-toast-shown-transform)] tw:max-panel:bottom-toast-bottom-phone tw:px-content tw:pt-row tw:pb-inline tw:rounded-card tw:shadow-component-toast-shadow");
   const appearances = {
     surface: "tw:bg-surface tw:text-ink tw:border-rule-strong tw:rounded-card",
@@ -82,7 +82,7 @@ const feedback: Record<FeedbackIntent, string> = {
   accent: "tw:text-accent tw:border-accent",
 };
 function badgeRecipeStyles({ intent = "neutral", variant = "standard" }: BadgeOptions = {}) {
-  if (variant === "offline-prepared") return extensions.badge?.("prepared") ?? missingArea("prepared badge");
+  if (variant === "offline-prepared" || variant === "offline-prepared-row") return extensions.badge?.(variant === "offline-prepared" ? "prepared" : "prepared-row") ?? missingArea("prepared badge");
   if (variant === "library") return extensions.badge?.("tag") ?? missingArea("library badge");
   return (
     "tw:inline-block tw:box-border tw:px-segment tw:py-micro tw:rounded-pill tw:border-(length:--ds-stroke-thin) tw:border-solid tw:bg-transparent tw:font-body tw:text-small tw:leading-leading-body " +

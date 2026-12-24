@@ -8,7 +8,7 @@ export function appShellRecipe() {
     root: "tw:flex tw:flex-col tw:h-app-height tw:w-full tw:overflow-hidden tw:motion-app-transition tw:[&.arriving]:opacity-opacity-hidden tw:[&.arriving]:pointer-events-none tw:[&.arriving]:[transition:none] tw:relative tw:z-app-z-index",
     view: "view tw:hidden tw:flex-1 tw:min-h-flush",
     landing: "tw:[#app.mode-landing_&]:flex tw:relative tw:select-none tw:select-none tw:touch-callout-none tw:flex-col tw:items-center tw:justify-center-safe tw:gap-landing-gap tw:p-landing-padding tw:box-border tw:overflow-y-auto tw:overflow-x-hidden tw:[&>*]:shrink-0",
-    library: "tw:[#app.mode-library_&]:flex tw:relative tw:flex-col",
+    library: "tw:[#app.mode-library_&]:flex tw:relative tw:flex-col tw:[background:var(--ds-library-ground)]",
     player: "tw:[#app.mode-player_&]:grid",
     overview: "overview tw:reduced-transparency:[-webkit-backdrop-filter:none] tw:reduced-transparency:[backdrop-filter:none] tw:reduced-transparency:surface-surface-raised",
     stage: "stage tw:surface-material-stage-background tw:material-paper:[:root:root_&]:[background:var(--ds-print-stage-shadow)]",
@@ -30,11 +30,13 @@ export function libraryHeaderRecipe() {
   return {
     root: "lib-top tw:flex tw:items-center tw:justify-between tw:gap-control tw:min-h-stage tw:box-border tw:p-library-top-padding tw:frame-bottom-library-top-border-bottom tw:flex-none tw:surface-material-vellum tw:[-webkit-backdrop-filter:var(--ds-material-filter)] tw:[backdrop-filter:var(--ds-material-filter)] tw:elevation-material-library-top-box-shadow tw:reduced-transparency:[-webkit-backdrop-filter:none] tw:reduced-transparency:[backdrop-filter:none] tw:reduced-transparency:surface-surface-raised" + " " + printStyles.board,
     actions: "lib-top-r tw:flex tw:items-center tw:gap-small",
-    scroll: "lib-scroll tw:flex-1 tw:overflow-y-auto tw:p-library-scroll-padding tw:max-compact-inclusive:pt-section-dense",
-    heading: "lib-head tw:min-w-flush tw:[&>*]:min-w-flush tw:[&_h1]:max-w-full tw:[&_h1]:wrap-anywhere tw:[&_h1]:hyphens-auto tw:max-w-library-head-max-width tw:m-library-head-margin tw:flex tw:items-end tw:justify-between tw:gap-group tw:flex-wrap tw:[&_h1]:m-library-head-h1-margin tw:[&_h1]:type-library-head-h1-font tw:max-compact-inclusive:mb-action tw:[&_h1.ens-title]:mb-snug tw:[&_h1]:[font-family:var(--ds-type-library-heading-font-family)] tw:[&_h1]:[font-weight:var(--ds-type-library-heading-font-weight)] tw:[&_h1]:[font-size:var(--ds-type-library-heading-font-size)] tw:[&_h1]:[line-height:var(--ds-type-library-heading-line-height)] tw:[&_h1]:[letter-spacing:var(--ds-type-library-heading-letter-spacing)] tw:[&_h1]:[text-transform:var(--ds-type-library-heading-text-transform)] tw:[&_h1]:[font-synthesis:var(--ds-type-library-heading-font-synthesis)]" + " " + printStyles.heading,
-    count: "tw:m-flush tw:text-ink-secondary tw:text-button" + " " + printStyles.fine,
-    tools: "lib-tools tw:flex tw:gap-inline tw:items-center tw:flex-wrap tw:max-compact-inclusive:w-full tw:max-score-inclusive:flex-wrap",
-    tip: "lib-tip tw:max-w-library-tip-max-width tw:m-library-tip-margin tw:flex tw:items-center tw:gap-inline tw:text-ink-muted tw:text-toast tw:[&_.ic]:w-action tw:[&_.ic]:h-action tw:hover-none:hidden",
+    scroll: "lib-scroll tw:flex-1 tw:overflow-y-auto tw:p-library-scroll-padding tw:max-compact-inclusive:pt-section-dense tw:[background:var(--ds-library-cloth)]",
+    heading: "lib-head tw:min-w-flush tw:max-w-library-head-max-width tw:m-library-head-margin tw:flex tw:items-center tw:gap-control tw:max-compact-inclusive:flex-wrap tw:max-compact-inclusive:gap-inline tw:max-compact-inclusive:mb-group tw:[&_h1]:m-flush tw:[&_h1]:flex-1 tw:[&_h1]:min-w-flush tw:[&_h1]:wrap-anywhere tw:max-compact-inclusive:[&_h1]:basis-full tw:[&_h1]:[font-family:var(--ds-type-library-heading-font-family)] tw:[&_h1]:[font-weight:var(--ds-type-library-heading-font-weight)] tw:[&_h1]:[font-size:var(--ds-type-library-heading-font-size)] tw:[&_h1]:[line-height:var(--ds-type-library-heading-line-height)] tw:[&_h1]:[letter-spacing:var(--ds-type-library-heading-letter-spacing)] tw:[&_h1]:[text-transform:var(--ds-type-library-heading-text-transform)] tw:[&_h1]:[font-synthesis:var(--ds-type-library-heading-font-synthesis)]" + " " + printStyles.heading,
+    count: "tw:m-library-tip-margin tw:text-center tw:text-ink-secondary tw:[font:var(--ds-library-imprint-font)] tw:empty:hidden" + " " + printStyles.fine,
+    tools: "lib-tools tw:flex tw:gap-control tw:items-center tw:flex-none tw:max-compact-inclusive:w-full tw:max-compact-inclusive:gap-inline tw:max-panel:[&_#import-btn]:w-page tw:max-panel:[&_#import-btn]:p-flush",
+    word: "tw:max-panel:hidden",
+    backstage: "tw:hidden",
+    tip: "lib-tip tw:max-w-library-tip-max-width tw:mx-auto tw:mt-small tw:mb-flush tw:flex tw:items-center tw:justify-center tw:gap-inline tw:text-ink-muted tw:text-toast tw:[&_.ic]:w-action tw:[&_.ic]:h-action tw:hover-none:hidden",
     dropZone: "drop-veil tw:absolute tw:inset-control tw:z-drop-veil-z-index tw:hidden tw:place-items-center tw:frame-all-drop-veil-border tw:rounded-dialog tw:surface-material-drop-veil-background tw:text-headline-small tw:font-weight-label tw:pointer-events-none tw:[&_span]:flex tw:[&_span]:items-center tw:[&_span]:gap-control tw:[#library.drag-over_&]:grid",
   } as const;
 }

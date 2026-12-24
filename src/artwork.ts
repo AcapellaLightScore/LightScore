@@ -1,11 +1,8 @@
 import { memoizeByTheme, readTheme, subscribeTheme } from './design-system/theme';
 import type { Score } from './score';
 import { colorForPart } from './palette';
-import { withAlpha } from './theme';
-import { NIGHT_PAPER, paintPaper, STILL } from './paper';
 import { drawLightRibbons, RibbonField } from './lightRibbons';
-import { broadNib, pointedPen, type Pt } from './pen';
-import { gouache, paintsGouache } from './printMaterial';
+import { pointedPen, type Pt } from './pen';
 import { reliefPicture } from './relief';
 
 export interface RibbonOptions {
@@ -95,7 +92,7 @@ export function drawMark(ctx: CanvasRenderingContext2D, size: number, withTile: 
   }
 }
 
-/** Per-voice pitch contour, sampled at even time steps and smoothed -- the input to a cover. */
+/** Per-voice pitch contour, sampled at even time steps and smoothed -- the lines of a scan (scanGrowth.ts). */
 export type CoverData = { contours: number[][]; lo: number; hi: number };
 
 export function coverDataFromScore(score: Score): CoverData {
@@ -124,15 +121,7 @@ export function coverDataFromScore(score: Score): CoverData {
   return { contours, lo: lo - 2, hi: Math.max(hi + 2, lo + 6) };
 }
 
-/**
- * A song's cover: its own voice lines, smoothed into ribbons in the voice colours over two soft
- * glows (top voice and bottom voice). Same piece, same picture, on every device.
- */
-export function drawCover(ctx: CanvasRenderingContext2D, w: number, h: number, data: CoverData) {
-  drawPenCover(ctx, w, h, data);
-}
-
-/** The covers' smoothing (quadratic curves through the midpoints), sampled. */
+/** The voice lines' smoothing (quadratic curves through the midpoints), sampled. */
 export function smoothLine(at: Pt[]): Pt[] {
   const pts: Pt[] = [at[0]];
   for (let j = 1; j < at.length; j++) {
@@ -147,41 +136,10 @@ export function smoothLine(at: Pt[]): Pt[] {
   return pts;
 }
 
-/** Paper design: the song's voice lines written with a broad nib in the voice colours on night paper. */
-function drawPenCover(ctx: CanvasRenderingContext2D, w: number, h: number, data: CoverData) {
-  const count = data.contours.length;
-  paintPaper(ctx, 0, 0, w, h, STILL, 'surface', NIGHT_PAPER);
-  if (!count) return;
-  const scale = Math.max(0.6, Math.min(1.4, w / 260));
-  const strokes: [Path2D, string][] = [];
-  data.contours.forEach((contour, i) => {
-    const n = contour.length - 1;
-    const at = contour.map((m, k) => [w * 0.05 + (k / n) * w * 0.9, h * 0.86 - ((m - data.lo) / (data.hi - data.lo)) * h * 0.72] as Pt);
-    const pts = smoothLine(at);
-    const stroke = new Path2D();
-    broadNib(stroke, pts, { w: 3.6 * scale, angle: 35, floor: 0.22, taper: 0.05 });
-    strokes.push([stroke, colorForPart(i, count)]);
-  });
-  // D51: where the theme paints in gouache (night paper), the lines are paint with a body, laid
-  // opaquely on the card (printMaterial.ts); otherwise ink in the theme's alpha, as before.
-  const theme = readTheme();
-  const body = paintsGouache(theme);
-  const alpha = body ? 1 : Number(theme.roles['artwork-cover-voice-alpha']);
-  const write = (c: CanvasRenderingContext2D) => {
-    for (const [stroke, color] of strokes) {
-      c.fillStyle = withAlpha(color, alpha);
-      c.fill(stroke, 'nonzero');
-    }
-  };
-  if (body) gouache(ctx, write, theme);
-  else write(ctx);
-  if (Number(theme.roles['print-relief'])) cutWindow(ctx, w, h);
-}
-
 /**
- * The song card is thick paper with a window cut into it, and the lines are painted on the sheet
- * behind (D56): the wall of the cut and the shadow it throws, its corners as round and its edge as
- * uneven as a knife leaves them. The same picture for every cover of a size.
+ * A window cut into thick card, the lines painted on the sheet behind it (D56; a scan at work): the
+ * wall of the cut and the shadow it throws, its corners as round and its edge as uneven as a knife
+ * leaves them. The same picture for every window of a size.
  */
 const windowCuts = memoizeByTheme(() => new Map<string, { relief: HTMLCanvasElement; outside: HTMLCanvasElement }>());
 export function cutWindow(ctx: CanvasRenderingContext2D, w: number, h: number) {

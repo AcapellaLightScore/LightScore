@@ -14,6 +14,7 @@ interface MainCopy {
   t: (
     key:
       | "addArrangement"
+      | "addShort"
       | "addSection"
       | "back"
       | "dropHere"
@@ -24,6 +25,7 @@ interface MainCopy {
       | "goToBar"
       | "higher"
       | "key"
+      | "libraryView"
       | "lower"
       | "menu"
       | "metronome"
@@ -46,6 +48,8 @@ interface MainCopy {
       | "stop"
       | "tempo"
       | "view"
+      | "viewBooklets"
+      | "viewList"
       | "voiceLight"
       | "voices"
       | "wholePiece"
@@ -60,6 +64,7 @@ interface MainCopy {
   icon: (
     key:
       | "back"
+      | "booklets"
       | "chevronUp"
       | "fitHeight"
       | "flag"
@@ -78,6 +83,7 @@ interface MainCopy {
       | "roll"
       | "save"
       | "search"
+      | "list"
       | "sheet"
       | "stop"
       | "upload"
@@ -121,6 +127,16 @@ function search(copy: MainCopy) {
   });
   field.prepend(copy.icon("search"));
   return field;
+}
+function viewChoice(copy: MainCopy, view: "booklets" | "list", label: "viewBooklets" | "viewList") {
+  const button = createButton({
+    variant: "player-segmented",
+    intent: "secondary",
+    text: "",
+    attrs: { "data-library-view": view, "aria-label": copy.t(label), title: copy.t(label) },
+  });
+  button.append(copy.icon(view));
+  return button;
 }
 export function createMainScreen(copy: MainCopy) {
   const fragment = document.createDocumentFragment();
@@ -270,50 +286,31 @@ export function createMainScreen(copy: MainCopy) {
         shell("div", { class: "lib-scroll" }, libraryHeaderRecipe().scroll),
         append(
           shell("div", { class: "lib-head" }, libraryHeaderRecipe().heading),
-          append(
-            shell("div", {}),
-            append(shell("h1", { id: "lib-title" }), copy.t("repertoire")),
-            append(shell("p", { id: "lib-count" }, libraryHeaderRecipe().count)),
-          ),
+          append(shell("h1", { id: "lib-title" }), copy.t("repertoire")),
           append(
             shell("div", { class: "lib-tools" }, libraryHeaderRecipe().tools),
             search(copy),
             append(
-              createButton({
-                variant: "library-action",
-                intent: "secondary",
-                text: "",
-                attrs: { id: "transcription-entry", hidden: true },
-                layout: "tw:max-compact:flex-1",
+              createPlayerPart("div", "mode-group", {
+                attrs: { id: "lib-view", role: "group", "aria-label": copy.t("libraryView") },
               }),
-              append(
-                shell("svg", {
-                  "aria-hidden": "true",
-                  width: "22",
-                  height: "22",
-                  viewBox: "0 0 24 24",
-                  fill: "none",
-                  stroke: "currentColor",
-                  "stroke-width": "1.5",
-                }),
-                append(
-                  shell("path", {
-                    d: "M14 3H5v18h14V9M14 3v6h5M8 12h7M8 16h7M19 1v6M16 4h6",
-                  }),
-                ),
-              ),
-              append(shell("span", {}), copy.tr("entry")),
+              viewChoice(copy, "booklets", "viewBooklets"),
+              viewChoice(copy, "list", "viewList"),
             ),
             append(
               createButton({
                 variant: "library-action",
                 intent: "primary",
                 text: "",
-                attrs: { id: "import-btn" },
-                layout: "tw:max-compact:flex-1",
+                attrs: { id: "import-btn", "aria-label": copy.t("addArrangement") },
               }),
               copy.icon("plus"),
-              append(shell("span", {}), copy.t("addArrangement")),
+              append(shell("span", {}, libraryHeaderRecipe().word), copy.t("addShort")),
+            ),
+            // The Add menu's second way in; transcription.ts owns whether it is there.
+            append(
+              shell("span", {}, libraryHeaderRecipe().backstage),
+              createButton({ text: copy.tr("entry"), attrs: { id: "transcription-entry", hidden: true } }),
             ),
           ),
         ),
@@ -332,6 +329,7 @@ export function createMainScreen(copy: MainCopy) {
         append(
           createLibraryPart("ul", "song-grid", { attrs: { id: "song-grid" } }),
         ),
+        shell("p", { id: "lib-count" }, libraryHeaderRecipe().count),
         append(
           shell("p", { class: "lib-tip" }, libraryHeaderRecipe().tip),
           copy.icon("upload"),

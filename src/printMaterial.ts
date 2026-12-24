@@ -14,7 +14,7 @@
 // (printInPlace, InkLayer, gouache) to the sheet view and the covers. Strengths and colours come from each
 // theme's `print-*` roles; a theme without wear publishes nothing.
 
-import { matchBreakpoint, readTheme, subscribeTheme, type ThemeSnapshot } from './design-system/theme';
+import { readTheme, subscribeTheme, type ThemeSnapshot } from './design-system/theme';
 import { EDGE_REPEAT, reliefPicture, type Relief } from './relief';
 
 const TILE = 256; // device pixels; repeats unnoticed at this size
@@ -320,26 +320,7 @@ function reliefUrls(theme: ThemeSnapshot): Record<string, string> {
   return Object.fromEntries(Object.entries(RELIEFS).map(([name, shape]) => [name, `url(${reliefPicture(shape, RELIEF_SCALE, paints).toDataURL('image/png')})`]));
 }
 
-// A song's card: one piece of thick card, its edge worn round by hands. Its slopes are a border image
-// and its outline a mask, from the same shape -- so edge, light and shadow are one line. On a phone
-// the cards are low: there the sides are drawn out rather than repeated. Only what the screen shows is
-// worked out (about 60 ms on a laptop); the other kind when the window changes.
-const cardShape = (h: number): Relief => ({ w: EDGE_REPEAT + 76, h, r: 18, pad: 2, height: 4.2, shoulder: 7, wobble: 1.25, light: 0.46, dark: 1.05 });
-const CARDS = { card: cardShape(EDGE_REPEAT + 76), 'card-low': cardShape(86) };
-let withCards = false;
-function applyCards(theme: ThemeSnapshot) {
-  if (!withCards || !appliedKey) return;
-  const name = matchBreakpoint('compact', 'max').matches ? 'card-low' : 'card';
-  const root = document.documentElement.style;
-  if (root.getPropertyValue(`--ds-print-relief-${name}-live`)) return;
-  const cut = document.createElement('canvas');
-  const url = (c: HTMLCanvasElement) => `url(${c.toDataURL('image/png')})`;
-  root.setProperty(`--ds-print-relief-${name}-live`, url(reliefPicture(CARDS[name], RELIEF_SCALE, { light: theme.color('print-relief-light'), dark: theme.color('print-relief-dark') }, cut)));
-  root.setProperty(`--ds-print-relief-${name}-cut-live`, url(cut));
-}
-
-const CARD_LIVE = Object.keys(CARDS).flatMap((name) => [`relief-${name}`, `relief-${name}-cut`]);
-const LIVE = [...CARD_LIVE, ...Object.keys(RELIEFS).map((name) => `relief-${name}`), 'wear-display', 'wear-fine', 'voids', 'crinkle'];
+const LIVE = [...Object.keys(RELIEFS).map((name) => `relief-${name}`), 'wear-display', 'wear-fine', 'voids', 'crinkle'];
 let appliedKey = '';
 
 /** A tile of the wear at `strength` (of its alpha), as a CSS url(). */
@@ -425,8 +406,6 @@ function applyCss(theme: ThemeSnapshot) {
     return;
   }
   const [display, fine, voids, crinkle] = strengths;
-  for (const name of CARD_LIVE) root.removeProperty(`--ds-print-${name}-live`);
-  if (extra[2]) applyCards(theme);
   deboss(theme);
   root.setProperty('--ds-print-wear-display-live', keepUrl(theme, display));
   root.setProperty('--ds-print-wear-fine-live', keepUrl(theme, fine));
@@ -474,13 +453,11 @@ function startSheen() {
 }
 
 let initialized = false;
-/** Publishes the print textures for the current theme, and keeps them current; starts the sheen. `cards`: there are song cards. */
-export function initPrintMaterial({ cards = false } = {}) {
+/** Publishes the print textures for the current theme, and keeps them current; starts the sheen. */
+export function initPrintMaterial() {
   if (initialized) return;
   initialized = true;
-  withCards = cards;
   subscribeTheme((theme) => applyCss(theme), { immediate: true });
-  if (cards) matchBreakpoint('compact', 'max').addEventListener('change', () => applyCards(readTheme()));
   startSheen();
 }
 

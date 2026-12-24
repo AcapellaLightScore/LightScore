@@ -36,7 +36,7 @@ export const buttonVariants = [
   "player-reset",
 
   "ensemble-switch", "ensemble-other", "device-link",
-  "landing-create", "library-action", "landing-link", "landing-aside", "library-open", "landing-mode", "paper-choice", "sound-prompt", "offline-update",
+  "landing-create", "library-action", "landing-link", "landing-aside", "library-open", "library-row-open", "library-sort", "landing-mode", "paper-choice", "sound-prompt", "offline-update",
   "standard",
   "account-link",
   "password-toggle",
@@ -58,7 +58,7 @@ export const iconButtonVariants = [
   "section-add", "player", "player-landscape", "player-zoom", "player-follow", "voice-more",
   "standard",
   "small",
-  "library-more", "library-menu",
+  "library-more", "library-row-more", "library-menu",
   "transcription",
 ] as const;
 export interface IconButtonOptions {

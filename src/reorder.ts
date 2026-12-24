@@ -52,7 +52,6 @@ export function attachReorder(
     slot.setAttribute('aria-hidden', 'true');
     slot.style.height = `${r.height}px`;
     grid.insertBefore(slot, card);
-    card.classList.remove('is-tilted');
     card.classList.add('lifted');
     Object.assign(card.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0' });
     drag = { pointerId, card, slot, x0: x, y0: y, x, y, before: order(), raf: 0 };

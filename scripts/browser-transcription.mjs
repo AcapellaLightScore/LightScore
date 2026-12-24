@@ -16,11 +16,13 @@ await context.addInitScript(()=>{localStorage.setItem('ai-capella-intro-off','1'
 async function req(ctx,path,method='GET',body){const r=await ctx.request.fetch(base+'/api'+path,{method,headers:{Origin:base},...(body?{data:body}:{})});assert.ok(r.ok(),`${method} ${path}: ${r.status()} ${await r.text()}`);return r.json();}
 async function account(ctx,name){const email=`${name}-${Date.now()}@example.test`,password='Transcription-fixture-password-42';await req(ctx,'/auth/sign-up/email','POST',{email,password,name});const user=(await db.query('select id from "user" where email=$1',[email])).rows[0];await db.query('update "user" set email_verified=true where id=$1',[user.id]);await req(ctx,'/auth/sign-in/email','POST',{email,password});return user.id;}
 async function library(p){await p.goto(base+'/app');await p.waitForFunction(()=>{const a=document.querySelector('#app');return a?.classList.contains('mode-library')||a?.classList.contains('mode-landing');});if(await p.locator('#mode-solo-btn').isVisible())await p.locator('#mode-solo-btn').click();await p.locator('.ens-switch').waitFor();}
+// The scan starts from what "Add" offers.
+async function openScan(p){await p.locator('#import-btn').click();await p.getByRole('menuitem').last().click();}
 async function shot(name,p=page){await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:`${shots}/${name}.png`,fullPage:true});}
 async function review(){await page.getByRole('button',{name:'Compare',exact:true}).first().click();await page.locator('.tx-score svg').first().waitFor();await page.locator('.tx-mark').first().waitFor();}
 try{
  const lead=await account(context,'lead');const ensemble=await req(context,'/ensembles','POST',{name:'Transcription Choir'}),e=ensemble.id;
- await library(page);await page.locator('#transcription-entry').click();
+ await library(page);await openScan(page);
  await page.locator('input[accept="image/jpeg,image/png,image/webp"]').setInputFiles({name:'photo.heic',mimeType:'image/heic',buffer:Buffer.from('heic')});await page.getByText('HEIC photos are not supported – please export as JPEG.').waitFor();await page.getByRole('button',{name:'Remove',exact:true}).click();
  const pdf=await PDFDocument.create();pdf.addPage([400,550]);pdf.addPage([400,550]);await page.locator('input[accept="application/pdf"]').setInputFiles({name:'Two pages.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())});await shot('start-desktop-dark');
  worker=spawn(process.execPath,['--import','tsx','scripts/transcription-browser-worker.ts'],{env:process.env,stdio:'inherit'});
@@ -48,7 +50,7 @@ try{
   await library(p);await p.locator('.tx-job').nth(4).waitFor();
   await shot(`jobs-all-${prefix}`,p);await assertPlayerContrast(p,['.tx-job h3','.tx-job .tx-pencil','.tx-job .tx-actions > button']);
   assert.equal(await p.locator('.tx-job .tx-actions > button').count(),2,'A finished scan can be taken over at once, or compared first');assert.equal(await p.locator('.tx-job svg').count(),0);
-  await p.locator('#transcription-entry').click();await shot(`start-empty-${prefix}`,p);
+  await openScan(p);await shot(`start-empty-${prefix}`,p);
   await assertPlayerContrast(p,['.transcription-dialog header h2','.tx-label','.tx-pencil','.tx-language-chip']);
   assert.equal(await p.locator('.tx-start').isDisabled(),true);
   await p.locator('.tx-language-chip[data-value="de"]').click();assert.equal(await p.locator('.tx-language-chip[data-value="de"]').getAttribute('aria-pressed'),'true');
@@ -91,7 +93,7 @@ try{
  await page.locator('.song-more').first().click();await page.getByRole('menuitem',{name:'Compare with the original',exact:true}).click();await page.locator('dialog .tx-score svg').first().waitFor({timeout:30000});
  assert.equal(await page.locator('dialog').getByRole('button',{name:'Add to repertoire',exact:true}).count(),0);await shot('compare-from-song');await page.locator('dialog .tx-close').click();
  await db.query('insert into transcription_control(id,paused) values(1,true) on conflict(id) do update set paused=true');
- await page.locator('#transcription-entry').click();const png=await sharp({create:{width:100,height:120,channels:3,background:'white'}}).png().toBuffer();await page.locator('input[accept="image/jpeg,image/png,image/webp"]').setInputFiles(await Promise.all([1,2,3].map(async n=>({name:`Photo ${n}.png`,mimeType:'image/png',buffer:await sharp(png).resize(100+n).png().toBuffer()}))));
+ await openScan(page);const png=await sharp({create:{width:100,height:120,channels:3,background:'white'}}).png().toBuffer();await page.locator('input[accept="image/jpeg,image/png,image/webp"]').setInputFiles(await Promise.all([1,2,3].map(async n=>({name:`Photo ${n}.png`,mimeType:'image/png',buffer:await sharp(png).resize(100+n).png().toBuffer()}))));
  await page.getByRole('button',{name:'Move page right',exact:true}).first().click();assert.match(await page.locator('.tx-photo').first().innerText(),/Photo 2/);await shot('photos-reordered');await page.getByRole('button',{name:'Start reading',exact:true}).click();await page.getByText('Paused – processing is temporarily suspended',{exact:true}).first().waitFor({timeout:15000});await shot('jobs-paused');const photoJob=(await req(context,`/ensembles/${e}/transcriptions`)).items.find(j=>j.pages.length===3);assert.deepEqual(photoJob.pages.map(p=>p.original_filename),['Photo 2.png','Photo 1.png','Photo 3.png']);
  await page.locator('.tx-job details summary').first().click();await page.getByRole('menuitem',{name:'Cancel',exact:true}).click();await page.getByText('Cancelled',{exact:true}).waitFor();await shot('jobs-cancelled');await page.locator('.tx-job details summary').first().click();await page.getByRole('menuitem',{name:'Retry',exact:true}).click();await page.getByText('Paused – processing is temporarily suspended',{exact:true}).first().waitFor();
  await db.query('update transcription_control set paused=false');await page.getByRole('button',{name:'Compare',exact:true}).first().waitFor({timeout:30000});
@@ -114,7 +116,7 @@ try{
  const next=await req(context,'/ensembles','POST',{name:'Destination Choir'});
  await page.addInitScript(({user,ensemble})=>{localStorage.removeItem('ai-capella-mode-v2');sessionStorage.removeItem('ai-capella-mode-switch');localStorage.removeItem('ai-capella-seen');localStorage.removeItem(`lightscore-place:${user}`);localStorage.setItem(`lightscore-ensemble:${user}`,ensemble);},{user:lead,ensemble:e});await page.reload();await page.locator('.ded-other').filter({hasText:'Destination Choir'}).click();await page.locator('#mode-solo-btn').click();
  await page.route('**/api/transcription/config',route=>route.fulfill({json:{pdf:50*1024*1024,photo:20*1024*1024,pages:1}}));
- await page.locator('#transcription-entry').click();assert.match(await page.locator('dialog header h2').innerText(),/Destination Choir/);
+ await openScan(page);assert.match(await page.locator('dialog header h2').innerText(),/Destination Choir/);
  await page.locator('input[accept="image/jpeg,image/png,image/webp"]').setInputFiles([{name:'destination.png',mimeType:'image/png',buffer:png},{name:'extra.png',mimeType:'image/png',buffer:png}]);
  assert.ok(await page.getByRole('button',{name:'Start reading',exact:true}).isDisabled());assert.ok(await page.locator('dialog .tx-error[role=alert]').innerText());await page.getByRole('button',{name:'Remove',exact:true}).last().click();
  const created=page.waitForResponse(r=>r.url().endsWith(`/ensembles/${next.id}/transcriptions`)&&r.request().method()==='POST');
