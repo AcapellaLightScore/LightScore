@@ -13,8 +13,9 @@ page counts the caller's pictures from 1; a shape goes round the measure (top le
 right, bottom middle, bottom left) in fractions of that picture (turns and the small deskewing of a photo are undone):
 its sides lean with the barlines, top and bottom bend with the staves. A measure that was not found has page None.
 
-How: the staves are traced on the prepared page (staffwarp). The second reader's note positions say roughly where a
+How: the staves are traced on the prepared page (staffwarp), a lost one on the flattened page (_traces). The second reader's note positions say roughly where a
 measure ends and the next begins; between the two stands the barline, dark in all staves at once (leaning on a photo).
+Which of the dark columns are barlines and which are stems is settled by the notes that were read (barlines.find).
 """
 
 from __future__ import annotations
@@ -22,12 +23,13 @@ from __future__ import annotations
 import json
 import math
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from . import arbiter, homr
+from . import arbiter, barlines, homr
 from . import staffwarp as sw
 
 _LINE = re.compile(r"m(\S+)")
@@ -167,13 +169,78 @@ def _windows(read: list, n: int, to_page) -> tuple[list[list[tuple[float, float]
     return out, (float(np.median(first)), float(np.median(last))) if first else None
 
 
-def _system(page: np.ndarray, ink, traced: list, by_order, si: int, s: dict, lines: list[str], part_ids: list[str],
-            read: list, crop_w: int, warped: bool) -> list[tuple]:
+_MIDDLE = {"treble": 34, "treble8": 27, "bass": 22}  # the middle line as a diatonic step (C4 = 28)
+
+
+def _onto(q: sw.StaffTrace, back) -> sw.StaffTrace:
+    """A trace of a straightened page put on the page it came from. back: (xs, ys) there -> (xs, ys) here."""
+    (x, y), (_, up), (_, low) = (back(q.xs, q.ys + k * q.ss) for k in (0, -2, 2))
+    keep = np.concatenate([[True], np.diff(np.maximum.accumulate(x)) > 0])
+    s = (low - up) / 4
+    return replace(q, xs=x[keep], ys=y[keep], ss=s[keep], found=q.found[keep], x0=int(x[0] + q.x0 - q.xs[0]),
+                   x1=int(x[-1] + q.x1 - q.xs[-1]))
+
+
+def _traces(part: np.ndarray, systems: list[dict]) -> tuple[list, list]:
+    """All staves traced on the page, and per system its own or None. A staff the tracer loses on a wavy or slanted
+    page is found the way the reading found it (sw.straighten): on the flattened page, then on the one with the
+    perspective undone, and brought back."""
+    traced, _ = sw.trace_staves(part)
+    h, w = part.shape
+
+    def mine(found: list) -> list:
+        order = sw._by_order(found, systems)
+        return [sw._mine(found, s["top"] * h, s["bottom"] * h, s.get("staves")) or (order[i] if order else None)
+                for i, s in enumerate(systems)]
+
+    out = mine(traced)
+    flat, found, moved = part, traced, None
+    for _ in range(2):
+        if all(out) or not found:
+            break
+        D = sw.surface(flat, found)
+        flat = sw.flatten(flat, found)
+        found, _ = sw.trace_staves(flat)
+        at = lambda D, x, y: D[np.clip(np.round(y).astype(int), 0, h - 1), np.clip(np.round(x).astype(int), 0, w - 1)]
+        before = moved
+        moved = (lambda x, y, D=D: (x, y + at(D, x, y))) if before is None else \
+                (lambda x, y, D=D, before=before: before(x, y + at(D, x, y)))
+        out = [a or (b and [_onto(q, moved) for q in b]) for a, b in zip(out, mine(found))]
+    if not all(out):
+        from . import perspective
+        page, groups = sw._perspective_page(part, systems)
+        if groups:
+            H = np.linalg.inv(perspective.rectify(part)[1])
+
+            def undone(x, y):
+                q = cv2.perspectiveTransform(np.stack([x, y], 1).astype(np.float64)[None], H)[0]
+                return q[:, 0], q[:, 1]
+            out = [a or [_onto(q, undone) for q in b] for a, b in zip(out, groups)]
+    return traced, out
+
+
+def _as_read(cells: list[dict], part_ids: list[str], clefs: dict[str, str], of: list, n_staves: int) -> list:
+    """Per staff the notes of every measure as barlines.find takes them; a staff nobody could be matched to: None."""
+    out: list = [None] * n_staves
+    for p, i in zip(part_ids, of):
+        middle = _MIDDLE.get(clefs.get(p, ""))
+        if i is None or i >= n_staves or out[i] is not None or middle is None:
+            continue
+        out[i] = []
+        for c in cells:
+            first = re.split(r'&(?=(?:[^"]*"[^"]*")*[^"]*$)', c.get(p, ""))[0]  # of two voices the upper one
+            cell = arbiter.parse_cell(first) if first else None
+            out[i].append(cell and [(rest, [(middle - homr.STEPS.index(s) - 7 * o) / 2 for s, o in ps],
+                                     dur.rstrip(".~") in ("1", "2")) for _, rest, dur, ps in cell.events])
+    return out
+
+
+def _system(page: np.ndarray, ink, traced: list, own: list | None, s: dict, lines: list[str], part_ids: list[str],
+            read: list, crop_w: int, warped: bool, clefs: dict[str, str] | None = None) -> list[tuple]:
     """Per measure line: (shape, [shape | None per part]) on the prepared page."""
     h, w = page.shape
     t, b, k = s["top"] * h, s["bottom"] * h, s.get("staves")
-    staves = sorted(sw._mine(traced, t, b, k) or (by_order[si] if by_order else [])
-                    or [q for q in traced if t <= float(np.median(q.ys)) <= b], key=lambda q: float(np.median(q.ys)))
+    staves = sorted(own or [q for q in traced if t <= float(np.median(q.ys)) <= b], key=lambda q: float(np.median(q.ys)))
     # the located box cut a staff off that the second reader saw: take the neighbour at the same distance
     while staves and 2 <= len(staves) < min(len(read), 40):
         at = [float(np.median(q.ys)) for q in staves]
@@ -201,7 +268,6 @@ def _system(page: np.ndarray, ink, traced: list, by_order, si: int, s: dict, lin
         x0, x1 = _tight_columns(Image.fromarray(page[y0:y1]))
     n = len(lines)
     windows, notes = _windows(read, n, lambda x: x0 + x * (x1 - x0) / max(1, crop_w))
-    borders = _borders(ink, staves, n, windows, notes)
     cells = [arbiter.split_line(ln)[1] for ln in lines]
     of: list[int | None] = [None] * len(part_ids)
     lines_of = arbiter.split_voice_staves(read, len(part_ids)) if len(read) < len(part_ids) else read
@@ -213,8 +279,10 @@ def _system(page: np.ndarray, ink, traced: list, by_order, si: int, s: dict, lin
                 of[p] = lines_of[i].phys if lines_of[i].phys is not None else i
         if len(staves) != (lines_of[0].phys_n or len(lines_of)):
             of = [None] * len(part_ids)
-    elif len(staves) == len(part_ids):
+    if not any(i is not None for i in of) and len(staves) == len(part_ids):  # one staff each: the order says it
         of = list(range(len(part_ids)))
+    borders = barlines.find(page, staves, n, windows, _as_read(cells, part_ids, clefs or {}, of, len(staves)),
+                            _bars(ink, staves)[3:]) or _borders(ink, staves, n, windows, notes)
     mid = (float(np.median(staves[0].ys)) + float(np.median(staves[-1].ys))) / 2
     others = [q for q in traced if not any(q is o for o in staves)]
 
@@ -255,6 +323,8 @@ def printed_measures(workdir: Path) -> list[dict]:
     for p in log["overview"].get("parts", []):
         if isinstance(p, dict) and p.get("id") and str(p["id"]).strip() not in part_ids:
             part_ids.append(str(p["id"]).strip())
+    clefs = {str(p["id"]).strip(): str(p.get("clef")) for p in log["overview"].get("parts", [])
+             if isinstance(p, dict) and p.get("id")}
     sheets = []
     for i, regions in enumerate(log["located"]):
         for r in regions or [{"left": 0.0, "right": 1.0, "systems": []}]:
@@ -276,16 +346,16 @@ def printed_measures(workdir: Path) -> list[dict]:
                     H, W = page.shape
                     x0, x1 = int(left * W), int(round(right * W))
                     part = np.ascontiguousarray(page[:, x0:x1])
-                    traced, _ = sw.trace_staves(part)
+                    traced, own = _traces(part, systems)
                     ink = cv2.adaptiveThreshold(part, 1, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 51, 15)
-                    ready[si] = (part, ink, traced, sw._by_order(traced, systems), x0, _back(log["prep_notes"][pi], W, H))
-                part, ink, traced, by_order, x0, back = ready[si]
+                    ready[si] = (part, ink, traced, own, x0, _back(log["prep_notes"][pi], W, H))
+                part, ink, traced, own, x0, back = ready[si]
                 logf = workdir / "homr" / f"{u['unit']}.homr.log"
                 read = homr.read(logf.with_name(f"{u['unit']}.jpg")) or [] if logf.exists() else []
                 crop = cv2.imread(str(workdir / f"{u['unit']}.jpg"), cv2.IMREAD_GRAYSCALE)
                 found = []
-                for whole, bands in _system(part, ink, traced, by_order, k, systems[k], lines, part_ids, read,
-                                            crop.shape[1], u["warped"]):
+                for whole, bands in _system(part, ink, traced, own[k], systems[k], lines, part_ids, read,
+                                            crop.shape[1], u["warped"], clefs):
                     of_page = [[[round(v, 4) for v in back(x0 + x, y)] for x, y in q] if q else None for q in (whole, *bands)]
                     found.append((of_page[0], of_page[1:], pi + 1))
         except Exception:  # noqa: BLE001 - a system without places is still a system that was read

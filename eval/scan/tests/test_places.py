@@ -113,3 +113,48 @@ def test_a_key_that_is_already_in_force_is_not_written_again(tmp_path):
     ms = ET.fromstring(sung.sing(out.read_text())[0]).find("part").findall("measure")
     assert [m.get("number") for m in ms if m.find("attributes/key") is not None] == ["1", "4"]
     assert ms[0].find("attributes/divisions") is not None
+
+
+def test_a_stem_in_every_voice_is_not_taken_for_a_barline(tmp_path):
+    """All voices on one chord: their stems stand as tall and dark as a barline, the real one next to them is faint."""
+    page = _page()
+    for top in (200, 700):
+        for staff in (0, 180):
+            low = top + staff + 4 * SPACE
+            for v in range(top + staff + 3, low, 5):  # print with gaps
+                if (v - top - staff) % SPACE > 3:
+                    page[v:v + 1, 1000:1003] = 255
+            cv2.ellipse(page, (1040, low), (9, 7), 0, 0, 360, 0, -1)
+            page[top + staff:low, 1048:1051] = 0
+            for x in (300, 450, 700, 850, 1100, 1300):  # the drawn page's own notes: gone, only the chords stay
+                page[top + staff + 1 * SPACE - 20:low - SPACE - 2, x - 12:x + 13] = 255
+                for i in range(1, 3):
+                    page[top + staff + i * SPACE:top + staff + i * SPACE + 2, x - 12:x + 13] = 0
+    _job(tmp_path, page)
+    log = json.loads((tmp_path / "log.json").read_text())
+    log["overview"]["parts"] = [{"id": "S", "clef": "treble"}, {"id": "A", "clef": "treble"}]
+    for u in log["units"]:
+        first = u["first"]
+        u["text"] = "\n".join([f"m{first} time=4/4 | S: R | A: R", f"m{first + 1} | S: R | A: R",
+                               f"m{first + 2} | S: E4/4 r/2. | A: E4/4 r/2."])
+    (tmp_path / "log.json").write_text(json.dumps(log))
+    for m in (1, 4):  # the second measure of both systems ends at its barline, before the chord
+        assert abs(places.printed_measures(tmp_path)[m]["shape"][2][0] * W - 1000) < 9
+
+
+def test_a_staff_lost_on_the_wavy_page_is_found_on_the_flattened_one(monkeypatch):
+    page = _page(0.0, 25.0)
+    systems = [{"top": t / H, "bottom": (t + 180 + 64) / H, "staves": 2} for t in (200, 700)]
+    trace, seen = places.sw.trace_staves, []
+
+    def first_time_blind(gray, hints=None):
+        staves, space = trace(gray, hints)
+        seen.append(len(staves))
+        return (staves[1:] if len(seen) == 1 else staves), space
+
+    monkeypatch.setattr(places.sw, "trace_staves", first_time_blind)
+    _, own = places._traces(page, systems)
+    assert len(seen) == 2 and [len(q) for q in own] == [2, 2]
+    for q, top in zip(own[0], (200, 380)):  # back on the page: along the bent middle line
+        for x in (200, 800, 1400):
+            assert abs(q.y(x) - (top + 2 * SPACE + 25 * ((x - 800) / 700) ** 2)) < 4

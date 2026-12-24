@@ -3583,6 +3583,11 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    MusicXML and JSON buttons are gone; `/result` stays because the review itself needs the notes. Next, agreed with the owner:
    2. settle a place (right / choose between two readings / small edits in any measure); 3. bigger changes in free text, always
    shown as a suggestion first; and the wavering lines on the card until a scan is checked.
+   **Barlines on the original, better 2026-12-24** (`scaneval/barlines.py`, no model call, notes and harness version unchanged): which
+   dark column is a barline and which a stem all voices share is settled by the notes that were read. 445 systems of the
+   development pieces: 58 come out differently, looked at one by one, the new line is right (once a space beside a double bar under a pen stroke), the old one stood on a stem or a time signature.
+   A staff the tracer loses on a slanted or wavy photo is found on the flattened page and brought back (two pages of seven
+   were marked wrongly as a whole before). Marks (dynamics) are read, accents, hairpins, slurs and fermatas are not.
    **Local test version built 2026-12-22** (`npm run scan:local`, see DEVELOPMENT.md): web and worker in one
    image with Python 3.12, homr 1.0.0 with fixed packages, models baked in and compared with checksums.
    The deployment image is still open; it can take over these layers.
