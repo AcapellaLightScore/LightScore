@@ -188,3 +188,9 @@ stand for its length. The window, the thick frame and the dots are gone. Only on
 one opened. Beside the booklets stands a printed index (one row a piece, with the same lines as a strip); a switch chooses, each
 device remembers, a phone begins with the index. Its numbers are the lead's order; "Title" and "By" sort it for oneself. The two
 buttons for adding became one that asks. Covers in ivory were tried and dropped: the owner stays with night paper.
+
+**D67 (asked for by the owner, 24 Dec, adds to D66).** A booklet opens into the player. It is picked up, turns its cover and grows until
+its open pages are the screen (two on a wide screen, one on an upright one); the voices' lines run on across them, and the player
+appears on the paper. In the index a booklet stands up out of its row first. "Repertoire" goes the same way back. It takes about
+as long as reading the piece does anyway: under a second, on the device that opened it only. Someone who asked for less motion gets
+a plain change.
