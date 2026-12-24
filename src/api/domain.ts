@@ -201,6 +201,8 @@ export const reorderInput = z
   })
   .strict();
 export const metadataSchema = z.object({
+  /** The scan it was read from, for members who may read scores. */
+  scanId: z.string().nullish(),
   id: z.string(),
   ensembleId: z.string(),
   title: z.string(),

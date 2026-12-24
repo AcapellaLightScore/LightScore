@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { access,readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { isAbsolute,join,relative,resolve } from 'node:path';
 import { z } from 'zod';
 import { env } from './env.server';
@@ -29,11 +29,20 @@ export const enginePlaces=z.object({
  uncertain:z.array(z.object({measure:z.number().int().positive(),parts:z.array(z.number().int().nonnegative()).max(64),code:z.string().max(40)})).max(5000),
 });
 export type EnginePlaces=z.infer<typeof enginePlaces>;
+/** How to lay the original and the notes as printed beside each other (eval/scan, compare.py), one entry per printed system. Like the places, it never decides whether a scan succeeded. */
+const laid=z.array(z.tuple([z.number(),z.number(),z.number(),z.number()])).max(2000);
+export const engineCompare=z.array(z.object({
+ page:z.number().int().positive().nullable(),numbers:z.array(z.string().max(20)).max(500),
+ widths:z.array(z.number().nonnegative()).max(500).default([]),staves:z.array(laid).max(64).default([]),of:z.array(z.number().int().nonnegative().nullable()).max(64).default([]),
+ notes:z.array(z.array(z.array(z.tuple([z.number(),z.number()])).max(500)).max(500)).max(64).default([]),
+})).max(2000);
+/** What the comparison needs besides the original pages: the notes as printed, and with divided voices as lines of their own (null: nothing divides). */
+export type EngineComparison={systems:z.infer<typeof engineCompare>;printed:string;divided:string|null;/** Per line of the divided notes: the part of the printed ones it comes from. */lines:{part:number;extra:boolean}[]};
 /** The fields of eval/scan's result.json this server relies on (scaneval/api.py, Result). */
 export const engineReport=z.object({
  ok:z.boolean(),musicxml:z.string().nullable(),split_musicxml:z.string().nullable(),sung_musicxml:z.string().nullable(),
  error_kind:z.string().nullable(),cost_usd:z.number().nonnegative().finite(),seconds:z.number(),version:z.string(),complete:z.boolean(),
- second_reading:z.string(),uncertain:z.array(spot),rejected:z.array(z.number()),failed_systems:z.array(z.unknown()),sung_unresolved:z.number(),places:enginePlaces.nullable().catch(null).default(null),
+ second_reading:z.string(),uncertain:z.array(spot),rejected:z.array(z.number()),split_parts:z.array(z.object({part:z.number().int().nonnegative(),extra:z.boolean()})).catch([]).default([]),failed_systems:z.array(z.unknown()),sung_unresolved:z.number(),places:enginePlaces.nullable().catch(null).default(null),compare:engineCompare.catch([]).default([]),
 });
 type EngineReport=z.infer<typeof engineReport>;
 /** error_kind → failure reason, and whether another try can help. Texts of their own for photos follow with the photo gate. */
@@ -66,10 +75,13 @@ export class ScanevalEngine implements TranscriptionEngine {
  try{report=engineReport.parse(JSON.parse(text??''));}catch{if(!signal.aborted)logProviderError('engine_no_result');throw new EngineError(signal.aborted?'provider_timeout':'infrastructure_error',signal.aborted);}
  const summary=summarize(report);
  if(!report.ok){const [reason,retryable]=failures[report.error_kind??'']??failures.failed;if(!signal.aborted)logProviderError('engine_'+(report.error_kind??'failed'));throw new EngineError(reason,retryable,report.cost_usd,summary);}
+ // Only files the engine wrote into its own folder.
+ const own=async(file:string|null)=>{const inside=file?relative(out,resolve(file)):'';return file&&!inside.startsWith('..')&&!isAbsolute(inside)?readFile(file,'utf8').catch(()=>null):null;};
  // As sung is what the app plays; the other two only if that step failed.
- const file=report.sung_musicxml??report.split_musicxml??report.musicxml;
- const inside=file?relative(out,resolve(file)):'';
- if(!file||inside.startsWith('..')||isAbsolute(inside)||!await access(file).then(()=>true,()=>false))throw new EngineError('invalid_output',false,report.cost_usd,summary);
- return {musicxml:await readFile(file,'utf8'),costUsd:report.cost_usd,summary};
+ const musicxml=await own(report.sung_musicxml??report.split_musicxml??report.musicxml);
+ if(musicxml===null)throw new EngineError('invalid_output',false,report.cost_usd,summary);
+ const printed=report.compare.length&&summary.places?await own(report.musicxml):null;
+ const compare:EngineComparison|null=printed===null?null:{systems:report.compare,printed,divided:report.split_parts.length?await own(report.split_musicxml):null,lines:report.split_parts};
+ return {musicxml,costUsd:report.cost_usd,summary:{...summary,compare}};
  }
 }

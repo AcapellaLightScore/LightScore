@@ -4,7 +4,7 @@ import { initializeTheme, setThemePreference, systemTheme, subscribeTheme } from
 // another by opening the app with ?logo=1 or ?roll=gel, and keeps it until opened with the default
 // again. There is one look, dark, whatever the device's light or dark
 // mode: the light one, parchment, was given up in December 2026 (D55).
-// Velvet ('samt') went the same way (D62).
+// Velvet ('samt') went the same way (D63).
 //
 // 'papier': night paper everywhere, vellum overlays, embossed buttons, the punched roll lit from
 //           behind, and the title screen's voice lines written by a pen ("Papier & Feder").

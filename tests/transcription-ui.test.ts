@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { test,expect,vi } from 'vitest';
-import { growthOf,jobPresentation,reorderPhotos,reviewItems,type TranscriptionJob } from '../src/transcription-model';
+import { growthOf,jobPresentation,printedStops,reorderPhotos,reviewItems,type TranscriptionJob } from '../src/transcription-model';
 import { tr } from '../src/i18n';
 import { inkOf } from '../src/scan-ink';
 import { inside,shapesOf } from '../src/scanOriginal';
 import { alongside } from '../src/scanScore';
+import { bandsOf,gapsOf,placeOfBeat,straighten,type ScanSystem } from '../src/scanStrip';
+import { engrave,SPACE } from '../src/scanNotes';
 const job=(patch:Partial<TranscriptionJob>={}):TranscriptionJob=>({id:'job',state:'queued',stage:'queued',pages:[{page_number:0,source_page:1,object_id:'source',content_type:'image/png',state:'queued'}],...patch});
 for(const language of ['de','en'] as const){
  for(const [state,key] of [['queued','queued'],['completed','ready'],['failed','failed'],['cancelled','cancelled']] as const)test(`${language} ${state}`,()=>expect(jobPresentation(job({state,stage:state,failure_reason:'cancelled'}),language).text).toBe(tr(key,{reason:tr('cancelled',{},language)},language)));
@@ -81,4 +83,43 @@ test('one finding in several voices is one place, named by voice; a normal picku
  const engine={failedSystems:0,syllablesMissing:0,secondReading:'ok',places:null};
  expect(reviewItems({measures:[],validation,engine},['P1','P2']).map(i=>[i.code,i.measure,i.lines])).toEqual([['measure_duration',5,[0,1]],['measure_duration',6,[1]],['empty_measure',5,[1]],['measure_duration',5,undefined]]);
  expect(reviewItems({measures:[],validation},['P1','P2'])[0].code).toBe('pickup_or_final_measure');
+});
+test('one stop per printed measure: repeats are printed once, all voices of a measure are looked at together',()=>{
+ const uncertain=[{measure:1,parts:[1],code:'rhythm'},{measure:3,parts:[1],code:'rhythm'},{measure:3,parts:[3],code:'something_new'},{measure:4,parts:[0],code:'rhythm'},{measure:5,parts:[0],code:'rhythm'}];
+ const report={measures:[],validation:null,engine:{failedSystems:0,syllablesMissing:0,secondReading:'ok',places:{printed:[{page:1,shape:null,staves:[]},{page:1,shape:null,staves:[]}],lines:[0,0,1,2],sung:[0,1,0,1,null],uncertain}}};
+ const stops=printedStops(report,reviewItems(report));
+ expect(stops.map(s=>[s.measure,s.parts,s.items.map(i=>i.code)])).toEqual([[0,[0,2],['uncertainRhythm','uncertainNotes']],[1,[0],['uncertainRhythm']]]);
+ expect(printedStops({...report,engine:{...report.engine,places:null}},[])).toEqual([]);
+});
+/** A page of 400 x 300, two staves of two measures, 5 px to a staff space, falling to the right by 40 px. */
+const fallen=(x:number)=>(x-50)/300*40;
+const slanted:ScanSystem={page:1,numbers:['1','2'],widths:[30,30],of:[0,1],notes:[[[[0,.2],[2,.6]],[]],[[[0,.3]],[]]],
+ staves:[100,180].map(y=>Array.from({length:9},(_,i):[number,number,number,number]=>{const x=50+i*37.5;return [x/400,(y+fallen(x))/300,0,20/300];}))};
+test('a strip of the photo is laid straight, and the strips of all voices meet without a gap',()=>{
+ const data=new Uint8ClampedArray(400*300*4).fill(255);
+ for(let x=0;x<400;x++)for(const y of [100,180])for(const d of [0,1])data[(Math.round(y+fallen(x))+d)*1600+x*4]=0; // red is missing on the middle lines
+ const gaps=gapsOf(slanted,400/300),bands=bandsOf(slanted,gaps);expect(gaps[0]).toBeCloseTo(16,0);expect(bands[0].down+bands[1].up).toBeCloseTo(gaps[0],5);
+ for(const k of [0,1]){
+  const strip=straighten({data,width:400,height:300},slanted,k,bands[k],0,60,5),row=(x:number)=>{let best=0;for(let y=0;y<strip.height;y++)if(strip.data[(y*strip.width+x)*4]<strip.data[(best*strip.width+x)*4])best=y;return best;};
+  expect(strip.width).toBe(300);for(const x of [5,150,290])expect(Math.abs(row(x)-bands[k].up*5)).toBeLessThan(3);
+ }
+});
+test('the sounding beat stands between the notes of all voices',()=>{
+ expect(placeOfBeat(slanted,0,0,4)).toBeCloseTo(.3);expect(placeOfBeat(slanted,0,2,4)).toBeCloseTo(.6);expect(placeOfBeat(slanted,0,3,4)).toBeCloseTo(.8);expect(placeOfBeat(slanted,0,4,4)).toBe(1);
+ expect(placeOfBeat(slanted,1,0,4)).toBeLessThan(.1);
+});
+test('our notes take the places of the printed ones; whole rests and a change of clef are never lost',async()=>{
+ const attributes='<attributes><divisions>1</divisions><key><fifths>-1</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>';
+ const note=(step:string,long:number,type:string,more='')=>`<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>${long}</duration><voice>1</voice><type>${type}</type>${more}</note>`,rest='<note><rest measure="yes"/><duration>4</duration><voice>1</voice></note>';
+ const lyric='<lyric><syllabic>begin</syllabic><text>A&lt;b</text></lyric>';
+ const xml=`<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Alt</part-name></score-part><score-part id="P2"><part-name>Bass</part-name></score-part></part-list>
+ <part id="P1"><measure number="1">${attributes}${note('G',4,'whole',lyric)}</measure><measure number="2"><attributes><clef><sign>F</sign><line>4</line></clef></attributes>${note('C',2,'half')}${note('D',2,'half')}</measure></part>
+ <part id="P2"><measure number="1">${attributes}${rest}</measure><measure number="2">${rest}</measure></part></score-partwise>`;
+ const system:ScanSystem={...slanted,notes:[[[[0,.5]],[[0,.25],[2,.75]]],[[],[]]]},ours=await engrave(xml,[system],i=>i);
+ const [alt,bass]=ours.systems[0],signs=(s:string)=>(s.match(/<use/g)??[]).length;
+ expect(ours.lines.map(l=>[l.name,l.part,l.ruled])).toEqual([['Alt',0,5],['Bass',1,5]]);
+ expect(alt[0]).toContain('>A&lt;b-</text>');expect(alt[0]).toContain(`x="${(15*SPACE).toFixed(1)}"`);
+ expect(alt[0].match(/class="clef"/g)).toHaveLength(2);expect(alt[1].match(/class="note"/g)).toHaveLength(2);
+ for(const measure of bass)expect(measure).toContain('mRest');expect(signs(ours.glyphs)).toBe(0);expect(ours.glyphs).toMatch(/id="tx-g/);
+ await expect(engrave(xml,[{...system,numbers:['1']}],i=>i)).rejects.toThrow();
 });

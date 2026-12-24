@@ -106,7 +106,7 @@ export function scanScoreRecipe() {
 }
 export function scanListenRecipe() {
   return {
-    root: "tx-listen tw:flex tw:flex-col tw:gap-group tw:flex-none tw:w-(--ds-scan-listen-width) tw:box-border tw:pt-section tw:max-panel:w-full tw:max-panel:pt-flush tw:max-panel:gap-control",
+    root: "tx-listen tw:flex tw:flex-col tw:gap-group tw:mt-section",
     head: "tx-listen-head tw:flex tw:items-center tw:gap-control",
     place: "tx-listen-place tw:m-flush tw:text-body-small tw:text-ink-secondary",
     voices: "tx-listen-voices tw:flex tw:flex-wrap tw:gap-x-content",
@@ -116,13 +116,36 @@ export function scanListenRecipe() {
   } as const;
 }
 
+/** The original and the notes beside each other: what is pressed stands at the side, never between the two. */
+export function scanCompareRecipe() {
+  return {
+    stage: "tx-stage tw:relative tw:w-full tw:min-w-flush tw:overflow-auto tw:h-transcription-score-wrap-max-height tw:max-panel:h-scan-stage-height-phone tw:px-control tw:focus-visible:[outline:var(--ds-job-focus-outline)]",
+    glyphs: "tw:absolute tw:w-flush tw:h-flush",
+    system: "tx-system tw:mb-page",
+    head: "tw:m-flush tw:mb-control tw:text-body-small tw:font-weight-body tw:font-auth-body tw:text-ink-secondary",
+    pair: "tx-pair tw:grid tw:gap-x-section tw:items-start",
+    photo: "tx-strip tw:relative",
+    canvas: "tw:block tw:w-full",
+    ours: "tx-notes tw:relative tw:text-ink",
+    note: "tw:m-flush tw:mb-control tw:text-body-small tw:text-ink-secondary",
+    controls: "tw:grid tw:gap-section tw:mt-section tw:max-panel:order-first tw:max-panel:mt-flush",
+    group: "tx-group tw:min-w-flush",
+    choice: "tw:grid tw:justify-items-start",
+    steps: "tw:flex tw:items-center tw:gap-control tw:[&:empty]:hidden",
+    arrow: "tx-arrow",
+    count: "tw:flex-1 tw:text-center tw:text-body tw:tabular-nums",
+    why: "tx-why tw:mt-control tw:text-body-small tw:text-ink-secondary tw:[&_p]:m-flush tw:[&_p:first-child:not(:last-child)]:text-ink",
+    legend: "tx-legend tw:list-none tw:m-flush tw:p-flush tw:grid tw:gap-inline tw:text-body-small tw:max-panel:flex tw:max-panel:flex-wrap tw:max-panel:gap-x-content",
+  } as const;
+}
+
 export function transcriptionJobRecipe() {
   return {
     list: "tw:min-w-flush tw:[&_h2]:wrap-anywhere tw:font-auth-body tw:[&_h2]:type-job-heading tw:[&_h2]:m-flush tw:mb-heading tw:[&_h2]:mb-content tw:[&[hidden]]:hidden!",
-    reviewPanel: "tx-review-panel tw:[&_h2]:type-job-heading tw:[&_h2]:m-flush tw:max-h-transcription-review-panel-max-height tw:overflow-auto tw:p-compact tw:max-panel:max-h-none tw:max-panel:frame-top-reading-review-top-rule tw:max-panel:pt-section",
+    reviewPanel: "tx-review-panel tw:[&_h2]:type-job-heading tw:[&_h2]:m-flush tw:max-h-transcription-review-panel-max-height tw:overflow-auto tw:p-compact tw:max-panel:max-h-none tw:max-panel:flex tw:max-panel:flex-col tw:max-panel:frame-top-reading-review-top-rule tw:max-panel:pt-section",
     root: "tx-job tw:grid tw:[grid-template-columns:var(--ds-scan-card-columns)] tw:gap-x-group tw:min-w-flush tw:[&_h3]:min-w-flush tw:[&_h3]:wrap-anywhere tw:[&_h3]:hyphens-auto tw:[&_h3]:type-job-heading tw:[&_h3]:m-flush tw:p-group tw:m-transcription-job-margin tw:frame-all-transcription-job-border tw:surface-transcription-job-background tw:rounded-card-roomy tw:relative tw:[&_h3]:text-position tw:[&_details]:ml-auto tw:[&_details]:relative tw:touch:[&_summary]:box-border tw:touch:[&_summary]:inline-flex tw:touch:[&_summary]:items-center tw:touch:[&_summary]:justify-center tw:touch:[&_summary]:min-h-control-target-touch tw:touch:[&_summary]:min-w-control-target-touch tw:[&_summary]:cursor-pointer tw:[&_summary]:text-transcription-mobile tw:[&_summary]:p-transcription-job-summary-padding tw:[&_summary]:list-none tw:[&_summary]:text-ink-secondary tw:[&_summary:focus-visible]:[outline:var(--ds-job-focus-outline)] tw:[&_summary:focus-visible]:[outline-offset:var(--ds-space-compact)]" + " " + printStyles.slip,
     choices: "tx-choices tw:material-paper:mt-small tw:material-paper:[:root:root_&]:items-stretch tw:flex tw:gap-inline tw:items-center tw:flex-wrap tw:max-score-inclusive:gap-small",
-    actions: "tx-actions tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:self-center tw:flex tw:gap-inline tw:items-center tw:flex-wrap",
+    actions: "tx-actions tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:max-score:col-start-1 tw:max-score:col-span-full tw:max-score:row-auto tw:max-score:mt-control tw:self-center tw:flex tw:gap-inline tw:items-center tw:flex-wrap",
     tile: "tx-tile tw:material-paper:text-center tw:[&_.ic]:w-transcription-tile-icon-width tw:[&_.ic]:h-transcription-tile-icon-height tw:[&_.ic]:mb-snug tw:[&_.tx-pencil]:text-small tw:[&_.tx-pencil]:font-weight-body tw:max-score-inclusive:[&_.tx-pencil]:text-caption",
     language: "tx-language tw:flex tw:items-center tw:gap-inline tw:flex-wrap tw:frame-bottom-reading-language-bottom-rule tw:pb-snug tw:max-score-inclusive:gap-small" + " " + printStyles.scored,
     pencil: "tx-pencil tw:text-body-small tw:leading-transcription-pencil-line-height tw:text-ink-secondary",

@@ -22,6 +22,7 @@ import { ensembleById, canEditPieces } from "./ensembles";
 import { icon, type IconName } from "./icons";
 import { lang, tr } from "./i18n";
 import { safeSvg } from "./safe-svg";
+import { ScanCompare, type Comparison } from "./scanCompare";
 import { ScanGrowth } from "./scanGrowth";
 import { ScanListen } from "./scanListen";
 import { ScanOriginal, inside } from "./scanOriginal";
@@ -31,9 +32,11 @@ import { parseMusicXML } from "./musicxml";
 import {
   growthOf,
   jobPresentation,
+  printedStops,
   reorderPhotos,
   reviewItems,
   type Place,
+  type ReviewItem,
   type ScanReport,
   type TranscriptionJob,
 } from "./transcription-model";
@@ -268,13 +271,24 @@ export function installTranscription(options: {
       });
       card.append(segments);
       const actions = el("div", undefined, transcriptionJobRecipe().actions);
-      if (j.state === "completed")
-        actions.append(
-          button(tr("review"), () => void review(j, title), {
-            variant: "standard",
-            intent: "primary",
-          }),
-        );
+      // What was read can be used as it is; comparing is an offer, now or later from the song.
+      if (j.state === "completed") {
+        const compare = button(tr("review"), () => void review(j, title), {
+          variant: "standard",
+          intent: canEditPieces(scope) ? "quiet" : "secondary",
+        });
+        if (canEditPieces(scope)) {
+          const use = button(tr("import"), () => {
+            updateButton(use, { busy: true });
+            void take(j, title).catch((e) => {
+              updateButton(use, { busy: false });
+              status.textContent = errorText(e);
+            });
+          }, { variant: "standard", intent: "primary" });
+          actions.append(use);
+        }
+        actions.append(compare);
+      }
       const menu = el("details"),
         summary = el("summary", "⋯");
       summary.setAttribute("aria-label", title);
@@ -679,7 +693,17 @@ export function installTranscription(options: {
       if (dialog === d) dialog = undefined;
     });
   }
-  async function review(job: TranscriptionJob, title: string) {
+  /** Adds what was read to the repertoire and opens it. */
+  async function take(job: TranscriptionJob, title: string, known?: string) {
+    const path = `/ensembles/${scope}/transcriptions/${job.id}`;
+    const xml = known ?? (await (await resource(path + "/result")).text());
+    const piece = await api<{ id: string }>(path + "/import", "POST");
+    dialog?.close();
+    await refresh();
+    await options.open(xml, title, piece.id);
+  }
+  /** kept: it is in the repertoire already and is only looked at once more. */
+  async function review(job: TranscriptionJob, title: string, kept = false) {
     const destination = scope,
       path = `/ensembles/${destination}/transcriptions/${job.id}`,
       recipe = transcriptionJobRecipe(),
@@ -689,9 +713,10 @@ export function installTranscription(options: {
     error.setAttribute("role", "alert");
     d.append(error);
     try {
-      const [xml, report] = await Promise.all([
+      const [xml, report, comparison] = await Promise.all([
         resource(path + "/result").then((r) => r.text()),
         api<ScanReport>(path + "/report"),
+        api<Comparison | null>(path + "/comparison").catch(() => null),
       ]);
       if (!d.isConnected) return;
       const parts = partsOf(xml),
@@ -702,6 +727,9 @@ export function installTranscription(options: {
         score = el("div", undefined, recipe.score),
         content = el("div", undefined, recipe.scoreContent),
         panel = el("aside", undefined, recipe.reviewPanel);
+      const sides = { job, title, xml, report, items, parts, panel, main, error, dialog: d, kept };
+      if (comparison?.systems.length && places && (await compareView(comparison, sides))) return;
+      if (!d.isConnected) return;
       score.tabIndex = 0;
       score.append(content);
       let engraved: ScanScore | undefined, listening: ScanListen | undefined, comparing = false, chosen: number | null = null;
@@ -733,6 +761,7 @@ export function installTranscription(options: {
           if (measure) pick(measure, true);
         },
       });
+      original.showPhoto(true); // people want to see exactly what was photographed
       original.root.hidden = true;
       main.append(score, original.root);
       let anchors: { from: number; to: number }[] = [];
@@ -788,24 +817,19 @@ export function installTranscription(options: {
         list.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-current", String(i === id)));
       }
 
-      const comparison = createSwitch({ mode: "checkbox", variant: "comparison", label: tr("compare"), checked: false, onChange: setComparison });
-      const photo = createSwitch({ mode: "checkbox", variant: "comparison", label: tr("asPhotographed"), checked: false, onChange: (checked) => {
-        updateSwitch(photo, { variant: "comparison", label: tr("asPhotographed"), checked });
-        original.showPhoto(checked);
-      } });
+      const beside = createSwitch({ mode: "checkbox", variant: "comparison", label: tr("compare"), checked: false, onChange: setComparison });
       const narrowToggle = createButton({ text: tr("showOriginal"), pressed: false, onClick: () => setComparison(!comparing) });
       const narrowControls = el("div", undefined, recipe.comparisonToggle);
       narrowControls.append(narrowToggle);
       const views = el("div", undefined, recipe.views);
-      views.append(comparison, photo);
+      views.append(beside);
       // Above the panes, so switching back never requires scrolling through the review form.
       function setComparison(checked: boolean) {
         comparing = checked;
         main.dataset.comparison = checked ? "original" : "score";
-        updateSwitch(comparison, { variant: "comparison", label: tr("compare"), checked });
+        updateSwitch(beside, { variant: "comparison", label: tr("compare"), checked });
         updateButton(narrowToggle, { text: tr(checked ? "showScore" : "showOriginal"), pressed: checked });
         original.root.hidden = !checked;
-        photo.hidden = !checked;
         requestAnimationFrame(() => {
           engraved?.layout();
           follow();
@@ -857,46 +881,8 @@ export function installTranscription(options: {
           panel.append(
             el("p", tr("skipped", { n: p.page_number + 1 }), recipe.pencil),
           );
-      importButton = button(tr("import"), () => void importResult(), {
-        variant: "standard",
-        intent: "primary",
-      });
-      importButton.dataset.valid = String(
-        !!report.validation?.structurallyValid,
-      );
-      permissionNote = el("p", tr("needEditor"), recipe.pencil);
-      permissionNote.hidden = canEditPieces(destination);
-      updateButton(importButton, {
-        disabled:
-          !canEditPieces(destination) || !report.validation?.structurallyValid,
-      });
-      async function importResult() {
-        if (
-          !importButton ||
-          importButton.disabled ||
-          importButton.dataset.pending === "true"
-        )
-          return;
-        const b = importButton;
-        updateButton(b, { busy: true });
-        b.dataset.pending = "true";
-        try {
-          const piece = await api<{ id: string }>(path + "/import", "POST");
-          d.close();
-          await refresh();
-          await options.open(xml, title, piece.id);
-        } catch (e) {
-          error.textContent = errorText(e);
-          b.dataset.pending = "false";
-          updateButton(b, {
-            busy: false,
-            disabled: !canEditPieces(destination),
-          });
-        }
-      }
-
-      // Listening, between the two: what sounds is lit on both sides.
-      const listenButton = button(tr("listen"), () => toggleListening(), { variant: "standard", pressed: false });
+      // Listening: what sounds is lit on both sides.
+      const listenButton = takeOrListen(sides, actions, () => toggleListening());
       let shown = "", touched = 0, row: unknown;
       const byHand = () => { touched = performance.now(); };
       for (const side of [score, original.root]) for (const event of ["wheel", "touchmove", "keydown"] as const) side.addEventListener(event, byHand, { passive: true });
@@ -929,13 +915,12 @@ export function installTranscription(options: {
               row = next;
             },
           });
-          score.after(listening.root);
+          listenButton.after(listening.root);
           listening.seek(chosen === null ? current() : items[chosen].measure ?? 1);
         }
         updateButton(listenButton, { pressed: !!listening });
         requestAnimationFrame(() => { engraved?.layout(); follow(); });
       }
-      actions.append(importButton, listenButton, permissionNote);
       layout.append(main, panel);
       d.append(narrowControls, layout);
       const resized = new ResizeObserver(() => { engraved?.layout(); follow(); });
@@ -1052,6 +1037,103 @@ export function installTranscription(options: {
       error.textContent = errorText(e);
     }
   }
+  interface Sides {
+    job: TranscriptionJob; title: string; xml: string; report: ScanReport; items: ReviewItem[]; parts: ReturnType<typeof partsOf>;
+    panel: HTMLElement; main: HTMLElement; error: HTMLElement; dialog: HTMLDialogElement; kept: boolean;
+  }
+  /** The two things one can do with a scan besides looking at it. Returns the button for listening. */
+  function takeOrListen(sides: Sides, actions: HTMLElement, listen: () => void) {
+    const { job, title, xml, report, error, kept } = sides, destination = scope;
+    const listenButton = button(tr("listen"), listen, { variant: "standard", pressed: false });
+    if (kept) {
+      actions.append(listenButton);
+      return listenButton;
+    }
+    const valid = !!report.validation?.structurallyValid;
+    const b = (importButton = button(tr("import"), () => {
+      if (b.disabled || b.dataset.pending === "true") return;
+      updateButton(b, { busy: true });
+      b.dataset.pending = "true";
+      void take(job, title, xml).catch((e) => {
+        error.textContent = errorText(e);
+        b.dataset.pending = "false";
+        updateButton(b, { busy: false, disabled: !canEditPieces(destination) });
+      });
+    }, { variant: "standard", intent: "primary" }));
+    b.dataset.valid = String(valid);
+    updateButton(b, { disabled: !canEditPieces(destination) || !valid });
+    permissionNote = el("p", tr("needEditor"), transcriptionJobRecipe().pencil);
+    permissionNote.hidden = canEditPieces(destination);
+    actions.append(b, listenButton, permissionNote);
+    return listenButton;
+  }
+  /** The original and the notes line by line and measure by measure. False: it can't be shown, the older view can. */
+  async function compareView(comparison: Comparison, sides: Sides): Promise<boolean> {
+    const { job, xml, report, items, parts, panel, main, dialog: d } = sides, recipe = transcriptionJobRecipe(), destination = scope;
+    const engine = report.engine!, places = engine.places!, layout = el("div", undefined, recipe.reviewLayout);
+    const printedParts = (of: number[] | null) => {
+      const known = of?.map((i) => places.lines[i] ?? null);
+      return known?.length && known.every((p): p is number => p !== null) ? [...new Set(known)] : null;
+    };
+    const who = (item: ReviewItem) => (item.lines?.length && item.lines.length < parts.length ? item.lines.map((i) => parts[i]?.name ?? "").filter(Boolean).join(", ") : "");
+    const stops = printedStops(report, items).map((s) => ({ measure: s.measure, parts: s.parts, why: s.items.map((i) => [who(i), i.message ?? reason(i.code)].filter(Boolean).join(": ")) }));
+    let listening: ScanListen | undefined, sung = 1;
+    /** A repeated measure is printed once: the time it is sung that is nearest to where the music stands. */
+    const timeOf = (printed: number) => places.sung.flatMap((p, i) => (p === printed ? [i + 1] : [])).sort((a, b) => Math.abs(a - sung) - Math.abs(b - sung))[0];
+    const compare = new ScanCompare(comparison, stops, {
+      load: (page, signal) => {
+        const p = job.pages[page - 1];
+        if (!p) throw new Error("page");
+        return resource(`/ensembles/${destination}/originals/${p.object_id}/pages/${p.source_page}`, signal).then((r) => r.blob());
+      },
+      onPick: (printed) => { const n = timeOf(printed); if (n) { sung = n; listening?.seek(n); } },
+    });
+    d.addEventListener("close", () => { listening?.dispose(); listening = undefined; compare.dispose(); });
+    const actions = el("div", undefined, recipe.reviewActions), told = el("div", undefined, recipe.told), say = (text: string) => told.append(el("p", text, recipe.pencil));
+    const missing = comparison.systems.filter((s) => !s.numbers.length).length || engine.failedSystems;
+    if (missing) say(tr("missing", { n: missing }));
+    if (engine.secondReading !== "ok") say(tr("uncheckedAll"));
+    if (engine.syllablesMissing) say(tr("syllables", { n: engine.syllablesMissing }));
+    for (const p of job.pages) if (p.state === "skipped") say(tr("skipped", { n: p.page_number + 1 }));
+    const listenButton = takeOrListen(sides, actions, () => {
+      if (listening) {
+        listening.dispose();
+        listening = undefined;
+        compare.sound(null);
+      } else {
+        const score = parseMusicXML(xml);
+        listening = new ScanListen(score, {
+          mayPlay: options.beforeListen,
+          onClose: () => listenButton.click(),
+          onBeat: (beat, of, playing) => {
+            const starts = listening?.measureStarts;
+            if (!starts) return;
+            const i = Math.max(0, starts.findLastIndex((s) => s <= beat + 1e-6));
+            sung = i + 1;
+            compare.sound(places.sung[i] ?? null, beat - starts[i], (starts[i + 1] ?? score.totalBeats) - starts[i], printedParts(of), playing);
+          },
+        });
+        listenButton.after(listening.root);
+        listening.seek(timeOf(compare.here) ?? 1);
+      }
+      updateButton(listenButton, { pressed: !!listening });
+    });
+    main.append(compare.stage);
+    panel.append(actions, told, compare.controls);
+    layout.append(main, panel);
+    d.append(layout);
+    try {
+      await compare.open();
+      return true;
+    } catch (e) {
+      console.error("Comparison not available", e);
+      compare.dispose();
+      layout.remove();
+      main.replaceChildren();
+      panel.replaceChildren();
+      return false;
+    }
+  }
   entry.onclick = () =>
     void start().catch((e) => {
       host.replaceChildren(el("p", errorText(e), transcriptionJobRecipe().error));
@@ -1086,6 +1168,13 @@ export function installTranscription(options: {
   sync();
   return {
     refresh: sync,
+    /** Whether a scan can be looked at here and now. */
+    comparable: () => canTranscribe(options.ensemble()),
+    /** Back from a song to the scan it came from. */
+    async compare(id: string, title: string) {
+      sync();
+      await review(await api<TranscriptionJob>(`${base()}/transcriptions/${id}`), title, true);
+    },
     dispose() {
       jobMenus.splice(0).forEach((dispose) => dispose());
       endGrowths();

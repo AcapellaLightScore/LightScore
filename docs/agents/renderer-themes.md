@@ -8,7 +8,7 @@ The eight-entry `spectrum` preserves small-score spacing. `extendedSpectrum` res
 sixteen roles directly for larger scores; extending `spectrum.length` would recolor small pieces.
 Neutral numbers/names remain available when pigments or overview callouts coincide.
 
-The ground is always paper (D62); every look is dark and light is added to it (D55). The formulas, trace paths,
+The ground is always paper (D63); every look is dark and light is added to it (D55). The formulas, trace paths,
 notation geometry and animation timing remain in their original renderer modules. CSS minifiers may
 serialize sRGB tokens as named colors; the accessor resolves valid names through a cached canvas
 on the snapshot cold path and still rejects invalid/contextual values. The traced

@@ -128,6 +128,7 @@
   --pigment-print-paper: #ffffff;
   --pigment-print-ink: #000000;
   --pigment-voice-1: #F4879B;
+  --pigment-scan-photo-mark: #8a5a00;
   --pigment-accent-invitation: #795315;
   --ds-tracking-zero: 0;
   --ds-grid-offset-control: auto 1fr auto;
@@ -395,6 +396,7 @@
   --ds-color-scheme: dark;
   --ds-browser-chrome: var(--pigment-page-background);
   --ds-transcription-accent: var(--ds-accent);
+  --ds-scan-photo-mark: var(--pigment-scan-photo-mark);
   --ds-transcription-warning: var(--ds-warning);
   --ds-accent-offline: var(--ds-accent);
   --ds-accent-invitation: var(--ds-accent);
@@ -1538,7 +1540,21 @@
   --ds-transcription-job-summary-padding: var(--ds-space-none) var(--ds-space-control);
   --ds-review-columns: minmax(0,1fr) 280px;
   --ds-scan-original-ratio: 1 / 1.414;
-  --ds-scan-listen-width: 176px;
+  --ds-scan-stage-height-phone: 62dvh;
+  --ds-scan-beside: minmax(0,1fr) minmax(0,1fr);
+  --ds-scan-strip-overlap: 1.012;
+  --ds-scan-legend-line: calc(var(--ds-space-section) - var(--ds-space-compact));
+  --ds-scan-syllable-size: calc(var(--ds-space-section) * .8);
+  --ds-scan-line-name-size: calc(var(--ds-space-section) * .62);
+  --ds-scan-rule-strength: .42;
+  --ds-scan-barline-strength: .6;
+  --ds-scan-alike-strength: .32;
+  --ds-scan-lit-strength: .16;
+  --ds-scan-rule-stroke: 1.1;
+  --ds-scan-barline-stroke: 1.5;
+  --ds-scan-doubt-stroke: 1.6;
+  --ds-scan-now-stroke: 3;
+  --ds-scan-doubt-dash: 5 4;
   --ds-scan-sounding-stroke: 14;
   --ds-scan-bar-width: calc(var(--ds-space-panel) + var(--ds-space-compact));
   --ds-scan-bar-offset: calc(-1 * var(--ds-space-action));
@@ -2061,6 +2077,7 @@
   --spacing-transcription-score-wrap-padding-top: var(--ds-transcription-score-wrap-padding-top);
   --spacing-transcription-segments-margin: var(--ds-transcription-segments-margin);
   --spacing-scan-growth-height: var(--ds-scan-growth-height);
+  --spacing-scan-stage-height-phone: var(--ds-scan-stage-height-phone);
   --spacing-transcription-tile-icon-height: var(--ds-size-transcription-title);
   --spacing-transcription-tile-icon-width: var(--ds-size-transcription-title);
   --spacing-upload-tile-height: var(--ds-upload-tile-height);

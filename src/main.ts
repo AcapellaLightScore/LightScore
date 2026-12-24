@@ -212,6 +212,7 @@ interface SongEntry {
   splitParts?: string[];
   swing?: boolean;
   scanMarks?: ScanMark[]; // a scanned song's places to check (transcription review)
+  scanId?: string; // the scan it was read from
   contentHash?: string;
   order?: number; // imported songs: their place in the repertoire (songOrder)
 }
@@ -1463,6 +1464,7 @@ songGridEl.addEventListener('click', (e) => {
       more,
       [
         {label: isPrepared(song.id)?off('remove'):off('prepare'),icon:'file',disabled:isOffline()&&!isPrepared(song.id),onSelect:()=>void (isPrepared(song.id)?unpreparePiece(song.id):preparePiece(song.id)).catch(e=>toast(errorText(e),'error'))},
+        ...compareItems(song),
         ...(editable() ? [
         { label: t('rename'), icon: 'pencil' as const, onSelect: () => void renameSong(song, more) },
         ...moveItems(song),
@@ -1475,6 +1477,13 @@ songGridEl.addEventListener('click', (e) => {
   }
   if (target.closest('.song-open')) void selectSong(song);
 });
+
+/** Back to the scan a song was read from: whatever is noticed later can still be held against the original. */
+function compareItems(song: SongEntry): MenuItem[] {
+  const id = song.scanId;
+  if (!id || !transcriptionUi.comparable()) return [];
+  return [{ label: tr('compareWithOriginal'), icon: 'file', onSelect: () => void transcriptionUi.compare(id, song.title).catch((err) => toast(errorText(err), 'error')) }];
+}
 
 async function confirmDelete(song: SongEntry, opener?:Element|null) {
   // A shared-library delete removes the song for everyone, not just this device -- worth a
@@ -2901,6 +2910,7 @@ function openPlayerMenu(anchor: HTMLElement) {
     const marks = currentSong.scanMarks?.length ?? 0;
     if (marks) items.push({ label: t('scanMarksItem', { n: marks }), icon: 'help', onSelect: () => openScanMarksSheet(anchor) });
   }
+  if (currentSong) items.push(...compareItems(currentSong));
   if (activeView === 'roll') items.push({ label: t('followMusic'), icon: 'fitHeight', checked: followPref, onSelect: () => setFollow(!followPref) });
   items.push(...soundItems(anchor));
   // The sheet music as a PDF, from the file (not offered for MIDI imports: no notation in them).
@@ -3981,6 +3991,7 @@ async function runBootstrap() {
           splitParts: s.splitParts,
           swing: s.swing,
           scanMarks: s.scanMarks,
+          scanId: s.scanId,
           order: songOrder(s),
         }));
         renderSongList();

@@ -17,7 +17,7 @@ async function req(ctx,path,method='GET',body){const r=await ctx.request.fetch(b
 async function account(ctx,name){const email=`${name}-${Date.now()}@example.test`,password='Transcription-fixture-password-42';await req(ctx,'/auth/sign-up/email','POST',{email,password,name});const user=(await db.query('select id from "user" where email=$1',[email])).rows[0];await db.query('update "user" set email_verified=true where id=$1',[user.id]);await req(ctx,'/auth/sign-in/email','POST',{email,password});return user.id;}
 async function library(p){await p.goto(base+'/app');await p.waitForFunction(()=>{const a=document.querySelector('#app');return a?.classList.contains('mode-library')||a?.classList.contains('mode-landing');});if(await p.locator('#mode-solo-btn').isVisible())await p.locator('#mode-solo-btn').click();await p.locator('.ens-switch').waitFor();}
 async function shot(name,p=page){await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:`${shots}/${name}.png`,fullPage:true});}
-async function review(){await page.getByRole('button',{name:'Review',exact:true}).first().click();await page.locator('.tx-score svg').first().waitFor();await page.locator('.tx-mark').first().waitFor();}
+async function review(){await page.getByRole('button',{name:'Compare',exact:true}).first().click();await page.locator('.tx-score svg').first().waitFor();await page.locator('.tx-mark').first().waitFor();}
 try{
  const lead=await account(context,'lead');const ensemble=await req(context,'/ensembles','POST',{name:'Transcription Choir'}),e=ensemble.id;
  await library(page);await page.locator('#transcription-entry').click();
@@ -25,8 +25,8 @@ try{
  const pdf=await PDFDocument.create();pdf.addPage([400,550]);pdf.addPage([400,550]);await page.locator('input[accept="application/pdf"]').setInputFiles({name:'Two pages.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())});await shot('start-desktop-dark');
  worker=spawn(process.execPath,['--import','tsx','scripts/transcription-browser-worker.ts'],{env:process.env,stdio:'inherit'});
  await page.getByRole('button',{name:'Start reading',exact:true}).click();await page.locator('.tx-job').first().waitFor();await shot('jobs-running');
- await page.getByRole('button',{name:'Review',exact:true}).first().waitFor({timeout:30000});await review();assert.ok(await page.locator('.tx-score rect[data-item]').count()>=2,'Every place to look at is tinted in the score');
- await page.locator('.tx-review-item').first().click();await page.locator('.tx-original img').first().waitFor({state:'attached',timeout:30000});await page.locator('[data-ink=ready]').first().waitFor({timeout:30000});
+ await page.getByRole('button',{name:'Compare',exact:true}).first().waitFor({timeout:30000});await review();assert.ok(await page.locator('.tx-score rect[data-item]').count()>=2,'Every place to look at is tinted in the score');
+ await page.locator('.tx-review-item').first().click();await page.locator('.tx-original img').first().waitFor({state:'attached',timeout:30000});await page.waitForFunction(()=>{const i=document.querySelector('.tx-original img');return i?.complete&&i.naturalWidth>0;});
  assert.equal(await page.getByRole('switch',{name:'Original alongside'}).getAttribute('aria-checked'),'true');
  for(const gone of ['MusicXML','Report'])assert.equal(await page.locator('dialog').getByText(gone,{exact:false}).count(),0,gone+' is not offered');
  assert.ok(await page.locator('.tx-original img').first().evaluate(img=>img.complete&&img.naturalWidth>0),'Review finding opens a decoded original image');
@@ -34,7 +34,7 @@ try{
  await page.locator('dialog .tx-close').click();
  const hostile='<img src=x onerror="window.providerExecuted=1">';
  await page.route('**/report',async route=>{const response=await route.fetch();const body=await response.json();body.validation.uncertainties=[{measure:'1',part:hostile,reason:hostile,page:1}];await route.fulfill({json:body});});
- await page.getByRole('button',{name:'Review',exact:true}).first().click();await page.locator('.tx-score svg').first().waitFor();assert.ok((await page.locator('.tx-review-items').innerText()).includes(hostile));assert.equal(await page.locator('.tx-review-items img').count(),0);assert.equal(await page.evaluate(()=>window.providerExecuted),undefined);await page.unroute('**/report');
+ await page.getByRole('button',{name:'Compare',exact:true}).first().click();await page.locator('.tx-score svg').first().waitFor();assert.ok((await page.locator('.tx-review-items').innerText()).includes(hostile));assert.equal(await page.locator('.tx-review-items img').count(),0);assert.equal(await page.evaluate(()=>window.providerExecuted),undefined);await page.unroute('**/report');
  // Visual fixtures reuse a real completed job/result; only job-list states are overridden.
  // No provider call is made for the failed/paused/cancelled matrix examples.
  const completed=(await req(context,`/ensembles/${e}/transcriptions`)).items.find(j=>j.state==='completed');
@@ -47,7 +47,7 @@ try{
   await p.route(`**/api/ensembles/${e}/transcriptions`,route=>route.request().method()==='GET'?route.fulfill({json:{nextCursor:null,items:states.map((state,i)=>({...completed,id:state==='completed'?completed.id:`visual-${state}`,state:state==='paused'?'queued':state,stage:state==='paused'?'processing_paused':state,options:{title:language==='de'?'Abendlied':'Evening song'},failure_reason:state==='failed'?'provider_timeout':undefined,pages:completed.pages.map((page,n)=>({...page,state:state==='running'?(n===0?'completed':'running'):state==='paused'?'queued':state}))}))}}):route.continue());
   await library(p);await p.locator('.tx-job').nth(4).waitFor();
   await shot(`jobs-all-${prefix}`,p);await assertPlayerContrast(p,['.tx-job h3','.tx-job .tx-pencil','.tx-job .tx-actions > button']);
-  assert.equal(await p.locator('.tx-job .tx-actions > button').count(),1);assert.equal(await p.locator('.tx-job svg').count(),0);
+  assert.equal(await p.locator('.tx-job .tx-actions > button').count(),2,'A finished scan can be taken over at once, or compared first');assert.equal(await p.locator('.tx-job svg').count(),0);
   await p.locator('#transcription-entry').click();await shot(`start-empty-${prefix}`,p);
   await assertPlayerContrast(p,['.transcription-dialog header h2','.tx-label','.tx-pencil','.tx-language-chip']);
   assert.equal(await p.locator('.tx-start').isDisabled(),true);
@@ -57,7 +57,7 @@ try{
   assert.equal(await p.locator('.tx-tile[aria-pressed=true]').count(),1);assert.equal(await p.locator('.tx-start').isEnabled(),true);
   await p.locator('input[accept="image/jpeg,image/png,image/webp"]').setInputFiles({name:'photo.heic',mimeType:'image/heic',buffer:Buffer.from('heic')});
   await shot(`start-error-${prefix}`,p);assert.equal(await p.locator('.tx-start').isDisabled(),true);await assertPlayerContrast(p,['.tx-error']);
-  await p.locator('.transcription-dialog header button').click();await p.getByRole('button',{name:language==='de'?'Prüfen':'Review',exact:true}).click();await p.locator('.tx-mark').first().waitFor();
+  await p.locator('.transcription-dialog header button').click();await p.getByRole('button',{name:language==='de'?'Vergleichen':'Compare',exact:true}).click();await p.locator('.tx-mark').first().waitFor();
   await shot(`review-off-${prefix}`,p);await assertPlayerContrast(p,['.transcription-dialog header h2','.tx-review-panel h2','.tx-pencil','.tx-review-item','.tx-glyph','.tx-score-page svg','.tx-review-actions > button']);
   assert.equal(await p.locator('.tx-score-page .note').first().evaluate(el=>getComputedStyle(el).fill),await p.locator('.tx-score-page').first().evaluate(el=>getComputedStyle(el).color));
   assert.equal(await p.locator('.tx-glyph.warning').first().innerText(),'!');assert.equal(await p.locator('.tx-mark.warning').first().textContent(),'!');
@@ -68,7 +68,7 @@ try{
   await p.getByRole('button',{name:language==='de'?'Anhören':'Listen',exact:true}).click();await p.locator('.tx-listen').waitFor();await shot(`review-listen-${prefix}`,p);await assertPlayerContrast(p,['.tx-listen-place','.tx-listen label','.tx-listen .tx-link']);
   await p.locator('.tx-listen .tx-link').click();await p.locator('.tx-listen').waitFor({state:'detached'});
   await comparison.focus();if(narrow)await p.keyboard.press('Space');else{assert.equal(await comparison.getAttribute('aria-checked'),'true');await p.keyboard.press('Space');assert.ok(await p.locator('.tx-original').isHidden());await p.keyboard.press('Space');}
-  await p.locator('[data-ink=ready]').first().waitFor({timeout:30000});await shot(`review-on-${prefix}`,p);
+  await p.waitForFunction(()=>{const i=document.querySelector('.tx-original img');return i?.complete&&i.naturalWidth>0;});await shot(`review-on-${prefix}`,p);
   assert.equal(await comparison.getAttribute(narrow?'aria-pressed':'aria-checked'),'true');
   if(narrow){
    assert.ok(await p.locator('.tx-score').isHidden(),'Phone comparison replaces the score');
@@ -85,14 +85,17 @@ try{
  assert.equal(await page.locator('.tx-listen-voices').count(),0,'One voice alone offers no choice');
  await page.locator('#tx-speed').fill('50');assert.ok((await page.locator('.tx-listen').innerText()).includes('50 %'));
  await play.click();assert.equal(await play.getAttribute('aria-label'),'Play');assert.equal((await req(context,`/ensembles/${e}/pieces`)).length,0);
- await page.getByRole('button',{name:'Listen',exact:true}).click();await page.locator('.tx-listen').waitFor({state:'detached'});const imported=page.waitForResponse(r=>r.url().endsWith('/import')&&r.request().method()==='POST');await page.getByRole('button',{name:'Add to repertoire',exact:true}).evaluate(b=>{b.click();b.click();});await imported;await page.locator('.play-btn').waitFor();assert.equal((await req(context,`/ensembles/${e}/pieces`)).length,1);
+ await page.getByRole('button',{name:'Listen',exact:true}).click();await page.locator('.tx-listen').waitFor({state:'detached'});const imported=page.waitForResponse(r=>r.url().endsWith('/import')&&r.request().method()==='POST');await page.locator('.tx-review-actions').getByRole('button',{name:'Add to repertoire',exact:true}).evaluate(b=>{b.click();b.click();});await imported;await page.locator('.play-btn').waitFor();assert.equal((await req(context,`/ensembles/${e}/pieces`)).length,1);
  await page.locator('#library-back-btn').click();
+ // The scan stays: from the song's menu the comparison opens again, without the button that takes it over.
+ await page.locator('.song-more').first().click();await page.getByRole('menuitem',{name:'Compare with the original',exact:true}).click();await page.locator('dialog .tx-score svg').first().waitFor({timeout:30000});
+ assert.equal(await page.locator('dialog').getByRole('button',{name:'Add to repertoire',exact:true}).count(),0);await shot('compare-from-song');await page.locator('dialog .tx-close').click();
  await db.query('insert into transcription_control(id,paused) values(1,true) on conflict(id) do update set paused=true');
  await page.locator('#transcription-entry').click();const png=await sharp({create:{width:100,height:120,channels:3,background:'white'}}).png().toBuffer();await page.locator('input[accept="image/jpeg,image/png,image/webp"]').setInputFiles(await Promise.all([1,2,3].map(async n=>({name:`Photo ${n}.png`,mimeType:'image/png',buffer:await sharp(png).resize(100+n).png().toBuffer()}))));
  await page.getByRole('button',{name:'Move page right',exact:true}).first().click();assert.match(await page.locator('.tx-photo').first().innerText(),/Photo 2/);await shot('photos-reordered');await page.getByRole('button',{name:'Start reading',exact:true}).click();await page.getByText('Paused – processing is temporarily suspended',{exact:true}).first().waitFor({timeout:15000});await shot('jobs-paused');const photoJob=(await req(context,`/ensembles/${e}/transcriptions`)).items.find(j=>j.pages.length===3);assert.deepEqual(photoJob.pages.map(p=>p.original_filename),['Photo 2.png','Photo 1.png','Photo 3.png']);
  await page.locator('.tx-job details summary').first().click();await page.getByRole('menuitem',{name:'Cancel',exact:true}).click();await page.getByText('Cancelled',{exact:true}).waitFor();await shot('jobs-cancelled');await page.locator('.tx-job details summary').first().click();await page.getByRole('menuitem',{name:'Retry',exact:true}).click();await page.getByText('Paused – processing is temporarily suspended',{exact:true}).first().waitFor();
- await db.query('update transcription_control set paused=false');await page.getByRole('button',{name:'Review',exact:true}).first().waitFor({timeout:30000});
- const memberContext=await browser.newContext({viewport:{width:390,height:900},locale:'en-US'});await memberContext.addInitScript(()=>{localStorage.setItem('ai-capella-intro-off','1');localStorage.setItem('ai-capella-lang','en');});const member=await account(memberContext,'member');await db.query('insert into memberships(ensemble_id,user_id,ai_transcription) values($1,$2,true)',[e,member]);const memberPage=await memberContext.newPage();await library(memberPage);await memberPage.locator('#transcription-entry').waitFor();await memberPage.getByRole('button',{name:'Review',exact:true}).first().click();await memberPage.locator('.tx-score svg').first().waitFor();assert.ok(await memberPage.getByRole('button',{name:'Add to repertoire',exact:true}).isDisabled());await memberPage.getByText('Adding to repertoire requires someone with “Edit pieces” permission.').waitFor();
+ await db.query('update transcription_control set paused=false');await page.getByRole('button',{name:'Compare',exact:true}).first().waitFor({timeout:30000});
+ const memberContext=await browser.newContext({viewport:{width:390,height:900},locale:'en-US'});await memberContext.addInitScript(()=>{localStorage.setItem('ai-capella-intro-off','1');localStorage.setItem('ai-capella-lang','en');});const member=await account(memberContext,'member');await db.query('insert into memberships(ensemble_id,user_id,ai_transcription) values($1,$2,true)',[e,member]);const memberPage=await memberContext.newPage();await library(memberPage);await memberPage.locator('#transcription-entry').waitFor();await memberPage.getByRole('button',{name:'Compare',exact:true}).first().click();await memberPage.locator('.tx-score svg').first().waitFor();assert.ok(await memberPage.locator('.tx-review-actions').getByRole('button',{name:'Add to repertoire',exact:true}).isDisabled());await memberPage.getByText('Adding to repertoire requires someone with “Edit pieces” permission.').waitFor();
  const membership=(await req(context,`/ensembles/${e}/members`)).find(m=>m.userId===member||m.email.startsWith('member-'));
  await req(context,`/ensembles/${e}/members/${membership.id}`,'PATCH',{editPieces:true});await memberPage.waitForFunction(()=>document.querySelector('.tx-review-actions > button')?.disabled===false);
  await req(context,`/ensembles/${e}/members/${membership.id}`,'PATCH',{editPieces:false});await memberPage.waitForFunction(()=>document.querySelector('.tx-review-actions > button')?.disabled===true);

@@ -29,7 +29,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import arbiter, barlines, homr
+from . import arbiter, barlines, compare, homr
 from . import staffwarp as sw
 
 _LINE = re.compile(r"m(\S+)")
@@ -236,8 +236,10 @@ def _as_read(cells: list[dict], part_ids: list[str], clefs: dict[str, str], of: 
 
 
 def _system(page: np.ndarray, ink, traced: list, own: list | None, s: dict, lines: list[str], part_ids: list[str],
-            read: list, crop_w: int, warped: bool, clefs: dict[str, str] | None = None) -> list[tuple]:
-    """Per measure line: (shape, [shape | None per part]) on the prepared page."""
+            read: list, crop_w: int, warped: bool, clefs: dict[str, str] | None = None,
+            keep: dict | None = None) -> list[tuple]:
+    """Per measure line: (shape, [shape | None per part]) on the prepared page. keep: takes what was found on the way
+    (staves, borders, of, to_page) for compare.system, nothing if there are no staves."""
     h, w = page.shape
     t, b, k = s["top"] * h, s["bottom"] * h, s.get("staves")
     staves = sorted(own or [q for q in traced if t <= float(np.median(q.ys)) <= b], key=lambda q: float(np.median(q.ys)))
@@ -267,7 +269,8 @@ def _system(page: np.ndarray, ink, traced: list, own: list | None, s: dict, line
         y0, y1 = _crop_rows(s, h)
         x0, x1 = _tight_columns(Image.fromarray(page[y0:y1]))
     n = len(lines)
-    windows, notes = _windows(read, n, lambda x: x0 + x * (x1 - x0) / max(1, crop_w))
+    to_page = lambda x: x0 + x * (x1 - x0) / max(1, crop_w)  # noqa: E731
+    windows, notes = _windows(read, n, to_page)
     cells = [arbiter.split_line(ln)[1] for ln in lines]
     of: list[int | None] = [None] * len(part_ids)
     lines_of = arbiter.split_voice_staves(read, len(part_ids)) if len(read) < len(part_ids) else read
@@ -283,6 +286,8 @@ def _system(page: np.ndarray, ink, traced: list, own: list | None, s: dict, line
         of = list(range(len(part_ids)))
     borders = barlines.find(page, staves, n, windows, _as_read(cells, part_ids, clefs or {}, of, len(staves)),
                             _bars(ink, staves)[3:]) or _borders(ink, staves, n, windows, notes)
+    if keep is not None:
+        keep.update(staves=staves, borders=borders, of=of, to_page=to_page)
     mid = (float(np.median(staves[0].ys)) + float(np.median(staves[-1].ys))) / 2
     others = [q for q in traced if not any(q is o for o in staves)]
 
@@ -314,6 +319,12 @@ def _system(page: np.ndarray, ink, traced: list, own: list | None, s: dict, line
 
 def printed_measures(workdir: Path) -> list[dict]:
     """Every measure in the order of the result, see the module docstring."""
+    return located(workdir)[0]
+
+
+def located(workdir: Path, musicxml: Path | None = None) -> tuple[list[dict], list[dict]]:
+    """(printed_measures, compare's systems). musicxml: the result as printed; without it, or if its measures are not
+    the ones that were read, there are no systems."""
     from .runners.harness import _measure_lines, _order_sheets
 
     workdir = Path(workdir)
@@ -331,9 +342,15 @@ def printed_measures(workdir: Path) -> list[dict]:
             sheets.append(((i, r["left"], r["right"]), r["systems"]))
     sheets = _order_sheets(sheets)[0]
     ready: dict[int, tuple] = {}
-    out = []
+    out: list[dict] = []
+    systems_out: list[dict] = []
+    part_of, beats, length = compare.lines_of(musicxml) if musicxml else ([], [], [])
+    if not beats or any(len(b) != sum(len(_measure_lines(u["text"] or "")) for u in log["units"]) for b in beats):
+        beats = []
     for u in log["units"]:
         lines = _measure_lines(u["text"] or "")
+        kept: dict = {}
+        laid: dict = {"page": None}
         numbers = [_LINE.match(ln).group(1) for ln in lines]
         m = re.fullmatch(r"p(\d+)s(\d+)", u["unit"])
         found: list[tuple] | None = None
@@ -355,27 +372,38 @@ def printed_measures(workdir: Path) -> list[dict]:
                 crop = cv2.imread(str(workdir / f"{u['unit']}.jpg"), cv2.IMREAD_GRAYSCALE)
                 found = []
                 for whole, bands in _system(part, ink, traced, own[k], systems[k], lines, part_ids, read,
-                                            crop.shape[1], u["warped"], clefs):
+                                            crop.shape[1], u["warped"], clefs, kept):
                     of_page = [[[round(v, 4) for v in back(x0 + x, y)] for x, y in q] if q else None for q in (whole, *bands)]
                     found.append((of_page[0], of_page[1:], pi + 1))
         except Exception:  # noqa: BLE001 - a system without places is still a system that was read
             found = None
+        try:
+            if found and beats and kept:
+                laid = {"page": pi + 1, **compare.system(
+                    part, kept["staves"], kept["borders"], kept["of"], read, kept["to_page"], part_of,
+                    [b[len(out):len(out) + len(lines)] for b in beats], length[len(out):len(out) + len(lines)],
+                    lambda x, y: back(x0 + x, y))}
+        except Exception:  # noqa: BLE001 - shown without its picture
+            laid = {"page": None}
+        if beats and lines:
+            systems_out.append({**laid, "numbers": numbers})
         for i, number in enumerate(numbers):
             if found and i < len(found):
                 whole, bands, page_no = found[i]
                 out.append({"number": number, "page": page_no, "shape": whole, "staves": bands})
             else:
                 out.append({"number": number, "page": None, "shape": None, "staves": []})
-    return out
+    return out, systems_out
 
 
 def find(workdir: Path, sung_file: Path, printed_file: Path, order: list[str], spots: list[dict],
-         lines: list[int]) -> dict:
+         lines: list[int], printed: list[dict] | None = None) -> dict:
     """order: the printed measure numbers in sung order (unfold), empty if nothing repeats. spots: Result.uncertain.
-    lines: the part (index as in "staves") of every line of the sung file, empty if they are the same."""
+    lines: the part (index as in "staves") of every line of the sung file, empty if they are the same.
+    printed: printed_measures(workdir), if they are known already."""
     import xml.etree.ElementTree as ET
 
-    printed = printed_measures(workdir)
+    printed = printed_measures(workdir) if printed is None else printed
     first = {}
     for i, p in enumerate(printed):
         first.setdefault(p["number"], i)
