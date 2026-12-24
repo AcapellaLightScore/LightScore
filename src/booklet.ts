@@ -6,7 +6,7 @@ import { gouache, paintsGouache } from './printMaterial';
 import { coverBox, coverNib, SAMPLES, type Box, type Strands } from './strands';
 import { withAlpha } from './theme';
 
-// The pictures of the repertoire (D66): every piece is a booklet of night paper with its own voices
+// The pictures of the repertoire (D67): every piece is a booklet of night paper with its own voices
 // on the cover, or a line in the printed index. A voice is a line through the whole piece, high
 // where it sings high, and it stops where the voice rests. At rest the lines are paint; on the one
 // booklet in the hand (or last opened) they shine.

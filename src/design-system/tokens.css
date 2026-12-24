@@ -409,7 +409,7 @@
   --ds-component-menu-check: #e2c48c;
   --ds-component-overlay-shadow: 0 var(--ds-size-transcription-title) 80px rgba(0, 0, 0, 0.6);
   --ds-component-toast-shadow: 0 var(--ds-space-content) var(--ds-space-toolbar) rgba(0, 0, 0, 0.5);
-  /* D66: the repertoire lies on linen (linen.ts), and only there: the far ground. A piece is a booklet
+  /* D67: the repertoire lies on linen (linen.ts), and only there: the far ground. A piece is a booklet
      of night paper, its fold at the left, as many leaves as it is long; the index is one sheet of it. */
   --ds-library-linen: #17131b;
   --ds-library-linen-weave: .037;
@@ -432,7 +432,7 @@
   --ds-booklet-row-rule: rgb(239 231 218 / 0.075);
   --ds-booklet-head-rule: rgb(239 231 218 / 0.2);
   --ds-booklet-row-hover: rgb(255 238 214 / 0.035);
-  /* D67: a booklet opening. */
+  /* D68: a booklet opening. */
   --ds-opening-dusk: rgb(8 6 11 / 0.62);
   --ds-opening-shade: linear-gradient(90deg, rgb(3 2 6 / 0.95), rgb(3 2 6 / 0.6));
   --ds-opening-page: var(--ds-material-fibre), linear-gradient(180deg, #2a2331, #231d2a);

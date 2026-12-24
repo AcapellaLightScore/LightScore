@@ -1347,7 +1347,7 @@ function songMeta(song: SongEntry): Promise<SongMeta | null> {
 }
 const composers = new Map<string, string>(); // by song, as far as they are known yet (search, sorting)
 
-// The repertoire lies there as booklets or as a printed index (D66): each device keeps to the one it
+// The repertoire lies there as booklets or as a printed index (D67): each device keeps to the one it
 // chose; without a choice a phone shows the index, where twice as many pieces fit.
 type LibraryView = 'booklets' | 'list';
 const LIBRARY_VIEW_KEY = 'lightscore-library-view';

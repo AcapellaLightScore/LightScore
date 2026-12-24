@@ -1,4 +1,4 @@
-// A booklet opens into the player and closes again (D67): from the booklets and from the index, on a
+// A booklet opens into the player and closes again (D68): from the booklets and from the index, on a
 // wide and an upright screen; a piece that cannot be read closes again; reduced motion moves nothing.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';

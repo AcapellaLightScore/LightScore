@@ -181,7 +181,7 @@ stand in the same column as the others, below on a phone. A place that is settle
 in plain words ("First", "Second"), only where there is one, and never as a judgement. What was changed carries no mark of its own:
 the notes are simply the ones that count. Corrections are kept by themselves; the song they came from changes only on "Update the song".
 
-**D66 (owner, 24 Dec, replaces D59 and the song cards of D45 B, D51 and D56).** The repertoire is a table with music on it. The
+**D67 (owner, 24 Dec, replaces D59 and the song cards of D45 B, D51 and D56).** The repertoire is a table with music on it. The
 ground is linen, only here; paper is only music. Every piece is a booklet in the shape of a printed choral edition: composer,
 title, the voices' lines through the whole piece, and what it is written for. The fold is on the left, the sheets behind the cover
 stand for its length. The window, the thick frame and the dots are gone. Only one booklet is lit: the one in hand, else the last
@@ -189,7 +189,7 @@ one opened. Beside the booklets stands a printed index (one row a piece, with th
 device remembers, a phone begins with the index. Its numbers are the lead's order; "Title" and "By" sort it for oneself. The two
 buttons for adding became one that asks. Covers in ivory were tried and dropped: the owner stays with night paper.
 
-**D67 (asked for by the owner, 24 Dec, adds to D66).** A booklet opens into the player. It is picked up, turns its cover and grows until
+**D68 (asked for by the owner, 24 Dec, adds to D67).** A booklet opens into the player. It is picked up, turns its cover and grows until
 its open pages are the screen (two on a wide screen, one on an upright one); the voices' lines run on across them, and the player
 appears on the paper. In the index a booklet stands up out of its row first. "Repertoire" goes the same way back. It takes about
 as long as reading the piece does anyway: under a second, on the device that opened it only. Someone who asked for less motion gets

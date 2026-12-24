@@ -1,6 +1,6 @@
 import { subscribeTheme, type ThemeSnapshot } from './design-system/theme';
 
-// The cloth the repertoire lies on (D66): plain-woven linen, its threads as uneven as spun flax, so
+// The cloth the repertoire lies on (D67): plain-woven linen, its threads as uneven as spun flax, so
 // that it reads as cloth and never as a grid. One tile, worked out once on the device (seeded, so
 // the same everywhere) and laid over the ground's own colour as light and shade.
 

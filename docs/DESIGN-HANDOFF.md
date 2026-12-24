@@ -7,15 +7,15 @@ piece of work: what changed, what the owner decided, what is open.
 ## Read first
 1. `AGENTS.md` (guardrails, binding), then `docs/agents/design-system.md`, `design-primitives.md`,
    `renderer-themes.md`, `playback-performance.md`.
-2. `docs/adr/0004-shared-design-system.md`, D50 to D59, D61, D63, D64, D66 and D67: the owner's latest design decisions.
+2. `docs/adr/0004-shared-design-system.md`, D50 to D59, D61, D63, D64, D67 and D68: the owner's latest design decisions.
 3. The design section of `docs/CHANGES-2026-12.md`: what changed and why, and what was tried and dropped.
    It is on another branch: `git show origin/design-scan:docs/CHANGES-2026-12.md`.
 4. `docs/PLAN.md` is a long log: search it, do not read it whole.
 
-## The owner's design language (details in D50 to D59, D61, D63, D64, D66 and D67)
+## The owner's design language (details in D50 to D59, D61, D63, D64, D67 and D68)
 - Voices by name and colour, no number badges. Printed paper lit by one warm lamp from the upper left.
 - Only the voices' light, the reading-line lamp and the live dot glow; everything else reflects the lamp.
-- The repertoire is a table (D66): linen is only the ground there, paper is only music, one booklet at a time is lit.
+- The repertoire is a table (D67): linen is only the ground there, paper is only music, one booklet at a time is lit.
 - Menus are thin paper, controls embossed, roll and sheet lie in a window cut into thick card.
 - The edges of the areas make it real (owner, D56): cut by hand, a little uneven, rounded; the wall toward the lamp
   lit, the others dark with a soft shadow. Relief comes from `src/relief.ts`, never from hand-made box-shadows.
@@ -78,9 +78,9 @@ see a change, otherwise one command per block. Design questions with pictures, n
   lamp stays constant and only the notes' own light varies, voice by voice. Owner's look at that is pending.
 - Sound, for the singing chat to know (owner agreed, 24 Dec): `dynamics.ts` ignored a hairpin that ends right on a printed
   dynamic (most do): the level stayed put and jumped at its end. It now glides, for the light and the sound alike.
-- D66 (repertoire as booklets or index): approved as pictures and built on 24 Dec; the owner's look at the real app is pending.
+- D67 (repertoire as booklets or index): approved as pictures and built on 24 Dec; the owner's look at the real app is pending.
   Not built yet: adding a missing composer when renaming a piece (`music_pieces` has no field for it; needs a migration).
-- D67 (a booklet opens into the player, `src/opening.ts`, check: `scripts/browser-opening.mjs`): built on 24 Dec at the owner's
+- D68 (a booklet opens into the player, `src/opening.ts`, check: `scripts/browser-opening.mjs`): built on 24 Dec at the owner's
   wish; their look is pending. Even in Chromium without a GPU; Safari and a real phone are not checked. Tempo to turn: `OPEN_MS`.
 - Decided, not open (owner, 24 Dec): the list of running scans in the library ("In Arbeit") stays wider than the song cards.
 

@@ -2,7 +2,7 @@ import { lightStrands, paintCover } from './booklet';
 import { createLibraryPart } from './design-system/dom';
 import type { Strands } from './strands';
 
-// A booklet opens into the player, and closes again on the way back (D67). It is picked up from the
+// A booklet opens into the player, and closes again on the way back (D68). It is picked up from the
 // cloth (in the index it rises out of its row), turns its cover and grows until its open pages are
 // the screen: two of them on a wide one, one on an upright one. The lines on the cover run on across
 // the pages, and the player appears on the paper. Everything that moves is a transform or an opacity
