@@ -2,6 +2,7 @@ import { metronomeBpm, perMinuteOf } from './score';
 import { temposFromScore } from './rehearsal/timeline';
 import type { MeasureInfo, NoteEvent, PartInfo, RehearsalMark, Score, ScoreMark, SlurArc } from './score';
 import { t } from './i18n';
+import { composerName } from './pieceFacts';
 
 const STEP_SEMITONES: Record<string, number> = {
   C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11,
@@ -496,6 +497,7 @@ export function parseMusicXML(xmlText: string): Score {
     doc.querySelector('movement-title')?.textContent?.trim() ||
     'Untitled'
   ).replace(/(\p{L})[´`](\p{L})/gu, '$1’$2');
+  const composer = composerName(Array.from(doc.querySelectorAll('identification > creator')).find((el) => el.getAttribute('type') === 'composer')?.textContent);
 
   // Names as printed can run over several lines ("Clara\n(Anja)", "Übe-\nKlavier"): one line here.
   const fileParts: PartInfo[] = Array.from(doc.querySelectorAll('part-list > score-part')).map((el) => ({
@@ -559,7 +561,7 @@ export function parseMusicXML(xmlText: string): Score {
   const rehearsalMarks = (lead?.rehearsalMarks ?? []).sort((a, b) => a.beat - b.beat);
   const last = plan.at(-1);
   const totalBeats = last ? last.start + last.length : 0;
-  const score: Score = { title, parts, notes, measures, slurs, totalBeats, rehearsalMarks, tempo: readTempo(doc), marks };
+  const score: Score = { title, ...(composer && { composer }), parts, notes, measures, slurs, totalBeats, rehearsalMarks, tempo: readTempo(doc), marks };
   const tempoChanges = results.flatMap((r) => r.tempoChanges).sort((a, b) => a.beat - b.beat);
   if (tempoChanges.length) score.tempoChanges = tempoChanges;
 
