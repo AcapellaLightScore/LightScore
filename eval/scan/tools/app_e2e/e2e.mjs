@@ -1,0 +1,45 @@
+// One photo and one PDF page through the app of `npm run scan:local`: upload, worker, real homr, review, import.
+// A disposable database and bucket; the model's answers come from two stored runs, so nothing is paid.
+// From the repository root, after `npm run scan:local` has built the image (needs compose.yaml's storage and a browser):
+//   SCANEVAL_DATA=<data folder> [CHROMIUM_PATH=<browser>] node eval/scan/tools/app_e2e/e2e.mjs
+// Private and not in the repository: $SCANEVAL_DATA/runs/recorded-e2e.nosync (in/, direct-bleak/, direct-river/).
+import { spawnSync } from 'node:child_process';import { randomUUID } from 'node:crypto';import fs from 'node:fs';import { tmpdir } from 'node:os';import { fileURLToPath } from 'node:url';import { createRequire } from 'node:module';
+const req0=createRequire(process.cwd()+'/x.js');const {chromium}=req0('playwright');const pg=req0('pg');const {S3Client,CreateBucketCommand,ListObjectsV2Command,DeleteObjectCommand,DeleteBucketCommand}=req0('@aws-sdk/client-s3');
+const {createTestContainers}=await import(process.cwd()+'/scripts/test-containers.mjs');
+if(!process.env.SCANEVAL_DATA)throw Error('SCANEVAL_DATA is not set');
+const REC=process.env.SCANEVAL_DATA+'/runs/recorded-e2e.nosync',TOOL=fileURLToPath(new URL('.',import.meta.url)),S=fs.mkdtempSync(tmpdir()+'/scan-e2e-');fs.mkdirSync(S+'/shots');
+const id=process.pid,P=3199,base=`http://127.0.0.1:${P}`,bucket=`scan-local-test-${id}`;
+const docker=a=>{const r=spawnSync('docker',a,{encoding:'utf8'});if(r.status!==0)throw Error(r.stderr);return r.stdout.trim();};
+const t0=Date.now(),say=(...a)=>console.log(((Date.now()-t0)/1000).toFixed(0)+'s',...a);
+const fx=await createTestContainers();const mine=[];let browser,db;
+const s3=new S3Client({endpoint:'http://127.0.0.1:28333',region:'us-east-1',forcePathStyle:true,requestChecksumCalculation:'WHEN_REQUIRED',credentials:{accessKeyId:'local-only',secretAccessKey:'local-only'}});
+try{
+ const pgn=`scan-e2e-pg-${id}`;await fx.run(['--rm=false','-d','--name',pgn,'-e','POSTGRES_PASSWORD=fixture-only','-e','POSTGRES_DB=fixture','-p','127.0.0.1::5432','postgres:17-alpine']);
+ const port=docker(['port',pgn,'5432']).split(':').at(-1);for(let i=0;i<80;i++){if(spawnSync('docker',['exec',pgn,'pg_isready','-h','127.0.0.1','-U','postgres']).status===0)break;await new Promise(r=>setTimeout(r,250));}
+ const url=h=>`postgres://postgres:fixture-only@${h}:${port}/fixture`;db=new pg.Pool({connectionString:url('127.0.0.1')});
+ const env={NODE_ENV:'development',DATABASE_URL:url('host.docker.internal'),S3_ENDPOINT:'http://host.docker.internal:28333',S3_PUBLIC_ENDPOINT:'http://127.0.0.1:28333',S3_BUCKET:bucket,S3_ACCESS_KEY_ID:'local-only',S3_SECRET_ACCESS_KEY:'local-only',TRANSCRIPTION_ENGINE:'scaneval',TRANSCRIPTION_PROVIDER:'openai',TRANSCRIPTION_WORKER_CONCURRENCY:'1',BETTER_AUTH_SECRET:'isolated-fixture-secret-at-least-32-characters',BETTER_AUTH_URL:base,TRUSTED_ORIGINS:base,MAIL_TRANSPORT:'capture',OPENAI_API_KEY:'not-a-key'};
+ const e=(o={})=>Object.entries({...env,...o}).flatMap(([k,v])=>['-e',`${k}=${v}`]);
+ docker(['run','--rm',...e(),'lightscore-scan-local','node','--import','tsx','scripts/migrate.ts']);say('migrated');
+ for(const [n,a,c] of [['web',['-p',`127.0.0.1:${P}:3000`],[]],['worker',['-e','SCANEVAL_BIN=/tool/run','-v',`${REC}:/rec:ro`,'-v',`${TOOL}:/tool:ro`],['node','--import','tsx','server/transcription-worker.ts']]]){const name=`scan-e2e-${n}-${id}`;docker(['run','-d','--init','--name',name,...e(),...a,'lightscore-scan-local',...c]);mine.push(name);}
+ let ready;for(let i=0;i<60;i++){try{ready=await (await fetch(base+'/readyz')).json();if(ready.status==='ready')break;}catch{}await new Promise(r=>setTimeout(r,500));}say('ready',JSON.stringify(ready));
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});const ctx=await browser.newContext({viewport:{width:1440,height:1000},locale:'de-DE'}),page=await ctx.newPage();page.on('pageerror',x=>say('PAGEERROR',x.message));
+ await ctx.addInitScript(()=>{localStorage.setItem('ai-capella-intro-off','1');localStorage.setItem('ai-capella-lang','de');});
+ const api=async(p,m='GET',b)=>{const r=await ctx.request.fetch(base+'/api'+p,{method:m,headers:{Origin:base},...(b?{data:b}:{})});if(!r.ok())throw Error(`${p} ${r.status()} ${await r.text()}`);return r.json();};
+ const email=`t-${randomUUID()}@example.test`,password='Scan-fixture-password-42';await api('/auth/sign-up/email','POST',{email,password,name:'T'});await db.query('update "user" set email_verified=true');await api('/auth/sign-in/email','POST',{email,password});
+ const ens=await api('/ensembles','POST',{name:'Testchor'});await page.goto(base+'/app');await page.waitForTimeout(2000);if(await page.locator('#mode-solo-btn').isVisible().catch(()=>false)){await page.screenshot({path:S+'/shots/landing.png'});}
+ const entry=page.locator('#transcription-entry');if(!await entry.isVisible().catch(()=>false)){for(const b of ['#mode-ensemble-btn','#mode-solo-btn'])if(await page.locator(b).isVisible().catch(()=>false)){await page.locator(b).click();break;}}
+ await entry.waitFor({timeout:15000});
+ for(const [kind,sel,file] of [['photo','input[accept="image/jpeg,image/png,image/webp"]','bleak.jpg'],['pdf','input[accept="application/pdf"]','river.pdf']]){
+  await entry.click();await page.locator(sel).setInputFiles(`${REC}/in/${file}`);await page.locator('#tx-title').fill('Test '+kind);await page.locator('.tx-start').click();say('uploaded',kind);if(kind==='photo'){await page.locator('.tx-job').first().waitFor();await page.screenshot({path:S+'/shots/running.png'});}
+ }
+ let rows;for(let i=0;i<200;i++){rows=(await db.query('select id,state,failure_reason,options from transcription_jobs order by created_at')).rows;if(rows.length===2&&rows.every(r=>['completed','failed'].includes(r.state)))break;await new Promise(r=>setTimeout(r,1000));}
+ for(const r of rows){say(r.options.title,r.state,r.failure_reason??'');if(r.state!=='completed'){process.exitCode=1;continue;}const xml=await (await ctx.request.get(`${base}/api/ensembles/${ens.id}/transcriptions/${r.id}/result`)).text();const w=r.options.title.endsWith('pdf')?'river':'bleak';fs.writeFileSync(`${S}/${w}.linux.xml`,xml);
+  const norm=x=>x.replace(/\bP[0-9a-f]{20,}\b/g,'P').replace(/<encoding-date>.*?<\/encoding-date>/g,'').replace(/id="[^"]*"/g,'');const mac=fs.readFileSync(`${REC}/direct-${w}/prediction.sung.musicxml`,'utf8');const same=norm(xml)===norm(mac);if(!same)process.exitCode=1;say(w,'same as on the Mac:',same);}
+ say('calls',JSON.stringify((await db.query('select outcome,estimated_cost,error_kind from provider_calls')).rows));
+ await page.reload();await page.locator('.tx-job').first().waitFor();await page.waitForTimeout(1000);await page.screenshot({path:S+'/shots/done.png'});
+ await page.getByRole('button',{name:'Prüfen',exact:true}).first().click();await page.locator('.tx-score svg').first().waitFor({timeout:30000});await page.waitForTimeout(1500);await page.screenshot({path:S+'/shots/review.png'});
+ const add=page.locator('.tx-review-actions > button').first();say('button',await add.innerText());const imp=page.waitForResponse(r=>r.url().endsWith('/import'));await add.click();say('import',(await imp).status());await page.waitForTimeout(2500);await page.screenshot({path:S+'/shots/imported.png'});
+}catch(x){console.error(x.message);process.exitCode=1;await browser?.contexts()[0]?.pages()[0]?.screenshot({path:S+'/shots/fail.png'}).catch(()=>{});}
+finally{for(const n of mine){fs.writeFileSync(`${S}/${n.split('-')[2]}.log`,spawnSync('docker',['logs',n],{encoding:'utf8'}).stdout+'\n'+spawnSync('docker',['logs',n],{encoding:'utf8'}).stderr);spawnSync('docker',['rm','-f',n]);}
+ await browser?.close();await db?.end();try{const l=await s3.send(new ListObjectsV2Command({Bucket:bucket}));for(const o of l.Contents??[])await s3.send(new DeleteObjectCommand({Bucket:bucket,Key:o.Key}));await s3.send(new DeleteBucketCommand({Bucket:bucket}));}catch{}
+ await fx.close();say('end, screenshots and logs in',S);}

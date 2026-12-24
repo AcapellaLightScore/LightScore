@@ -1,0 +1,3 @@
+#!/bin/sh
+case "$*" in *--pdf-pages*) w=direct-river;; *) w=direct-bleak;; esac
+exec /app/eval/scan/.venv/bin/python /tool/recorded.py /rec/$w "$@"
