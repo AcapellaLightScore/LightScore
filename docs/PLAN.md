@@ -3576,6 +3576,13 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    container reaches the accuracy of the same piece outside it (two runs of one state differ by
    about 0.1 points over all pieces, single pieces by more); image size, memory and time per
    system recorded.
+   **Checking a scan, step 1 built 2026-12-24 (owner's request, D60):** the original moves along with the score, uncertain places
+   are tinted on both sides (they were never shown before), listening happens inside the review (single voices, speed, any
+   measure), and the measure being played lights up in the original. The scan delivers where each measure lies (`places`, free).
+   Scans finished before have no such positions: the pages still show, without moving along or lighting up.
+   MusicXML and JSON buttons are gone; `/result` stays because the review itself needs the notes. Next, agreed with the owner:
+   2. settle a place (right / choose between two readings / small edits in any measure); 3. bigger changes in free text, always
+   shown as a suggestion first; and the wavering lines on the card until a scan is checked.
    **Local test version built 2026-12-22** (`npm run scan:local`, see DEVELOPMENT.md): web and worker in one
    image with Python 3.12, homr 1.0.0 with fixed packages, models baked in and compared with checksums.
    The deployment image is still open; it can take over these layers.

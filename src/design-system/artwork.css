@@ -112,14 +112,17 @@
     filter: var(--ds-stage-ignite-filter-end);
   }
 }
-/* The review target flashes from highlighted to resting wash opacity. */
-@keyframes tx-flash {from{opacity:var(--ds-transcription-flash-opacity)}to{opacity:var(--ds-transcription-flash-opacity-end)}}
-/* The running transcription segment pulses through its intermediate opacity. */
-
 /* Verovio creates these SVG label nodes; retain their typography before review getBBox measurement. */
 .tx-score-page svg .label {
   font: var(--ds-player-label-font);
   letter-spacing: var(--ds-tracking-label);
   text-transform: uppercase;
   color: var(--ds-ink-muted);
+}
+/* What sounds while a scan is checked: the notes under the bar, white, with a little more body. */
+.tx-score-page svg .is-sounding {
+  color: var(--ds-canvas-mask);
+  fill: var(--ds-canvas-mask);
+  stroke: var(--ds-canvas-mask);
+  stroke-width: var(--ds-scan-sounding-stroke);
 }

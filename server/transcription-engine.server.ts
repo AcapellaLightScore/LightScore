@@ -19,16 +19,26 @@ export class EngineError extends ProviderError {constructor(reason:FailureReason
 export const scanevalIdentity:TranscriptionIdentity={model:'gpt-6.1-terra',promptVersion:'harness-v37'};
 
 const spot=z.object({first:z.number().nullable(),last:z.number().nullable(),part:z.number().nullable(),split_parts:z.array(z.number()).default([]),code:z.string().default('')});
+/** Goes round a measure or one staff of it, in fractions of the original page: top left, middle, right, bottom right, middle, left. */
+const shape=z.array(z.tuple([z.number().min(0).max(1),z.number().min(0).max(1)])).length(6);
+/** Where the measures lie on the originals (eval/scan, places.py): for people who check a result. It never decides whether a scan succeeded. */
+export const enginePlaces=z.object({
+ printed:z.array(z.object({page:z.number().int().positive().nullable(),shape:shape.nullable(),staves:z.array(shape.nullable()).max(64)})).max(3000),
+ lines:z.array(z.number().int().nonnegative().nullable()).max(64),
+ sung:z.array(z.number().int().nonnegative().nullable()).max(10000),
+ uncertain:z.array(z.object({measure:z.number().int().positive(),parts:z.array(z.number().int().nonnegative()).max(64),code:z.string().max(40)})).max(5000),
+});
+export type EnginePlaces=z.infer<typeof enginePlaces>;
 /** The fields of eval/scan's result.json this server relies on (scaneval/api.py, Result). */
 export const engineReport=z.object({
  ok:z.boolean(),musicxml:z.string().nullable(),split_musicxml:z.string().nullable(),sung_musicxml:z.string().nullable(),
  error_kind:z.string().nullable(),cost_usd:z.number().nonnegative().finite(),seconds:z.number(),version:z.string(),complete:z.boolean(),
- second_reading:z.string(),uncertain:z.array(spot),rejected:z.array(z.number()),failed_systems:z.array(z.unknown()),sung_unresolved:z.number(),
+ second_reading:z.string(),uncertain:z.array(spot),rejected:z.array(z.number()),failed_systems:z.array(z.unknown()),sung_unresolved:z.number(),places:enginePlaces.nullable().catch(null).default(null),
 });
 type EngineReport=z.infer<typeof engineReport>;
 /** error_kind → failure reason, and whether another try can help. Texts of their own for photos follow with the photo gate. */
 const failures:Record<string,[FailureReason,boolean]>={photo_rejected:['render_failed',false],no_score:['invalid_output',false],unreadable:['invalid_output',false],auth:['provider_account_error',false],cancelled:['provider_timeout',true],deadline:['provider_timeout',false],setup:['infrastructure_error',false],failed:['infrastructure_error',true]};
-const summarize=(r:EngineReport)=>({version:r.version,seconds:r.seconds,costUsd:r.cost_usd,complete:r.complete,secondReading:r.second_reading.split(':')[0],uncertain:r.uncertain,rejectedPhotos:r.rejected,failedSystems:r.failed_systems.length,syllablesMissing:r.sung_unresolved});
+const summarize=(r:EngineReport)=>({version:r.version,seconds:r.seconds,costUsd:r.cost_usd,complete:r.complete,secondReading:r.second_reading.split(':')[0],uncertain:r.uncertain,rejectedPhotos:r.rejected,failedSystems:r.failed_systems.length,syllablesMissing:r.sung_unresolved,places:r.sung_musicxml?r.places:null});
 
 const progressNote=z.object({read:z.number().min(0).max(1)});
 

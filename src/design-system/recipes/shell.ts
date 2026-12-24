@@ -84,6 +84,38 @@ export function ensemblePanelRecipe() {
   } as const;
 }
 
+/** The original beside a scan's score: the page as light ink on dark, or as photographed. */
+export function scanOriginalRecipe() {
+  return {
+    root: "tx-original tw:relative tw:flex-1 tw:min-w-flush tw:overflow-auto tw:max-h-transcription-score-wrap-max-height tw:min-h-transcription-score-wrap-min-height tw:box-border tw:pt-section tw:max-panel:max-h-reading-score-wrap-max-height-phone tw:max-panel:min-h-reading-score-wrap-min-height-phone tw:max-panel:w-full tw:focus-visible:[outline:var(--ds-job-focus-outline)]",
+    sheet: "tx-sheet tw:m-flush tw:mb-section tw:[&_figcaption]:type-transcription-original-figcaption-font tw:[&_figcaption]:text-ink-secondary tw:[&_figcaption]:mb-control",
+    paper: "tx-paper tw:relative tw:[aspect-ratio:var(--ds-scan-original-ratio)] tw:rounded-media tw:cursor-pointer",
+    image: "tx-photo-page tw:absolute tw:inset-flush tw:w-full tw:h-full tw:rounded-media tw:[transition:var(--ds-scan-fade)] tw:[[data-ink=ready]_&]:opacity-opacity-hidden tw:[[data-photo=true]_&]:opacity-opacity-visible",
+    ink: "tx-ink tw:absolute tw:inset-flush tw:w-full tw:h-full tw:pointer-events-none tw:[[data-photo=true]_&]:hidden",
+    marks: "tx-marks tw:absolute tw:inset-flush tw:w-full tw:h-full tw:pointer-events-none",
+    mark: "tx-original-mark tw:fill-transcription-accent tw:opacity-transcription-wash-opacity tw:[transition:var(--ds-scan-fade)] tw:[&[data-selected=true]]:opacity-transcription-wash-opacity-selected",
+    lift: "tx-lift tw:absolute tw:pointer-events-none tw:opacity-(--ds-scan-lift-opacity-rest) tw:[transition:var(--ds-scan-lift-transition)] tw:motion-reduce:transition-none tw:[&[data-lifted=true]]:opacity-opacity-visible tw:[&[data-lifted=true]]:[transform:var(--ds-scan-lift-transform)] tw:[&[data-lifted=true]]:[filter:var(--ds-scan-lift-filter)] tw:[&[data-lifted=false]]:opacity-opacity-hidden",
+    error: "tx-error tw:text-danger",
+  } as const;
+}
+/** The light on what sounds in a scan's score. */
+export function scanScoreRecipe() {
+  return {
+    bar: "tx-bar tw:absolute tw:top-flush tw:left-flush tw:pointer-events-none tw:w-(--ds-scan-bar-width) tw:ml-(--ds-scan-bar-offset) tw:bg-(image:--ds-scan-bar-light) tw:[&[hidden]]:hidden!",
+  } as const;
+}
+export function scanListenRecipe() {
+  return {
+    root: "tx-listen tw:flex tw:flex-col tw:gap-group tw:flex-none tw:w-(--ds-scan-listen-width) tw:box-border tw:pt-section tw:max-panel:w-full tw:max-panel:pt-flush tw:max-panel:gap-control",
+    head: "tx-listen-head tw:flex tw:items-center tw:gap-control",
+    place: "tx-listen-place tw:m-flush tw:text-body-small tw:text-ink-secondary",
+    voices: "tx-listen-voices tw:flex tw:flex-wrap tw:gap-x-content",
+    speed: "tx-listen-speed tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-inline tw:[&_input]:w-full",
+    label: "tw:text-body-small tw:text-ink-secondary",
+    value: "tw:text-body-small tw:text-ink",
+  } as const;
+}
+
 export function transcriptionJobRecipe() {
   return {
     list: "tw:min-w-flush tw:[&_h2]:wrap-anywhere tw:font-auth-body tw:[&_h2]:type-job-heading tw:[&_h2]:m-flush tw:mb-heading tw:[&_h2]:mb-content tw:[&[hidden]]:hidden!",
@@ -103,20 +135,20 @@ export function transcriptionJobRecipe() {
     growth: "tx-growth tw:absolute tw:inset-flush tw:w-full tw:h-full tw:pointer-events-none",
     segment: "tx-segment tw:relative tw:flex-1",
     reviewLayout: "tx-review-layout tw:grid tw:[grid-template-columns:var(--ds-review-columns)] tw:gap-panel tw:max-panel:flex tw:max-panel:flex-col tw:max-panel:gap-section",
-    scoreWrap: "tx-score-wrap tw:[&[data-comparison=original]_.tx-score]:max-panel:hidden tw:flex tw:gap-section tw:min-w-flush tw:overflow-auto tw:items-start tw:max-h-transcription-score-wrap-max-height tw:min-h-transcription-score-wrap-min-height tw:pt-transcription-score-wrap-padding-top tw:box-border tw:max-panel:max-h-reading-score-wrap-max-height-phone tw:max-panel:min-h-reading-score-wrap-min-height-phone tw:max-panel:pt-section",
-    score: "tx-score tw:min-w-flush tw:flex-1 tw:max-panel:min-w-full",
+    scoreWrap: "tx-score-wrap tw:flex tw:gap-section tw:min-w-flush tw:items-start tw:max-panel:flex-col tw:max-panel:items-stretch",
+    score: "tx-score tw:relative tw:min-w-flush tw:flex-1 tw:overflow-auto tw:max-h-transcription-score-wrap-max-height tw:min-h-transcription-score-wrap-min-height tw:box-border tw:pt-section tw:max-panel:max-h-reading-score-wrap-max-height-phone tw:max-panel:min-h-reading-score-wrap-min-height-phone tw:max-panel:w-full tw:[.tx-score-wrap[data-comparison=original]_&]:max-panel:hidden",
+    scoreContent: "tx-score-content tw:relative",
+    views: "tx-views tw:grid tw:gap-control tw:mt-group tw:max-panel:[&>:first-child]:hidden! tw:[&>[hidden]]:hidden!",
+    told: "tx-told tw:grid tw:gap-inline tw:mt-control tw:[&_p]:m-flush",
     scorePage: "tx-score-page tw:text-ink tw:m-transcription-score-page-margin tw:max-w-transcription-score-page-max-width tw:[&_svg]:block tw:[&_svg]:w-full tw:[&_svg]:h-auto tw:[&_svg]:max-h-none tw:[&_svg]:fill-current tw:[&_svg]:overflow-visible tw:[&_svg_[color]]:text-inherit",
-    original: "tx-original tw:flex-1 tw:min-w-transcription-original-min-width tw:m-flush tw:sticky tw:top-flush tw:[&_img]:w-full tw:[&_img]:rounded-media tw:[&_figcaption]:type-transcription-original-figcaption-font tw:[&_figcaption]:text-ink-secondary tw:[&_figcaption]:mb-control tw:max-panel:min-w-flush tw:max-panel:w-full",
-    comparisonWide: "tw:max-panel:hidden",
     comparisonToggle: "tw:hidden tw:max-panel:block tw:mb-control",
     reviewItems: "tx-review-items tw:list-none tw:p-flush",
     reviewActions: "tx-review-actions tw:grid tw:gap-control tw:mt-section",
     secondary: "tx-secondary tw:flex tw:gap-content tw:items-center tw:flex-wrap",
     glyph: "tx-glyph tw:inline-flex tw:items-center tw:justify-center tw:flex-none tw:font-weight-label tw:text-transcription-accent tw:w-action tw:h-action tw:[&.warning]:text-transcription-warning tw:[&.warning]:frame-all-transcription-glyph-warning-border tw:[&.warning]:rounded-round tw:[&.warning]:text-small tw:[&.warning]:box-border",
-    wash: "tx-wash tw:fill-current tw:opacity-transcription-wash-opacity tw:pointer-events-none",
+    wash: "tx-wash tw:fill-transcription-accent tw:opacity-transcription-wash-opacity tw:cursor-pointer tw:[transition:var(--ds-scan-fade)] tw:[&[data-selected=true]]:opacity-transcription-wash-opacity-selected",
     mark: "tx-mark tw:fill-transcription-accent tw:font-auth-body tw:font-weight-label tw:[&.warning]:fill-transcription-warning",
     markRing: "tx-mark-ring tw:fill-none tw:stroke-transcription-warning tw:[stroke-width:var(--ds-transcription-mark-ring-stroke)]",
-    flash: "tx-flash tw:[&.tx-flash_.tx-wash]:animate-review-flash-motion tw:motion-reduce:[&.tx-flash_.tx-wash]:animate-none",
     dialog: "transcription-dialog tw:[&_[hidden]]:hidden!",
     entry: "tw:[&[hidden]]:hidden!",
   } as const;

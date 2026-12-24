@@ -539,6 +539,25 @@ def _mark_melismas(st: _State, rep: Report) -> None:
                 rep.extenders_added += 1
 
 
+def _drop_repeated(root: ET.Element) -> None:
+    """The reading names the key at the start of every line of the page; a key, time or clef that is already in force
+    would be drawn again in the middle of a line. Only what changes something stays."""
+    for part in root.findall("part"):
+        now: dict[tuple, str] = {}
+        for m in part.findall("measure"):
+            for a in m.findall("attributes"):
+                for tag in ("key", "time", "clef"):
+                    there = a.findall(tag)
+                    said = [(tag, c.get("number", "1"), "|".join(f"{e.tag}={(e.text or '').strip()}" for e in c.iter() if e is not c))
+                            for c in there]
+                    if there and all(now.get(k[:2]) == k[2] for k in said):
+                        for c in there:
+                            a.remove(c)
+                    now.update({k[:2]: k[2] for k in said})
+                if len(a) == 0:
+                    m.remove(a)
+
+
 def sing(xml_text: str, unfold: bool = True) -> tuple[str, Report]:
     """unfold: first write repeats, endings, jumps and verses out as sung (scaneval.unfold);
     False keeps the printed order (to compare with a printed file note by note)."""
@@ -573,6 +592,7 @@ def sing(xml_text: str, unfold: bool = True) -> tuple[str, Report]:
                                       for i in idx]
     for p in piano_parts:
         root.append(p)
+    _drop_repeated(root)
     head = xml_text[: xml_text.find("<score-partwise")] if "<score-partwise" in xml_text else '<?xml version="1.0" encoding="UTF-8"?>\n'
     return head + ET.tostring(root, encoding="unicode"), rep
 

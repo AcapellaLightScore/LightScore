@@ -26,14 +26,47 @@ export function growthOf(job:TranscriptionJob):Growth {
  if(job.stage==='processing_paused')return {solid,front:solid,mood:'resting',pages};
  return {solid,front:Math.min(1,read+reading),mood:read||reading?'growing':'waiting',pages};
 }
-export interface ReviewItem {kind:'warning'|'uncertainty';measure?:number;part?:string;page?:number;code:string;message?:string}
-export function reviewItems(report:{measures:MeasureSource[];validation:ValidationReport|null}):ReviewItem[] {
- const warnings=(report.validation?.warnings??[]).filter(w=>w.code!=='skipped_page').map(w=>({kind:'warning' as const,code:w.code,part:w.part,measure:w.measure,page:w.source?.page??report.measures.find(s=>w.measure!==undefined&&s.measure<=w.measure&&(s.endMeasure??s.measure)>=w.measure&&(!w.part||s.part===w.part))?.page}));
+/** Round a measure or one staff of it, in fractions of the original page: top left, middle, right, bottom right, middle, left. */
+export type Shape=[number,number][];
+export interface Place {/** From 1. */page:number|null;shape:Shape|null;/** Per printed staff. */staves:(Shape|null)[]}
+export interface ScanReport {
+ measures:MeasureSource[];validation:ValidationReport|null;
+ /** Only from an engine that reads the whole score at once. */
+ engine?:{failedSystems:number;syllablesMissing:number;secondReading:string;places:{printed:Place[];/** Printed staff per part of the result. */lines:(number|null)[];/** Printed measure per measure as sung. */sung:(number|null)[];uncertain:{measure:number;parts:number[];code:string}[]}|null}|null;
+}
+/** lines: the parts of the result it is about, by index; endMeasure: the last of several measures in a row. */
+export interface ReviewItem {kind:'warning'|'uncertainty';measure?:number;endMeasure?:number;part?:string;lines?:number[];page?:number;code:string;message?:string}
+const uncertainReasons:Record<string,string>={unread:'uncertainUnread',rhythm:'uncertainRhythm',grace:'uncertainNotes',sign:'uncertainSign',not_normal:'uncertainImage',whole_page:'uncertainImage'};
+/** What the two readings could not agree on; the same doubt in neighbouring measures is one place to look at. */
+function doubts(engine:ScanReport['engine']):ReviewItem[] {
+ const out:ReviewItem[]=[],last=new Map<string,ReviewItem>();
+ for(const u of [...engine?.places?.uncertain??[]].sort((a,b)=>a.measure-b.measure)){
+  const code=uncertainReasons[u.code]??'uncertainNotes',key=code+'|'+u.parts.join(),before=last.get(key);
+  if(before&&before.endMeasure!+1>=u.measure){before.endMeasure=Math.max(before.endMeasure!,u.measure);continue;}
+  const item:ReviewItem={kind:'uncertainty',code,measure:u.measure,endMeasure:u.measure,lines:u.parts,page:engine!.places!.printed[engine!.places!.sung[u.measure-1]??-1]?.page??undefined};
+  last.set(key,item);out.push(item);
+ }
+ return out;
+}
+/** The same finding in several parts of one measure is one place to look at. partIds: the parts of the result in order. */
+function together(items:ReviewItem[],partIds:string[]):ReviewItem[] {
+ const out:ReviewItem[]=[];
+ for(const item of items){
+  const line=item.part===undefined?-1:partIds.indexOf(item.part);
+  if(line<0){out.push(item);continue;}
+  const same=item.measure===undefined?undefined:out.find(o=>o.lines&&o.code===item.code&&o.measure===item.measure&&o.page===item.page);
+  if(!same)out.push({...item,lines:[line]});else if(!same.lines!.includes(line))same.lines!.push(line);
+ }
+ return out;
+}
+export function reviewItems(report:ScanReport,partIds:string[]=[]):ReviewItem[] {
+ // A short first or last measure is how most choral pieces begin and end; an engine with a second reading reports real doubts itself.
+ const warnings=(report.validation?.warnings??[]).filter(w=>w.code!=='skipped_page'&&!(report.engine&&w.code==='pickup_or_final_measure')).map(w=>({kind:'warning' as const,code:w.code,part:w.part,measure:w.measure,page:w.source?.page??report.measures.find(s=>w.measure!==undefined&&s.measure<=w.measure&&(s.endMeasure??s.measure)>=w.measure&&(!w.part||s.part===w.part))?.page}));
  const uncertainties=(report.validation?.uncertainties??[]).filter((u):u is Record<string,unknown>=>!!u&&typeof u==='object').map(u=>{
  const page=typeof u.page==='number'?u.page:undefined,part=typeof u.part==='string'?u.part:undefined;
  const localNumber=Number(u.measure);
  const source=report.measures.find(s=>(page===undefined||s.page===page)&&(!part||s.part===part)&&(u.measure===undefined||s.localMeasure===String(u.measure)||(s.localMeasureEnd!==undefined&&localNumber>=Number(s.localMeasure)&&localNumber<=Number(s.localMeasureEnd))));
  const measure=source?source.measure+(source.endMeasure!==undefined&&Number.isFinite(localNumber)?Math.min(source.endMeasure-source.measure,Math.max(0,localNumber-Number(source.localMeasure))):0):undefined;
  return {kind:'uncertainty' as const,code:'reviewPassage',measure,part:source?.part??part,page:source?.page??page,message:typeof u.reason==='string'?u.reason:typeof u.message==='string'?u.message:undefined};
- });return [...warnings,...uncertainties];
+ });return [...together(warnings,partIds),...uncertainties,...doubts(report.engine)];
 }

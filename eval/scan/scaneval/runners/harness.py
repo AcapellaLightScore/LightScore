@@ -216,8 +216,15 @@ def _encode(im: Image.Image, long_edge: int, q: int = 90, upscale: bool = False)
     return buf.getvalue()
 
 
-def _tight(c: Image.Image) -> Image.Image:
-    """Crop to the widest run of inked columns (the music), keeping a small margin; drops page
+def _crop_rows(s: dict, h: int) -> tuple[int, int]:
+    """The rows of a page h px high that are cut out for the located system s."""
+    t, b = s["top"] * h, s["bottom"] * h
+    gap = (b - t) / max(1, (s["staves"] or 4))  # roughly one staff + its lyrics
+    return int(max(0, t - 0.75 * gap)), int(min(h, b + 0.9 * gap))  # lyrics and lower ledger lines
+
+
+def _tight_columns(c: Image.Image) -> tuple[int, int]:
+    """The columns of the widest run of inked columns (the music), with a small margin: without page
     margins, background and slivers of a neighbouring page."""
     import numpy as np
 
@@ -240,16 +247,21 @@ def _tight(c: Image.Image) -> Image.Image:
     if start is not None:
         runs.append((start, last))
     if not runs:
-        return c
+        return 0, w
     best = max(runs, key=lambda r: int(music[r[0]:r[1] + 1].sum()))
     mus = np.flatnonzero(music[best[0]:best[1] + 1])  # trim dark background at the ends only
     if len(mus) == 0:
-        return c
+        return 0, w
     best = (best[0] + int(mus[0]), best[0] + int(mus[-1]))
     if best[1] - best[0] < 0.4 * w:  # implausible: keep the full width
-        return c
+        return 0, w
     m = w // 60
-    return c.crop((max(0, best[0] - m), 0, min(w, best[1] + m), c.height))
+    return max(0, best[0] - m), min(w, best[1] + m)
+
+
+def _tight(c: Image.Image) -> Image.Image:
+    x0, x1 = _tight_columns(c)
+    return c if (x0, x1) == (0, c.width) else c.crop((x0, 0, x1, c.height))
 
 
 def _json(text: str) -> dict:
@@ -1733,11 +1745,8 @@ class HarnessRunner(Runner):
         w, h = page.size
         out = []
         for k, s in enumerate(systems):
-            t, b = s["top"] * h, s["bottom"] * h
-            gap = (b - t) / max(1, (s["staves"] or 4))  # roughly one staff + its lyrics
-            y0 = max(0, t - 0.75 * gap)
-            y1 = min(h, b + 0.9 * gap)  # lyrics and lower ledger lines
-            c = page.crop((0, int(y0), w, int(y1)))
+            y0, y1 = _crop_rows(s, h)
+            c = page.crop((0, y0, w, y1))
             if self.tight:
                 c = _tight(c)
             out.append(c)

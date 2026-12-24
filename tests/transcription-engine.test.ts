@@ -25,6 +25,10 @@ test('the engine gets the rendered pages in order and only the variables it need
  expect(result.summary).toMatchObject({version:'harness-v37',complete:true,uncertain:[{first:0,last:0,part:0,code:'disagree'}]});expect(JSON.stringify(result.summary)).not.toMatch(/private|\//);
  }
 });
+test('where the measures lie is passed on; places nobody can read never fail a scan that is paid for',async()=>{
+ const good=await run('ok').done;expect(good.summary.places).toMatchObject({lines:[0],sung:[0],uncertain:[{measure:1,parts:[0],code:'rhythm'}]});expect((good.summary.places as {printed:{shape:unknown[]}[]}).printed[0].shape).toHaveLength(6);
+ const odd=await run('odd-places').done;expect(odd.musicxml).toBe(good.musicxml);expect(odd.summary.places).toBeNull();
+});
 test('every kind of failure has a reason, a retry decision and its cost',async()=>{
  for(const [kind,reason,retryable] of [['photo_rejected','render_failed',false],['no_score','invalid_output',false],['unreadable','invalid_output',false],['auth','provider_account_error',false],['deadline','provider_timeout',false],['setup','infrastructure_error',false],['failed','infrastructure_error',true],['something_new','infrastructure_error',true]] as const)
   await expect(run('error:'+kind).done,kind).rejects.toMatchObject({reason,retryable,costUsd:0.03});

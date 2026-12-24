@@ -94,8 +94,19 @@ Stehen auf einer Zeile zwei oder drei Noten gleichzeitig, bekommt in `prediction
 - Jede gesungene Note bekommt eine Silbe: die gedruckte, sonst die einer Stimme, die im selben Rhythmus dasselbe singt (Text einmal für mehrere Stimmen gedruckt, zweite Stimme ohne Text), sonst aus dem Zusammenhang: ein Takt, der den Rhythmus eines früheren Takts derselben Stimme mit Text wiederholt, oder die Lautsilbe (doo, la, ba), die die Stimme oder eine Nachbarstimme gerade singt.
 - Aus dem Zusammenhang erschlossene Silben sind grau (`color="#808080"` am `<lyric>`). Die App zeigt sie grau zur Prüfung an (Entscheidung vom 13.12.).
 - Eine Silbe über mehrere Noten bekommt einen Bogen über die Noten und, wenn sie ihr Wort beendet, eine Haltelinie (`<extend>`). Getrennte Wörter haben Bindestriche (begin, middle, end).
+- Tonart, Taktart und Schlüssel stehen nur dort, wo sie sich ändern: Was am Zeilenanfang der Vorlage nur wiederholt ist, fällt weg (seit 24.12.).
 - Noten, für die keine Regel eine Silbe findet, zählt das Ergebnis (`sung_unresolved`, im Protokoll mit Stimme und Takt unter `sung`).
 - Wiederholungen, Klammern, Sprungzeichen und Strophen werden vorher ausgeschrieben ([scaneval/unfold.py](scaneval/unfold.py)): Takte in gesungener Reihenfolge, neu nummeriert, im n-ten Durchgang Strophe n (sonst die niedrigste Strophe der Stimme in diesem Takt). Im Ergebnis unter `sung.unfolded` (gedruckte und gesungene Taktzahl, Reihenfolge). Die Lesung erfasst Wiederholungen und Strophen aber noch nicht, bei einer Lesung ändert das heute also nichts. Das Zwischenformat kann sie seit dem 13.12. tragen (ScoreText v2: `repeat-start`, `ending=1`, `repeat-end`, `segno`, `ds-al-coda` … im Taktkopf, Strophen als `"Sing""Hum"`, siehe [scaneval/structure.py](scaneval/structure.py) und `experiments/2026-12-13_structure-format/REPORT.md`); das Modell wird danach noch nicht gefragt.
+
+### Wo die Takte auf der Seite stehen (für die Prüfansicht)
+
+`places` in `result.json` ([scaneval/places.py](scaneval/places.py), seit 24.12.). Ohne Modell und ohne Kosten, aus den Notenlinien, den Taktstrichen und den Notenpositionen von homr. An der Lesung ändert es nichts; geht dabei etwas schief, fehlt nur diese Angabe.
+
+- `printed`: je gedrucktem Takt die Seite und seine Form, dazu je Notenzeile eine eigene (`null`, wenn die Zeilen des Systems nicht einzeln gefunden sind). Eine Form hat sechs Punkte in Bruchteilen der hochgeladenen Seite, damit sie schrägen Taktstrichen und gewölbten Zeilen folgt.
+- `lines`: zu jeder Stimme der gesungenen Fassung die gedruckte Zeile. `sung`: zu jedem gesungenen Takt der gedruckte (Wiederholungen zeigen auf denselben).
+- `uncertain`: die markierten Stellen in Takten und Stimmen der gesungenen Fassung.
+
+Bekannte Schwäche: einzelne Taktgrenzen auf stark verzogenen Fotos sitzen daneben.
 
 ### Unsichere Stellen
 

@@ -25,11 +25,11 @@ try{
  const pdf=await PDFDocument.create();pdf.addPage([400,550]);pdf.addPage([400,550]);await page.locator('input[accept="application/pdf"]').setInputFiles({name:'Two pages.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())});await shot('start-desktop-dark');
  worker=spawn(process.execPath,['--import','tsx','scripts/transcription-browser-worker.ts'],{env:process.env,stdio:'inherit'});
  await page.getByRole('button',{name:'Start reading',exact:true}).click();await page.locator('.tx-job').first().waitFor();await shot('jobs-running');
- await page.getByRole('button',{name:'Review',exact:true}).first().waitFor({timeout:30000});await review();assert.ok(await page.locator('.tx-mark').count()>=2);
- await page.locator('.tx-review-item').first().click();await page.locator('.tx-original img').waitFor({timeout:30000});
- await page.locator('.tx-original img').evaluate(img=>img.decode());
- assert.equal(await page.getByRole('switch').getAttribute('aria-checked'),'true');
- assert.ok(await page.locator('.tx-original img').evaluate(img=>img.complete&&img.naturalWidth>0),'Review finding opens a decoded original image');
+ await page.getByRole('button',{name:'Review',exact:true}).first().waitFor({timeout:30000});await review();assert.ok(await page.locator('.tx-score rect[data-item]').count()>=2,'Every place to look at is tinted in the score');
+ await page.locator('.tx-review-item').first().click();await page.locator('.tx-original img').first().waitFor({state:'attached',timeout:30000});await page.locator('[data-ink=ready]').first().waitFor({timeout:30000});
+ assert.equal(await page.getByRole('switch',{name:'Original alongside'}).getAttribute('aria-checked'),'true');
+ for(const gone of ['MusicXML','Report'])assert.equal(await page.locator('dialog').getByText(gone,{exact:false}).count(),0,gone+' is not offered');
+ assert.ok(await page.locator('.tx-original img').first().evaluate(img=>img.complete&&img.naturalWidth>0),'Review finding opens a decoded original image');
  assert.deepEqual(errors,[],'Review finding navigation must not throw before opening its original');
  await page.locator('dialog .tx-close').click();
  const hostile='<img src=x onerror="window.providerExecuted=1">';
@@ -58,13 +58,17 @@ try{
   await p.locator('input[accept="image/jpeg,image/png,image/webp"]').setInputFiles({name:'photo.heic',mimeType:'image/heic',buffer:Buffer.from('heic')});
   await shot(`start-error-${prefix}`,p);assert.equal(await p.locator('.tx-start').isDisabled(),true);await assertPlayerContrast(p,['.tx-error']);
   await p.locator('.transcription-dialog header button').click();await p.getByRole('button',{name:language==='de'?'Prüfen':'Review',exact:true}).click();await p.locator('.tx-mark').first().waitFor();
-  await shot(`review-off-${prefix}`,p);await assertPlayerContrast(p,['.transcription-dialog header h2','.tx-review-panel h2','.tx-pencil','.tx-review-item','.tx-glyph','.tx-score-page svg','.tx-link','.tx-review-actions > button']);
+  await shot(`review-off-${prefix}`,p);await assertPlayerContrast(p,['.transcription-dialog header h2','.tx-review-panel h2','.tx-pencil','.tx-review-item','.tx-glyph','.tx-score-page svg','.tx-review-actions > button']);
   assert.equal(await p.locator('.tx-score-page .note').first().evaluate(el=>getComputedStyle(el).fill),await p.locator('.tx-score-page').first().evaluate(el=>getComputedStyle(el).color));
   assert.equal(await p.locator('.tx-glyph.warning').first().innerText(),'!');assert.equal(await p.locator('.tx-mark.warning').first().textContent(),'!');
-  assert.match(await p.locator('.tx-review-panel > .tx-pencil').innerText(),language==='de'?/1 Warnung · 2 Unsicherheiten/:/1 warning · 2 uncertainties/);
+  const told=await p.locator('.tx-told').innerText();assert.match(told,language==='de'?/1 Warnung/:/1 warning/);assert.match(told,language==='de'?/2 Stellen sind unsicher/:/2 places are uncertain/);
   const narrow=width<900;
-  const comparison=narrow?p.getByRole('button',{name:language==='de'?/^(Original|Noten) anzeigen$/:/^Show (original|score)$/}):p.getByRole('switch');
-  await comparison.focus();await p.keyboard.press('Space');await p.locator('.tx-original img').waitFor();await p.locator('.tx-original img').evaluate(img=>img.decode());await shot(`review-on-${prefix}`,p);
+  const comparison=narrow?p.getByRole('button',{name:language==='de'?/^(Original|Noten) anzeigen$/:/^Show (original|score)$/}):p.getByRole('switch',{name:language==='de'?'Original daneben':'Original alongside'});
+  // Beside each other from the start where there is room; on a phone one replaces the other.
+  await p.getByRole('button',{name:language==='de'?'Anhören':'Listen',exact:true}).click();await p.locator('.tx-listen').waitFor();await shot(`review-listen-${prefix}`,p);await assertPlayerContrast(p,['.tx-listen-place','.tx-listen label','.tx-listen .tx-link']);
+  await p.locator('.tx-listen .tx-link').click();await p.locator('.tx-listen').waitFor({state:'detached'});
+  await comparison.focus();if(narrow)await p.keyboard.press('Space');else{assert.equal(await comparison.getAttribute('aria-checked'),'true');await p.keyboard.press('Space');assert.ok(await p.locator('.tx-original').isHidden());await p.keyboard.press('Space');}
+  await p.locator('[data-ink=ready]').first().waitFor({timeout:30000});await shot(`review-on-${prefix}`,p);
   assert.equal(await comparison.getAttribute(narrow?'aria-pressed':'aria-checked'),'true');
   if(narrow){
    assert.ok(await p.locator('.tx-score').isHidden(),'Phone comparison replaces the score');
@@ -76,8 +80,12 @@ try{
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await c.close();
  }
- await page.setViewportSize({width:1440,height:1000});await page.getByRole('button',{name:'Listen',exact:true}).click();await page.locator('.play-btn').waitFor();await page.locator('.play-btn').click();await page.waitForFunction(()=>document.querySelector('.play-btn')?.getAttribute('aria-label')?.toLowerCase().includes('pause'));await page.locator('.play-btn').click();assert.equal((await req(context,`/ensembles/${e}/pieces`)).length,0);
- await page.locator('#library-back-btn').click();await review();const imported=page.waitForResponse(r=>r.url().endsWith('/import')&&r.request().method()==='POST');await page.getByRole('button',{name:'Add to repertoire',exact:true}).evaluate(b=>{b.click();b.click();});await imported;await page.locator('.play-btn').waitFor();assert.equal((await req(context,`/ensembles/${e}/pieces`)).length,1);
+ await page.setViewportSize({width:1440,height:1000});await page.getByRole('button',{name:'Listen',exact:true}).click();const play=page.locator('.tx-play');await play.click();
+ await page.waitForFunction(()=>document.querySelector('.tx-play')?.getAttribute('aria-label')==='Pause');await page.locator('.tx-score .is-sounding').first().waitFor({timeout:10000});
+ assert.equal(await page.locator('.tx-listen-voices').count(),0,'One voice alone offers no choice');
+ await page.locator('#tx-speed').fill('50');assert.ok((await page.locator('.tx-listen').innerText()).includes('50 %'));
+ await play.click();assert.equal(await play.getAttribute('aria-label'),'Play');assert.equal((await req(context,`/ensembles/${e}/pieces`)).length,0);
+ await page.getByRole('button',{name:'Listen',exact:true}).click();await page.locator('.tx-listen').waitFor({state:'detached'});const imported=page.waitForResponse(r=>r.url().endsWith('/import')&&r.request().method()==='POST');await page.getByRole('button',{name:'Add to repertoire',exact:true}).evaluate(b=>{b.click();b.click();});await imported;await page.locator('.play-btn').waitFor();assert.equal((await req(context,`/ensembles/${e}/pieces`)).length,1);
  await page.locator('#library-back-btn').click();
  await db.query('insert into transcription_control(id,paused) values(1,true) on conflict(id) do update set paused=true');
  await page.locator('#transcription-entry').click();const png=await sharp({create:{width:100,height:120,channels:3,background:'white'}}).png().toBuffer();await page.locator('input[accept="image/jpeg,image/png,image/webp"]').setInputFiles(await Promise.all([1,2,3].map(async n=>({name:`Photo ${n}.png`,mimeType:'image/png',buffer:await sharp(png).resize(100+n).png().toBuffer()}))));

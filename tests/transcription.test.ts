@@ -382,7 +382,7 @@ test('Sol HTTP boundary fake completes durable multipage job, imports idempotent
  }}));
  const key=crypto.randomUUID();const j=await createJob(lead.id,e.id,key,[source.id,source.id,source.id],{},provider);assert.equal((await createJob(lead.id,e.id,key,[source.id,source.id,source.id],{},provider)).id,j.id);
  const worker=new TranscriptionWorker(provider,new BoundedPageRenderer(),new ScoreAssembler());for(let i=0;i<3;i++)await worker.tick();assert.equal(calls,3);assert.equal((await view(e.id,lead.cookie,j.id)).state,'completed');await worker.tick();assert.equal(calls,3);
- const saved=(await pool.query('select provenance,result_xml from transcription_jobs where id=$1',[j.id])).rows[0];assert.equal(saved.provenance.measures.length,18);assert.equal(saved.provenance.validation.structurallyValid,true);const report=await ok(`ensembles/${e.id}/transcriptions/${j.id}/report`,'GET',undefined,lead.cookie);assert.equal(report.measures.length,18);assert.equal('sources' in report,false);
+ const saved=(await pool.query('select provenance,result_xml from transcription_jobs where id=$1',[j.id])).rows[0];assert.equal(saved.provenance.measures.length,18);assert.equal(saved.provenance.validation.structurallyValid,true);const report=await ok(`ensembles/${e.id}/transcriptions/${j.id}/report`,'GET',undefined,lead.cookie);assert.equal(report.measures.length,18);assert.equal('sources' in report,false);assert.equal(report.engine,null);
  const {validateScore}=await import('../server/score-validation.server');const timing=(await validateScore(saved.result_xml,'musicxml',true)).timing!;assert.equal(timing.totalBeats,12);assert.equal(timing.measures.length,3);
  const imported=await ok(`ensembles/${e.id}/transcriptions/${j.id}/import`,'POST',{},lead.cookie);assert.equal((await ok(`ensembles/${e.id}/transcriptions/${j.id}/import`,'POST',{},lead.cookie)).id,imported.id);
  const ledger=(await pool.query('select usage from provider_calls where job_id=$1',[j.id])).rows;assert.equal(ledger.length,3);assert.ok(ledger.every(r=>r.usage.outputTokens===200));
@@ -768,6 +768,7 @@ test('engine: a job is read once as a whole, stored byte for byte, priced and im
  const stored=await engineRow(j.id);assert.equal(stored.result_xml,direct);assert.equal(stored.provenance.engine.version,scanevalIdentity.promptVersion);assert.equal(stored.metrics.estimatedCost,0.21);
  assert.deepEqual(await engineCalls(j.id),[{attempt:1,outcome:'completed',error_kind:null,cost:0.21,model:scanevalIdentity.model,prompt_version:scanevalIdentity.promptVersion}]);
  const report=await ok(`ensembles/${e.id}/transcriptions/${j.id}/report`,'GET',undefined,lead.cookie);assert.equal(report.validation.structurallyValid,true);
+ assert.equal(report.engine.secondReading,'ok');assert.equal(report.engine.failedSystems,0);assert.deepEqual(report.engine.places.uncertain,[{measure:1,parts:[0],code:'rhythm'}]);assert.deepEqual(Object.keys(report.engine).sort(),['failedSystems','places','secondReading','syllablesMissing']);
  const piece=await ok(`ensembles/${e.id}/transcriptions/${j.id}/import`,'POST',{},lead.cookie);assert.equal(piece.ensembleId,e.id);
  assert.equal((await import('node:fs')).readdirSync('.transcription-tmp').filter(n=>n.startsWith('engine-')).length,0);
  assert.equal(await engineWorker('ok').tick(),false);

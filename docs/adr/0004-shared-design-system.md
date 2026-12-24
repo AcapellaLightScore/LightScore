@@ -145,3 +145,11 @@ agree. The surface is a veil whose opacity changes (the compositor's work), not 
 
 **D59 (owner, 24 Dec, amends D51).** A song's card is one piece of thick card: outline, light and shadow come from one relief.
 The second sheet underneath is gone. Rule for every edge: one shape draws it, not several that nearly agree.
+
+**D60 (owner, 24 Dec, amends D25).** Checking a scan is calm and practical. The score and the original stand beside each
+other from the start where there is room, and the original moves along with the score. Uncertain places are only tinted, the
+same place on both sides; no sign is drawn into the notes. The original is shown as its own printed signs in light on the dark
+ground; "As photographed" shows the photo itself. While listening, a soft white bar runs through the score and the notes under it
+turn white, never the voices' colours. In the original the measure being played comes forward: its real printed signs, cut along its
+slanted barlines and curved staves, without a frame. The notes are not offered as a file, and there is no technical report:
+what it said that helps is written in plain sentences.

@@ -2,6 +2,9 @@
 import { test,expect,vi } from 'vitest';
 import { growthOf,jobPresentation,reorderPhotos,reviewItems,type TranscriptionJob } from '../src/transcription-model';
 import { tr } from '../src/i18n';
+import { inkOf } from '../src/scan-ink';
+import { inside,shapesOf } from '../src/scanOriginal';
+import { alongside } from '../src/scanScore';
 const job=(patch:Partial<TranscriptionJob>={}):TranscriptionJob=>({id:'job',state:'queued',stage:'queued',pages:[{page_number:0,source_page:1,object_id:'source',content_type:'image/png',state:'queued'}],...patch});
 for(const language of ['de','en'] as const){
  for(const [state,key] of [['queued','queued'],['completed','ready'],['failed','failed'],['cancelled','cancelled']] as const)test(`${language} ${state}`,()=>expect(jobPresentation(job({state,stage:state,failure_reason:'cancelled'}),language).text).toBe(tr(key,{reason:tr('cancelled',{},language)},language)));
@@ -33,9 +36,8 @@ test('repeated printed measures map by source page and part',()=>{const measures
 test('inclusive synthetic-rest provenance ranges map warnings and local measures without expansion',()=>{const measures=[{measure:10,endMeasure:19,part:'S',page:3,localMeasure:'1',localMeasureEnd:'10',model:'fake',promptVersion:'fake',synthetic:true}];const items=reviewItems({measures,validation:{structurallyValid:true,accuracy:'unknown',reviewRequired:true,errors:[],warnings:[{code:'inferred_tacet_rest',measure:16,part:'S'}],uncertainties:[{page:3,part:'S',measure:'7',reason:'Check rests'}]}});expect(items.map(i=>[i.measure,i.page])).toEqual([[16,3],[16,3]]);expect(items[1].message).toBe('Check rests');});
 test('Verovio preserves MusicXML measure ids for review links across systems',async()=>{const [{default:create},{VerovioToolkit}]=await Promise.all([import('verovio/wasm'),import('verovio/esm')]);const toolkit=new VerovioToolkit(await create());toolkit.setOptions({pageWidth:900,pageHeight:1200});const measures=[1,2,3].map(n=>`<measure id="review-measure-${n}" number="${n}">${n===1?'<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>':''}<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure>`).join('');expect(toolkit.loadData(`<score-partwise><part-list><score-part id="S"><part-name>Soprano</part-name></score-part></part-list><part id="S">${measures}</part></score-partwise>`)).toBeTruthy();const svg=Array.from({length:toolkit.getPageCount()},(_,i)=>toolkit.renderToSVG(i+1)).join('');for(const n of [1,2,3])expect(svg).toContain(`id="review-measure-${n}" class="measure"`);});
 
-for(const language of ['de','en'] as const)for(const n of [0,1,2])test(`${language} review counts ${n}`,()=>{
- const text=tr('counts',{warnings:n,uncertainties:n},language);
- expect(text).toBe(language==='de'?`${n} ${n===1?'Warnung':'Warnungen'} · ${n} ${n===1?'Unsicherheit':'Unsicherheiten'}`:`${n} ${n===1?'warning':'warnings'} · ${n} ${n===1?'uncertainty':'uncertainties'}`);
+for(const language of ['de','en'] as const)for(const n of [0,1,2])test(`${language} counts in words ${n}`,()=>{
+ expect(tr('doubt',{n},language)).toMatch(language==='de'?(n===1?/^1 Stelle ist /:/^\d Stellen sind /):(n===1?/^1 place is /:/^\d places are /));
  expect(tr('pages',{n,size:'1.4'},language)).toContain(language==='de'?(n===1?'Seite ·':'Seiten ·'):(n===1?'page ·':'pages ·'));
 });
 
@@ -43,4 +45,40 @@ test('photo thumbnails decode at 200px and close the bitmap',async()=>{
  const close=vi.fn(),drawImage=vi.fn();vi.stubGlobal('createImageBitmap',vi.fn(async()=>({width:200,height:100,close})));
  vi.stubGlobal('OffscreenCanvas',class {getContext(){return {drawImage};}async convertToBlob(){return new Blob(['small']);}});
  try{const {photoThumbnail}=await import('../src/photo-thumbnail');const file=new File(['photo'],'photo.png');await photoThumbnail(file);expect(createImageBitmap).toHaveBeenCalledWith(file,{resizeWidth:200,resizeQuality:'low'});expect(drawImage).toHaveBeenCalledWith(expect.anything(),0,0,200,100);expect(close).toHaveBeenCalledOnce();}finally{vi.unstubAllGlobals();}
+});
+
+const square=(x:number):[number,number][]=>[[x,.1],[x+.1,.1],[x+.2,.1],[x+.2,.3],[x+.1,.3],[x,.3]];
+test('what the two readings disagree on becomes places to look at: neighbours together, repeats on the page they are printed on',()=>{
+ const uncertain=[{measure:4,parts:[1],code:'rhythm'},{measure:3,parts:[1],code:'rhythm'},{measure:3,parts:[0],code:'rhythm'},{measure:6,parts:[1],code:'rhythm'},{measure:6,parts:[0,1],code:'something_new'}];
+ const places={printed:[{page:1,shape:null,staves:[]},{page:2,shape:null,staves:[]}],lines:[0,1],sung:[0,1,0,1,0,null],uncertain};
+ const engine={failedSystems:0,syllablesMissing:0,secondReading:'ok',places};
+ expect(reviewItems({measures:[],validation:null,engine}).map(i=>[i.measure,i.endMeasure,i.lines,i.page,i.code])).toEqual([[3,4,[1],1,'uncertainRhythm'],[3,3,[0],1,'uncertainRhythm'],[6,6,[1],undefined,'uncertainRhythm'],[6,6,[0,1],undefined,'uncertainNotes']]);
+ expect(reviewItems({measures:[],validation:null,engine:{...engine,places:null}})).toEqual([]);expect(reviewItems({measures:[],validation:null,engine:null})).toEqual([]);
+});
+test('a place on the original is one staff where known, else the whole measure',()=>{
+ const a=square(0),b=square(.5),whole=square(.2),place={page:1,shape:whole,staves:[a,null,b]};
+ expect(shapesOf(place,null)).toEqual([whole]);expect(shapesOf(place,[0,2])).toEqual([a,b]);expect(shapesOf(place,[0,1])).toEqual([whole]);expect(shapesOf({...place,shape:null},[0])).toEqual([]);
+ const leaning:[number,number][]=[[.2,.1],[.3,.1],[.4,.1],[.3,.3],[.2,.3],[.1,.3]];
+ expect(inside(leaning,.22,.12)).toBe(true);expect(inside(leaning,.12,.12)).toBe(false);expect(inside(leaning,.12,.29)).toBe(true);
+});
+test('both columns move together line by line',()=>{
+ const anchors=[{from:100,to:50},{from:300,to:250},{from:500,to:300}];
+ expect([0,100,200,400,900].map(y=>alongside(y,anchors))).toEqual([50,50,150,275,300]);expect(alongside(5,[])).toBeNull();
+});
+test('only what is printed is lifted off a page: shadows stay out, the table beside it stays dark',()=>{
+ const w=440,h=440,rgba=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  let g=x<40?20:240-120*(y/h); // a dark table on the left, a shadow growing downwards on the sheet
+  if(x>=100&&x<400&&[100,340].includes(y))g*=.25; // two staff lines, the second deep in the shadow
+  rgba.set([g,g,g,255],(y*w+x)*4);
+ }
+ const ink=inkOf(rgba,w,h),at=(x:number,y:number)=>ink[y*w+x];
+ expect(at(250,100)).toBeGreaterThan(200);expect(at(250,340)).toBeGreaterThan(200);
+ for(const [x,y] of [[250,200],[250,420],[250,96],[10,200],[30,400]])expect(at(x,y),`${x},${y}`).toBeLessThan(20);
+});
+test('one finding in several voices is one place, named by voice; a normal pickup is no finding for an engine that reads twice',()=>{
+ const w=(code:string,measure:number,part:string)=>({code,measure,part}),validation={structurallyValid:true,accuracy:'unknown' as const,reviewRequired:true as const,errors:[],uncertainties:[],warnings:[w('pickup_or_final_measure',1,'P1'),w('measure_duration',5,'P1'),w('measure_duration',5,'P2'),w('measure_duration',6,'P2'),w('empty_measure',5,'P2'),w('measure_duration',5,'X')]};
+ const engine={failedSystems:0,syllablesMissing:0,secondReading:'ok',places:null};
+ expect(reviewItems({measures:[],validation,engine},['P1','P2']).map(i=>[i.code,i.measure,i.lines])).toEqual([['measure_duration',5,[0,1]],['measure_duration',6,[1]],['empty_measure',5,[1]],['measure_duration',5,undefined]]);
+ expect(reviewItems({measures:[],validation},['P1','P2'])[0].code).toBe('pickup_or_final_measure');
 });

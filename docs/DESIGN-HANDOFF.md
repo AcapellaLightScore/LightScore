@@ -71,7 +71,8 @@ see a change, otherwise one command per block. Design questions with pictures, n
   `read` on a job is the share of systems read, the model's reading and the second reader's counting alike; `growthOf` uses it
   as `solid`. Checking comes after it, so the last bit sets only with the result. Before the first system is read (finding the
   systems, one model call) the lines only search. With all pages read at once the card says "Alle n Seiten werden gelesen".
-- How uncertain places look in the review is being worked on in the scan chat; a design decision may follow (owner, 24 Dec).
+- Checking a scan: decided as D60 and built (24 Dec). Next there: settling a place (choice, small edits), then the lines on the
+  scan's card that waver until it is checked (owner's wish, not built).
 - D58 (the light breathes with the dynamics): the owner likes the surface; since 24 Dec the
   lamp stays constant and only the notes' own light varies, voice by voice. Owner's look at that is pending.
 - Sound, for the singing chat to know (owner agreed, 24 Dec): `dynamics.ts` ignored a hairpin that ends right on a printed

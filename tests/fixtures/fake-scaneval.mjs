@@ -10,13 +10,15 @@ mkdirSync(out,{recursive:true});
 if(process.env.TMPDIR)writeFileSync(join(out,'seen.json'),JSON.stringify({flag,pages:pages.map(p=>[basename(p),readFileSync(p).length]),env:Object.keys(process.env).sort()}));
 const source=mode.startsWith('file:')?mode.slice(5):undefined;
 const xml=name=>`<?xml version="1.0" encoding="utf-8"?>\n<score-partwise version="4.0">\n  <part-list><score-part id="P1"><part-name>${name}</part-name></score-part></part-list>\n  <part id="P1"><measure number="0" implicit="yes"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>whole</type></note></measure></part>\n</score-partwise>\n`;
+const shape=[[.1,.1],[.5,.1],[.9,.1],[.9,.3],[.5,.3],[.1,.3]];
+const places={printed:[{number:'0',page:1,shape,staves:[shape]}],lines:[0],sung:[0],uncertain:[{measure:1,parts:[0],code:'rhythm'}]};
 const finish=(extra={})=>{
  const files={musicxml:join(out,'prediction.musicxml'),split_musicxml:null,sung_musicxml:join(out,'prediction.sung.musicxml')};
  const ok=!extra.error_kind;
  if(ok){writeFileSync(files.musicxml,xml('plain'));source?copyFileSync(source,files.sung_musicxml):writeFileSync(files.sung_musicxml,mode==='bad-music'?'<score-partwise/>':xml('sung'));}
  writeFileSync(join(out,'result.json'),JSON.stringify({ok,workdir:out,...(ok?files:{musicxml:null,split_musicxml:null,sung_musicxml:null}),sung_unresolved:0,parts:['S'],split_parts:[],
   uncertain:ok?[{first:0,last:0,part:0,split_parts:[0],code:'disagree',why:'private detail'}]:[],photos:[],rejected:[],second_reading:'ok',second_reading_systems:[1,1],failed_systems:[],complete:ok,
-  error_kind:null,error:null,escalation:{},notes:[],cost_usd:0.21,seconds:1.5,version:'harness-v37',...extra}));
+  places:mode==='odd-places'?{printed:'?'}:places,error_kind:null,error:null,escalation:{},notes:[],cost_usd:0.21,seconds:1.5,version:'harness-v37',...extra}));
  process.exit(ok?0:1);
 };
 if(mode==='crash')process.exit(3);

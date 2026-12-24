@@ -23,6 +23,9 @@ import { icon, type IconName } from "./icons";
 import { lang, tr } from "./i18n";
 import { safeSvg } from "./safe-svg";
 import { ScanGrowth } from "./scanGrowth";
+import { ScanListen } from "./scanListen";
+import { ScanOriginal, inside } from "./scanOriginal";
+import { ScanScore, alongside } from "./scanScore";
 import { coverDataFromScore } from "./artwork";
 import { parseMusicXML } from "./musicxml";
 import {
@@ -30,10 +33,10 @@ import {
   jobPresentation,
   reorderPhotos,
   reviewItems,
+  type Place,
+  type ScanReport,
   type TranscriptionJob,
-  type ReviewItem,
 } from "./transcription-model";
-import type { MeasureSource, ValidationReport } from "./score-validation";
 const canTranscribe = (id: string) => {
   const e = ensembleById(id);
   return !isOffline() && !!e && (e.isLead || e.capabilities.transcribe);
@@ -120,12 +123,11 @@ interface Upload {
 }
 export function installTranscription(options: {
   beforeListen: () => boolean;
-  reviewCleanup: () => () => void;
   socket: Socket;
   ensemble: () => string;
   entry: HTMLElement;
   jobs: HTMLElement;
-  open: (xml: string, title: string, id?: string) => Promise<void>;
+  open: (xml: string, title: string, id: string) => Promise<void>;
 }) {
   let scope = "",
     generation = 0,
@@ -678,151 +680,169 @@ export function installTranscription(options: {
     });
   }
   async function review(job: TranscriptionJob, title: string) {
-    const cleanup = options.reviewCleanup();
     const destination = scope,
       path = `/ensembles/${destination}/transcriptions/${job.id}`,
+      recipe = transcriptionJobRecipe(),
       d = modal(title, true);
     dialog = d;
-    const error = el("p", undefined, transcriptionJobRecipe().error);
+    const error = el("p", undefined, recipe.error);
     error.setAttribute("role", "alert");
     d.append(error);
     try {
       const [xml, report] = await Promise.all([
         resource(path + "/result").then((r) => r.text()),
-        api<{ measures: MeasureSource[]; validation: ValidationReport | null }>(
-          path + "/report",
-        ),
+        api<ScanReport>(path + "/report"),
       ]);
       if (!d.isConnected) return;
-      const items = reviewItems(report),
-        layout = el("div", undefined, transcriptionJobRecipe().reviewLayout),
-        main = el("div", undefined, transcriptionJobRecipe().scoreWrap),
-        score = el("div", undefined, transcriptionJobRecipe().score),
-        panel = el("aside", undefined, transcriptionJobRecipe().reviewPanel),
-        original = el("figure", undefined, transcriptionJobRecipe().original);
-      main.append(score, original);
-      original.hidden = true;
-      const imageUrls = new Map<number, string>();
-      let imageAbort: AbortController | undefined;
-      let imageUrl = "",
-        imageGeneration = 0;
-      let currentPage = 1;
-      async function showOriginal(page: number) {
-        currentPage = page;
-        const p = job.pages[page - 1];
-        if (!p) return;
-        const request = ++imageGeneration;
-        imageAbort?.abort();
-        imageAbort = new AbortController();
-        original.hidden = false;
-        try {
-          let url = imageUrls.get(page);
-          if (!url) {
-            const response = await resource(
-                `/ensembles/${destination}/originals/${p.object_id}/pages/${p.source_page}`,
-                imageAbort.signal,
-              ),
-              blob = await response.blob();
-            if (request !== imageGeneration || !d.isConnected) return;
-            url = URL.createObjectURL(blob);
-            imageUrls.set(page, url);
-          }
-          imageUrl = url;
-          const img = el("img");
-          img.src = imageUrl;
-          img.alt = tr("page", { n: page });
-          original.replaceChildren(
-            el("figcaption", tr("page", { n: page })),
-            img,
-          );
-        } catch (e) {
-          if (request === imageGeneration)
-            original.replaceChildren(el("p", errorText(e), transcriptionJobRecipe().error));
-        }
+      const parts = partsOf(xml),
+        items = reviewItems(report, parts.map((p) => p.id)),
+        places = report.engine?.places ?? null,
+        layout = el("div", undefined, recipe.reviewLayout),
+        main = el("div", undefined, recipe.scoreWrap),
+        score = el("div", undefined, recipe.score),
+        content = el("div", undefined, recipe.scoreContent),
+        panel = el("aside", undefined, recipe.reviewPanel);
+      score.tabIndex = 0;
+      score.append(content);
+      let engraved: ScanScore | undefined, listening: ScanListen | undefined, comparing = false, chosen: number | null = null;
+
+      // The original: every page it was read from, moving along with the score.
+      const placeOf = (measure: number): Place | undefined => {
+        const known = places?.printed[places.sung[measure - 1] ?? -1];
+        if (known) return known;
+        const page = report.measures.find((m) => m.measure <= measure && (m.endMeasure ?? m.measure) >= measure)?.page;
+        return page ? { page, shape: null, staves: [] } : undefined;
+      };
+      /** The printed staves of some parts of the result; null: all of them, or not known. */
+      const printedLines = (of: number[] | null | undefined) => {
+        const lines = of?.map((i) => places?.lines[i] ?? null);
+        return lines?.length && lines.every((l) => l !== null) ? [...new Set(lines)] : null;
+      };
+      const original = new ScanOriginal({
+        pages: job.pages,
+        load: (page, signal) => resource(`/ensembles/${destination}/originals/${page.object_id}/pages/${page.source_page}`, signal).then((r) => r.blob()),
+        label: (n) => tr("page", { n }),
+        failed: errorText,
+        onLayout: () => follow(),
+        onPick: (page, x, y) => {
+          const printed = places?.printed.findIndex((p) => p.page === page && p.shape && inside(p.shape, x, y)) ?? -1;
+          if (printed < 0) return;
+          // A repeated measure: the time it is sung that is nearest to where the score stands.
+          const sung = places!.sung.flatMap((p, i) => (p === printed ? [i + 1] : [])), here = current();
+          const measure = sung.sort((a, b) => Math.abs(a - here) - Math.abs(b - here))[0];
+          if (measure) pick(measure, true);
+        },
+      });
+      original.root.hidden = true;
+      main.append(score, original.root);
+      let anchors: { from: number; to: number }[] = [];
+      function measureUp() {
+        const middle = (s: { top: number; bottom: number }) => (s.top + s.bottom) / 2;
+        anchors = (engraved?.rows ?? []).flatMap((row) => {
+          const spots = row.measures.flatMap((m) => { const place = placeOf(m), spot = place && original.spot(place); return spot ? [middle(spot)] : []; });
+          return spots.length ? [{ from: content.offsetTop + middle(row), to: spots.reduce((a, b) => a + b, 0) / spots.length }] : [];
+        });
       }
-      d.addEventListener("close", () => {
-        cleanup();
-        imageGeneration++;
-        imageAbort?.abort();
-        imageUrls.forEach((url) => URL.revokeObjectURL(url));
-        importButton = undefined;
-        permissionNote = undefined;
-        if (dialog === d) dialog = undefined;
-      });
-      panel.append(
-        el(
-          "h2",
-          tr(report.validation?.structurallyValid ? "valid" : "invalid"),
-        ),
-        el(
-          "p",
-          tr("counts", {
-            warnings: items.filter((i) => i.kind === "warning").length,
-            uncertainties: items.filter((i) => i.kind === "uncertainty").length,
-          }),
-          transcriptionJobRecipe().pencil,
-        ),
-      );
-      let comparing = false;
-      const comparison = createSwitch({
-        mode: "checkbox",
-        variant: "comparison",
-        label: tr("compare"),
-        checked: false,
-        onChange: setComparison,
-      });
-      const narrowToggle = createButton({
-        text: tr("showOriginal"),
-        pressed: false,
-        onClick: () => setComparison(!comparing),
-      });
-      const narrowControls = el("div", undefined, transcriptionJobRecipe().comparisonToggle);
+      /** Both columns show the same place at the same height; at the top and at the end they meet. */
+      function follow() {
+        if (original.root.hidden || !d.isConnected) return;
+        measureUp();
+        slide();
+      }
+      function slide() {
+        if (original.root.hidden) return;
+        const room = score.scrollHeight - score.clientHeight, share = room > 4 ? score.scrollTop / room : 0;
+        const to = alongside(score.scrollTop + share * score.clientHeight, anchors);
+        if (to !== null && room > 4) original.root.scrollTop = share <= 0 ? 0 : to - share * original.root.clientHeight;
+      }
+      score.addEventListener("scroll", () => { if (performance.now() > led) slide(); }, { passive: true });
+      /** What is playing is seen in the original too, even where a line there breaks off earlier or on another page. */
+      let led = 0;
+      function bringOriginal(measure: number) {
+        const place = placeOf(measure), spot = place && !original.root.hidden && original.spot(place), view = original.root.clientHeight;
+        if (!spot) return;
+        led = performance.now() + 900;
+        original.root.scrollTo({ top: (spot.top + spot.bottom - view) / 2, behavior: "smooth" });
+      }
+      const current = () => {
+        const room = score.scrollHeight - score.clientHeight, share = room > 4 ? score.scrollTop / room : 0;
+        const y = score.scrollTop + share * score.clientHeight - content.offsetTop;
+        return engraved?.rows.find((r) => r.bottom >= y)?.measures[0] ?? 1;
+      };
+      /** A press on a measure, on either side: the same one is shown on the other, and heard from there. */
+      function pick(measure: number, bring = false) {
+        const item = items.findIndex((i) => i.measure && i.measure <= measure && (i.endMeasure ?? i.measure) >= measure);
+        select(item < 0 ? null : item);
+        if (bring) engraved?.reveal(measure);
+        if (listening) listening.seek(measure);
+        else light(measure, null);
+      }
+      function light(measure: number | null, of: number[] | null) {
+        const place = measure === null ? undefined : placeOf(measure);
+        original.light(place ?? null, printedLines(of));
+      }
+      function select(id: number | null) {
+        chosen = id;
+        original.select(id);
+        content.querySelectorAll<SVGElement>("[data-item]").forEach((m) => { m.dataset.selected = String(m.dataset.item === String(id)); });
+        list.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-current", String(i === id)));
+      }
+
+      const comparison = createSwitch({ mode: "checkbox", variant: "comparison", label: tr("compare"), checked: false, onChange: setComparison });
+      const photo = createSwitch({ mode: "checkbox", variant: "comparison", label: tr("asPhotographed"), checked: false, onChange: (checked) => {
+        updateSwitch(photo, { variant: "comparison", label: tr("asPhotographed"), checked });
+        original.showPhoto(checked);
+      } });
+      const narrowToggle = createButton({ text: tr("showOriginal"), pressed: false, onClick: () => setComparison(!comparing) });
+      const narrowControls = el("div", undefined, recipe.comparisonToggle);
       narrowControls.append(narrowToggle);
-      const wideControls = el("div", undefined, transcriptionJobRecipe().comparisonWide);
-      wideControls.append(comparison);
+      const views = el("div", undefined, recipe.views);
+      views.append(comparison, photo);
       // Above the panes, so switching back never requires scrolling through the review form.
       function setComparison(checked: boolean) {
         comparing = checked;
         main.dataset.comparison = checked ? "original" : "score";
         updateSwitch(comparison, { variant: "comparison", label: tr("compare"), checked });
         updateButton(narrowToggle, { text: tr(checked ? "showScore" : "showOriginal"), pressed: checked });
-        if (checked) void showOriginal(currentPage);
-        else {
-          imageGeneration++;
-          imageAbort?.abort();
-          original.hidden = true;
-        }
-      }
-      panel.append(wideControls);
-      const list = el("ul", undefined, transcriptionJobRecipe().reviewItems);
-      function focusItem(item: ReviewItem) {
-        const target = score.querySelector<SVGGraphicsElement>(
-          `[id="review-measure-${item.measure}"]`,
-        );
-        target?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-          inline: "center",
+        original.root.hidden = !checked;
+        photo.hidden = !checked;
+        requestAnimationFrame(() => {
+          engraved?.layout();
+          follow();
+          // On a phone only one of the two is seen: the original opens where the score stood.
+          const place = placeOf(chosen === null ? current() : items[chosen].measure ?? current()), spot = place && original.spot(place);
+          if (checked && spot && !score.clientHeight) original.root.scrollTop = spot.top - original.root.clientHeight / 4;
         });
-        target?.classList.remove(...transcriptionJobRecipe().flash.split(" "));
-        requestAnimationFrame(() => target?.classList.add(...transcriptionJobRecipe().flash.split(" ")));
-        if (item.page) {
-          currentPage = item.page;
-          setComparison(true);
-        }
       }
-      for (const item of items) {
+
+      const say = (text: string) => el("p", text, recipe.pencil);
+      const uncertain = items.filter((i) => i.kind === "uncertainty").length, warnings = items.length - uncertain, engine = report.engine;
+      panel.append(el("h2", tr(report.validation?.structurallyValid ? "compareHint" : "invalid")));
+      const told = el("div", undefined, recipe.told);
+      if (engine?.failedSystems) told.append(say(tr("missing", { n: engine.failedSystems })));
+      if (uncertain) told.append(say(tr("doubt", { n: uncertain })));
+      else if (engine?.secondReading === "ok" && !warnings) told.append(say(tr("noDoubts")));
+      if (engine && engine.secondReading !== "ok") told.append(say(tr("uncheckedAll")));
+      if (warnings) told.append(say(tr(warnings === 1 ? "warningCountOne" : "warningCountOther", { n: warnings })));
+      if (engine?.syllablesMissing) told.append(say(tr("syllables", { n: engine.syllablesMissing })));
+      const actions = el("div", undefined, recipe.reviewActions);
+      panel.append(told, actions, views);
+      const list = el("ul", undefined, recipe.reviewItems);
+      function focusItem(id: number) {
+        const item = items[id];
+        if (!comparing && item.page) setComparison(true);
+        select(id);
+        if (!item.measure) return;
+        engraved?.reveal(item.measure);
+        if (listening) listening.seek(item.measure);
+        else light(item.measure, item.lines ?? null);
+      }
+      items.forEach((item, id) => {
         const li = el("li"),
-          b = button(
-            `${item.measure ? tr("measure", { n: item.measure }) : ""}${item.part ? " · " + tr("voice") + " " + item.part : ""} · ${item.message ?? reason(item.code)}`,
-            () => focusItem(item),
-            { variant: "review-item" },
-          );
-        const glyph = el(
-          "span",
-          item.kind === "warning" ? "!" : "?",
-          `${transcriptionJobRecipe().glyph} ${item.kind}`,
-        );
+          who = item.lines?.length && item.lines.length < parts.length ? item.lines.map((i) => parts[i]?.name ?? "").filter(Boolean).join(", ") : item.part ? tr("voice") + " " + item.part : "",
+          where = !item.measure ? "" : item.endMeasure && item.endMeasure > item.measure ? tr("measures", { n: item.measure, m: item.endMeasure }) : tr("measure", { n: item.measure }),
+          b = button([where, who, item.message ?? reason(item.code)].filter(Boolean).join(" · "), () => focusItem(id), { variant: "review-item" }),
+          glyph = el("span", item.kind === "warning" ? "!" : "?", `${recipe.glyph} ${item.kind}`);
         glyph.setAttribute("aria-hidden", "true");
         b.classList.add("tx-review-item");
         b.prepend(glyph);
@@ -830,14 +850,13 @@ export function installTranscription(options: {
         b.title = tr(item.kind) + (item.message ? ": " + item.message : "");
         li.append(b);
         list.append(li);
-      }
+      });
       panel.append(list);
       for (const p of job.pages)
         if (p.state === "skipped")
           panel.append(
-            el("p", tr("skipped", { n: p.page_number + 1 }), transcriptionJobRecipe().pencil),
+            el("p", tr("skipped", { n: p.page_number + 1 }), recipe.pencil),
           );
-      const actions = el("div", undefined, transcriptionJobRecipe().reviewActions);
       importButton = button(tr("import"), () => void importResult(), {
         variant: "standard",
         intent: "primary",
@@ -845,7 +864,7 @@ export function installTranscription(options: {
       importButton.dataset.valid = String(
         !!report.validation?.structurallyValid,
       );
-      permissionNote = el("p", tr("needEditor"), transcriptionJobRecipe().pencil);
+      permissionNote = el("p", tr("needEditor"), recipe.pencil);
       permissionNote.hidden = canEditPieces(destination);
       updateButton(importButton, {
         disabled:
@@ -875,38 +894,60 @@ export function installTranscription(options: {
           });
         }
       }
-      const secondary = el("div", undefined, transcriptionJobRecipe().secondary);
-      secondary.append(
-        button(tr("report"), () =>
-          download(
-            new Blob([JSON.stringify(report, null, 2)], {
-              type: "application/json",
-            }),
-            "transcription-report.json",
-          ),
-        ),
-        button(tr("xml"), () =>
-          download(
-            new Blob([xml], { type: "application/vnd.recordare.musicxml+xml" }),
-            "transcription.musicxml",
-          ),
-        ),
-        button(tr("listen"), () => {
-          if (!options.beforeListen()) return;
-          d.close();
-          void options.open(xml, title).catch((e) => {
-            error.textContent = errorText(e);
+
+      // Listening, between the two: what sounds is lit on both sides.
+      const listenButton = button(tr("listen"), () => toggleListening(), { variant: "standard", pressed: false });
+      let shown = "", touched = 0, row: unknown;
+      const byHand = () => { touched = performance.now(); };
+      for (const side of [score, original.root]) for (const event of ["wheel", "touchmove", "keydown"] as const) side.addEventListener(event, byHand, { passive: true });
+      function toggleListening() {
+        if (listening) {
+          listening.dispose();
+          listening = undefined;
+          engraved?.show(null, null);
+          light(null, null);
+        } else {
+          shown = "";
+          row = undefined;
+          listening = new ScanListen(parseMusicXML(xml), {
+            mayPlay: options.beforeListen,
+            onClose: toggleListening,
+            onBeat: (beat, of, playing) => {
+              if (!engraved || !listening) return;
+              const { measure, q } = engraved.at(beat, listening.measureStarts);
+              engraved.show(q, of && parts.flatMap((p, i) => (of.includes(i) ? p.staves : [])));
+              const key = measure + "|" + of;
+              if (key === shown) return;
+              shown = key;
+              light(measure, of);
+              // Along with the music, line by line, unless someone is just looking elsewhere.
+              const next = engraved.rowOf(measure);
+              if (playing && performance.now() - touched > 3000) {
+                if (next !== row) engraved.reveal(measure);
+                bringOriginal(measure);
+              }
+              row = next;
+            },
           });
-        }),
-      );
-      secondary.querySelectorAll("button").forEach((b) => {
-        updateButton(b, { variant: "standard", intent: "quiet", size: "compact" });
-        b.classList.add("tx-link");
-      });
-      actions.append(importButton, secondary, permissionNote);
-      panel.append(actions);
+          score.after(listening.root);
+          listening.seek(chosen === null ? current() : items[chosen].measure ?? 1);
+        }
+        updateButton(listenButton, { pressed: !!listening });
+        requestAnimationFrame(() => { engraved?.layout(); follow(); });
+      }
+      actions.append(importButton, listenButton, permissionNote);
       layout.append(main, panel);
       d.append(narrowControls, layout);
+      const resized = new ResizeObserver(() => { engraved?.layout(); follow(); });
+      d.addEventListener("close", () => {
+        listening?.dispose();
+        listening = undefined;
+        resized.disconnect();
+        original.dispose();
+        importButton = undefined;
+        permissionNote = undefined;
+        if (dialog === d) dialog = undefined;
+      });
       const [{ default: create }, { VerovioToolkit }] = await Promise.all([
         import("verovio/wasm"),
         import("verovio/esm"),
@@ -919,6 +960,7 @@ export function installTranscription(options: {
         pageHeight: matchBreakpoint("score", "below").matches ? 1200 : 2400,
         adjustPageHeight: true,
         svgViewBox: true,
+        header: "none",
         footer: "none",
         breaks: "auto",
       });
@@ -932,60 +974,50 @@ export function installTranscription(options: {
       if (!toolkit.loadData(new XMLSerializer().serializeToString(doc)))
         throw new Error("engrave");
       for (let page = 1; page <= toolkit.getPageCount(); page++) {
-        const container = el("div", undefined, transcriptionJobRecipe().scorePage);
+        const container = el("div", undefined, recipe.scorePage);
         container.append(safeSvg(toolkit.renderToSVG(page)));
-        score.append(container);
+        content.append(container);
       }
+      const timemap = toolkit.renderToTimemap({ includeMeasures: true, includeRests: true });
       // MusicXML ids survive Verovio layout; never renumber rendered systems.
       // Expand multi-measure rests in this review-only copy so every annotated bar is visible.
-      const measureBounds = new Map(
-        [...score.querySelectorAll<SVGGraphicsElement>("g.measure")].map(
-          (m) => [m.id, m.getBBox()],
-        ),
-      );
       const ns = "http://www.w3.org/2000/svg";
-      for (const item of items) {
-        if (!item.measure) continue;
-        const target = score.querySelector<SVGGraphicsElement>(
-          `[id="review-measure-${item.measure}"]`,
-        );
-        if (!target || target.querySelector(".tx-mark." + item.kind)) continue;
-        const bounds = measureBounds.get(target.id)!,
-          rect = document.createElementNS(ns, "rect"),
-          mark = document.createElementNS(ns, "text");
-        rect.setAttribute("x", String(bounds.x));
-        rect.setAttribute("y", String(bounds.y - 100));
-        rect.setAttribute("width", String(bounds.width));
-        rect.setAttribute("height", String(bounds.height + 100));
-        rect.classList.add(...transcriptionJobRecipe().wash.split(" "));
-        mark.setAttribute("x", String(bounds.x));
-        mark.setAttribute("y", String(bounds.y - 20));
-        mark.setAttribute("font-size", "320");
-        mark.setAttribute(
-          "x",
-          String(bounds.x + (target.querySelector(".tx-mark") ? 380 : 0)),
-        );
-        mark.classList.add(...(transcriptionJobRecipe().mark + " " + item.kind).split(" "));
-        mark.textContent = item.kind === "warning" ? "!" : "?";
-        if (item.kind === "warning") {
-          const circle = document.createElementNS(ns, "circle");
-          circle.setAttribute(
-            "cx",
-            String(
-              bounds.x + (target.querySelector(".tx-mark") ? 380 : 0) + 80,
-            ),
-          );
-          circle.setAttribute("cy", String(bounds.y - 125));
-          circle.setAttribute("r", "155");
-          circle.classList.add(...transcriptionJobRecipe().markRing.split(" "));
-          target.append(circle);
+      const measures = [...content.querySelectorAll<SVGGraphicsElement>("g.measure")];
+      const bounds = new Map<Element, DOMRect>(), washes: [Element, SVGElement][] = [];
+      const box = (node: SVGGraphicsElement) => { let b = bounds.get(node); if (!b) bounds.set(node, b = node.getBBox()); return b; };
+      const nodesOf = new Map<Element, SVGGraphicsElement[]>(measures.map((m) => [m, [...m.querySelectorAll<SVGGraphicsElement>(":scope > g.staff")]]));
+      items.forEach((item, id) => {
+        for (let n = item.measure ?? Infinity; n <= (item.endMeasure ?? item.measure ?? 0); n++) {
+          const target = measures[n - 1];
+          if (!target) continue;
+          const staves = nodesOf.get(target)!, about = item.lines?.flatMap((i) => parts[i]?.staves ?? []).flatMap((s) => (staves[s] ? [staves[s]] : [])) ?? [];
+          for (const node of about.length ? about : [target]) {
+            const b = box(node), rect = document.createElementNS(ns, "rect");
+            for (const [k, v] of Object.entries({ x: b.x, y: b.y - 60, width: b.width, height: b.height + 120, rx: 60 })) rect.setAttribute(k, String(v));
+            rect.classList.add(...recipe.wash.split(" "));
+            rect.dataset.item = String(id);
+            washes.push([target, rect]);
+          }
+          if (item.kind === "warning" && n === item.measure) {
+            const b = box(target), mark = document.createElementNS(ns, "text"), circle = document.createElementNS(ns, "circle");
+            mark.setAttribute("x", String(b.x));
+            mark.setAttribute("y", String(b.y - 20));
+            mark.setAttribute("font-size", "320");
+            mark.classList.add(...(recipe.mark + " warning").split(" "));
+            mark.textContent = "!";
+            circle.setAttribute("cx", String(b.x + 80));
+            circle.setAttribute("cy", String(b.y - 125));
+            circle.setAttribute("r", "155");
+            circle.classList.add(...recipe.markRing.split(" "));
+            washes.push([target, circle], [target, mark]);
+          }
         }
-        if (!target.querySelector(".tx-wash")) target.prepend(rect);
-        target.append(mark);
-      }
+      });
+      // After all measuring: a tint counted into a measure's own size would grow the next one.
+      for (const [target, node] of washes) if (node instanceof SVGRectElement) target.prepend(node); else target.append(node);
       // Fit the engraved content, including review marks, rather than the source paper size.
       // Cap at 1.8× Verovio's natural scale so short results remain comfortable to read.
-      for (const container of score.querySelectorAll<HTMLElement>(
+      for (const container of content.querySelectorAll<HTMLElement>(
         ".tx-score-page",
       )) {
         const svg = container.querySelector<SVGSVGElement>("svg")!,
@@ -1006,6 +1038,15 @@ export function installTranscription(options: {
         svg.setAttribute("viewBox", `0 0 ${width * scale} ${height * scale}`);
         container.style.maxWidth = `${Math.min(900, width * scale * 1.8)}px`;
       }
+      engraved = new ScanScore(score, content, timemap);
+      content.addEventListener("click", (event) => {
+        const measure = engraved?.pick(event.target as Element);
+        if (measure) pick(measure);
+      });
+      original.mark(items.flatMap((item, id) => (item.measure ? [{ id, lines: printedLines(item.lines), measures: Array.from({ length: (item.endMeasure ?? item.measure) - item.measure + 1 }, (_, i) => item.measure! + i) }] : [])), placeOf);
+      resized.observe(content);
+      // Side by side from the start where there is room: comparing is what this view is for.
+      if (!matchBreakpoint("panel", "below").matches) setComparison(true);
     } catch (e) {
       console.error("Transcription review failed", e);
       error.textContent = errorText(e);
@@ -1059,8 +1100,17 @@ export function installTranscription(options: {
   };
 }
 /** Plain language groupings cover structural diagnostic families without exposing validator codes. */
+/** The parts of a result and which staves of its engraving are theirs (a piano has two). */
+function partsOf(xml: string): { id: string; name: string; staves: number[] }[] {
+  const doc = new DOMParser().parseFromString(xml, "application/xml"), names = [...doc.querySelectorAll("part-list > score-part > part-name")].map((n) => n.textContent?.trim() ?? "");
+  let next = 0;
+  return [...doc.querySelectorAll("score-partwise > part")].map((part, i) => {
+    const count = Math.max(1, ...[...part.querySelectorAll("attributes > staves")].map((s) => Number(s.textContent) || 1));
+    return { id: part.id, name: names[i] ?? "", staves: Array.from({ length: count }, () => next++) };
+  });
+}
 function reason(code: string) {
-  if (code === "reviewPassage") return tr(code);
+  if (code === "reviewPassage" || code.startsWith("uncertain")) return tr(code);
   if (/tie|slur/.test(code)) return tr("checkTies");
   if (/duration|alignment|meter|pickup/.test(code)) return tr("checkTiming");
   if (/identity|part|tacet/.test(code)) return tr("checkVoice");

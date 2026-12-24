@@ -601,6 +601,7 @@
   --ds-backdrop-ground-top: var(--pigment-backdrop-ground-top);
   --ds-backdrop-ground-bottom: var(--pigment-backdrop-ground-bottom);
   --ds-shadow-material-lift: 0 var(--ds-space-action) var(--ds-space-touch) calc(-1 * var(--ds-space-group)) var(--pigment-shadow-material-lift);
+  --ds-scan-lift-shade: var(--pigment-shadow-material-lift);
   --ds-focus: var(--ds-accent);
   --ds-backdrop: var(--pigment-backdrop);
   --ds-shadow-menu: 0 var(--ds-space-small) var(--ds-space-section) var(--pigment-shadow-menu);
@@ -1209,6 +1210,7 @@
   --ds-backdrop-ground-top: var(--pigment-backdrop-ground-top);
   --ds-backdrop-ground-bottom: var(--pigment-backdrop-ground-bottom);
   --ds-shadow-material-lift: 0 var(--ds-space-action) var(--ds-space-touch) calc(-1 * var(--ds-space-group)) var(--pigment-shadow-material-lift);
+  --ds-scan-lift-shade: var(--pigment-shadow-material-lift);
   --ds-focus: var(--ds-accent);
   --ds-backdrop: var(--pigment-backdrop);
   --ds-shadow-menu: 0 var(--ds-space-small) var(--ds-space-section) var(--pigment-shadow-menu);
@@ -2169,21 +2171,30 @@
   --ds-scan-card-columns: minmax(0, 1fr) auto;
   --ds-scan-growth-height: clamp(var(--ds-space-stage), 9vw, calc(var(--ds-space-page) * 2));
   --ds-transcription-job-summary-padding: var(--ds-space-none) var(--ds-space-control);
-  --ds-review-columns: minmax(0,1fr) 320px;
+  --ds-review-columns: minmax(0,1fr) 280px;
+  --ds-scan-original-ratio: 1 / 1.414;
+  --ds-scan-listen-width: 176px;
+  --ds-scan-sounding-stroke: 14;
+  --ds-scan-bar-width: calc(var(--ds-space-panel) + var(--ds-space-compact));
+  --ds-scan-bar-offset: calc(-1 * var(--ds-space-action));
+  --ds-scan-bar-light: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ds-canvas-mask) 17%, transparent) 50%, transparent);
+  --ds-scan-lift-opacity-rest: 0.55;
+  --ds-scan-lift-transform: translateY(calc(-1 * var(--ds-space-micro))) scale(1.035);
+  --ds-scan-lift-filter: drop-shadow(0 0 var(--ds-space-compact) color-mix(in srgb, var(--ds-canvas-mask) 45%, transparent)) drop-shadow(0 var(--ds-space-snug) var(--ds-space-snug) var(--ds-scan-lift-shade));
+  --ds-scan-fade: opacity var(--ds-duration-normal);
+  --ds-scan-lift-transition: transform var(--ds-duration-normal) var(--ds-ease-standard), opacity var(--ds-duration-normal), filter var(--ds-duration-normal);
   --ds-transcription-score-wrap-max-height: calc(100dvh - 110px);
   --ds-transcription-score-wrap-min-height: 60dvh;
   --ds-transcription-score-wrap-padding-top: clamp(var(--ds-space-section),10vh,100px);
   --ds-transcription-score-page-margin: var(--ds-space-none) auto var(--ds-space-section);
   --ds-transcription-score-page-max-width: theme(--breakpoint-panel);
-  --ds-transcription-original-min-width: 40%;
   --ds-transcription-original-figcaption-font: 400 var(--ds-space-control) var(--ds-font-auth-mono);
   --ds-transcription-review-panel-max-height: calc(100dvh - 110px);
-  --ds-transcription-wash-opacity: .06;
+  --ds-transcription-wash-opacity: .13;
+  --ds-transcription-wash-opacity-selected: .3;
   --ds-transcription-mark-ring-stroke: 24;
-  --ds-review-flash-motion: tx-flash 1.2s ease-out;
   --ds-reading-score-wrap-max-height-phone: 48dvh;
   --ds-reading-score-wrap-min-height-phone: 24dvh;
-  --ds-transcription-original-min-width-phone: 90%;
   --ds-rise-transform: translateY(var(--ds-space-row));
   --ds-rise-opacity: 1;
   --ds-shimmer-background-position: -150% 0;
@@ -2206,8 +2217,6 @@
   --ds-stage-ignite-filter-settle: brightness(1);
   --ds-stage-ignite-opacity-peak: 1;
   --ds-stage-ignite-opacity-end: 1;
-  --ds-transcription-flash-opacity: .4;
-  --ds-transcription-flash-opacity-end: .06;
 }
 
 /* Installed browser artwork uses the stable default-theme roles, generated at the CSS boundary. */
@@ -2252,7 +2261,6 @@
   --animate-title-settled-flare: var(--ds-title-settled-flare);
   --animate-title-written-motion: var(--ds-title-written-motion);
   --animate-title-name-lit-title-light-animation: var(--ds-title-name-lit-title-light-animation);
-  --animate-review-flash-motion: var(--ds-review-flash-motion);
   --aspect-library-cover-aspect-ratio: var(--ds-library-cover-aspect-ratio);
   --color-account-link: var(--ds-account-link);
   --color-accent: var(--ds-accent);
@@ -2453,6 +2461,7 @@
   --opacity-opacity-half: var(--ds-opacity-half);
   --opacity-title-settled-opacity: var(--ds-title-settled-opacity);
   --opacity-transcription-wash-opacity: var(--ds-transcription-wash-opacity);
+  --opacity-transcription-wash-opacity-selected: var(--ds-transcription-wash-opacity-selected);
   --opacity-opacity-visible: var(--ds-opacity-visible);
   --radius-card: var(--ds-radius-card);
   --radius-card-roomy: var(--ds-radius-card-roomy);
@@ -2675,8 +2684,6 @@
   --spacing-tour-note-width: var(--ds-tour-note-width);
   --spacing-transcription-job-margin: var(--ds-transcription-job-margin);
   --spacing-transcription-job-summary-padding: var(--ds-transcription-job-summary-padding);
-  --spacing-transcription-original-min-width: var(--ds-transcription-original-min-width);
-  --spacing-transcription-original-min-width-phone: var(--ds-transcription-original-min-width-phone);
   --spacing-transcription-photo-img-height: var(--ds-transcription-photo-img-height);
   --spacing-transcription-photo-img-width: var(--ds-transcription-photo-img-width);
   --spacing-transcription-photos-padding: var(--ds-transcription-photos-padding);
