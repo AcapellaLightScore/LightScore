@@ -1,5 +1,5 @@
-// A booklet opens into the player and closes again (D68): from the booklets and from the index, on a
-// wide and an upright screen; a piece that cannot be read closes again; reduced motion moves nothing.
+// A booklet opens into the player and closes again (D68), on a wide and an upright screen; a piece that
+// cannot be read closes again; from the index and with reduced motion nothing moves.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -19,6 +19,12 @@ try{
   const settled=n=>page.waitForFunction(n=>seen.filter(s=>s==='gone').length===n,n);
   const clean=async()=>{assert.equal(await page.locator('.is-staying,.is-turning').count(),0,'Only one screen is left');assert.deepEqual(await page.locator('#player').evaluate(e=>[e.getAttribute('style')||'',e.getAnimations().length]),['',0],'The player stands still, whole and in its place');assert.equal(await page.locator('.song-card').evaluateAll(cards=>cards.filter(c=>c.style.visibility).length),0,'Every booklet lies in its place');};
   const title=await page.locator('.song-card .song-title').first().innerText();
+  if(view==='list'){
+   // The index is a list, not a book: a piece simply comes, and goes.
+   await page.locator('.song-open').first().click();await page.locator('#player').waitFor();assert.equal(await page.locator('#song-title').innerText(),title);assert.ok(await page.locator('#library').isHidden());await clean();
+   await page.locator('#library-back-btn').click();await page.locator('#library').waitFor();assert.ok(await page.locator('#player').isHidden());await clean();
+   assert.deepEqual(await page.evaluate(()=>seen),[]);assert.deepEqual(errors,[]);console.log('OPENING',name,view,'PASS');await context.close();return;
+  }
   await page.locator('.song-open').first().click();
   // What lies behind the cover is the player itself: its left half on the inside of the cover, or all of it.
   const pages=await page.waitForFunction(()=>{const p=document.querySelector('#player.is-turning');return p&&{playing:document.querySelector('#app').className.includes('mode-player'),left:document.querySelectorAll('.ds-library-opening #roll').length,cut:p.style.clipPath};}).then(h=>h.jsonValue());
@@ -31,10 +37,9 @@ try{
   assert.deepEqual(await page.evaluate(()=>seen),['opens','gone','closes','gone','opens','gone','closes','gone']);
   // A piece that cannot be read: the booklet closes, and the repertoire can be used again.
   await page.evaluate(()=>{window.ownerSongs[1].xml='<nothing';});
-  // (In the index it does not even rise: its cover cannot be drawn.)
-  const n=view==='list'?4:5;await page.locator('.song-open').nth(1).click();if(n===5)await settled(5);else await page.waitForTimeout(400);assert.equal(await mode(),'library');await clean();
-  await page.locator('.song-open').first().click();await settled(n+1);assert.equal(await mode(),'player');
-  await page.locator('#library-back-btn').click();await settled(n+2);
+  await page.locator('.song-open').nth(1).click();await settled(5);assert.equal(await mode(),'library');await clean();
+  await page.locator('.song-open').first().click();await settled(6);assert.equal(await mode(),'player');
+  await page.locator('#library-back-btn').click();await settled(7);
   await page.emulateMedia({reducedMotion:'reduce'});const before=await page.evaluate(()=>seen.length);
   await page.locator('.song-open').first().click();await page.locator('#player').waitFor();await page.locator('#library-back-btn').click();await page.locator('#library').waitFor();
   assert.equal(await page.evaluate(()=>seen.length),before,'Reduced motion: a plain change');

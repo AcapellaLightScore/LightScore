@@ -15,7 +15,7 @@ const libraryStyles = {
   openingBody: "tw:absolute tw:inset-flush tw:origin-top-left tw:transform-3d tw:will-change-transform",
   openingHalf: "tw:absolute tw:inset-y-flush tw:right-flush",
   openingFill: "tw:absolute tw:inset-flush",
-  openingFace: "tw:backface-hidden tw:[&>.song-card]:absolute! tw:[&>.song-card]:left-flush tw:[&>.song-card]:top-flush tw:[&>.song-card]:m-flush tw:[&>.song-card]:list-none tw:[&>.song-card]:w-(--ds-opening-cover-width) tw:[&>.song-card]:origin-top-left tw:[&>.song-card]:transition-none!",
+  openingFace: "tw:backface-hidden tw:[&>.song-card]:absolute! tw:[&>.song-card]:left-flush tw:[&>.song-card]:top-flush tw:[&>.song-card]:m-flush tw:[&>.song-card]:list-none tw:[&>.song-card]:origin-top-left tw:[&>.song-card]:transition-none!",
   openingBack: "tw:backface-hidden",
   openingPage: "tw:overflow-hidden tw:[background:var(--ds-opening-page)]",
   openingFoldLeft: "tw:[background:var(--ds-opening-fold-left)] tw:will-change-(--ds-compositor-opacity)",
