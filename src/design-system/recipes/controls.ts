@@ -70,6 +70,7 @@ export interface IconButtonOptions {
 export const fieldVariants = [
   "panel-tempo", "panel-measure", "panel-export", "panel-offset",
   "player-volume",
+  "player-range",
   "account-password",
   "library-prompt",
   "library-search",
@@ -180,7 +181,7 @@ function buttonRecipeStyles({
     return [controlBase, ["tile", "review-item", "domain-language"].includes(variant) ? actionDisabled : disabledRecipe, "tw:inline-flex tw:gap-small tw:cursor-pointer", variant === "review-item" ? "tw:border-solid" : "tw:items-center tw:justify-center " + (["tile"].includes(variant) ? "tw:border-(length:--ds-stroke-thin) tw:border-solid" : ""), shape,
       (variant === "transcription-language" || variant === "domain-language") ? pressed ? "tw:text-ink" : "tw:text-ink-secondary" : "",
       variant === "scan-key" ? pressed ? "tw:bg-ink tw:text-surface-sunken tw:font-weight-label" : "tw:bg-surface-overlay tw:text-ink tw:font-weight-body tw:hover:bg-surface-hover" : "",
-      variant === "scan-voice" ? pressed ? "tw:text-ink tw:font-weight-label" : "tw:text-ink-secondary tw:font-weight-body tw:line-through" : "",
+      variant === "scan-voice" ? pressed ? "tw:text-ink tw:font-weight-label" : "tw:text-ink tw:font-weight-body tw:data-mute:text-ink-secondary" : "",
       variant === "scan-choice" ? pressed ? "tw:border-transcription-accent" : "tw:border-transparent" : "",
       variant === "tile" && pressed ? "tw:border-transcription-accent tw:shadow-transcription-selected" : "",
       ["review-item", "transcription-language", "domain-language", "scan-voice"].includes(variant) ? "tw:touch:min-h-control-target-touch tw:touch:min-w-control-target-touch" : ""].join(" ");
@@ -224,7 +225,7 @@ function fieldRecipeStyles(
 ): Record<'root'|'label'|'control'|'hint'|'error', string> {
   const custom = extensions.field?.({variant, invalid, density}, kind);
   if (custom !== undefined) return custom;
-  if (variant.startsWith("panel-") || ["player-volume", "account-password", "library-search"].includes(variant)) missingArea(variant);
+  if (variant.startsWith("panel-") || ["player-volume", "player-range", "account-password", "library-search"].includes(variant)) missingArea(variant);
   const domain = variant === "domain" || variant === "domain-create";
   const prompt = variant === "library-prompt";
   const ruled = !["search", "numeric", "repeated-name", "scan-word"].includes(variant);

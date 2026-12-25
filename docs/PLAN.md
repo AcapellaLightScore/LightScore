@@ -3604,6 +3604,10 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    every change; progress up to "Take over". Checked with 5,640 random corrections on 47 stored readings: no broken measure, tie or slur,
    and no measure that does not add up left without a suggestion. Not tried yet: a real phone, and the sound by ear.
    Still open: free text (always as a suggestion first), and the wavering lines on the card.
+   **Listening while comparing, rebuilt 2026-12-25 (owner, D-new):** one voice alone or all, a line through the piece, metronome, tempo as a
+   slider. Found on the way: the tempo slider of the older view also set how loud the other voices are beside a solo voice in the app
+   (it carried the class `duck-range`); sliders that are not that now use the field variant `player-range`. A copy of the app without the
+   sandbox (the app run directly on a Mac) now says that it cannot show the original and that the scan is saved.
    Limits: notes are picked under "As printed", not with the voices divided; a measure keeps its length; bars, keys, slurs and dynamics
    cannot be changed; two people correcting the same voice of the same measure: the later one counts. In measures 7 and 8 of one
    piece with several verses (voices meeting on one note) the check could not match all lines, not looked into further.

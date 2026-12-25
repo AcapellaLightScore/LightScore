@@ -6,7 +6,7 @@ import type { Edits, Reading } from '../src/scan-edit';
 import { ScanCompare, shortName, type Comparison, type Stop } from '../src/scanCompare';
 import type { Score } from '../src/score';
 
-const audio = vi.hoisted(() => ({ made: 0, muted: [] as string[], tones: [] as number[], playing: false }));
+const audio = vi.hoisted(() => ({ made: 0, muted: [] as string[], tones: [] as number[], playing: false, metronome: false, at: 0, from: 0, bpm: 0 }));
 vi.mock('../src/audioEngine', () => ({
   unlockAudio: () => {},
   AudioEngine: class {
@@ -14,12 +14,13 @@ vi.mock('../src/audioEngine', () => ({
     setPartMixState(id: string, state: string) { audio.muted = audio.muted.filter((x) => x !== id); if (state === 'muted') audio.muted.push(id); }
     previewNote(midi: number) { audio.tones.push(midi); }
     isPlaying() { return audio.playing; }
-    play() { audio.playing = true; }
+    setMetronomeEnabled(on: boolean) { audio.metronome = on; }
+    play(from: number, bpm: number) { audio.playing = true; audio.from = audio.at = from; audio.bpm = bpm; }
     pause() { audio.playing = false; }
-    getCurrentBeat() { return 0; }
-    getPausedBeat() { return 0; }
-    setPausedBeat() {}
-    visualBeat() { return 0; }
+    getCurrentBeat() { return audio.at; }
+    getPausedBeat() { return audio.at; }
+    setPausedBeat(at: number) { audio.at = at; }
+    visualBeat() { return audio.at; }
     tick() {}
     dispose() {}
   },
@@ -60,7 +61,7 @@ const show = async (places = stops, readings: Reading[] = []) => {
   await view.open();
 };
 beforeEach(() => {
-  audio.tones.length = 0; audio.playing = false;
+  audio.tones.length = 0; audio.playing = false; audio.metronome = false; audio.at = 0;
   document.documentElement.style.setProperty('--tw-breakpoint-panel', '900px');
   const Watcher = class { observe() {} disconnect() {} unobserve() {} };
   vi.stubGlobal('ResizeObserver', Watcher); vi.stubGlobal('IntersectionObserver', Watcher);
@@ -160,18 +161,52 @@ test('syllables are written in the notes: a hyphen, a space and an underscore ea
   expect(view.stage.querySelectorAll('.tx-tape input')).toHaveLength(0);
   expect(has(tr('acceptIt'))).toBe(true);
 });
-test('a voice is turned off where its name stands; in the band one hears the voice one looks at', () => {
-  press(tr('voiceOff', { v: 'Bass' }));
-  expect(view.stage.querySelector('[data-voice="1"]')!.getAttribute('aria-pressed')).toBe('false');
+test('a press on a name gives this voice alone, another one changes over, the same again brings everyone back', () => {
+  const bass = () => view.stage.querySelector<HTMLButtonElement>('[data-voice="1"]')!;
+  press(tr('onlyVoice', { v: 'Bass' }), view.stage);
+  expect([bass().getAttribute('aria-pressed'), bass().hasAttribute('data-mute')]).toEqual(['true', false]);
   press(tr('play'));
-  expect(audio.muted).toEqual(['b']);
-  press(tr('allOn'));
+  expect(audio.muted).toEqual(['a']);
+  press(tr('onlyVoice', { v: 'Soprano 1' }), view.stage);
+  expect([audio.muted, bass().hasAttribute('data-mute')]).toEqual([['b'], true]);
+  press(tr('onlyVoice', { v: 'Soprano 1' }), view.stage);
   expect(audio.muted).toEqual([]);
+  press(tr('onlyVoice', { v: 'Bass' }), view.stage);
+  press(tr('allVoices'), view.player.root);
+  expect(audio.muted).toEqual([]);
+  // In the band one hears the voice one looks at.
   view.enter(1, 0);
   press(tr('play'));
   expect(audio.muted).toEqual(['a']);
   press(tr('allVoices'));
   expect(audio.muted).toEqual([]);
+});
+test('pausing keeps the place, the timeline goes to a measure, metronome and tempo hold for what follows', () => {
+  const line = view.root.querySelector<HTMLInputElement>('#tx-timeline')!, tempo = view.root.querySelector<HTMLInputElement>('#tx-tempo')!, place = () => view.player.root.querySelector('output')!.textContent;
+  const drag = (f: HTMLInputElement, to: string) => { f.value = to; f.dispatchEvent(new Event('input')); f.dispatchEvent(new Event('change')); };
+  // The app's sliders for the other voices' loudness all move together by this class: these two are none of them.
+  expect(view.root.querySelectorAll('.duck-range')).toHaveLength(0);
+  press(tr('metronome'));
+  drag(tempo, '60');
+  drag(line, '1.7');
+  expect([place(), audio.at, line.value]).toEqual([tr('measure', { n: '2' }), 4, '1']);
+  expect(view.stage.querySelectorAll('.tx-now[data-on]').length).toBeGreaterThan(0); // where it would begin
+  press(tr('play'));
+  expect([audio.from, audio.bpm, audio.metronome]).toEqual([4, 60, true]);
+  audio.at = 6;
+  press(tr('pause'));
+  expect([audio.at, place(), view.stage.querySelectorAll('.tx-now[data-on]').length > 0]).toEqual([6, tr('measure', { n: '2' }), true]);
+  press(tr('play'));
+  expect(audio.from).toBe(6);
+  press(tr('pause'));
+  // In the band it begins at the measure one looks at, and goes on where one paused.
+  view.enter(1, 0);
+  press(tr('play'));
+  expect(audio.from).toBe(0);
+  audio.at = 2;
+  press(tr('pause'));
+  press(tr('play'));
+  expect(audio.from).toBe(2);
 });
 test('where a second reading exists, the first and the second are put side by side to choose from', async () => {
   view.dispose();

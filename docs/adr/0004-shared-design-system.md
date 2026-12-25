@@ -205,3 +205,10 @@ its open pages are the screen (two on a wide screen, one on an upright one); the
 appears on the paper. In the index a booklet stands up out of its row first. "Repertoire" goes the same way back. The piece
 is read and laid out meanwhile, so that it takes under a second in all, on the device that opened it only. Someone who asked for less
 motion gets a plain change.
+
+**D-new (owner, 25 Dec, amends D66).** Listening while a scan is compared. A press on a voice's name gives that voice alone, another name
+changes over, the same name again (or "All") brings everyone back; no choosing of several ("Machen wir es da nicht zu kompliziert").
+The sentence that explained this is gone. The bar below is one row in which nothing moves its place: play and pause, the
+measure, a line through the whole piece to go to a measure, the metronome, and the tempo as a slider (40 to 120 percent) in place
+of "Slowly". Pausing leaves a mark where it stopped and goes on from there. One voice large has no line through the piece: it plays from
+the measure one looks at. On a phone the tempo unfolds from its value. All of it is made of what the app's player already has.

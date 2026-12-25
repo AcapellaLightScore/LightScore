@@ -125,7 +125,9 @@ const playerControls = {
   "section-add": "ds-player-button ds-player-icon ds-player-icon-small ds-panel-section-add icon-btn small" + " " + playerStyles.button + " " + playerStyles.icon + " " + playerStyles.iconSmall,
   "volume-root": "ds-player-duck-row" + " " + playerStyles.duckRow,
   "volume-label": "ds-player-label label" + " " + playerStyles.label,
+  // duck-range is what main.ts listens to: such a slider sets how loud the others are beside a solo voice, and all of them move together.
   "volume-input": "ds-player-input ds-player-volume duck-range" + " " + playerStyles.input + " " + playerStyles.volume,
+  "range-input": "ds-player-input ds-player-volume" + " " + playerStyles.input + " " + playerStyles.volume,
   "preference-switch": "ds-player-button ds-player-switch switch" + " " + playerStyles.button + " " + playerStyles.switch,
 } as const;
 export type PlayerControl = keyof typeof playerControls;

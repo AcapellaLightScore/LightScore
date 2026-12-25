@@ -68,8 +68,8 @@ export class ScanCompare {
   readonly edits: ScanEdits;
   readonly strips: Strip[] = [];
   rows: Row[][] = [];
-  /** Parts that are not to be heard, as printed. */
-  readonly muted = new Set<number>();
+  /** In the overview: the one part that is heard alone, as printed. */
+  solo: number | null = null;
   /** In the band: only the voice one is looking at. */
   alone = true;
   /** Someone just said that a change is right. */
@@ -92,9 +92,12 @@ export class ScanCompare {
   private redrawing: Promise<void> | null = null;
   private stale = false;
   private playing: { measure: number; parts: number[] | null } | null = null;
+  /** Where someone stopped in the band: from here it goes on. */
+  private resting = '';
   private near = new Set<number>();
   private pages = new Map<number, Pixels>();
   private lost = new Set<number>();
+  private away = false;
   private working = false;
   private closed = new AbortController();
   private watcher: IntersectionObserver | null = null;
@@ -128,11 +131,13 @@ export class ScanCompare {
     this.apart = comparison.divided ? parse(comparison.divided) : null;
     this.edits = new ScanEdits(this.clean, comparison.edits);
     this.player = new ScanPlayer(() => options.song(this.edits.edits.cells), {
+      measures: options.sung.length,
+      called: (sung) => this.titleOf(options.sung[sung] ?? null),
       mayPlay: options.mayPlay,
       hears: () => { const only = this.heard; return options.parts.map((p) => !only || p === null || only.includes(p)); },
-      onBeat: (sung, beat, length, running) => this.sound(options.sung[sung] ?? null, beat, length, running),
+      onBeat: (sung, beat, length, state) => this.sound(options.sung[sung] ?? null, beat, length, state),
       onToggle: () => this.start(),
-      onAll: (all) => { if (this.look.band) this.alone = !all; else this.muted.clear(); this.voicesChanged(); },
+      onAll: (all) => { if (this.look.band) this.alone = !all; else if (all) this.solo = null; this.voicesChanged(); },
     });
     this.panel = new ScanFix(this);
     this.band = new ScanBand(this, this.stage);
@@ -286,7 +291,9 @@ export class ScanCompare {
       this.enter(this.divided ? this.printedLine(pressed) : pressed, measure);
     });
     this.root.addEventListener('keydown', (event) => {
-      if ((event.target as Element).matches('input') || event.altKey) return;
+      // A slider keeps its own keys; Space and Esc mean the same everywhere.
+      if ((event.target as Element).matches('input:not([type=range])') || event.altKey) return;
+      if ((event.target as Element).matches('input') && ![' ', 'Escape'].includes(event.key)) return;
       if (event.ctrlKey || event.metaKey) {
         if (event.key.toLowerCase() !== 'z' || event.shiftKey || !this.edits.canUndo) return;
         this.undo();
@@ -378,6 +385,8 @@ export class ScanCompare {
   private show(to: Partial<Look>) {
     if (!this.look.band) this.scrolled = this.stage.scrollTop;
     this.player.pause();
+    this.resting = '';
+    this.stage.querySelectorAll('.tx-now').forEach((n) => n.removeAttribute('data-on'));
     this.band.stop();
     const again = this.look.band && to.line === this.look.line;
     Object.assign(this.look, { picked: null, bow: null, draw: null }, to);
@@ -644,22 +653,23 @@ export class ScanCompare {
   /** Which printed parts are heard; null: all. */
   private get heard(): number[] | null {
     if (this.look.band) return this.alone ? [this.notes.lines[this.look.line].part] : null;
-    return this.muted.size ? [...new Set(this.notes.lines.map((l) => l.part))].filter((p) => !this.muted.has(p)) : null;
+    return this.solo === null ? null : [this.solo];
   }
-  turnVoice(part: number) {
-    if (this.muted.has(part)) this.muted.delete(part); else this.muted.add(part);
-    // Nobody left: everyone again.
-    if (this.muted.size === new Set(this.notes.lines.map((l) => l.part)).size) this.muted.clear();
+  /** One voice alone; the same one again: everyone. */
+  soloVoice(part: number) {
+    this.solo = this.solo === part ? null : part;
     this.voicesChanged();
   }
   private voicesChanged() { this.player.mix(); this.mark(); this.render(); }
   /** A repeated measure is printed once: the time it is sung that comes first from here on. */
   private timeOf(printed: number) { return Math.max(0, this.options.sung.indexOf(printed)); }
   start() {
-    if (this.player.isPlaying()) { this.player.pause(); return; }
+    const { measure, line, stop } = this.look, here = [measure, line, stop].join();
+    if (this.player.isPlaying()) { this.player.pause(true); this.resting = here; return; }
     if (!this.look.band) { this.player.play(); return; }
-    const { measure } = this.look, s = this.span, from = this.timeOf(s ? this.stops[this.look.stop].measure : measure);
-    this.player.play(from, s ? from + s.to.measure - this.stops[this.look.stop].measure + 1 : undefined);
+    const s = this.span, from = this.timeOf(s ? this.stops[stop].measure : measure), goesOn = this.resting === here;
+    this.resting = '';
+    this.player.play(goesOn ? undefined : from, s ? from + s.to.measure - this.stops[stop].measure + 1 : undefined);
   }
 
   /* ---------------------------------------------------------------- drawing */
@@ -668,7 +678,8 @@ export class ScanCompare {
     this.panel.render();
     this.head();
     const { look } = this;
-    this.player.show(look.band ? { voice: phone() ? shortName(this.nameOf(look.line)) : this.nameOf(look.line), alone: this.alone, some: false } : { voice: null, alone: false, some: this.muted.size > 0 }, tr('measure', { n: this.number(look.measure) }));
+    const name = look.band ? this.nameOf(look.line) : this.solo === null ? null : this.partName(this.solo);
+    this.player.show({ voice: name !== null && phone() ? shortName(name) : name, alone: look.band ? this.alone : true, band: look.band }, look.band ? tr('measure', { n: this.number(look.measure) }) : this.titleOf(this.here));
   }
   private head() {
     const r = scanCompareRecipe(), { look } = this, focused = document.activeElement, was = focused && this.bar.contains(focused) ? (focused as HTMLElement).dataset.do : undefined;
@@ -744,7 +755,7 @@ export class ScanCompare {
       pair.dataset.row = String(nth);
       pair.style.setProperty('--tx-voice', this.color(row.part));
       for (const [part, name] of this.partsIn(row)) {
-        const b = createButton({ text: '', variant: 'scan-voice', onClick: () => this.turnVoice(part) });
+        const b = createButton({ text: '', variant: 'scan-voice', onClick: () => this.soloVoice(part) });
         b.dataset.voice = String(part);
         b.style.setProperty('--tx-voice', this.color(part));
         b.append(el('span', r.long, name), el('span', r.brief, shortName(name)));
@@ -768,8 +779,9 @@ export class ScanCompare {
   }
   /** Which printed parts stand in a row, each once. */
   private partsIn(row: Row) {
-    return new Map(row.lines.map((line) => { const l = this.shown.lines[line], part = this.divided ? this.comparison.lines[l.part]?.part ?? l.part : l.part; return [part, this.notes.lines.find((x) => x.part === part)?.name || `${tr('voice')} ${part + 1}`] as const; }));
+    return new Map(row.lines.map((line) => { const l = this.shown.lines[line], part = this.divided ? this.comparison.lines[l.part]?.part ?? l.part : l.part; return [part, this.partName(part)] as const; }));
   }
+  private partName(part: number) { return this.notes.lines.find((x) => x.part === part)?.name || `${tr('voice')} ${part + 1}`; }
   /** How far below its middle line the words of a line reach. */
   depth(system: number, line: number, notes = this.notes) { return Math.max(0, ...notes.systems[system][line].flatMap((m) => [...m.matchAll(/class="tx-syllable[^"]*"[^>]* y="([\d.]+)"/g)].map((v) => Number(v[1]) / SPACE + 0.2))); }
   /** One line of a system: staff lines, barlines and notes. */
@@ -865,10 +877,11 @@ export class ScanCompare {
           if (e.matches('.tx-wrong')) e.classList.toggle('tx-gone', !off);
           else e.toggleAttribute('data-settled', this.edits.isSettled(m));
         }
-        pair.toggleAttribute('data-off', parts.every((p) => this.muted.has(p)));
+        pair.toggleAttribute('data-off', this.solo !== null && !parts.includes(this.solo));
         for (const b of pair.querySelectorAll<HTMLButtonElement>('[data-voice]')) {
-          const part = Number(b.dataset.voice), on = !this.muted.has(part), label = tr(on ? 'voiceOff' : 'voiceOn', { v: b.firstElementChild!.textContent === '' ? '' : b.querySelector('span')!.textContent! });
-          updateButton(b, { pressed: on, attrs: { 'aria-label': label, title: label } });
+          const part = Number(b.dataset.voice), on = this.solo === null || this.solo === part, label = tr('onlyVoice', { v: this.partName(part) });
+          updateButton(b, { pressed: this.solo === part, attrs: { 'aria-label': label, title: this.solo === part ? tr('allVoices') : label } });
+          b.toggleAttribute('data-mute', !on);
           b.querySelector('svg')?.remove();
           b.prepend(document.createRange().createContextualFragment(icon(on ? 'sound' : 'soundOff')));
           pair.querySelectorAll(`.tx-part-${part}`).forEach((g) => g.classList.toggle('tx-mute', !on));
@@ -879,14 +892,17 @@ export class ScanCompare {
     const p = this.look.picked, id = this.look.band && p ? this.drawn(p)[p.head] : undefined;
     if (id) this.stage.querySelector('.tx-' + id)?.classList.add('tx-picked');
   }
+  /** The printed measure that was heard last. */
+  private here = 0;
+  private titleOf(printed: number | null) { return tr('measure', { n: this.number(printed ?? 0) }); }
   /** What sounds: a printed measure (from 0) and the beat in it (quarters); null: nothing. */
-  private sound(measure: number | null, beat: number, length: number, running: boolean) {
+  private sound(measure: number | null, beat: number, length: number, state: 'runs' | 'rests' | 'over') {
     const before = this.playing?.measure, at = measure === null ? undefined : this.measures[measure];
-    this.playing = running && at ? { measure: measure!, parts: this.heard } : null;
+    if (at) this.here = measure!;
+    this.playing = state === 'runs' && at ? { measure: measure!, parts: this.heard } : null;
     if (before !== this.playing?.measure && !this.look.band) this.mark();
-    if (!this.playing || !at) { this.stage.querySelectorAll('.tx-now').forEach((n) => n.removeAttribute('data-on')); return; }
+    if (state === 'over' || !at) { this.stage.querySelectorAll('.tx-now').forEach((n) => n.removeAttribute('data-on')); return; }
     const s = this.systems[at.system], x = (sum(s.widths.slice(0, at.at)) + placeOfBeat(s, at.at, beat, length) * s.widths[at.at]) * SPACE;
-    this.player.at(tr('measure', { n: at.number }));
     for (const now of this.stage.querySelectorAll<SVGElement>('.tx-now')) {
       const here = Number(now.closest<HTMLElement>('[data-system]')!.dataset.system) === at.system;
       now.toggleAttribute('data-on', here);
@@ -945,6 +961,7 @@ export class ScanCompare {
     } finally { this.working = false; }
   }
   private async page(number: number): Promise<Pixels | null> {
+    if (this.away) return null;
     const known = this.pages.get(number);
     if (known) { this.pages.delete(number); this.pages.set(number, known); return known; }
     try {
@@ -962,7 +979,10 @@ export class ScanCompare {
     } catch (error) {
       if (this.closed.signal.aborted) return null;
       this.lost.add(number);
-      const note = el('p', scanCompareRecipe().note, tr('pageMissing', { n: number }));
+      if (this.away) return null;
+      // This copy of the app has no safe place to open a page in: said once, for all pages.
+      this.away = (error as { code?: string }).code === 'sandbox_unavailable';
+      const note = el('p', scanCompareRecipe().note, this.away ? tr('pagesAway') : tr('pageMissing', { n: number }));
       note.setAttribute('role', 'alert');
       this.stage.prepend(note);
       console.error('Page of the original not available', error);

@@ -846,6 +846,8 @@ export const themeRoleNames = [
   "scan-sounding-stroke",
   "scan-strip-overlap",
   "scan-syllable-size",
+  "scan-tempo-button",
+  "scan-tempo-width",
   "scan-tick-stroke",
   "scan-voice-column",
   "scan-voice-column-phone",

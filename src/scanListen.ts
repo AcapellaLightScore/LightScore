@@ -60,7 +60,7 @@ export class ScanListen {
       this.voices.push({ id: part.id, button });
       voices.append(button);
     }
-    const speed = createInput({ variant: 'player-volume', type: 'range', id: 'tx-speed', attrs: { min: 40, max: 120, step: 5 } });
+    const speed = createInput({ variant: 'player-range', type: 'range', id: 'tx-speed', attrs: { min: 40, max: 120, step: 5 } });
     speed.value = '100';
     const label = el('label', recipe.label, tr('speed')), value = el('output', recipe.value);
     label.htmlFor = 'tx-speed';
