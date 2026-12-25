@@ -232,12 +232,14 @@ export function scanDesignFile(file, source, options = {}) {
     }
   }
   function checkSink(node) {
-    function computed(n, seen = new Set()) {
-      if (ts.isIdentifier(n) && declarations.has(n.text)) { if(!seen.has(n.text)) { const next = new Set([...seen,n.text]); computed(declarations.get(n.text), next); } return; }
+    // Each declaration once per sink: what it reaches is the same by every path (following them all is exponential).
+    const seen = new Set();
+    function computed(n) {
+      if (ts.isIdentifier(n) && declarations.has(n.text)) { if(!seen.has(n.text)) { seen.add(n.text); computed(declarations.get(n.text)); } return; }
       if (ts.isNumericLiteral(n) && /^0x[\da-f]+$/i.test(n.getText(ast))) add('numeric-color-at-sink', context(node), n.getText(ast));
       if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken && /['"](?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\(/i.test(n.getText(ast))) add('computed-color-at-sink', context(node), n.getText(ast));
       if (ts.isTemplateExpression(n) && /(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\(/i.test(n.head.text)) add('computed-color-at-sink', context(node), n.getText(ast));
-      ts.forEachChild(n, child => computed(child, seen));
+      ts.forEachChild(n, child => computed(child));
     }
     computed(node);
     for (const id of references(node)) if (declarations.has(id)) computed(declarations.get(id));

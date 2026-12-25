@@ -55,7 +55,7 @@ interface Voice {
 
 /** The playback sound, chosen per device: the sampled grand piano, a sustained sung "oo", or the
  *  voices sung with their lyrics (singing.ts) -- where those aren't ready, the "oo" stands in. */
-export type Sound = 'piano' | 'voice' | 'sung';
+export type Sound = 'piano' | 'sung';
 
 // (The note functions below are exported for the sound check in the development notes; the app
 // itself only uses them through AudioEngine.)
@@ -626,7 +626,7 @@ export class AudioEngine {
     activeEngine = this;
     this.score = score;
     this.sound = sound;
-    if (sound === 'piano') void loadPianoSamples(this.ctx);
+    void loadPianoSamples(this.ctx); // stands in for what is not sung yet, too
     if (sound === 'sung') void loadBeatboxSamples(this.ctx);
     void loadDuSamples(this.ctx);
     this.beatMarkers = getBeatMarkers(score);
@@ -712,7 +712,7 @@ export class AudioEngine {
   setSound(sound: Sound) {
     if (sound === this.sound) return;
     this.sound = sound;
-    if (sound === 'piano') void loadPianoSamples(this.ctx);
+    void loadPianoSamples(this.ctx); // stands in for what is not sung yet, too
     if (sound === 'sung') void loadBeatboxSamples(this.ctx);
     this.applyTone();
     if (!this.canonical && this.playing && !this.isCountingIn()) this.play(this.scheduledBeat(), 60 / this.secPerBeat, this.lastTranspose);
@@ -725,7 +725,7 @@ export class AudioEngine {
     return hit ? playBeatboxHit(this.ctx, destination, start, hit, level) : playTap(this.ctx, destination, start, staffMidi, level);
   }
 
-  /** One note in the current sound (the synthesized piano stands in until the samples are loaded). */
+  /** One note on the piano, also where a voice is not sung yet (synthesized until the samples are loaded). */
   private playNote(destination: AudioNode, start: number, duration: number, midi: number, level = 1): Voice {
     if (level !== 1) {
       // The printed dynamic at this note (see dynamics.ts), as a fixed gain in front of the part's.
@@ -734,7 +734,6 @@ export class AudioEngine {
       dyn.connect(destination);
       destination = dyn;
     }
-    if (this.sound === 'voice' || this.sound === 'sung') return playVoiceNote(this.ctx, destination, start, duration, midi);
     const sample = nearestSample(midi);
     if (sample) return playSampledNote(this.ctx, destination, start, duration, midi, sample);
     return playPianoNote(this.ctx, destination, start, duration, midi);

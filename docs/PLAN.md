@@ -3855,3 +3855,15 @@ For Daniel:
 - DECIDED **Tempo changes the file does not have** (owner, 2026-12-24): what a scan does not read is not there; no
   setting them by hand (Bohemian Rhapsody: 140 bars, one misread mark, plays in one tempo). Also not done: rit./accel.
   and fermatas without numbers; the player shows the starting tempo, not the one of the moment.
+- DONE **Piano | singing by the voices** (owner, 2026-12-25): a switch at the head of the voices (panel, chips, sheet)
+  instead of entries in the menu. Singing is made only when confirmed. Any change of tempo or key goes back to the piano
+  and stops the rendering it makes useless; a line over the music offers to sing it anew. What was sung before is picked up
+  again by itself (one free look, 600 ms after the last change). The piano stands in for what is not sung yet; the "oo" is
+  gone as a sound. Removed: "Voices and tone" (who sings, six styles; `singing-setup.ts`, last in 33a0ef9; the service still
+  takes them), toasts for start/ready/cancelled. The menu keeps only what is about the piece; languages and the
+  introduction are in its settings. Check: `npm run test:browser:sound-switch`.
+- **Later, singing (owner, 2026-12-25):** a fixed basic setting per voice, or tags per piece saying which setting suits; names
+  of the voices as parts (Tenor 2, Baritone) rather than persons; how a hosted service limits its cost. Rehearsals across
+  devices play the piano (the switch is hidden there); they get a look of their own later.
+  Not wanted: keys strip, singing yourself/mixing piano and voices per part, saved casting, ensemble page.
+- The token guard hung (it followed every path between declarations, since 33a0ef9 without end); each is visited once now.

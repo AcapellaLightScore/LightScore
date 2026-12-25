@@ -82,6 +82,29 @@ export function createVoiceRow(options: {
     );
   return row;
 }
+/** Piano or singing: one switch, shown wherever the voices are (panel, chips, sheet). main.ts keeps them alike. */
+export function createSoundSwitch(options: {
+  label: string;
+  place?: "panel" | "chips" | "sheet";
+  choices: { sound: string; label: string; icon: Node }[];
+}) {
+  const group = createPlayerPart("div", options.place === "chips" ? "sound-group-chips" : "sound-group", {
+    attrs: { role: "group", "aria-label": options.label, "data-sound-switch": true },
+  });
+  for (const { sound, label, icon } of options.choices) {
+    const text = document.createElement("span");
+    text.textContent = label;
+    const button = createButton({
+      text: "",
+      variant: "player-segmented",
+      pressed: sound === "piano",
+      attrs: { "data-action": "sound", "data-sound": sound, "aria-label": label, title: label },
+    });
+    button.append(icon, text);
+    group.append(button);
+  }
+  return group;
+}
 export function createVoiceChip(options: {
   partId: string;
   name: string;

@@ -46,6 +46,7 @@
     "check:design-tokens": "node scripts/check-design-tokens.mjs",
     "test:browser:design-system": "node scripts/browser-design-dev.mjs",
     "test:browser:components": "DESIGN_BROWSER_SCRIPT=scripts/browser-components.mjs node scripts/browser-design-dev.mjs",
+    "test:browser:sound-switch": "node scripts/browser-sound-switch.mjs",
     "test:browser:keyboard": "P4C_KEYBOARD=1 DESIGN_BROWSER_SCRIPT=scripts/browser-p4c-parity.mjs node scripts/browser-design-dev.mjs",
     "test:browser:admin-parity": "BROWSER_SCRIPT=scripts/browser-admin-parity.mjs node scripts/browser-isolated.mjs",
     "test:browser:auth-flows": "BROWSER_SCRIPT=scripts/browser-auth-p4a-flows.mjs node scripts/browser-isolated.mjs",

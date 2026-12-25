@@ -1,6 +1,5 @@
 import type { Score } from './score';
 import { tempoMapOf } from './tempoMap';
-import type { SingingSetup, SingingVoice } from './singing-setup';
 
 /**
  * Singing ("Gesang"): every voice of a piece sung with its lyrics by a trained voice, rendered by a
@@ -28,7 +27,7 @@ export function singingServiceUrl(): string {
 }
 
 export interface TimelineNote { start: number; dur: number; midi: number; lyric?: string; join?: boolean }
-export interface Timeline { bpm: number; language?: 'de' | 'en'; setup?: SingingSetup; parts: { id: string; name: string; notes: TimelineNote[] }[] }
+export interface Timeline { bpm: number; language?: 'de' | 'en'; parts: { id: string; name: string; notes: TimelineNote[] }[] }
 
 const round = (x: number) => Math.round(x * 1e6) / 1e6;
 
@@ -36,7 +35,7 @@ const round = (x: number) => Math.round(x * 1e6) / 1e6;
  * The played score's sung notes, per voice, in quarter-note beats, at `bpm`. The service knows one tempo
  * per piece: where the score changes it, the notes are written as long as they sound (steadyBeat).
  */
-export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en', setup?: SingingSetup): Timeline {
+export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en'): Timeline {
   const map = tempoMapOf(score);
   const parts = score.parts.map((p) => ({
     id: p.id,
@@ -50,7 +49,7 @@ export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en', se
         ...(n.lyric ? { lyric: n.lyric, join: !!n.lyricJoin } : {}),
       })),
   }));
-  return { bpm, ...(language ? { language } : {}), ...(setup ? { setup } : {}), parts: parts.filter((p) => p.notes.length) };
+  return { bpm, ...(language ? { language } : {}), parts: parts.filter((p) => p.notes.length) };
 }
 
 /** When a sung voice is heard, in seconds from beat 0 (`seconds`: when a beat comes): `open` the stretches
@@ -156,8 +155,8 @@ async function call<T>(path: string, init?: RequestInit & { timeoutMs?: number }
   }
 }
 
-/** What a job is asked with: the notes, and beside them the language, who sings and how. */
-const jobOf = ({ setup, ...timeline }: Timeline) => ({ timeline, language: timeline.language, ...setup });
+/** What a job is asked with: the notes, and beside them the language. The service casts the voices by their names. */
+const jobOf = (timeline: Timeline) => ({ timeline, language: timeline.language });
 
 /** The renderings of this page's life, by singingKey(); listeners hear of every change. */
 export class SingingStore {
@@ -184,11 +183,6 @@ export class SingingStore {
     } catch {
       return false;
     }
-  }
-
-  /** The singers the service has. */
-  voices(): Promise<SingingVoice[]> {
-    return call<SingingVoice[]>('/v1/voices', { timeoutMs: 3000 });
   }
 
   /** How long rendering would take, whether the service has it already, or is rendering it (active). */
