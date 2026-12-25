@@ -17,6 +17,7 @@ const { server, base } = await ownerFixture(out, `
 window.soundHooks = {
   load: async (xml) => { sessionMode = 'solo'; await loadSongLocally({ id: 'sound', title: 'Sound', xml, format: 'musicxml' }); setActiveView('roll'); renderNow(); },
   key: (by) => applyTranspose(by),
+  mode: (m) => { sessionMode = m; renderModeControls(); updateSinging(); },
   toggle: () => togglePlay(),
   state: () => ({ sound: playbackSound, playing: !!audioEngine?.isPlaying() }),
 };`);
@@ -98,6 +99,13 @@ async function run(name, width, height, phone) {
   await key(-1, 4);
   await sounds('sung');
   await hint.waitFor({ state: 'hidden' });
+
+  // Together across devices the piano plays, without the switch; alone again, it sings again.
+  await page.evaluate(() => window.soundHooks.mode('ensemble'));
+  assert.equal((await state()).sound, 'piano', `${name}: rehearsals play the piano`);
+  assert.equal(await page.locator('[data-sound-switch]').filter({ visible: true }).count(), 0, `${name}: no switch in a rehearsal`);
+  await page.evaluate(() => window.soundHooks.mode('solo'));
+  await sounds('sung');
 
   // Asked for from the hint, then changed away from: that rendering is stopped.
   finish = false;

@@ -3,7 +3,7 @@ import { assignVoiceNumbers, voiceColor } from './voiceIdentity';
 import { themeRegistry } from './design-system/theme';
 import { appShellRecipe, landingRecipe } from "./design-system/recipes/shell";
 import { libraryPartRecipe } from './design-system/recipes/library';
-import { createMainScreen, createPanelPart, createSectionMark, createOffsetControl, createCheckbox, createPlayerPart, createVoiceRow, createVoiceChip, createSoundSwitch, createMixerVolume, createPlayerGlyph, createButton, updateButton, updateField, createLoading, createEmptyState, createSwitch, updateSwitch, createStatus, createAccountPart, createIconButton, createInput, createSelect, createField, createCard, createBadge, createLibraryPart, updateLibraryBanner, createDialog, createSheet, createMenu, createMenuOverlay, toast } from './design-system/dom';
+import { createMainScreen, createPanelPart, createSectionMark, createOffsetControl, createCheckbox, createPlayerPart, createVoiceRow, createVoiceChip, createSoundSwitch, createMixerVolume, createPlayerGlyph, createButton, updateButton, updateField, createLoading, createEmptyState, createSwitch, updateSwitch, createStatus, createAccountPart, createIconButton, createInput, createField, createCard, createBadge, createLibraryPart, updateLibraryBanner, createDialog, createSheet, createMenu, createMenuOverlay, toast } from './design-system/dom';
 import { matchBreakpoint, hasExperimentalAppearance, setAppearanceRehearsing } from './design-system/theme';
 import { localLibrary } from './local-library';
 import { appendAdminAccountLink } from './admin-account';
@@ -656,6 +656,7 @@ function chooseMode(mode: 'solo' | 'ensemble') {
   else localStorage.setItem(MODE_STORAGE_KEY, mode);
   sessionMode = mode;
   renderModeControls();
+  updateSinging();
   setViewMode('library');
   if(mode==='ensemble'){arriveDirectly=true;app.classList.add(..."arriving".split(" "));setTimeout(endArrival,8000);}
   void runBootstrap();
@@ -1029,7 +1030,7 @@ function renderSoundSwitch() {
   const now = wantsSung && !syncEnabled() ? currentSinging() : null, entry = now ? singing.entry(now.key) : undefined;
   const rendering = entry?.status === 'rendering' && !entry.quiet;
   const hint = document.querySelector<HTMLElement>('#sound-hint')!;
-  const kind = rendering ? 'rendering' : notSung && !singingLookup ? 'not-sung' : '';
+  const kind = rendering ? 'rendering' : now && notSung && !singingLookup ? 'not-sung' : '';
   hint.hidden = !kind;
   if (hint.dataset.kind !== kind) {
     hint.dataset.kind = kind;
@@ -4540,11 +4541,11 @@ const transcriptionUi=installTranscription({
  // Listening while checking a scan happens on this device alone: only a rehearsal that is sounding has to be left first.
  beforeListen:()=>{
   if(!audioEngine?.isPlaying())return true;
-  if(syncEnabled()&&playerSession){if(!confirm(tr('leaveRehearsal')))return false;leavePlaybackSession();sessionMode='solo';renderModeControls();}
+  if(syncEnabled()&&playerSession){if(!confirm(tr('leaveRehearsal')))return false;leavePlaybackSession();sessionMode='solo';renderModeControls();updateSinging();}
   audioEngine.stop();return true;
  },
  socket:accountEvents,ensemble:()=>currentEnsemble,entry:document.querySelector('#transcription-entry')!,jobs:document.querySelector('#transcription-jobs')!,open:async(xml,title,id)=>{
- leavePlaybackSession();audioEngine?.stop();sessionMode='solo';renderModeControls();
+ leavePlaybackSession();audioEngine?.stop();sessionMode='solo';renderModeControls();updateSinging();
  await scoreBody(id);const known=allSongs().find(s=>s.id===id);if(known){await selectSong(known);return;}
  const song:SongEntry={id,title,xml,format:'musicxml',imported:true};privateSongs.push(song);await selectSong(song);
 }});
