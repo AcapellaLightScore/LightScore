@@ -3608,7 +3608,7 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    slider. Found on the way: the tempo slider of the older view also set how loud the other voices are beside a solo voice in the app
    (it carried the class `duck-range`); sliders that are not that now use the field variant `player-range`. A copy of the app without the
    sandbox (the app run directly on a Mac) now says that it cannot show the original and that the scan is saved.
-   **After the owner's trial, 2026-12-25 (D-new):** a sheet behind every system where photo and notes lie one below the other, the side as a card,
+   **After the owner's trial, 2026-12-25 (D73):** a sheet behind every system where photo and notes lie one below the other, the side as a card,
    and at a changed measure what was read there (`ScanEdits.differences`).
    Limits: notes are picked under "As printed", not with the voices divided; a measure keeps its length; bars, keys, slurs and dynamics
    cannot be changed; two people correcting the same voice of the same measure: the later one counts. In measures 7 and 8 of one
@@ -3862,9 +3862,10 @@ For Daniel:
   setting them by hand (Bohemian Rhapsody: 140 bars, one misread mark, plays in one tempo). Also not done: rit./accel.
   and fermatas without numbers; the player shows the starting tempo, not the one of the moment.
 - DONE **Piano | singing by the voices** (owner, 2026-12-25): a switch at the head of the voices (panel, chips, sheet)
-  instead of entries in the menu. Singing is made only when confirmed. Any change of tempo or key goes back to the piano
-  and stops the rendering it makes useless; a line over the music offers to sing it anew. What was sung before is picked up
-  again by itself (one free look, 600 ms after the last change). The piano stands in for what is not sung yet; the "oo" is
+  instead of entries in the menu. Choosing singing starts it at once (the prompt was annoying) and stops what else is still
+  being sung. Any change of tempo or key goes back to the piano, stops the rendering it makes useless, and stays there,
+  also back at a tempo and key sung before, until singing is chosen again; nothing is said about it.
+  The piano stands in for what is not sung yet; the "oo" is
   gone as a sound. Removed: "Voices and tone" (who sings, six styles; `singing-setup.ts`, last in 33a0ef9; the service still
   takes them), toasts for start/ready/cancelled. The menu keeps only what is about the piece; languages and the
   introduction are in its settings. Check: `npm run test:browser:sound-switch`.

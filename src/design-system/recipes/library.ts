@@ -9,18 +9,10 @@ const libraryStyles = {
   modeBtn: "tw:inline-flex tw:items-center tw:gap-inline tw:text-body tw:font-weight-label tw:max-phone-wide-inclusive:justify-center tw:h-library-mode-btn-height-neu tw:p-choice-padding tw:border-0 tw:rounded-icon tw:surface-choice-surface tw:[-webkit-backdrop-filter:none] tw:backdrop-filter-none tw:text-choice-ink tw:[text-shadow:var(--ds-choice-text-shadow)] tw:shadow-choice-shadow tw:motion-choice-motion tw:[&_.ic]:[filter:var(--ds-choice-icon-filter)] tw:[&:hover]:surface-choice-hover-surface tw:[&:hover]:[transform:var(--ds-choice-hover-transform)] tw:[&:hover]:shadow-choice-hover-shadow tw:[&:active]:transform-none tw:[&:active]:shadow-emboss-pressed tw:[&.last-used]:shadow-choice-recent-shadow",
   search: "tw:flex tw:items-center tw:gap-small tw:w-library-search-width tw:max-w-full tw:h-control-height tw:touch:h-control-target-touch tw:p-library-search-padding tw:rounded-card tw:frame-all-library-search-border tw:surface-material-vellum tw:text-ink-muted tw:[-webkit-backdrop-filter:var(--ds-material-filter)] tw:[backdrop-filter:var(--ds-material-filter)] tw:border-material-edge tw:shadow-material-highlight tw:[&_input]:flex-1 tw:[&_input]:min-w-flush tw:[&_input]:border-0 tw:[&_input]:bg-none tw:[&_input]:outline-none tw:[&_input]:text-ink tw:[&_input]:text-button tw:[&:focus-within]:border-ink-secondary tw:max-panel:w-(--ds-library-search-width-narrow) tw:max-compact-inclusive:w-auto tw:max-compact-inclusive:flex-1 tw:max-compact-inclusive:min-w-flush tw:reduced-transparency:[-webkit-backdrop-filter:none] tw:reduced-transparency:backdrop-filter-none tw:reduced-transparency:surface-surface-raised",
   banner: "tw:max-w-library-banner-max-width tw:m-library-banner-margin tw:flex tw:items-center tw:justify-between tw:gap-content tw:p-library-banner-padding tw:rounded-card tw:surface-material-vellum tw:frame-all-library-banner-border tw:text-ink-secondary tw:text-toast tw:[-webkit-backdrop-filter:var(--ds-material-filter)] tw:[backdrop-filter:var(--ds-material-filter)] tw:border-material-edge tw:shadow-material-highlight tw:[&_b]:block tw:[&_b]:text-ink tw:[&_b]:text-button tw:[&_b]:mb-stroke-focus tw:[&.muted]:surface-material-clear tw:reduced-transparency:[-webkit-backdrop-filter:none] tw:reduced-transparency:backdrop-filter-none tw:reduced-transparency:surface-surface-raised",
-  // D68: a booklet that opens over the page (opening.ts moves it).
-  opening: "tw:absolute tw:inset-flush tw:z-(--ds-opening-layer) tw:overflow-hidden tw:contain-strict tw:[perspective:var(--ds-opening-perspective)] tw:[&.is-closing]:pointer-events-none",
-  openingDusk: "tw:absolute tw:inset-flush tw:z-(--ds-opening-dusk-layer) tw:pointer-events-none tw:[background:var(--ds-opening-dusk)] tw:will-change-(--ds-compositor-opacity)",
-  openingBody: "tw:absolute tw:inset-flush tw:origin-top-left tw:transform-3d tw:will-change-transform",
-  openingHalf: "tw:absolute tw:inset-y-flush tw:right-flush",
-  openingFill: "tw:absolute tw:inset-flush",
-  openingFace: "tw:backface-hidden tw:[&>.song-card]:absolute! tw:[&>.song-card]:left-flush tw:[&>.song-card]:top-flush tw:[&>.song-card]:m-flush tw:[&>.song-card]:list-none tw:[&>.song-card]:origin-top-left tw:[&>.song-card]:transition-none!",
-  openingBack: "tw:backface-hidden",
-  openingPage: "tw:overflow-hidden tw:[background:var(--ds-opening-page)]",
-  openingFoldLeft: "tw:[background:var(--ds-opening-fold-left)] tw:will-change-(--ds-compositor-opacity)",
-  openingFoldRight: "tw:[background:var(--ds-opening-fold-right)] tw:will-change-(--ds-compositor-opacity)",
-  openingShade: "tw:opacity-opacity-hidden tw:[background:var(--ds-opening-shade)] tw:will-change-(--ds-compositor-opacity)",
+  // D68, D71: a booklet that opens over the page (opening.ts moves it): its picture, and beneath that the left page.
+  opening: "tw:absolute tw:inset-flush tw:z-(--ds-opening-layer) tw:overflow-hidden tw:contain-strict tw:[&.is-closing]:pointer-events-none",
+  openingPicture: "tw:absolute tw:inset-flush tw:size-full",
+  openingPage: "tw:absolute tw:inset-y-flush tw:left-flush tw:overflow-hidden tw:origin-top-left tw:will-change-transform tw:[background:var(--ds-page-background)]",
   // D67: the repertoire as booklets lying on the cloth, or as one printed index sheet.
   songGrid: "tw:list-none tw:m-library-song-grid-margin tw:p-flush tw:max-w-library-song-grid-max-width",
   booklets: "tw:grid tw:grid-cols-(--ds-booklet-columns) tw:gap-(--ds-booklet-gap) tw:max-panel:grid-cols-(--ds-booklet-columns-tablet) tw:max-panel:gap-(--ds-booklet-gap-tablet) tw:max-compact-inclusive:grid-cols-(--ds-booklet-columns-phone) tw:max-compact-inclusive:gap-(--ds-booklet-gap-phone)",
@@ -79,20 +71,12 @@ const libraryStyles = {
   bookletMark: "tw:absolute tw:[inset:var(--ds-booklet-mark-inset)] tw:pointer-events-none",
   rowMark: "tw:inline-block tw:align-middle tw:ml-control",
 } as const;
-export const libraryParts = ["song-grid","song-index","index-head","index-word","index-word-wide","index-word-figure","song-body","booklet-cover","row-cover","row-covers","booklet-title","row-title","booklet-by","booklet-foot","row-number","row-fact","row-fact-wide","row-figure","row-fact-voices","row-note","row-phone","banner","paper-list","paper-swatch","paper-text","landing-empty","landing-aside","empty-note","opening","opening-dusk","opening-book","opening-half","opening-leaf","opening-face","opening-back","opening-page","opening-fold-left","opening-fold-right","opening-shade"] as const;
+export const libraryParts = ["song-grid","song-index","index-head","index-word","index-word-wide","index-word-figure","song-body","booklet-cover","row-cover","row-covers","booklet-title","row-title","booklet-by","booklet-foot","row-number","row-fact","row-fact-wide","row-figure","row-fact-voices","row-note","row-phone","banner","paper-list","paper-swatch","paper-text","landing-empty","landing-aside","empty-note","opening","opening-picture","opening-page"] as const;
 export type LibraryPart = (typeof libraryParts)[number];
 const parts = {
   "opening": "ds-library-opening " + libraryStyles.opening,
-  "opening-dusk": libraryStyles.openingDusk,
-  "opening-book": libraryStyles.openingBody,
-  "opening-half": libraryStyles.openingHalf,
-  "opening-leaf": libraryStyles.openingHalf + " tw:origin-left tw:transform-3d tw:will-change-transform",
-  "opening-face": libraryStyles.openingFill + " " + libraryStyles.openingFace,
-  "opening-back": libraryStyles.openingFill + " " + libraryStyles.openingBack,
-  "opening-page": libraryStyles.openingFill + " " + libraryStyles.openingPage,
-  "opening-fold-left": libraryStyles.openingFill + " " + libraryStyles.openingFoldLeft,
-  "opening-fold-right": libraryStyles.openingFill + " " + libraryStyles.openingFoldRight,
-  "opening-shade": libraryStyles.openingFill + " " + libraryStyles.openingShade,
+  "opening-picture": libraryStyles.openingPicture,
+  "opening-page": libraryStyles.openingPage,
   "song-grid": "ds-library-song-grid song-grid " + libraryStyles.songGrid + " " + libraryStyles.booklets,
   "song-index": "ds-library-song-index song-grid " + libraryStyles.songGrid + " " + libraryStyles.index,
   "index-head": "song-index-head " + libraryStyles.indexGrid + " " + libraryStyles.indexHead,

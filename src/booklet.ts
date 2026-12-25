@@ -2,7 +2,8 @@ import { prepareCanvas, smoothLine } from './artwork';
 import { getThemeRevision, readTheme } from './design-system/theme';
 import { colorForPart } from './palette';
 import { broadNib, type Pt } from './pen';
-import { gouache, paintsGouache } from './printMaterial';
+import { paintPaper, STILL } from './paper';
+import { gouache, InkLayer, paintsGouache, printsMusic } from './printMaterial';
 import { coverBox, coverNib, SAMPLES, type Box, type Strands } from './strands';
 import { withAlpha } from './theme';
 
@@ -88,6 +89,47 @@ function linesOn(card: HTMLElement, canvas: HTMLCanvasElement): { box: Box; nib:
   return { box: coverBox(w, h, title.offsetTop + title.offsetHeight), nib: coverNib(w) };
 }
 
+/** Type as it stands on the page: every letter where the browser has set it. `at`: the page's corner. */
+function setType(ctx: CanvasRenderingContext2D, el: Element, at: DOMRect) {
+  const { color, fontWeight, fontSize, textTransform } = getComputedStyle(el);
+  const theme = readTheme();
+  ctx.font = `${fontWeight} ${parseFloat(fontSize)}px ${el.matches('.song-title') ? theme.fonts['song-title'] : theme.fonts.body}`;
+  ctx.fillStyle = color;
+  const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = ctx.measureText('x');
+  const range = document.createRange();
+  for (const node of el.childNodes) {
+    if (!(node instanceof Text)) continue;
+    let i = 0;
+    for (const letter of node.data) {
+      range.setStart(node, i);
+      range.setEnd(node, (i += letter.length));
+      const { left, top, width, height } = range.getBoundingClientRect();
+      if (width) ctx.fillText(textTransform === 'uppercase' ? letter.toUpperCase() : letter, left - at.left, top - at.top + (height * up) / (up + down));
+    }
+  }
+}
+
+/** The bare paper of a booklet, w x h, with its fold on the left. */
+function paintCoverPaper(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const theme = readTheme();
+  const paper = ctx.createLinearGradient(w * 0.18, -h * 0.02, w * 0.82, h * 1.02);
+  paper.addColorStop(0, theme.color('booklet-paper-lit').css);
+  paper.addColorStop(1, theme.color('booklet-paper-shade').css);
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, w, h);
+  const lamp = theme.color('booklet-lamp');
+  const hollow = theme.color('booklet-hollow');
+  const fold = ctx.createLinearGradient(0, 0, 13, 0); // CSS px, as in --ds-booklet-fold
+  for (const [x, c] of [[0, lamp.rgba(0.09)], [3.6, lamp.rgba(0.02)], [6.5, hollow.rgba(0.26)], [8, hollow.rgba(0.05)], [10, lamp.rgba(0.055)], [13, lamp.rgba(0)]] as const) fold.addColorStop(x / 13, c);
+  ctx.fillStyle = fold;
+  ctx.fillRect(0, 0, 13, h);
+  ctx.fillStyle = lamp.rgba(0.16);
+  ctx.fillRect(0, 0, w, 0.8);
+  ctx.globalAlpha = 0.5;
+  paintPaper(ctx, 0, 0, w, h, STILL);
+  ctx.globalAlpha = 1;
+}
+
 interface Picture {
   canvas: HTMLCanvasElement;
   strands: Strands;
@@ -156,6 +198,35 @@ export class RepertoirePictures {
     if (!card) return;
     this.paintLight(card);
     card.classList.add('is-lit');
+  }
+
+  /** The whole cover as one picture, `scale` device px to a CSS px. */
+  cover(card: HTMLElement, scale: number): HTMLCanvasElement {
+    const { offsetWidth: w, offsetHeight: h } = card;
+    const sheet = document.createElement('canvas');
+    sheet.width = Math.round(w * scale);
+    sheet.height = Math.round(h * scale);
+    const ctx = sheet.getContext('2d')!;
+    ctx.scale(scale, scale);
+    paintCoverPaper(ctx, w, h);
+    const picture = this.pictures.get(card);
+    if (picture) {
+      const { box, nib } = linesOn(card, picture.canvas);
+      (card === this.lit ? lightStrands : paintStrands)(ctx, picture.strands, box, nib);
+    }
+    // (Measured as it lies flat: under the pointer it is lifted and turned a little.)
+    const { transform, transition } = card.style;
+    card.style.transition = 'none';
+    card.style.transform = 'none';
+    const at = card.getBoundingClientRect();
+    // (Printed, as on the page: worn by the paper's grain.)
+    const ink = new InkLayer();
+    const type = printsMusic() ? ink.begin(ctx, { x: 0, y: 0, w, h }) : ctx;
+    for (const el of card.querySelectorAll('.song-by, .song-title, .song-foot')) setType(type, el, at);
+    if (type !== ctx) ink.press(ctx, { x: 0, y: 0 });
+    card.style.transform = transform;
+    card.style.transition = transition;
+    return sheet;
   }
 
   private paint(card: HTMLElement) {

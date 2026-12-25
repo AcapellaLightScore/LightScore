@@ -221,7 +221,15 @@ measure, a line through the whole piece to go to a measure, the metronome, and t
 of "Slowly". Pausing leaves a mark where it stopped and goes on from there. One voice large has no line through the piece: it plays from
 the measure one looks at. On a phone the tempo unfolds from its value. All of it is made of what the app's player already has.
 
-**D-new (owner, 25 Dec, amends D62, D66 and D71).** The comparison, after the owner tried it. One below the other, every system lies on a
+**D72 (owner, 25 Dec, replaces how D68 looked, not what it says).** The first booklet that opened was a flat board on a hinge: "very
+2D, early 2000s, flimsy". It is a thing in space now. Paper has a thickness, the cover and three leaves bend as they turn, each in its
+own time; one lamp from the upper left lights them, shines warm through a leaf that stands before it, and lets them throw soft shadow
+on each other, on the page and on the linen. One comes closer to the booklet instead of the booklet being stretched to the screen, so
+the page keeps its shape and has a margin around the player, as a printed page has. What lies on the pages is still the player itself.
+It is drawn with a small model of our own: a library such as three.js would bring much more to load and could not show the living page
+either. Where a device is too slow for it, or has no graphics card, the piece simply comes.
+
+**D73 (owner, 25 Dec, amends D62, D66 and D71).** The comparison, after the owner tried it. One below the other, every system lies on a
 sheet of its own ("das ist ein Blatt, das ist ein Blatt"), because photo and notes alternate there over a whole screen and one could
 not see where a system ends; the sheet says its page where a scan has several. The side is a card, a step lighter than the ground and with
 a shadow, so that it does not lie on the same level as the music. Back at a measure that was changed, it says what was read there, in words
