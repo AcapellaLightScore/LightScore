@@ -86,6 +86,10 @@ see a change, otherwise one command per block. Design questions with pictures, n
 - D74 (straight into the repertoire; pages come as a whole): built on 25 Dec, the owner's look is pending. Not checked: Safari
   (the soft change of page needs 18.2) and the scripts that need a database (`browser-phase2b`, `-sync`, `-sync-acceptance`,
   `-auth-p4a-flows`, `-phase5a`, `-final-offline`, `-design`, `-transcription`), which were adapted to the new start but not run.
+- D75 (the new mark; one look for buttons, trays, switches, fields and cards in every window and in the check view): built on 25 Dec, the
+  owner's look is pending. This settles the scan note's request about `scan-key`, `scan-quiet` and the arrows; new buttons there: pick
+  `segment` inside a tray for "one of a few", `scan-key` for everything one presses. The voices sheet (menu "Stimmen und Klang") was
+  left as it is, the owner wants to rework it. A phone that has the app on its home screen shows the new symbol only once it is added again.
 - Decided, not open (owner, 24 Dec): the list of running scans in the library ("In Arbeit") stays wider than the song cards.
 
 ## Kept for later

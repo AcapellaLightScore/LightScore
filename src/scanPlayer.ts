@@ -120,7 +120,7 @@ export class ScanPlayer {
       const box = el('div', r.choice);
       box.setAttribute('role', 'group');
       box.setAttribute('aria-label', tr('voices'));
-      for (const [text, all] of [[tr('onlyVoice', { v: who.voice }), false], [tr('allVoices'), true]] as const) box.append(createButton({ text, variant: 'scan-key', pressed: all !== who.alone, onClick: () => this.options.onAll(all) }));
+      for (const [text, all] of [[tr('onlyVoice', { v: who.voice }), false], [tr('allVoices'), true]] as const) box.append(createButton({ text, variant: 'segment', pressed: all !== who.alone, onClick: () => this.options.onAll(all) }));
       this.who.replaceChildren(box);
     }
     if (focused) (this.who.querySelector<HTMLElement>('[aria-pressed=true]') ?? this.playButton).focus();

@@ -242,3 +242,13 @@ switch, it goes on as it was. Only who is in no ensemble yet still sees a page o
 And no page shows itself half made any more: the old fibre ground, stand-in letters and the other language were to be seen for a
 moment while the sign-in page loaded. Now there is an even dark ground, and once paper, letters and name are there the light goes
 on. The app comes the same way, with its pieces already lying there; if it takes longer, five voices breathe in the middle.
+
+**D75 (owner, 25 Dec, amends D74, D56 and D73).** The app's mark is what one waits with, instead of five voices, and it is drawn anew:
+the same four voices that open like a singing mouth and meet again, but each in one swing of the pen, the lower two the upper two
+turned round, their ends fine and running into light. While the app takes its time the mouth opens and closes slowly. The header, the
+waiting picture and the symbols on a phone's home screen are made of one drawing.
+And one kind of thing looks one way, in every window and while a scan is checked. What one presses stands out of the card. One of a few
+to choose from lies in a dark tray, the chosen one a slide standing in it (tempo steps, languages, views, "only S" and "all"). What is
+switched on or off is the ivory disc in its groove, at the right end of its line, gold when it is on. Where one writes is a hollow. A box
+to tick is a small hollow with a gold tick, or one in the voice's colour. A note's length or sign that applies is pressed in, in gold.
+The side of the check view and its sheets are the same paper card as everything else.

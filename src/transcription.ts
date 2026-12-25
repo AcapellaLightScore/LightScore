@@ -585,8 +585,6 @@ export function installTranscription(options: {
     }
     language.setAttribute("role", "group");
     for (const value of ["de", "en", "la", "other", ""]) {
-      if (language.childElementCount)
-        language.append(el("span", "·", transcriptionJobRecipe().pencil));
       const chip = button(
         value ? tr(value) : "—",
         () => {

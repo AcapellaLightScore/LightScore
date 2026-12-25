@@ -414,12 +414,11 @@ export async function membersSheet(id: string, anchor?: HTMLElement) {
     const form = element("form");
     const email = field(form, pt("email"), "email");
     email.required = true;
-    const label = createToggleGroup({
-      variant: "language", separator: " · ", label: pt("emailLanguage"), items: [], value: lang,
-    });
     let language = lang;
+    const label = createToggleGroup({
+      variant: "segmented", label: pt("emailLanguage"), items: [], value: lang,
+    });
     for (const l of ["de", "en"] as const) {
-      if (label.childNodes.length) label.append(document.createTextNode(" · "));
       const b = createButton({
         variant: "domain-language",
         text: l.toUpperCase(),

@@ -31,6 +31,7 @@ interface Strip { canvas: HTMLCanvasElement; system: number; staff: number; band
 /** One thing people changed, as it is told to them. steps: how many steps there were with it. */
 interface Said { steps: number; text: string; key: string; was?: string }
 const add = (el: Element, recipe: string) => el.classList.add(...recipe.split(' ').filter(Boolean));
+const sign = (name: Parameters<typeof icon>[0]) => document.createRange().createContextualFragment(icon(name));
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
   const e = document.createElement(tag);
   if (cls) add(e, cls);
@@ -685,15 +686,19 @@ export class ScanCompare {
     const r = scanCompareRecipe(), { look } = this, focused = document.activeElement, was = focused && this.bar.contains(focused) ? (focused as HTMLElement).dataset.do : undefined;
     const button = (name: string, b: HTMLButtonElement) => { b.dataset.do = name; return b; };
     const undo = button('undo', createButton({ text: '', variant: 'scan-quiet', disabled: !this.edits.canUndo, onClick: () => this.undo(), attrs: { 'aria-label': tr('undo'), title: tr('undo') } }));
-    undo.append(el('span', r.long, tr('undo')), el('span', r.brief, '↶'));
+    const brief = el('span', r.brief);
+    brief.append(sign('undo'));
+    undo.append(el('span', r.long, tr('undo')), brief);
     add(undo, r.undo);
     this.root.dataset.view = this.bar.dataset.view = look.band ? 'band' : 'over';
     if (look.band) {
       const back = button('back', createButton({ text: '', variant: 'scan-key', onClick: () => this.leave() })), arrow = (name: string, label: string, by: number) => {
         const lines = [...new Set(this.rows.flat().flatMap((row) => (this.divided ? row.lines.map((l) => this.printedLine(l)) : row.lines)))].sort((a, b) => a - b);
-        return button(name, createButton({ text: by < 0 ? '↑' : '↓', variant: 'scan-key', disabled: lines[lines.indexOf(look.line) + by] === undefined, onClick: () => this.turn(by), attrs: { 'aria-label': label, title: label } }));
+        const b = createButton({ text: '', variant: 'scan-key', disabled: lines[lines.indexOf(look.line) + by] === undefined, onClick: () => this.turn(by), attrs: { 'aria-label': label, title: label } });
+        b.append(sign(by < 0 ? 'chevronUp' : 'chevronDown'));
+        return button(name, b);
       };
-      back.append(document.createTextNode('‹ '), el('span', r.long, tr('backToOverview')), el('span', r.brief, tr('overview')));
+      back.append(sign('back'), el('span', r.long, tr('backToOverview')), el('span', r.brief, tr('overview')));
       back.setAttribute('aria-label', tr('backToOverview'));
       const voice = el('span', r.voice);
       voice.append(el('span', r.long, this.nameOf(look.line)), el('span', r.brief, shortName(this.nameOf(look.line))));

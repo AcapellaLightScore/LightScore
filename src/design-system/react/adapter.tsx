@@ -390,7 +390,7 @@ function Switch({
           }}
           onChange={(event) => onChange?.(event.target.checked)}
         />
-        <span aria-hidden="true" className={slots.root}>
+        <span aria-hidden="true" className={slots.track ?? slots.root}>
           <span className={slots.thumb} />
         </span>
         <span>{label}</span>

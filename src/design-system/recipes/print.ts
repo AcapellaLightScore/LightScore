@@ -31,6 +31,10 @@ export const printStyles = {
   raisedPill: "tw:material-paper:[:root:root_&]:relief-pill tw:material-paper:[:root:root_&]:[&:hover]:[background-image:var(--ds-print-raised-hover-surface)] tw:material-paper:[:root:root_&]:[&:active]:relief-pill-pressed",
   /** The chosen half of a switch: a slide standing in its tray, moved over what is on. */
   slide: "tw:material-paper:[:root:root_&]:[&_.ds-player-seg-item[aria-pressed='true']]:[background:var(--ds-print-slide-surface)] tw:material-paper:[:root:root_&]:[&_.ds-player-seg-item[aria-pressed='true']]:relief-slide",
+  /** The same for any choice of one among several (D75): the chosen button is the slide in the tray around it. */
+  part: "tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:[background:var(--ds-print-slide-surface)] tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:relief-slide",
+  /** One of several larger things (a reading of a measure): the chosen one lies in the paper, ringed in gold. */
+  chosen: "tw:material-paper:[:root:root_&]:[&[aria-pressed='true']:not(:active)]:shadow-print-chosen",
   /** A sheet held above the page is thin paper: what glows beneath it shimmers through (D53). */
   float: "tw:material-paper:[:root:root_&]:[background:var(--ds-print-float-surface)] tw:material-paper:[:root:root_&]:[backdrop-filter:var(--ds-print-float-filter)] tw:material-paper:[:root:root_&]:[-webkit-backdrop-filter:var(--ds-print-float-filter)] tw:material-paper:reduced-transparency:[:root:root_&]:surface-surface-raised tw:material-paper:reduced-transparency:[:root:root_&]:[backdrop-filter:none] tw:material-paper:reduced-transparency:[:root:root_&]:[-webkit-backdrop-filter:none]",
   /**
@@ -62,6 +66,10 @@ export const printStyles = {
   /** A switch: a disc of ivory in a groove; on, the groove's floor is gold (D56). */
   switchTrack: "tw:material-paper:[:root:root_&]:border-transparent tw:material-paper:[:root:root_&]:shadow-print-groove-shadow",
   switchOff: "tw:material-paper:[:root:root_&]:surface-print-groove-surface",
+  /** The same for a switch that is one button and draws its disc itself (metronome, starting tones). */
+  switchOne: "tw:material-paper:[:root:root_&]:[background:var(--ds-print-groove-surface)] tw:material-paper:[:root:root_&]:shadow-print-groove-shadow tw:material-paper:[:root:root_&]:[&[aria-checked='true']]:[background:var(--ds-accent)] tw:material-paper:[:root:root_&]:after:[background:var(--ds-print-disc-surface)] tw:material-paper:[:root:root_&]:after:[box-shadow:var(--ds-print-disc-shadow)]",
+  /** A box to tick: a small hollow, its tick in gold (or the voice's own colour). */
+  tick: "tw:material-paper:appearance-none tw:material-paper:[:root:root_&]:surface-print-groove-surface tw:material-paper:[:root:root_&]:shadow-print-groove-shadow tw:material-paper:rounded-indicator tw:material-paper:before:content-(--ds-content-empty) tw:material-paper:before:block tw:material-paper:before:size-full tw:material-paper:before:[clip-path:var(--ds-print-tick)] tw:material-paper:before:[background:var(--c,var(--ds-accent))] tw:material-paper:[&:not(:checked)]:before:opacity-opacity-hidden",
   switchThumb: "tw:material-paper:[:root:root_&]:[background:var(--ds-print-disc-surface)] tw:material-paper:[:root:root_&]:[box-shadow:var(--ds-print-disc-shadow)]",
   /** How far something has come: a groove in the card, filled as it goes. */
   progress: "tw:material-paper:[:root:root_&]:[&_progress]:appearance-none tw:material-paper:[:root:root_&]:[&_progress]:rounded-pill tw:material-paper:[:root:root_&]:[&_progress]:overflow-hidden tw:material-paper:[:root:root_&]:[&_progress]:surface-print-groove-surface tw:material-paper:[:root:root_&]:[&_progress]:shadow-print-groove-shadow tw:material-paper:[:root:root_&]:[&_progress::-webkit-progress-bar]:bg-transparent tw:material-paper:[:root:root_&]:[&_progress::-webkit-progress-value]:bg-transcription-accent tw:material-paper:[:root:root_&]:[&_progress::-moz-progress-bar]:bg-transcription-accent",

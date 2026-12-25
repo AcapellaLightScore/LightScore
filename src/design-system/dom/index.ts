@@ -308,7 +308,7 @@ export function createSwitch(options: SwitchOptions): HTMLElement {
       input = element("input", slots.input, undefined, {
         attrs: options.attrs,
       }),
-      track = element("span", slots.root),
+      track = element("span", slots.track ?? slots.root),
       thumb = element("span", slots.thumb);
     input.type = "checkbox";
     input.setAttribute("role", "switch");
@@ -719,7 +719,7 @@ export function updateSwitch(root: HTMLElement, options: SwitchOptions) {
     input ? slots.label : slots.root,
     options.layout,
   );
-  track.className = slots.root;
+  track.className = input ? slots.track ?? slots.root : slots.root;
   if (track.firstElementChild) track.firstElementChild.className = slots.thumb;
   const control = input ?? root;
   if (input) {

@@ -41,6 +41,7 @@ export const buttonVariants = [
   "account-link",
   "password-toggle",
   "tile", "review-item", "transcription-language", "domain-language",
+  "segment",
   "scan-key", "scan-quiet", "scan-voice", "scan-choice",
 ] as const;
 export type ButtonVariant = (typeof buttonVariants)[number];
@@ -99,6 +100,9 @@ export interface SwitchOptions {
   checked?: boolean;
 }
 
+/** root: the button that is a switch, 44 high; track: the groove alone, where the line around it is what one presses. */
+export interface SwitchSlots { label: string; input: string; root: string; track?: string; thumb: string }
+
 function missingArea(name: string): never { throw Error("Use app controls for " + name); }
 
 export function createControlRecipes(extensions: {
@@ -106,19 +110,22 @@ export function createControlRecipes(extensions: {
  iconButton?: (options: IconButtonOptions) => string | undefined;
  field?: (options: FieldOptions, kind: 'input' | 'select' | 'textarea') => Record<'root'|'label'|'control'|'hint'|'error', string> | undefined;
  checkbox?: (options: CheckboxOptions) => {root:string;control:string} | undefined;
- switch?: (options: SwitchOptions) => {label:string;input:string;root:string;thumb:string} | undefined;
+ switch?: (options: SwitchOptions) => SwitchSlots | undefined;
 } = {}) {
 
+/** One of a few to choose from (D75): it lies in a tray (traySlots), the chosen one stands out of it. */
+const segment = "tw:min-h-control-height tw:min-w-heading tw:rounded-menu tw:px-control tw:py-compact tw:border-0 tw:font-control tw:font-weight-label tw:text-body-small tw:leading-leading-label tw:whitespace-nowrap " + printStyles.part;
 const parityButtonShapes = {
-  "domain-language": "tw:min-h-panel tw:min-w-heading tw:px-flush tw:py-compact tw:rounded-card tw:border-0 tw:bg-transparent tw:font-auth-mono tw:font-weight-body tw:text-small tw:leading-leading-admin tw:text-center",
+  "domain-language": segment,
   tile: "tw:flex-1 tw:min-w-flush tw:min-h-upload-tile-height tw:max-score:min-h-upload-tile-phone-height tw:flex-col tw:px-inline tw:py-action tw:whitespace-normal tw:rounded-tile tw:bg-surface tw:text-ink tw:border-rule-strong tw:text-button tw:font-weight-label tw:font-auth-body tw:leading-leading-body " + printStyles.raised + " " + printStyles.press + " tw:material-paper:[&[aria-pressed='true']_.ic]:text-transcription-accent",
   "review-item": "tw:min-h-control-height tw:w-full tw:mb-compact tw:justify-start tw:items-baseline tw:text-left tw:whitespace-normal tw:py-control tw:px-flush tw:border-0 tw:border-b-(length:--ds-stroke-thin) tw:rounded-field tw:border-rule-strong tw:bg-transparent tw:text-ink tw:font-auth-body tw:font-weight-body tw:text-body-small tw:leading-leading-field",
-  "transcription-language": "tx-language-chip tw:min-h-toolbar-dense tw:rounded-field tw:px-flush tw:py-compact tw:border-0 tw:bg-transparent tw:font-auth-mono tw:font-weight-body tw:text-small tw:leading-leading-field",
+  "transcription-language": "tx-language-chip " + segment,
+  segment,
   // Checking a scan: keys that change a note, a voice that is turned on and off, a reading to choose.
-  "scan-key": "tw:min-h-control-height-touch tw:min-w-control-target-touch tw:rounded-icon tw:px-inline tw:py-compact tw:border-0 tw:font-auth-body tw:text-body tw:leading-leading-label tw:whitespace-nowrap",
-  "scan-quiet": "tw:min-h-control-height-touch tw:min-w-control-target-touch tw:rounded-icon tw:px-small tw:py-compact tw:border-0 tw:font-auth-body tw:font-weight-body tw:text-body tw:leading-leading-label tw:whitespace-nowrap tw:bg-transparent tw:text-ink-secondary tw:hover:text-ink tw:hover:bg-surface-overlay",
+  "scan-key": "tw:min-h-control-height-touch tw:min-w-control-target-touch tw:rounded-card tw:px-inline tw:py-compact tw:border-(length:--ds-stroke-thin) tw:border-solid tw:font-control tw:font-weight-label tw:text-button tw:leading-leading-label tw:whitespace-nowrap tw:bg-transparent tw:[&_.ic]:size-group " + printStyles.raised + " " + printStyles.press,
+  "scan-quiet": "tw:min-h-control-height-touch tw:min-w-control-target-touch tw:rounded-card tw:px-small tw:py-compact tw:border-0 tw:font-control tw:font-weight-label tw:text-button tw:leading-leading-label tw:whitespace-nowrap tw:bg-transparent tw:text-ink-secondary tw:hover:text-ink tw:[&_.ic]:size-group " + printStyles.press,
   "scan-voice": "tw:min-h-panel tw:max-w-full tw:rounded-control tw:px-snug tw:py-compact tw:border-0 tw:font-auth-body tw:text-body-small tw:leading-leading-label tw:text-left tw:bg-transparent tw:hover:bg-surface-overlay",
-  "scan-choice": "tw:min-h-stage tw:w-full tw:rounded-card tw:p-small tw:border-(length:--ds-stroke-focus) tw:border-solid tw:font-auth-body tw:font-weight-body tw:text-body tw:leading-leading-label tw:bg-surface-raised tw:text-ink tw:hover:bg-surface-hover",
+  "scan-choice": "tw:min-h-stage tw:w-full tw:rounded-card tw:p-small tw:border-(length:--ds-stroke-focus) tw:border-solid tw:font-auth-body tw:font-weight-body tw:text-body tw:leading-leading-label tw:bg-surface-raised tw:text-ink " + printStyles.raised + " " + printStyles.press + " " + printStyles.chosen,
 } as const;
 const buttonShapes = {
   "account-link": "tw:min-h-control-height-touch tw:min-w-control-target-touch tw:rounded-card tw:px-small tw:py-compact tw:text-body tw:font-weight-body tw:font-control",
@@ -179,12 +186,12 @@ function buttonRecipeStyles({
   if (variant in parityButtonShapes) {
     const shape = parityButtonShapes[variant as keyof typeof parityButtonShapes];
     return [controlBase, ["tile", "review-item", "domain-language"].includes(variant) ? actionDisabled : disabledRecipe, "tw:inline-flex tw:gap-small tw:cursor-pointer", variant === "review-item" ? "tw:border-solid" : "tw:items-center tw:justify-center " + (["tile"].includes(variant) ? "tw:border-(length:--ds-stroke-thin) tw:border-solid" : ""), shape,
-      (variant === "transcription-language" || variant === "domain-language") ? pressed ? "tw:text-ink" : "tw:text-ink-secondary" : "",
-      variant === "scan-key" ? pressed ? "tw:bg-ink tw:text-surface-sunken tw:font-weight-label" : "tw:bg-surface-overlay tw:text-ink tw:font-weight-body tw:hover:bg-surface-hover" : "",
+      (variant === "segment" || variant === "transcription-language" || variant === "domain-language") ? pressed ? "tw:bg-surface-hover tw:text-ink" : "tw:bg-transparent tw:text-ink-secondary tw:hover:text-ink" : "",
+      variant === "scan-key" ? pressed ? "tw:text-accent tw:border-accent" : "tw:text-ink tw:border-rule-strong" : "",
       variant === "scan-voice" ? pressed ? "tw:text-ink tw:font-weight-label" : "tw:text-ink tw:font-weight-body tw:data-mute:text-ink-secondary" : "",
       variant === "scan-choice" ? pressed ? "tw:border-transcription-accent" : "tw:border-transparent" : "",
       variant === "tile" && pressed ? "tw:border-transcription-accent tw:shadow-transcription-selected" : "",
-      ["review-item", "transcription-language", "domain-language", "scan-voice"].includes(variant) ? "tw:touch:min-h-control-target-touch tw:touch:min-w-control-target-touch" : ""].join(" ");
+      ["review-item", "segment", "transcription-language", "domain-language", "scan-voice"].includes(variant) ? "tw:touch:min-h-control-target-touch tw:touch:min-w-control-target-touch" : ""].join(" ");
   }
   if (variant !== "standard") missingArea(variant);
   return [controlBase, actionDisabled,
@@ -253,9 +260,9 @@ function fieldRecipeStyles(
               : "tw:border-rule-strong tw:focus:border-ink-secondary",
       // A syllable is written where it stands, in the notes.
       variant === "scan-word" ? "tw:absolute tw:max-w-(--ds-scan-word-width) tw:[transform:var(--ds-scan-word-shift)] tw:text-center tw:select-text" : "",
-      ruled && !domain ? "tw:focus:shadow-focus" : "",
+      ruled ? "tw:focus:shadow-focus" : "",
       "tw:focus:outline-none",
-      ruled && !domain ? printStyles.hollow + (invalid ? " " + printStyles.hollowInvalid : "") : "",
+      ruled ? printStyles.hollow + (invalid ? " " + printStyles.hollowInvalid : "") : "",
     ].join(" "),
     hint: "tw:m-flush tw:text-label tw:font-body tw:leading-leading-body tw:text-ink-secondary",
     error: "tw:m-flush tw:text-label tw:font-control tw:leading-leading-body tw:text-danger",
@@ -281,21 +288,24 @@ function checkboxRecipeStyles({ variant = "standard", density = "standard" }: Ch
       " " +
       disabledRecipe +
       " tw:appearance-auto tw:leading-leading-body tw:p-flush tw:shrink-0 " +
-      "tw:size-action tw:accent-accent",
+      "tw:size-action tw:accent-accent " + printStyles.tick,
   };
 }
 function switchRecipeStyles({
   variant = "player",
   checked = false,
   density = "standard",
-}: SwitchOptions = {}) {
+}: SwitchOptions = {}): SwitchSlots {
   const custom = extensions.switch?.({variant, checked, density});
   if (custom !== undefined) return custom;
   if (variant === "player-preference") throw Error("Use app controls for " + variant);
+  const groove = controlBase + " " + disabledRecipe + " tw:relative tw:inline-flex tw:items-center tw:shrink-0 tw:w-switch tw:min-w-control-target-touch tw:rounded-pill tw:border-(length:--ds-stroke-thin) tw:border-solid tw:px-compact tw:py-flush tw:cursor-pointer tw:peer-focus-visible:outline-solid tw:peer-focus-visible:outline-(length:--ds-stroke-focus) tw:peer-focus-visible:outline-focus tw:peer-focus-visible:outline-offset-(--ds-space-compact) tw:peer-disabled:opacity-(--ds-opacity-disabled) " + (checked ? "tw:bg-accent tw:border-accent" : "tw:bg-surface-hover tw:border-rule-strong " + printStyles.switchOff) + " " + printStyles.switchTrack;
   return {
-    label: "tw:relative tw:inline-flex tw:items-center tw:font-control tw:text-label tw:leading-leading-body tw:text-ink tw:cursor-pointer " + controlSizeRecipe(density),
+    // What is switched stands left, its switch right, as in a list of settings (D75).
+    label: "tw:relative tw:items-center tw:font-control tw:text-label tw:leading-leading-body tw:text-ink tw:cursor-pointer " + (variant === "comparison" ? "tw:inline-flex " + controlSizeRecipe(density) : "tw:flex tw:w-full tw:flex-row-reverse tw:justify-between tw:gap-content tw:min-h-control-target-touch"),
     input: "tw:sr-only tw:peer",
-    root: controlBase + " " + disabledRecipe + " tw:relative tw:inline-flex tw:items-center tw:shrink-0 tw:w-switch tw:min-w-control-target-touch tw:rounded-pill tw:border-(length:--ds-stroke-thin) tw:border-solid tw:px-compact tw:py-flush tw:cursor-pointer tw:peer-focus-visible:outline-solid tw:peer-focus-visible:outline-(length:--ds-stroke-focus) tw:peer-focus-visible:outline-focus tw:peer-focus-visible:outline-offset-(--ds-space-compact) tw:peer-disabled:opacity-(--ds-opacity-disabled) " + (density === "compact" ? "tw:min-h-control-height-compact tw:touch:min-h-control-target-touch " : "tw:min-h-control-target-touch ") + (checked ? "tw:bg-accent tw:border-accent" : "tw:bg-surface-hover tw:border-rule-strong " + printStyles.switchOff) + " " + printStyles.switchTrack,
+    root: groove + (density === "compact" ? " tw:min-h-control-height-compact tw:touch:min-h-control-target-touch" : " tw:min-h-control-target-touch"),
+    track: groove + " tw:h-panel",
     thumb: "tw:block tw:size-section tw:rounded-round tw:shrink-0 tw:transition-transform tw:duration-switch tw:motion-reduce:transition-none " + (checked ? "tw:bg-on-accent tw:translate-x-group" : "tw:bg-ink-secondary") + " " + printStyles.switchThumb,
   };
 }

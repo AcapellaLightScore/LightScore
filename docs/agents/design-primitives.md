@@ -185,6 +185,7 @@ pointer-events, accent-color and print-color-adjust despite the opt-in reset.
 | Primitive | Choices and behavior |
 | --- | --- |
 | Button | `standard` ordinary family; `primary`, `secondary`, `quiet`, `danger` intents; `size="standard"`, `compact`, `full-width`, `touch` |
+| Button `segment` | One of a few to choose from; lies in a container with `printStyles.tray`, `pressed` marks the chosen one (D75) |
 | IconButton | Explicit `size="standard"`, `compact`, `touch`; named glyph/domain variants retain their semantics |
 | Field/Input/Select/Textarea | Default `ruled` writing line; boxed exceptions `search`, `numeric`, `repeated-name`; domain/account variants retain layout and association hooks |
 | Checkbox | `standard`, `permission`, `export`, `export-voice`; use for submitted choices |
@@ -257,7 +258,7 @@ sheets, floating popovers or swiping. Focus, scroll lock and Escape/busy policie
 
 `ensemble-switch`, `device-link` and `account-delete-confirm` keep the
 navigation and deletion action appearances. The final deletion command uses the shared danger intent and destructive confirmation treatment (D14). `shared-device` is a native checkbox appearance of Switch:
-use `mode:"checkbox"` and `updateSwitch`; its 24-hour policy remains in offline-store.ts.
+use `mode:"checkbox"` and `updateSwitch` (its words left, the 32px `track` right, the whole line 44px and clickable, D75); its 24-hour policy remains in offline-store.ts.
 `account-password` supplies the ruled password field. `createAccountPart` owns account body,
 email, note, heading and Administration-link composition; `Status`'s `account-delete` variant
 puts the error at its existing position below the password, with the shared danger role.

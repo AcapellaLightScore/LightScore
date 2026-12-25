@@ -47,6 +47,7 @@ const PATHS = {
   mic: `<g ${S} stroke-width="1.8"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.8 11.5a6.2 6.2 0 0 0 12.4 0M12 17.7v3"/></g>`,
   flag: `<g ${S} stroke-width="1.8"><path d="M6 20.5V4.5M6 5h11l-2.5 4 2.5 4H6"/></g>`,
   swap: `<g ${S} stroke-width="1.8"><path d="M4.5 8.5h14M15 5l3.5 3.5L15 12M19.5 15.5h-14M9 12l-3.5 3.5L9 19"/></g>`,
+  undo: `<g ${S} stroke-width="1.9"><path d="M8.5 5L4.5 9l4 4"/><path d="M5 9h9.2a4.9 4.9 0 0 1 0 9.8H9"/></g>`,
   chevronDown: `<path d="M5.5 9L12 15.5 18.5 9" ${S} stroke-width="2"/>`,
   check: `<path d="M5 12.8l4.6 4.6L19 7.4" ${S} stroke-width="2.4"/>`,
   sound: `<path d="M4 9.3h3.2L12 5.2v13.6l-4.8-4.1H4z" fill="currentColor"/><path d="M15.2 8.9a4.4 4.4 0 0 1 0 6.2M17.9 6.3a8 8 0 0 1 0 11.4" ${S} stroke-width="1.8"/>`,

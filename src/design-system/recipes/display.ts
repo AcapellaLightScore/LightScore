@@ -1,4 +1,5 @@
 import { normalizeRecipe } from "./normalize";
+import { printStyles } from "./print";
 import { buttonRecipe, type ButtonOptions, type ControlDensity } from "./controls";
 
 export const cardVariants = [
@@ -101,7 +102,7 @@ function toggleGroupRecipeStyles({
         "tw:box-border tw:m-flush tw:inline-flex tw:items-center tw:gap-segment tw:h-panel tw:px-control tw:py-flush tw:rounded-menu tw:border-0 tw:font-control tw:font-weight-label tw:text-body-small tw:whitespace-nowrap tw:cursor-pointer " +
         (pressed
           ? "tw:bg-surface-hover tw:text-ink"
-          : "tw:bg-transparent tw:text-ink-secondary")
+          : "tw:bg-transparent tw:text-ink-secondary") + " " + printStyles.part
       );
     const metric =
       variant === "language"
@@ -123,7 +124,7 @@ function toggleGroupRecipeStyles({
       ? "tw:block tw:font-auth-mono tw:text-small tw:leading-leading-admin tw:text-ink-secondary"
       : "tw:inline-flex tw:items-center tw:flex-wrap " +
       (variant === "segmented"
-        ? "tw:p-tight tw:rounded-segment tw:bg-surface tw:border-(length:--ds-stroke-thin) tw:border-solid tw:border-rule"
+        ? "tw:w-fit tw:gap-compact tw:p-tight tw:rounded-segment tw:bg-surface tw:border-(length:--ds-stroke-thin) tw:border-solid tw:border-rule " + printStyles.tray
         : variant === "transcription"
           ? "tw:gap-inline"
           : "tw:gap-compact"),

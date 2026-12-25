@@ -11,6 +11,7 @@ export interface Picked extends Spot { head: number }
 const SAID = 4; // changes named one by one
 type Tab = 'pitch' | 'length' | 'bow' | 'word';
 
+const sign = (name: Parameters<typeof icon>[0]) => document.createRange().createContextualFragment(icon(name));
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -160,9 +161,9 @@ export class ScanFix {
     const changes = c.edits.changes;
     if (changes.length) out.push(this.list(tr('changedList'), changes.map((x) => ({ text: `${tr('measure', { n: c.number(x.measure) })}, ${c.nameOf(c.lineOfSpot(x))}`, about: this.namesOf([x]).join(', ') || x.kinds.map((k) => tr('kind_' + k)).join(', '), run: () => c.enter(c.lineOfSpot(x), x.measure) }))));
     out.push(el('p', r.text, tr('tapHint')));
-    const choices = this.row(tr('view'), (['beside', 'below'] as const).map((a) => this.button('lay-' + a, tr(a), () => c.lay(a), { variant: 'scan-key', size: 'standard', pressed: c.arrangement === a })), r.choice), box = el('div', r.views);
+    const choices = this.row(tr('view'), (['beside', 'below'] as const).map((a) => this.button('lay-' + a, tr(a), () => c.lay(a), { variant: 'segment', size: 'standard', pressed: c.arrangement === a })), r.choice), box = el('div', r.views);
     box.append(choices);
-    if (c.canDivide) box.append(this.row(tr('ourNotes'), [false, true].map((d) => this.button('set-' + d, tr(d ? 'voicesApart' : 'asPrinted'), () => void c.use(d), { variant: 'scan-key', size: 'standard', pressed: c.divided === d })), r.choice));
+    if (c.canDivide) box.append(this.row(tr('ourNotes'), [false, true].map((d) => this.button('set-' + d, tr(d ? 'voicesApart' : 'asPrinted'), () => void c.use(d), { variant: 'segment', size: 'standard', pressed: c.divided === d })), r.choice));
     out.push(box);
     return out;
   }
@@ -300,14 +301,14 @@ export class ScanFix {
     if (!note) return [];
     const [, base = '', dot = '', three = ''] = /^(\d+)(\.?)(t?)$/.exec(note.length ?? '') ?? [], pitch = note.pitches[p.head], sung = !note.rest && !note.drum && !!pitch, out: Element[] = [];
     const name = el('div', r.name), h = el('h2', r.heading + ' ' + r.center, [note.rest ? tr('rest') : sung ? spokenPitch(pitch) : tr('note'), base ? lengthName(note.length!) : ''].filter(Boolean).join(', '));
-    name.append(this.key('previous', tr('previousNote'), '‹', () => c.walk(-1)), h, this.key('following', tr('nextNote'), '›', () => c.walk(1)));
+    name.append(this.key('previous', tr('previousNote'), sign('chevronLeft'), () => c.walk(-1)), h, this.key('following', tr('nextNote'), sign('chevronRight'), () => c.walk(1)));
     out.push(name);
     const tabs: [Tab, string][] = [...(sung ? [['pitch', 'pitchTab'] as [Tab, string]] : []), ['length', 'length'], ...(note.rest ? [] : [['bow', 'slurName'], ['word', 'syllable']] as [Tab, string][])], tab = tabs.some(([t]) => t === this.tab) ? this.tab : tabs[0][0], phone = matchBreakpoint('panel', 'below').matches;
-    if (phone) out.push(this.row(tr('change'), tabs.map(([t, text]) => this.button('tab-' + t, tr(text), () => { this.tab = t; this.render(); }, { variant: 'scan-key', size: 'standard', pressed: t === tab })), r.choice));
+    if (phone) out.push(this.row(tr('change'), tabs.map(([t, text]) => this.button('tab-' + t, tr(text), () => { this.tab = t; this.render(); }, { variant: 'segment', size: 'standard', pressed: t === tab })), r.choice));
     const part = (t: Tab, label: string, ...content: Element[]) => { if (phone && t !== tab) return; const box = el('div', r.group); if (!phone) box.append(el('h3', r.label, label)); box.append(...content); out.push(box); };
     if (sung) {
       const { alter } = parsePitch(pitch);
-      part('pitch', tr('pitchTab'), this.row(tr('pitch'), [this.key('higher', tr('higher'), '↑', () => c.move(1)), this.key('lower', tr('lower'), '↓', () => c.move(-1)), ...SIGNS.map(([a, text, label]) => this.key(label, tr(label), text, () => c.sign(a), alter === a))]));
+      part('pitch', tr('pitchTab'), this.row(tr('pitch'), [this.key('higher', tr('higher'), sign('chevronUp'), () => c.move(1)), this.key('lower', tr('lower'), sign('chevronDown'), () => c.move(-1)), ...SIGNS.map(([a, text, label]) => this.key(label, tr(label), text, () => c.sign(a), alter === a))]));
     }
     const dotted = (b: string) => b !== '64', length = (b: string) => b + (b === base ? '' : three && ['2', '4', '8', '16', '32'].includes(b) ? 't' : '');
     part('length', tr('length'), this.row(tr('length'), [...NOTES.map(([value, picture]) => this.key('length' + value, tr('length' + value), drawing(picture), () => c.setLength(length(value)), value === base)),
