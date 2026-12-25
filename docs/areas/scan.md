@@ -3,8 +3,7 @@
 Only the scan chat writes here. Rules for all: `docs/agents/parallel-chats.md`. Log: `docs/PLAN.md`; the engine: `eval/scan/LIGHTSCORE.md`.
 
 ## Working on
-- 25 Dec 2026: the player of the comparison (one voice alone, timeline, metronome, tempo). Shared files: `src/i18n.ts`, `tokens.css`,
-  `recipes/shell.ts`, `recipes/controls.ts`; only parts named `scan`.
+- Nothing under way. Last: the player of the comparison (D70), on `gesang` since 25 Dec 2026.
 
 ## Next, on the owner's word
 - Corrections in free text, always as a suggestion first.

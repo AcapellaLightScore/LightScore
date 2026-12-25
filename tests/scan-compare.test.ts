@@ -208,6 +208,15 @@ test('pausing keeps the place, the timeline goes to a measure, metronome and tem
   press(tr('play'));
   expect(audio.from).toBe(2);
 });
+test('a copy of the app that can not open the original says so once, and that nothing is lost', async () => {
+  const pages = view as unknown as { page: (n: number) => Promise<unknown> }, said = vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.stubGlobal('createImageBitmap', () => Promise.reject(Error('no picture here')));
+  view.options.load = () => Promise.reject(Object.assign(Error('no'), { code: 'sandbox_unavailable' }));
+  await Promise.all([pages.page(1), pages.page(2)]);
+  await pages.page(3);
+  expect([...view.stage.querySelectorAll('[role=alert]')].map((n) => n.textContent)).toEqual([tr('pagesAway')]);
+  said.mockRestore();
+});
 test('where a second reading exists, the first and the second are put side by side to choose from', async () => {
   view.dispose();
   await show(stops, [{ measure: 0, part: 0, notes: [['2', 'C4'], ['2', 'E4']] }]);

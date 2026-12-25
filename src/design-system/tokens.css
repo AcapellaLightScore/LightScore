@@ -1342,7 +1342,7 @@
   --ds-scan-number-size: var(--ds-space-control);
   --ds-scan-off-size: var(--ds-space-content);
   --ds-scan-tempo-width: calc(var(--ds-space-page) * 5.5);
-  --ds-scan-tempo-button: calc(var(--ds-space-page) * 1.5);
+  --ds-scan-tempo-button: calc(var(--ds-space-page) * 1.6);
   --ds-scan-word-width: calc(var(--ds-space-page) * 2.4);
   --ds-scan-word-shift: translate(-50%, -50%);
   --ds-scan-aim-animation: scan-aim 1.1s ease-in-out infinite alternate;

@@ -148,7 +148,7 @@ export function scanPlayerRecipe() {
     slider: "tx-tempo tw:flex tw:flex-none tw:items-center tw:gap-small tw:panel:w-(--ds-scan-tempo-width) tw:max-panel:w-full tw:max-panel:order-last tw:max-panel:not-data-open:hidden",
     label: "tw:text-body-small tw:text-ink-secondary",
     value: "tw:text-body-small tw:tabular-nums tw:text-right tw:text-ink tw:min-w-stage tw:whitespace-nowrap",
-    unfold: "tw:panel:hidden tw:tabular-nums tw:min-w-(--ds-scan-tempo-button)",
+    unfold: "tw:panel:hidden tw:tabular-nums tw:w-(--ds-scan-tempo-button)",
     choice: "tx-choice tw:flex tw:gap-compact tw:p-compact tw:rounded-card tw:bg-surface-sunken",
   } as const;
 }
