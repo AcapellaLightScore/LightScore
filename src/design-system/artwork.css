@@ -46,6 +46,16 @@
     opacity: var(--ds-title-breathe-opacity-dim);
   }
 }
+/* The voices of the waiting picture breathe one after the other, requiring keyframes. */
+@keyframes ls-wait {
+  0%,
+  100% {
+    opacity: var(--ds-waiting-dim);
+  }
+  50% {
+    opacity: var(--ds-opacity-visible);
+  }
+}
 /* The typed writing percentage must interpolate from hidden to completed ink. */
 
 @keyframes scan-aim {

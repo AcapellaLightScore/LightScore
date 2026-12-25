@@ -35,8 +35,8 @@ export const buttonVariants = [
   "player-segmented",
   "player-reset",
 
-  "ensemble-switch", "ensemble-other", "device-link",
-  "landing-create", "library-action", "landing-link", "landing-aside", "library-open", "library-row-open", "library-sort", "landing-mode", "paper-choice", "sound-prompt", "offline-update",
+  "ensemble-switch", "device-link",
+  "landing-create", "library-action", "landing-link", "library-open", "library-row-open", "library-sort", "landing-mode", "paper-choice", "sound-prompt", "offline-update",
   "standard",
   "account-link",
   "password-toggle",

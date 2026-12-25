@@ -211,8 +211,8 @@ less motion.
 
 **D70 (owner, 25 Dec, adds to D56).** The keyboard stays. It stands at the left edge of the roll as a layer of its own, between the
 voices and the music, and the notes disappear beneath it: one always sees which row is which tone. A key that is touched goes down
-and sounds at once, and sliding on plays the next one. That the keys also go down with the music is on trial (`?tasten=1`), because
-the owner expects it to be restless; without it nothing moves there by itself.
+and sounds at once, and sliding on plays the next one. Nothing moves there by itself: keys that also go down with the music were
+shown to the owner, who chose the still ones.
 
 **D71 (owner, 25 Dec, amends D66).** Listening while a scan is compared. A press on a voice's name gives that voice alone, another name
 changes over, the same name again (or "All") brings everyone back; no choosing of several ("Machen wir es da nicht zu kompliziert").
@@ -228,3 +228,11 @@ on each other, on the page and on the linen. One comes closer to the booklet ins
 the page keeps its shape and has a margin around the player, as a printed page has. What lies on the pages is still the player itself.
 It is drawn with a small model of our own: a library such as three.js would bring much more to load and could not show the living page
 either. Where a device is too slow for it, or has no graphics card, the piece simply comes.
+
+**D74 (owner, 25 Dec, amends D64).** From signing in one comes straight into the repertoire. The title screen that asked for the
+ensemble and for "alone" or "together" is gone: most people are in one ensemble, and both can be changed at the head of the
+repertoire. A start after a while away is alone (nobody joins a rehearsal by opening the app); within half an hour, or after a
+switch, it goes on as it was. Only who is in no ensemble yet still sees a page of its own, which says how one gets into one.
+And no page shows itself half made any more: the old fibre ground, stand-in letters and the other language were to be seen for a
+moment while the sign-in page loaded. Now there is an even dark ground, and once paper, letters and name are there the light goes
+on. The app comes the same way, with its pieces already lying there; if it takes longer, five voices breathe in the middle.

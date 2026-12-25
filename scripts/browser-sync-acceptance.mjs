@@ -113,9 +113,8 @@ try {
     e = ensembles[0].id;
   await p.addInitScript(() => localStorage.removeItem("ai-capella-seen"));
   await p.reload();
-  await p.locator("#mode-solo-btn").waitFor({ state: "visible" });
-
-  await p.locator("#mode-solo-btn").click();
+  // A start goes straight into the repertoire (D74).
+  await p.locator("#app.mode-library:not(.entering)").waitFor();
   await p
     .locator("#import-input")
     .setInputFiles({name:"acceptance.musicxml",mimeType:"application/xml",buffer:Buffer.from(`<?xml version="1.0"?><score-partwise version="4.0"><work><work-title>Sync Acceptance</work-title></work><part-list><score-part id="P1"><part-name>Voice</part-name></score-part></part-list><part id="P1">${Array.from({length:20},(_,i)=>`<measure number="${i+1}">${i===0?"<attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>":""}${i===0||i===4?`<direction><sound tempo="${i===0?240:180}"/></direction>`:""}<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure>`).join("")}</part></score-partwise>`)});

@@ -35,9 +35,7 @@ interface MainCopy {
       | "othersWhileSoloing"
       | "pianoRoll"
       | "play"
-      | "practiseAlone"
       | "prevBar"
-      | "rehearseTogether"
       | "repertoire"
       | "reset"
       | "saveDefaults"
@@ -177,20 +175,22 @@ export function createMainScreen(copy: MainCopy) {
       append(
         shell("div", { class: "landing-choice" }, landingRecipe().choice),
         append(
-          shell("p", {
-            id: "landing-dedication",
-            hidden: true,
-            class: "landing-dedication tw:[--ded-wait:var(--ds-duration-dedication)]",
-          }, landingRecipe().dedication),
-        ),
-        append(
           createLibraryPart("div", "landing-empty", {
-            attrs: { id: "landing-empty", hidden: true },
+            attrs: { id: "landing-empty" },
           }),
           append(shell("p", {}), copy.pt("noEnsemble")),
           append(
             createPanelPart("p", "ctl-note", { attrs: {} }),
             copy.pt("invitationNeeded"),
+          ),
+          append(
+            createButton({
+              variant: "landing-create",
+              intent: "primary",
+              text: "",
+              attrs: { id: "landing-create" },
+            }),
+            copy.pt("createEnsemble"),
           ),
           append(
             createButton({
@@ -201,38 +201,6 @@ export function createMainScreen(copy: MainCopy) {
             }),
             copy.pt("viewSamples"),
           ),
-        ),
-        append(
-          shell("div", { class: "landing-modes" }, landingRecipe().modes),
-          append(
-            createButton({
-              variant: "landing-mode",
-              intent: "secondary",
-              text: "",
-              attrs: { id: "mode-solo-btn" },
-            }),
-            copy.icon("user"),
-            append(shell("span", {}), copy.t("practiseAlone")),
-          ),
-          append(
-            createButton({
-              variant: "landing-mode",
-              intent: "secondary",
-              text: "",
-              attrs: { id: "mode-ensemble-btn" },
-            }),
-            copy.icon("users"),
-            append(shell("span", {}), copy.t("rehearseTogether")),
-          ),
-        ),
-        append(
-          createButton({
-            variant: "landing-aside",
-            intent: "secondary",
-            text: "",
-            attrs: { id: "landing-create" },
-          }),
-          copy.pt("createEnsemble"),
         ),
       ),
     ),

@@ -15,7 +15,7 @@ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console'
 await context.addInitScript(()=>{localStorage.setItem('ai-capella-intro-off','1');localStorage.setItem('ai-capella-lang','en');});
 async function req(ctx,path,method='GET',body){const r=await ctx.request.fetch(base+'/api'+path,{method,headers:{Origin:base},...(body?{data:body}:{})});assert.ok(r.ok(),`${method} ${path}: ${r.status()} ${await r.text()}`);return r.json();}
 async function account(ctx,name){const email=`${name}-${Date.now()}@example.test`,password='Transcription-fixture-password-42';await req(ctx,'/auth/sign-up/email','POST',{email,password,name});const user=(await db.query('select id from "user" where email=$1',[email])).rows[0];await db.query('update "user" set email_verified=true where id=$1',[user.id]);await req(ctx,'/auth/sign-in/email','POST',{email,password});return user.id;}
-async function library(p){await p.goto(base+'/app');await p.waitForFunction(()=>{const a=document.querySelector('#app');return a?.classList.contains('mode-library')||a?.classList.contains('mode-landing');});if(await p.locator('#mode-solo-btn').isVisible())await p.locator('#mode-solo-btn').click();await p.locator('.ens-switch').waitFor();}
+async function library(p){await p.goto(base+'/app');await p.waitForFunction(()=>{const a=document.querySelector('#app');return a?.classList.contains('mode-library');});await p.locator('.ens-switch').waitFor();}
 // The scan starts from what "Add" offers.
 async function openScan(p){await p.locator('#import-btn').click();await p.getByRole('menuitem').last().click();}
 async function shot(name,p=page){await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:`${shots}/${name}.png`,fullPage:true});}
@@ -114,7 +114,7 @@ try{
  await shot('history-all-pages');
  await db.query('delete from transcription_jobs where id=any($1::text[])',[historyIds]);
  const next=await req(context,'/ensembles','POST',{name:'Destination Choir'});
- await page.addInitScript(({user,ensemble})=>{localStorage.removeItem('ai-capella-mode-v2');sessionStorage.removeItem('ai-capella-mode-switch');localStorage.removeItem('ai-capella-seen');localStorage.removeItem(`lightscore-place:${user}`);localStorage.setItem(`lightscore-ensemble:${user}`,ensemble);},{user:lead,ensemble:e});await page.reload();await page.locator('.ded-other').filter({hasText:'Destination Choir'}).click();await page.locator('#mode-solo-btn').click();
+ await page.addInitScript(({user,ensemble})=>{localStorage.removeItem('ai-capella-mode-v2');sessionStorage.removeItem('ai-capella-mode-switch');localStorage.removeItem('ai-capella-seen');localStorage.removeItem(`lightscore-place:${user}`);localStorage.setItem(`lightscore-ensemble:${user}`,ensemble);},{user:lead,ensemble:e});await page.reload();await page.locator('.ens-switch').click();await page.getByText('Destination Choir',{exact:true}).click();await page.locator('.ens-switch').filter({hasText:'Destination Choir'}).waitFor();
  await page.route('**/api/transcription/config',route=>route.fulfill({json:{pdf:50*1024*1024,photo:20*1024*1024,pages:1}}));
  await openScan(page);assert.match(await page.locator('dialog header h2').innerText(),/Destination Choir/);
  await page.locator('input[accept="image/jpeg,image/png,image/webp"]').setInputFiles([{name:'destination.png',mimeType:'image/png',buffer:png},{name:'extra.png',mimeType:'image/png',buffer:png}]);

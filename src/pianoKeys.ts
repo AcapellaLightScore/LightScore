@@ -1,8 +1,8 @@
 // The keyboard beside the roll as a real one (D56, D70): ivory with its grain, a nose that rounds away
 // from the lamp, ebony standing above it and throwing its shadow onto the keys beside it. It stands
 // still at the left edge while the music disappears beneath it, one key to each row of the roll, and
-// a key goes down when it is played. A canvas of its own above the roll's: painted once per row
-// height, drawn again only when the rows move or a key does.
+// a key goes down when it is pressed (never with the music: decided on 25 Dec). A canvas of its own above
+// the roll's: painted once per row height, drawn again only when the rows move or a key does.
 import { getThemeRevision, readTheme } from './design-system/theme';
 
 export const KEYS_WIDTH = 44;
@@ -34,7 +34,6 @@ export class RollKeys {
   private drawn = '';
   private picture: { key: string; canvas: HTMLCanvasElement; paint: Painter } | null = null;
   private byHand: number | null = null;
-  private byMusic: ReadonlySet<number> = new Set();
   /** How far down each key is that is not at rest, 0..1. */
   private readonly depth = new Map<number, number>();
   private last = 0;
@@ -46,11 +45,6 @@ export class RollKeys {
   /** The key held down by hand (null: none). */
   press(midi: number | null) {
     this.byHand = midi;
-  }
-
-  /** The keys the music holds down. */
-  play(keys: ReadonlySet<number>) {
-    this.byMusic = keys;
   }
 
   /** The key at a place in the note area: the black ones lie above the white ones. */
@@ -66,11 +60,11 @@ export class RollKeys {
   /** A key is on its way down or up: draw again. */
   get moving(): boolean {
     for (const [midi, depth] of this.depth) if (depth !== this.goal(midi)) return true;
-    return (this.byHand !== null && !this.depth.has(this.byHand)) || [...this.byMusic].some((midi) => !this.depth.has(midi));
+    return this.byHand !== null && !this.depth.has(this.byHand);
   }
 
   private goal(midi: number) {
-    return midi === this.byHand || this.byMusic.has(midi) ? 1 : 0;
+    return midi === this.byHand ? 1 : 0;
   }
 
   /** Moves the keys on. */
@@ -79,7 +73,6 @@ export class RollKeys {
     const passed = Math.min(now - this.last, 32);
     this.last = now;
     if (this.byHand !== null && !this.depth.has(this.byHand)) this.depth.set(this.byHand, 0);
-    for (const midi of this.byMusic) if (!this.depth.has(midi)) this.depth.set(midi, 0);
     for (const [midi, depth] of this.depth) {
       const next = this.goal(midi) ? Math.min(1, depth + passed / DOWN_MS) : Math.max(0, depth - passed / UP_MS);
       if (next || this.goal(midi)) this.depth.set(midi, next);

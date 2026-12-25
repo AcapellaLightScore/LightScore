@@ -53,7 +53,6 @@ const libraryStyles = {
   paperOption: "tw:grid tw:grid-cols-paper-options tw:gap-row tw:items-center tw:p-small tw:rounded-card tw:frame-all-library-paper-option-border tw:text-left tw:motion-library-paper-option-transition tw:[&:hover]:border-rule-strong tw:[&[aria-checked=true]]:border-ink tw:[&[aria-checked=true]]:surface-paper-selected-surface tw:max-phone-inclusive:grid-cols-1",
   paperSwatch: "tw:text-start tw:w-library-paper-swatch-width tw:h-library-paper-swatch-height tw:rounded-menu tw:block tw:surface-library-paper-swatch-background tw:overflow-clip tw:max-phone-inclusive:w-full",
   paperText: "tw:text-start tw:grid tw:gap-compact tw:text-note tw:leading-library-paper-text-line-height tw:text-ink-secondary tw:[&_b]:text-ink tw:[&_b]:text-button",
-  landingAside: "tw:text-body-small",
   landingEmpty: emptyStateRecipe().root + " tw:[&>p]:m-flush tw:[&>p]:font-control tw:[&>p]:leading-leading-body tw:[&>p:first-child]:text-body tw:[&>p:first-child]:font-weight-label tw:[&>p:first-child]:text-ink tw:[&>p:not(:first-child)]:text-body-small tw:[&>p:not(:first-child)]:text-ink-secondary tw:[&[hidden]]:hidden!",
   searchInput: "tw:font-inherit tw:font-family-inherit tw:text-inherit tw:p-library-search-input-padding",
   promptBody: "tw:m-flush tw:text-ink-secondary tw:select-text tw:font-smoothing-inherit tw:locale-inherit tw:tap-highlight-inherit",
@@ -71,7 +70,7 @@ const libraryStyles = {
   bookletMark: "tw:absolute tw:[inset:var(--ds-booklet-mark-inset)] tw:pointer-events-none",
   rowMark: "tw:inline-block tw:align-middle tw:ml-control",
 } as const;
-export const libraryParts = ["song-grid","song-index","index-head","index-word","index-word-wide","index-word-figure","song-body","booklet-cover","row-cover","row-covers","booklet-title","row-title","booklet-by","booklet-foot","row-number","row-fact","row-fact-wide","row-figure","row-fact-voices","row-note","row-phone","banner","paper-list","paper-swatch","paper-text","landing-empty","landing-aside","empty-note","opening","opening-picture","opening-page"] as const;
+export const libraryParts = ["song-grid","song-index","index-head","index-word","index-word-wide","index-word-figure","song-body","booklet-cover","row-cover","row-covers","booklet-title","row-title","booklet-by","booklet-foot","row-number","row-fact","row-fact-wide","row-figure","row-fact-voices","row-note","row-phone","banner","paper-list","paper-swatch","paper-text","landing-empty","empty-note","opening","opening-picture","opening-page"] as const;
 export type LibraryPart = (typeof libraryParts)[number];
 const parts = {
   "opening": "ds-library-opening " + libraryStyles.opening,
@@ -103,16 +102,13 @@ const parts = {
   "paper-swatch": "ds-library-paper-swatch paper-swatch" + " " + libraryStyles.paperSwatch,
   "paper-text": "ds-library-paper-text paper-text" + " " + libraryStyles.paperText,
   "landing-empty": "ds-library-landing-empty landing-empty" + " " + libraryStyles.landingEmpty,
-  "landing-aside": "ds-library-landing-aside landing-aside" + " " + libraryStyles.landingAside,
   "empty-note": "ds-library-empty-note empty-note" + " " + libraryStyles.emptyNote,
 };
 export function libraryPartRecipe(part: LibraryPart) { return normalizeRecipe(parts[part]); }
 const controls = {
   "ensemble-switch": "ds-library-button ds-navigation-switch ens-switch" + " " + libraryStyles.button + " " + accountStyles.navigationSwitch,
-  "ensemble-other": "ds-library-button ds-navigation-other ded-other" + " " + libraryStyles.button + " " + accountStyles.navigationOther,
   "device-link": "ds-library-button ds-library-link" + " " + libraryStyles.button + " " + libraryStyles.link,
   "landing-link": "ds-library-button ds-library-link" + " " + libraryStyles.button + " " + libraryStyles.link,
-  "landing-aside": "ds-library-button ds-library-link ds-library-landing-aside" + " " + libraryStyles.button + " " + libraryStyles.link + " " + libraryStyles.landingAside,
   "library-open": "ds-library-button ds-library-song-open song-open " + libraryStyles.button + " " + libraryStyles.songOpen + " " + libraryStyles.bookletOpen,
   "library-row-open": "ds-library-button ds-library-song-open song-open " + libraryStyles.button + " " + libraryStyles.songOpen + " " + libraryStyles.indexGrid + " " + libraryStyles.rowOpen,
   "library-sort": "ds-library-button " + libraryStyles.button + " " + libraryStyles.indexWord + " " + libraryStyles.indexSort,

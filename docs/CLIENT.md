@@ -591,8 +591,8 @@ roll's, so the scrolling content never repaints it: the keys at rest are painted
 and drawn again only when the rows move or a key does. The keyboard goes on beyond the piece's range
 where the view does. `RollKeys.keyAt()` knows the keys' real shapes (beside a black key lies the
 white one); `press()` holds one down, and the pointer handlers in `main.ts` play it through
-`audioEngine.previewNote()` at once, and the next one when the finger slides on. With `?tasten=1` in
-the address the keys also go down with the voices one hears (on trial).
+`audioEngine.previewNote()` at once, and the next one when the finger slides on. The music never moves
+them.
 
 **Self-correcting buffer bounds.** Before blitting, `render()` verifies the content buffer
 actually covers the full visible width and forces an immediate rebuild if it doesn't — a

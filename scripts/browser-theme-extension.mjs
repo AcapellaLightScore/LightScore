@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import {ownPieces} from './own-pieces.mjs';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
@@ -17,7 +18,7 @@ const entry=`import React from 'react';import {createRoot} from 'react-dom/clien
 const server=await createServer({root:process.cwd(),configFile:false,cacheDir:path.join(evidence,'vite-cache'),resolve:{dedupe:['react','react-dom']},optimizeDeps:{include:['react','react-dom','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime','@tanstack/react-router','@tanstack/react-table','fflate','socket.io-client','verovio/esm','verovio/wasm','zod','jspdf','svg2pdf.js']},plugins:[themeExtensionPlugin(),react(),tailwind(),{name:'extension-fixture',
  configureServer(server){server.middlewares.use((req,res,next)=>{if(!req.url.startsWith('/proof.html'))return next();res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><link rel="stylesheet" href="/src/design-system/app.css"></head><body><div id="root"></div></body></html>');});},
  resolveId(id){if(id==='/proof-entry.tsx')return '\0proof-entry';},load(id){if(id==='\0proof-entry')return entry;},
- transform(code,id){if(id.endsWith('/src/main.ts'))return code+mainHooks;},
+ transform(code,id){if(id.endsWith('/src/main.ts'))return ownPieces(code)+mainHooks;},
 }],server:{host:'127.0.0.1',port:0,watch:null,hmr:false}});
 const records=[];let browser;let noEnsembles=false;
 try{

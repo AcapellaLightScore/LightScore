@@ -489,6 +489,7 @@ function applyCss() {
   if (appliedFibre !== value) {
     appliedFibre = value;
     document.documentElement.style.setProperty('--ds-material-fibre-live', value);
+    document.documentElement.style.setProperty('--ds-paper-lit-live', readTheme().roles['opacity-visible']);
     // The song cards are a rougher sheet of the same paper (D56): the tile laid over itself.
     ctx.globalAlpha = Number(readTheme().roles['material-paper-card-strength']);
     ctx.drawImage(tilesOf().surface, 0, 0, small.width, small.height);

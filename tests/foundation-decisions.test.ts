@@ -107,7 +107,7 @@ it.each(['landing','library'])('D05 releases queued appearance when the player e
     app:dom.window.document.querySelector('#app'), transcriptionPreviewMode:undefined,
     renderLanding:vi.fn(), setAppearanceRehearsing:(next:boolean)=>{held=next;if(!held)apply();},
     closeOverlay:vi.fn(), stopLandingRibbons:undefined,
-    titleName:null, animateRibbons:()=>vi.fn(),
+    titleName:null, lightScoreName:()=>({shown:Promise.resolve(),scoreLeft:()=>0,push(){},dispose(){}}), animateRibbons:()=>vi.fn(),
     document:dom.window.document, stopIntro:vi.fn(), offerIntro:vi.fn(), requestAnimationFrame:vi.fn(),
     showRepertoire:vi.fn(), libraryScreen:dom.window.document.createElement('section'), opening:null, noOpening:vi.fn(), drawMarks:vi.fn(), resizeCanvases:vi.fn(), releaseWakeLock:vi.fn(),
   });

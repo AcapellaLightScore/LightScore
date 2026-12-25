@@ -118,9 +118,9 @@ try {
     e = ensembles[0].id;
   await p.addInitScript(() => localStorage.removeItem("ai-capella-seen"));
   await p.reload();
-  await p.locator("#mode-solo-btn").waitFor({ state: "visible" });
-  await shot(p, "title-ensemble-dark");
-  await p.locator("#mode-solo-btn").click();
+  // A start goes straight into the repertoire (D74).
+  await p.locator("#app.mode-library:not(.entering)").waitFor();
+  await shot(p, "repertoire-ensemble-dark");
   await p
     .locator("#import-input")
     .setInputFiles("public/evening-rise.musicxml");
@@ -150,8 +150,6 @@ try {
   assert.equal(await q.evaluate(()=>sessionStorage.getItem("lightscore-invite") !== null),true);
   await q.getByRole("button", {name:"Accept invitation", exact:true}).click();
   await q.waitForURL("**/app");
-  if (await q.locator("#mode-solo-btn").isVisible())
-    await q.locator("#mode-solo-btn").click();
   await q.getByText("Evening Rise", { exact: true }).first().waitFor();
   assert.equal(await q.locator(".song-more").count(), 1); // Read-only members can prepare their private offline copy.
   await q.getByText("Evening Rise", { exact: true }).first().click();
@@ -244,8 +242,8 @@ try {
   await p.goto(base);
   await p.evaluate(() => { localStorage.removeItem("ai-capella-seen"); sessionStorage.removeItem("ai-capella-mode-switch"); });
   await p.goto(base + "/app");
-  await p.locator("#mode-solo-btn").waitFor({ state: "visible" });
-  await p.locator("#mode-solo-btn").click();
+  // A start goes straight into the repertoire (D74).
+  await p.locator("#app.mode-library:not(.entering)").waitFor();
   await p.locator("#lib-menu-btn").click();
   await p.getByText("Account and devices", { exact: true }).click();
   await p.getByText(/· This device$/).waitFor();
@@ -265,8 +263,8 @@ try {
   // Exercise the destructive account sheet after the sign-out scenario.
   await signin(p, emailA);
   await p.waitForURL("**/app");
-  await p.locator("#mode-solo-btn").waitFor({ state: "visible" });
-  await p.locator("#mode-solo-btn").click();
+  // A start goes straight into the repertoire (D74).
+  await p.locator("#app.mode-library:not(.entering)").waitFor();
   await p.locator("#lib-menu-btn").click();
   await p.getByText("Account and devices", { exact: true }).click();
   await p.getByRole("button", { name: "Delete account", exact: true }).click();

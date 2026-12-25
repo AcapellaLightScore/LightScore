@@ -6,7 +6,7 @@ export const foundationSources = [
   './react/adapter.tsx', '../auth-ui.tsx', '../account-stage.tsx', '../admin-ui.tsx',
   '../routes/__root.tsx', '../routes/index.tsx', '../routes/invite.$token.tsx', '../routes/admin.$.tsx',
 ];
-export const areaStyles = ['library', 'account', 'player', 'panels'];
+export const areaStyles = ['library', 'player', 'panels'];
 export function foundationCss(source) {
   for (const area of areaStyles) source = source.replace(`@import './${area}.css' layer(components);`, '');
   return source.replace("@source '../';", foundationSources.map(file=>`@source '${file}';`).join('\n'));

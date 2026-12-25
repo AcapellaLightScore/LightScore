@@ -1,10 +1,10 @@
 import workspaceCss from '../design-system/workspace.css?url';
-import { accountStageRecipe, appShellRecipe } from "../design-system/recipes/shell";
+import { appShellRecipe } from "../design-system/recipes/shell";
+import { WaitingLight } from "../waiting-light";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 export const Route = createFileRoute("/app")({ head: () => ({links:[{rel:'stylesheet',href:workspaceCss}]}), component: Rehearsal });
 function Rehearsal() {
-  const [ready, setReady] = useState(false);
   useEffect(() => {
     let active = true;
     let mounted = false;
@@ -14,8 +14,9 @@ function Rehearsal() {
         try { await initializeEnsembles(); }
         catch(error) { if((error as {code?:string}).code!=='SIGNED_OUT')location.replace('/?state=expired'); return; }
         mounted = true;
-        setReady(true);
-        await import("../main");
+        // The app shows itself (main.ts); should it not start, what there is of it is better than nothing.
+        try { await import("../main"); }
+        catch(error) { document.querySelector('#app')?.classList.remove('entering'); throw error; }
       }
     };
     void check();
@@ -27,10 +28,11 @@ function Rehearsal() {
       clearInterval(timer);
     };
   }, []);
+  // (The app's own classes are main.ts's from then on: this one must stay the same string.)
   return (
     <>
-      <div id="app" className={appShellRecipe().root} />
-      {!ready && <p className={accountStageRecipe().form}>LightScore…</p>}
+      <div id="app" className={appShellRecipe().root + " entering"} />
+      <WaitingLight />
     </>
   );
 }

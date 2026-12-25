@@ -82,7 +82,10 @@ see a change, otherwise one command per block. Design questions with pictures, n
   Not checked: Safari, a real phone, a real graphics card (here everything is drawn in software). Tempo: `OPEN_MS`, `LIFT_MS`;
   when each leaf turns and how far it bends: `SHEETS`; the light: `lit` and `through` in the shader.
 - D70 (the keyboard stands at the left of the roll, `src/pianoKeys.ts`, check: `scripts/browser-keys.mjs`): built on 25 Dec as the
-  owner described it. Open: whether the keys also go down with the music (`?tasten=1` shows it).
+  owner described it. The keys stay still while the music plays (owner, 25 Dec).
+- D74 (straight into the repertoire; pages come as a whole): built on 25 Dec, the owner's look is pending. Not checked: Safari
+  (the soft change of page needs 18.2) and the scripts that need a database (`browser-phase2b`, `-sync`, `-sync-acceptance`,
+  `-auth-p4a-flows`, `-phase5a`, `-final-offline`, `-design`, `-transcription`), which were adapted to the new start but not run.
 - Decided, not open (owner, 24 Dec): the list of running scans in the library ("In Arbeit") stays wider than the song cards.
 
 ## Kept for later

@@ -419,7 +419,7 @@ function applyCss(theme: ThemeSnapshot) {
 // does -- the mouse, or a phone turning (where the browser tells without asking). The band is the
 // first background layer of the foil surface; only its position moves. Still for anyone who asked
 // for less motion.
-const FOIL = '.wordmark[aria-label="LightScore"], .ls-s, .ded-name';
+const FOIL = '.wordmark[aria-label="LightScore"], .ls-s';
 let sheenStarted = false;
 
 function startSheen() {

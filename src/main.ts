@@ -42,6 +42,7 @@ import { animateRibbons, drawMark, prepareCanvas } from './artwork';
 import { RepertoirePictures } from './booklet';
 import { closeBooklet, openBooklet, prepareBooklets, type Opening } from './opening';
 import { layLinen } from './linen';
+import { facesReady } from './faces';
 import { composerName, composerOrder, voicing } from './pieceFacts';
 import { strandsFromScore, type Strands } from './strands';
 import { icon } from './icons';
@@ -250,7 +251,7 @@ app.classList.add(...appShellRecipe().root.split(' '));
 function modeName(mode: 'solo' | 'ensemble'): string {
   return t(mode === 'solo' ? 'alone' : 'together');
 }
-// The ensemble whose folder is open (ensembles.ts). Chosen on the title screen and fixed once it is
+// The ensemble whose folder is open (ensembles.ts). Chosen in the repertoire's heading and fixed once it is
 // left: switching to another ensemble reloads, like switching modes.
 let currentEnsemble: string = activeEnsemble() || PUBLIC_ID;
 const editable = () => canEditPieces(currentEnsemble);
@@ -365,9 +366,8 @@ function updateCanvasRect() {
 let stopLandingRibbons: (() => void) | null = null;
 
 /**
- * The app opens on a title screen (Solo vs. Ensemble, only when there's a shared backend to
- * choose between) the first time, then the repertoire so you can browse/import scores; picking a
- * song switches to the player.
+ * The app opens in the repertoire of the ensemble (D74); picking a song switches to the player. The
+ * title screen is only for who is in no ensemble yet: it says how one gets into one.
  */
 /** The booklet that is just being opened (opening.ts). */
 let opening: Opening | null = null;
@@ -378,7 +378,7 @@ function noOpening() {
 const libraryScreen = document.querySelector<HTMLElement>('#library')!;
 const playerScreen = document.querySelector<HTMLElement>('#player')!;
 function setViewMode(mode: 'landing' | 'library' | 'player') {
-  if(mode === 'landing') renderLanding(true);
+  if(mode === 'landing') renderLanding();
   app.classList.toggle('mode-landing', mode === 'landing');
   app.classList.toggle('mode-library', mode === 'library');
   app.classList.toggle('mode-player', mode === 'player');
@@ -386,6 +386,8 @@ function setViewMode(mode: 'landing' | 'library' | 'player') {
   closeOverlay();
   // Back in the repertoire: a look the device turned to meanwhile can be shown now.
   if (mode === 'landing' && !stopLandingRibbons) {
+    // The name is written before anything else moves there (the voice lines wait for it).
+    titleName = lightScoreName(document.querySelector<HTMLElement>('.landing-name')!);
     stopLandingRibbons = animateRibbons(
       document.querySelector<HTMLCanvasElement>('#landing-ribbons')!,
       (w, h) =>
@@ -395,20 +397,20 @@ function setViewMode(mode: 'landing' | 'library' | 'player') {
           : { voices: 5, x0: -0.04 * w, x1: 1.04 * w, cy: h * 0.5, gap: Math.min(26, h * 0.032), amp: Math.min(40, h * 0.048), line: 2.6, halo: 16, bead: 3.6 },
       // With the name: the lines come in as a swarm when "Score" appears, and push it aside as they
       // reach it (lightName.ts). Slow and calm.
-      titleName
-        ? {
-            after: titleName.shown,
-            pace: 0.72,
-            swarm: true,
-            onFront: (x) => {
-              if (x >= titleName!.scoreLeft()) titleName!.push();
-            },
-          }
-        : {},
+      {
+        after: titleName.shown,
+        pace: 0.72,
+        swarm: true,
+        onFront: (x) => {
+          if (x >= titleName!.scoreLeft()) titleName!.push();
+        },
+      },
     );
   } else if (mode !== 'landing' && stopLandingRibbons) {
     stopLandingRibbons();
     stopLandingRibbons = null;
+    titleName?.dispose();
+    titleName = null;
   }
   stopIntro();
   if (mode === 'library') {
@@ -633,7 +635,7 @@ async function requestModeSwitch(mode: 'solo' | 'ensemble') {
   leavePlaybackSession();
   audioEngine?.stop();
   localStorage.setItem(MODE_STORAGE_KEY, mode);
-  // After an explicit switch, go straight on in the new mode (not the title screen).
+  // After an explicit switch, go straight on in the new mode.
   sessionStorage.setItem(MODE_SWITCH_KEY, mode);
   location.reload();
 }
@@ -661,34 +663,21 @@ function chooseMode(mode: 'solo' | 'ensemble') {
   if(mode==='ensemble'){arriveDirectly=true;app.classList.add(..."arriving".split(" "));setTimeout(endArrival,8000);}
   void runBootstrap();
 }
-document.querySelector<HTMLButtonElement>('#mode-solo-btn')!.addEventListener('click', () => chooseMode('solo'));
-document.querySelector<HTMLButtonElement>('#mode-ensemble-btn')!.addEventListener('click', () => chooseMode('ensemble'));
 
 // ---------------------------------------------------------------------------------------------
-// Ensembles (ensembles.ts): the code on the title screen, the ensemble's name written under the
-// app's like a dedication, and the switch between ensembles in the repertoire's heading.
+// Ensembles (ensembles.ts): the switch between them in the repertoire's heading, and the page for who
+// is in none yet.
 // ---------------------------------------------------------------------------------------------
 
-const dedicationEl = document.querySelector<HTMLParagraphElement>('#landing-dedication')!;
-const landingModesEl = document.querySelector<HTMLDivElement>('.landing-modes')!;
 const libTitleEl = document.querySelector<HTMLHeadingElement>('#lib-title')!;
-function renderLanding(_now=false) {
- const chosen=activeEnsemble();currentEnsemble=chosen ?? PUBLIC_ID;
+function renderLanding() {
+ currentEnsemble=activeEnsemble() ?? PUBLIC_ID;
  window.dispatchEvent(new Event('ensemble:changed'));
- const empty=!unlockedEnsembles().length && chosen!==PUBLIC_ID;
- document.querySelector<HTMLElement>('#landing-empty')!.hidden=!empty;
- document.querySelector('#landing')!.classList.toggle('no-ensemble',empty);
- const create=document.querySelector<HTMLButtonElement>('#landing-create')!;updateButton(create,{variant:empty?'landing-create':'landing-aside',intent:empty?'primary':'secondary'});
- if(empty)document.querySelector('#landing-empty')!.insertBefore(create,document.querySelector('#landing-samples'));else document.querySelector('.landing-choice')!.append(create);
- landingModesEl.hidden=empty;dedicationEl.hidden=empty;
- dedicationEl.replaceChildren();
- const name=document.createElement('span');name.className=landingRecipe().dedicationName;name.textContent=(inPublicFolder()?'':t('dedicationFor')+' ')+ensembleName(currentEnsemble);dedicationEl.append(name);
- for(const id of unlockedEnsembles().filter(id=>id!==currentEnsemble)){const b=createButton({variant:'ensemble-other',text:ensembleName(id)});b.onclick=()=>{setActiveEnsemble(id);renderLanding(true);};dedicationEl.append(b);}
- document.querySelector<HTMLElement>('#mode-ensemble-btn')!.hidden=inPublicFolder();dedicationEl.classList.add('written');renderModeControls();
+ renderModeControls();
 }
 const createEnsemble=(opener:HTMLElement)=>createEnsembleSheet(id=>{setActiveEnsemble(id);sessionStorage.setItem(MODE_SWITCH_KEY,'solo');location.reload();},opener);
 document.querySelector('#landing-create')!.addEventListener('click',event=>createEnsemble(event.currentTarget as HTMLElement));
-document.querySelector('#landing-samples')!.addEventListener('click',()=>{setActiveEnsemble(PUBLIC_ID);currentEnsemble=PUBLIC_ID;setViewMode('library');void runBootstrap();});
+document.querySelector('#landing-samples')!.addEventListener('click',()=>{setActiveEnsemble(PUBLIC_ID);currentEnsemble=PUBLIC_ID;chooseMode('solo');});
 function renderLibraryHead() {
  const btn=createButton({variant:'ensemble-switch',text:ensembleName(currentEnsemble)});btn.append(libraryIcon('chevronDown'));btn.onclick=()=>void openEnsembleMenu(btn);libTitleEl.replaceChildren(btn);libTitleEl.classList.add('ens-title');
  updateButton(importBtn,{disabled:isOffline()});importBtn.title=isOffline()?off('online'):'';
@@ -1176,6 +1165,7 @@ function offerIntro(tour: 'library' | 'player') {
     if (!app.classList.contains(screen) || performance.now() > until || introRunning() || !introDue(tour)) return;
     const ready =
       !document.querySelector('.overlay') &&
+      !app.classList.contains('entering') &&
       !audioEngine?.isPlaying() &&
       !app.classList.contains('sing-along') &&
       (tour === 'player' ? !!currentScore : !!document.querySelector('#song-grid .song-card:not(.skeleton)'));
@@ -1461,12 +1451,17 @@ function renderSongList() {
   const count = countLabel(songs.length, 'arrangementsOne', 'arrangementsMany');
   libCountEl.textContent = !songs.length ? '' : !serverLibraryEnabled ? t('onThisDevice', { count }) : inPublicFolder() ? t('publicCount', { count }) : libraryState === 'ready' ? t('sharedWithChoir', { count }) : t('onThisDevice', { count });
   renderLibraryBanner();
+  if (libraryState !== 'loading') tableLaid();
 }
+let tableLaid = () => {};
+const tableIsLaid = new Promise<void>((done) => (tableLaid = done));
 
 function renderLibraryBanner() {
   libBannerEl.replaceChildren();
   if (isOffline()) {libBannerEl.hidden=false;updateLibraryBanner(libBannerEl, true);libBannerEl.textContent=off('banner');return;}
-  libBannerEl.hidden = libraryState === 'ready' && !libraryFromCache;
+  // (That it is loading stands where the pieces will lie.)
+  libBannerEl.hidden = libraryState === 'loading' || (libraryState === 'ready' && !libraryFromCache);
+  if (libBannerEl.hidden) return;
   if (libraryState === 'ready') {
     if (libraryFromCache) {
       updateLibraryBanner(libBannerEl, true);
@@ -1476,8 +1471,7 @@ function renderLibraryBanner() {
   }
   updateLibraryBanner(libBannerEl, libraryState !== 'offline' && libraryState !== 'locked');
   const text = document.createElement('div');
-  if (libraryState === 'loading') text.textContent = t('loadingLibrary');
-  else if (libraryState === 'unconfigured') text.textContent = t('notConfigured');
+  if (libraryState === 'unconfigured') text.textContent = t('notConfigured');
   else {
     const b = document.createElement('b');
     b.textContent = t('offlineTitle');
@@ -1867,7 +1861,6 @@ async function loadSongLocally(song: SongEntry, replaceAt?:number) {
   setViewMode('player');
   pianoRoll = new PianoRoll(canvas, played, partColor);
   pianoRoll.setVoiceLight(voiceLight);
-  pianoRoll.setKeysFollow(keysFollow);
   pianoRoll.setLoopRegion(null);
   pianoRoll.setAutoFit(followActive());
   staffView = new StaffView(staffCanvas, score, partColor);
@@ -3399,9 +3392,6 @@ function clientXToBeat(clientX: number): number {
 
 const rollPinch = new PinchZoomTracker();
 
-/** On trial (D70): with ?tasten=1 in the address the keys go down with the music, too. */
-const keysFollow = new URLSearchParams(location.search).get('tasten') === '1';
-
 /** The finger on the keyboard at the roll's edge, and the key it holds down. */
 let keysPointerId: number | null = null;
 let keyHeld: number | null = null;
@@ -4086,7 +4076,7 @@ staffCanvas.addEventListener('pointercancel', endStaffDrag);
 
 /**
  * Invoked once the app's mode (Solo vs. Ensemble, or "no backend at all") is resolved -- either
- * immediately at startup (a stored choice, or no backend to choose on) or from the title screen's
+ * immediately at startup or from the title screen's
  * buttons. Sets up the shared song library (available in both modes) and, only in Ensemble mode,
  * the shared playback session.
  */
@@ -4209,7 +4199,7 @@ function noteSeen() {
     localStorage.setItem(SEEN_KEY, String(Date.now()));
     notePlace();
   } catch {
-    /* no storage: the title screen every time, as before */
+    /* no storage: the repertoire every time */
   }
 }
 /** Where the app is: in the repertoire, or in a song. */
@@ -4298,12 +4288,10 @@ setInterval(() => document.visibilityState === 'visible' && noteSeen(), 30_000);
 document.addEventListener('visibilitychange', noteSeen);
 window.addEventListener('pagehide', noteSeen);
 
-// Mode resolution: with a shared backend, a start opens on the title screen and the Solo /
-// Ensemble choice comes after it (the last choice is marked) -- unless the app was on screen less
-// than half an hour ago (above), or this is the reload right after switching modes, ensembles or
-// the look from inside the app: then it goes straight on in that mode.
-// The title screen's name, written before anything else moves there (the voice lines wait for it).
-titleName = lightScoreName(document.querySelector<HTMLElement>('.landing-name')!);
+// Where a start goes (D74): straight into the repertoire, practising alone -- unless the app was on
+// screen less than half an hour ago (above), or this is the reload right after switching modes,
+// ensembles or the look from inside the app: then it goes on in that mode. Rehearsing together after a
+// longer while is a choice made in the header: nobody joins a rehearsal by opening the app.
 const storedMode = localStorage.getItem(MODE_STORAGE_KEY);
 const switchedMode = sessionStorage.getItem(MODE_SWITCH_KEY);
 sessionStorage.removeItem(MODE_SWITCH_KEY);
@@ -4329,13 +4317,9 @@ const comeBack = (chosen: 'solo' | 'ensemble') => {
   }
   chooseMode(mode);
 };
-if (serverLibraryEnabled && (switchedMode === 'solo' || switchedMode === 'ensemble') && activeEnsemble()) {
-  comeBack(switchedMode);
-} else if (serverLibraryEnabled && recentlyHere && lastMode && activeEnsemble()) {
-  comeBack(lastMode);
+if (serverLibraryEnabled && activeEnsemble()) {
+  comeBack(switchedMode === 'solo' || switchedMode === 'ensemble' ? switchedMode : (recentlyHere && lastMode) || 'solo');
 } else if (serverLibraryEnabled) {
-  renderLanding();
-  document.querySelector(storedMode === 'ensemble' ? '#mode-ensemble-btn' : '#mode-solo-btn')?.classList.toggle('last-used', storedMode === 'solo' || storedMode === 'ensemble');
   setViewMode('landing');
 } else {
   setViewMode('library');
@@ -4347,6 +4331,13 @@ renderLibraryHead();
 renderSongList();
 refreshBindings();
 requestAnimationFrame(drawMarks);
+// The app came dark (routes/app.tsx) and shows itself as a whole (D74): once its faces are here and the
+// repertoire lies on the table -- or after a moment without it.
+const LAY_THE_TABLE_MS = 1200;
+void Promise.all([
+  facesReady(),
+  app.classList.contains('mode-library') && Promise.race([tableIsLaid, new Promise((done) => setTimeout(done, LAY_THE_TABLE_MS))]),
+]).then(() => app.classList.remove('entering'));
 // The pen script of the gold-ink markings: draw again once it is in.
 void loadScriptFont().then(() => renderNow());
 window.addEventListener('online', renderSongList);
@@ -4354,8 +4345,6 @@ window.addEventListener('offline', renderSongList);
 
 void registerOfflineWorker().catch(console.error);
 function offlineControls() {
- const together=document.querySelector<HTMLButtonElement>('#mode-ensemble-btn')!;
- updateButton(together,{disabled:isOffline()});together.title=isOffline()?off('together'):'';
  const create=document.querySelector<HTMLButtonElement>('#landing-create');if(create){updateButton(create,{disabled:isOffline()});create.title=isOffline()?off('online'):'';}
  const entry=document.querySelector<HTMLButtonElement>('#transcription-entry')!;updateButton(entry,{disabled:isOffline(),attrs:{hidden:entry.hidden||undefined}});document.querySelector<HTMLButtonElement>('#transcription-entry')!.title=isOffline()?off('online'):'';
  renderLibraryHead();renderSongList();refreshBindings();
@@ -4516,13 +4505,20 @@ function clearPrivateContext() {
 function clearRevokedEnsemble(id: string) {
  if(id!==currentEnsemble)return;
  const name=ensembleById(id)?.name ?? libTitleEl.querySelector('.ens-switch')?.textContent ?? id;
- leavePlaybackSession();clearPrivateContext();renderSongList();forgetEnsemble(id);setViewMode('landing');renderLanding(true);toast(pt('removedMembership',{name}));
+ leavePlaybackSession();clearPrivateContext();renderSongList();forgetEnsemble(id);goOnWithout(name);
+}
+/** No longer a member: on with the next ensemble, or to the page that says how one gets into one. */
+function goOnWithout(name:string) {
+ const next=activeEnsemble();
+ if(next){currentEnsemble=next;libraryState='loading';window.dispatchEvent(new Event('ensemble:changed'));chooseMode('solo');}
+ else setViewMode('landing');
+ toast(pt('removedMembership',{name}));
 }
 window.addEventListener('offline:ensemble-purged',event=>{const detail=(event as CustomEvent).detail;if(detail.revoked!==false && detail.user===account?.id)clearRevokedEnsemble(detail.ensemble);});
 window.addEventListener('offline:refresh-failed',()=>toast(lang==='de'?'Offline-Kopie konnte nicht aktualisiert werden':'Could not update offline copy'));
 window.addEventListener('offline:unavailable',()=>toast(lang==='de'?'Offline-Speicher nicht verfügbar':'Offline storage unavailable'));
 let checkingMembership=false;
-async function checkMembership(){if(checkingMembership || leavingAccount)return;checkingMembership=true;const name=ensembleName(currentEnsemble),previous=JSON.stringify(ensembleById(currentEnsemble));try{const me=await api('/me');if(leavingAccount)return;if(me.user.id!==account?.id){clearPrivateContext();if(account)await purgeAccount(account.id);location.reload();return;}await refreshEnsembleNames();window.dispatchEvent(new Event('membership:changed'));if(!inPublicFolder()&&!ensembleById(currentEnsemble)){leavePlaybackSession();audioEngine?.stop();clearLibrary();if(account)await purgeEnsemble(account.id,currentEnsemble);importedSongs=[];privateSongs=[];currentSong=null;currentScore=null;metaCache.clear();cards.clear();composers.clear();pictures.clear();notesByPart.clear();partMix.clear();audioEngine?.dispose();audioEngine=null;pianoRoll=null;staffView=null;overview=null;songTitleEl.textContent='';renderSongList();setViewMode('landing');renderLanding(true);toast(pt('removedMembership',{name}));}else if(previous!==JSON.stringify(ensembleById(currentEnsemble))){window.dispatchEvent(new Event('membership:changed'));renderLibraryHead();renderSongList();if(currentScore)void reloadCurrentSong();refreshBindings();}}catch{if(isOffline() && !(await restoreIdentity())){leavePlaybackSession();audioEngine?.stop();clearLibrary();location.replace('/?state=expired');}}finally{checkingMembership=false;}}
+async function checkMembership(){if(checkingMembership || leavingAccount)return;checkingMembership=true;const name=ensembleName(currentEnsemble),previous=JSON.stringify(ensembleById(currentEnsemble));try{const me=await api('/me');if(leavingAccount)return;if(me.user.id!==account?.id){clearPrivateContext();if(account)await purgeAccount(account.id);location.reload();return;}await refreshEnsembleNames();window.dispatchEvent(new Event('membership:changed'));if(!inPublicFolder()&&!ensembleById(currentEnsemble)){leavePlaybackSession();audioEngine?.stop();clearLibrary();if(account)await purgeEnsemble(account.id,currentEnsemble);importedSongs=[];privateSongs=[];currentSong=null;currentScore=null;metaCache.clear();cards.clear();composers.clear();pictures.clear();notesByPart.clear();partMix.clear();audioEngine?.dispose();audioEngine=null;pianoRoll=null;staffView=null;overview=null;songTitleEl.textContent='';renderSongList();goOnWithout(name);}else if(previous!==JSON.stringify(ensembleById(currentEnsemble))){window.dispatchEvent(new Event('membership:changed'));renderLibraryHead();renderSongList();if(currentScore)void reloadCurrentSong();refreshBindings();}}catch{if(isOffline() && !(await restoreIdentity())){leavePlaybackSession();audioEngine?.stop();clearLibrary();location.replace('/?state=expired');}}finally{checkingMembership=false;}}
 setInterval(()=>void checkMembership(),60000);
 window.addEventListener('membership:refresh',()=>void checkMembership());
 

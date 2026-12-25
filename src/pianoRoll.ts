@@ -138,7 +138,6 @@ const MANUAL_MAX_ROW_PX = 64;
 // lines instead (short notes would otherwise swell into round blobs).
 const PILL_MAX_PX = 22;
 
-const NO_KEYS: ReadonlySet<number> = new Set();
 
 function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
@@ -226,7 +225,6 @@ export class PianoRoll {
   private readonly loudness: LoudnessLight | null;
   private breath: HTMLElement | null = null; // the surface's own veil, beside the canvas
   private readonly keys: RollKeys; // the keyboard at the left edge, beneath which the music disappears (D70)
-  private keysFollow = false;
   private breathing = NaN; // (not yet set: another piece may have left the veil as it was)
 
   // Ruler measure-number labels, pre-rendered alongside the content buffer (same origin/span, same
@@ -709,11 +707,6 @@ export class PianoRoll {
     this.keys.press(midi);
   }
 
-  /** Whether the keys go down with the music, too. */
-  setKeysFollow(on: boolean) {
-    this.keysFollow = on;
-  }
-
   /**
    * `moving`: the music is scrolling by itself (playing, gliding), so it is shown exactly where it is,
    * between device pixels too (see musicX).
@@ -897,7 +890,6 @@ export class PianoRoll {
 
     ctx.restore();
 
-    this.keys.play(this.keysFollow && playing ? this.keysPlayed(playheadBeat) : NO_KEYS);
     this.keys.draw({ lo: this.minMidi, hi: this.maxMidi, rowHeight, scale, top: (this.rowY(this.maxMidi) - rowHeight - this.scrollY) * scale, height: contentAreaHeight, dpr: this.dpr });
 
     // Playhead: always the actual current-or-paused position (playheadBeat), not necessarily
@@ -1012,25 +1004,6 @@ export class PianoRoll {
       out.splice(first, out.length - first, ...out.slice(first).reverse());
     }
     return out;
-  }
-
-  /** The keys the voices one hears hold down at a beat; before the same key is struck again it comes up. */
-  private keysPlayed(beat: number): ReadonlySet<number> {
-    const keys = new Set<number>();
-    for (const { notes } of this.openParts()) {
-      let lo = 0;
-      let hi = notes.length;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (notes[mid].startBeat <= beat) lo = mid + 1;
-        else hi = mid;
-      }
-      for (let i = lo - 1; i >= Math.max(0, lo - 10); i--) {
-        const note = notes[i];
-        if (beat < note.startBeat + note.durationBeats - Math.min(0.12, note.durationBeats * 0.3)) keys.add(note.midi + this.transpose);
-      }
-    }
-    return keys;
   }
 
   /** The pane a note shines through at a beat, if it shares its hole. */

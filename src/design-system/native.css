@@ -70,18 +70,28 @@ button:disabled {
         transition-duration: var(--ds-before-after-transition-duration) !important
     }
 }
-/* The paper texture is a document pseudo-element, so there is no recipe-owned node for its paint. */
+/* The paper texture is a document pseudo-element, so there is no recipe-owned node for its paint.
+   Until the paper is made (paper.ts) a page is an even dark ground; then the lamp goes on (D74). */
 body::after {
     content: var(--ds-body-after-content);
     position: fixed;
     inset: 0;
     z-index: 0;
     pointer-events: none;
-    background: var(--ds-ground-texture)
+    background: var(--ds-ground-texture);
+    opacity: var(--ds-paper-lit-live, var(--ds-opacity-hidden));
+    transition: var(--ds-light-on)
 }
-/* The landing title can suppress the document texture without replacing its generated layer. */
-body:has(#app.mode-landing)::after {
-    display: var(--ds-landing-texture-display)
+/* From page to page the old one goes out softly (signing in, D74). Browsers without it change at once. */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto
+    }
+}
+/* The app comes as a whole: no lamp on an empty ground before it. */
+body:has(#app.entering)::after,
+body:has(#app.arriving)::after {
+    opacity: var(--ds-opacity-hidden)
 }
 /* The ensemble disclosure owns a custom ellipsis; WebKit’s native marker must be hidden separately. */
 .row-menu summary::-webkit-details-marker {

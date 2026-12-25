@@ -106,7 +106,6 @@ try {
   const ensemble=created.body.id;
   await p.evaluate(id=>{sessionStorage.setItem('ai-capella-mode-switch','solo');},ensemble);
   await p.reload();
-  if(await p.locator('#mode-solo-btn:visible').count())await p.locator('#mode-solo-btn').click();
   await p.locator('#import-input').setInputFiles('public/evening-rise.musicxml');
   await p.locator('.play-btn').waitFor({state:'visible'});await p.locator('#library-back-btn').click();
   await p.locator('.song-card[data-id] .song-more').first().waitFor();
@@ -157,7 +156,7 @@ try {
   const failedRefresh=await p.evaluate(async({ensemble,pieceId,revision,xml})=>{const r=await fetch(`/api/ensembles/${ensemble}/pieces/${pieceId}/versions`,{method:'POST',headers:{'Content-Type':'text/xml','x-expected-revision':String(revision)},body:xml});return r.status;},{ensemble,pieceId,revision:current.body.revision,xml:xml.replace('Evening','Refresh')});
   assert.equal(failedRefresh,200);await p.waitForFunction(()=>window.__refreshFailed);
   assert.equal(await p.locator('.offline-mark').count(),1);
-  assert.equal(await p.locator('#mode-ensemble-btn').isDisabled(),false);
+  assert.equal(await p.locator('#landing-create').isDisabled(),false);
   await p.unroute('**/versions/*');
   // Explicit eviction must clear the sibling tab without revoking its membership.
   if(await p.locator('#library-back-btn:visible').count())await p.locator('#library-back-btn').click();
@@ -168,7 +167,7 @@ try {
   // A browser that cannot open IndexedDB must still enter the online app.
   const broken=await browser.newContext();await broken.addCookies(await a.cookies());
   await broken.addInitScript(()=>{localStorage.setItem('ai-capella-intro-off','1');indexedDB.open=()=>{throw new DOMException('Unavailable','UnknownError');};});
-  const onlineOnly=await broken.newPage();await onlineOnly.goto(base+'/app');await onlineOnly.locator('#app.mode-landing').waitFor();assert.equal(new URL(onlineOnly.url()).pathname,'/app');await broken.close();
+  const onlineOnly=await broken.newPage();await onlineOnly.goto(base+'/app');await onlineOnly.locator('#app.mode-library').waitFor();assert.equal(new URL(onlineOnly.url()).pathname,'/app');await broken.close();
   console.log('refresh failure, cross-tab eviction and unavailable IndexedDB verified');
 
   const originalWorker=fs.readFileSync(`${process.env.LIGHTSCORE_BUILD_ROOT||'dist'}/client/sw.js`,'utf8');

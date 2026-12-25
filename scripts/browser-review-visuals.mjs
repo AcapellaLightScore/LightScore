@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {ownPieces} from './own-pieces.mjs';
 import {createServer} from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
@@ -18,7 +19,7 @@ const server=await createServer({root,configFile:false,cacheDir:path.join(out,'v
  {name:'review-baseline',enforce:'pre',transform(code,id){
   const file=id.split('?')[0];
   if(baseline&&file.startsWith(root+'/src/')&&!id.includes('?url')) {const source=execFileSync('git',['show',`${baseline}:${path.relative(root,file)}`],{encoding:'utf8'});return id.includes('?raw')?'export default '+JSON.stringify(source):source;}
- }},react(),tailwind(),{name:'review-fixture',resolveId(id){if(id==='/review-recovery.tsx')return '\0review-recovery';},load(id){if(id==='\0review-recovery')return `import {createRoot} from 'react-dom/client';import {createElement} from 'react';import {ReviewNotFound} from '/src/routes/__root.tsx';export function recover(){const root=document.createElement('div');document.body.replaceChildren(root);createRoot(root).render(createElement(ReviewNotFound));}`;},configureServer(server){server.middlewares.use((req,res,next)=>{if(!req.url.startsWith('/review.html'))return next();res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><link rel="stylesheet" href="/src/design-system/app.css"></head><body><div id="app"></div></body></html>');});},transform(code,id){if(id.endsWith('/src/main.ts'))return code+hooks;if(id.endsWith('/src/routes/__root.tsx'))return code+'\nexport {NotFound as ReviewNotFound};';}}
+ }},react(),tailwind(),{name:'review-fixture',resolveId(id){if(id==='/review-recovery.tsx')return '\0review-recovery';},load(id){if(id==='\0review-recovery')return `import {createRoot} from 'react-dom/client';import {createElement} from 'react';import {ReviewNotFound} from '/src/routes/__root.tsx';export function recover(){const root=document.createElement('div');document.body.replaceChildren(root);createRoot(root).render(createElement(ReviewNotFound));}`;},configureServer(server){server.middlewares.use((req,res,next)=>{if(!req.url.startsWith('/review.html'))return next();res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><link rel="stylesheet" href="/src/design-system/app.css"></head><body><div id="app"></div></body></html>');});},transform(code,id){if(id.endsWith('/src/main.ts'))return ownPieces(code)+hooks;if(id.endsWith('/src/routes/__root.tsx'))return code+'\nexport {NotFound as ReviewNotFound};';}}
  ],server:{host:'127.0.0.1',port:0,hmr:false,watch:null}});
 let browser;const records=[];
 try {

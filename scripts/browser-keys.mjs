@@ -6,7 +6,7 @@ import path from 'node:path';
 import {chromium} from 'playwright';
 import {ownerFixture} from './owner-decisions-fixture.mjs';
 const out=path.resolve(process.env.BROWSER_EVIDENCE||'.review-evidence/keys');await fs.mkdir(out,{recursive:true});
-const hook="window.keysTest={open:()=>audioEngine.previewNote=m=>(window.played??=[]).push(m),beat:()=>displayBeat(),pan:b=>{panByBeats(b);renderNow();},at:(x,y)=>pianoRoll.keyAt(x,y),follow:on=>pianoRoll.setKeysFollow(on),draw:(b,playing)=>pianoRoll.render(b,b,playing,playing),moving:()=>pianoRoll.isAnimating()};";
+const hook="window.keysTest={open:()=>audioEngine.previewNote=m=>(window.played??=[]).push(m),beat:()=>displayBeat(),pan:b=>{panByBeats(b);renderNow();},at:(x,y)=>pianoRoll.keyAt(x,y),draw:(b,playing)=>pianoRoll.render(b,b,playing,playing),moving:()=>pianoRoll.isAnimating()};";
 const {server,base}=await ownerFixture(out,hook),browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 try{
  await Promise.all([['wide',1440,900,false],['upright',390,844,true]].map(async([name,width,height,hasTouch])=>{
@@ -34,9 +34,9 @@ try{
   assert.deepEqual(await page.evaluate(()=>played),[sharp,sharp-1]);
   await page.mouse.up();await still();assert.equal(await drawn(),atRest,'Every key is back at rest');
   assert.equal(await page.evaluate(()=>keysTest.beat()),beat);
-  // With the music only on request.
-  const during=on=>page.evaluate(async on=>{keysTest.follow(on);const b=keysTest.beat();for(let i=0;i<12;i++){keysTest.draw(b,true);await new Promise(r=>setTimeout(r,16));}const picture=document.querySelector('#roll-keys').toDataURL();keysTest.follow(false);return picture;},on);
-  assert.equal(await during(false),atRest);assert.notEqual(await during(true),atRest);
+  // The music never moves them.
+  const during=()=>page.evaluate(async()=>{const b=keysTest.beat();for(let i=0;i<12;i++){keysTest.draw(b,true);await new Promise(r=>setTimeout(r,16));}return document.querySelector('#roll-keys').toDataURL();});
+  assert.equal(await during(),atRest);
   assert.deepEqual(errors,[]);console.log('KEYS',name,'PASS');await context.close();
  }));
 }finally{await browser.close();await server.close();}

@@ -72,14 +72,11 @@ export async function captureDesign(browser, lead, member, base, evidence) {
       const response=await route.fetch(); const data=await response.json();
       await route.fulfill({json:data.map(e=>({...e,isLead:false,capabilities:{manageMembers:false,editPieces:false,transcribe:false}}))});
     });
-    await page.goto(base+'/app?design='+design); await page.locator('#mode-solo-btn').waitFor(); await settle(page);
-    assert.equal(await page.locator('#landing-dedication').isVisible(),true);
-    assert.equal(await page.locator('#landing-dedication').evaluate(el=>getComputedStyle(el).opacity),'1');
-    assert.equal(await page.locator('#landing-dedication .ded-name').evaluate(el=>getComputedStyle(el).maskImage),'none');
-    assert.equal(await page.locator('#mode-solo-btn').isVisible(),true);
-    assert.equal(await page.locator('#mode-ensemble-btn').isVisible(),true);
-    await shot(page,`${prefix}-title`,['.landing-choice p','.landing-choice button']);
-    await page.locator('#mode-solo-btn').click(); await page.locator('.ens-switch').click();
+    await page.goto(base+'/app?design='+design); await page.locator('#app.mode-library:not(.entering)').waitFor(); await settle(page);
+    // Straight into the repertoire: no page between signing in and the pieces (D74).
+    assert.equal(await page.locator('#landing').isVisible(),false);
+    await shot(page,`${prefix}-repertoire`,['.ens-switch']);
+    await page.locator('.ens-switch').click();
     const item = page.getByText(language==='en'?'Members & invitations':'Mitglieder & Einladungen',{exact:true});
     if (role !== 'ordinary') {
       await item.click(); await page.locator('.domain-heading').first().waitFor();

@@ -237,7 +237,7 @@ successful retry, and a final destructive confirmation across both supported the
 
 ### Library parity
 
-`library-open` / `library-more`, `landing-mode`, `landing-link` / `landing-aside` /
+`library-open` / `library-more`, `landing-mode`, `landing-link` /
 `landing-create`, `library-action`, `paper-choice`, `sound-prompt` and `offline-update`
 retain the main screen's authored controls. Fields add `library-search` and `library-prompt`;
 Card/Badge add `library`; overlays add `library-prompt`, `library-sheet` and `library-popover`;
@@ -255,7 +255,7 @@ sheets, floating popovers or swiping. Focus, scroll lock and Escape/busy policie
 
 ### Account/ensemble/offline parity
 
-`ensemble-switch` / `ensemble-other`, `device-link` and `account-delete-confirm` keep the
+`ensemble-switch`, `device-link` and `account-delete-confirm` keep the
 navigation and deletion action appearances. The final deletion command uses the shared danger intent and destructive confirmation treatment (D14). `shared-device` is a native checkbox appearance of Switch:
 use `mode:"checkbox"` and `updateSwitch`; its 24-hour policy remains in offline-store.ts.
 `account-password` supplies the ruled password field. `createAccountPart` owns account body,

@@ -211,7 +211,6 @@
   --ds-layer-dialog: 1100;
   --ds-layer-toast: 1200;
   --ds-duration-switch: 150ms;
-  --ds-duration-dedication: 1.1s;
   --ds-opacity-disabled: .4;
   --ds-opacity-disabled-auth: .6;
   --ds-opacity-disabled-offline: .45;
@@ -378,7 +377,7 @@
   --ds-material-paper-fibre-light: var(--pigment-fibre-night);
   --ds-material-paper-fibre-ink: var(--pigment-material-paper-fibre-ink);
   --ds-material-paper-lamp: var(--pigment-paper-lamp-night);
-  --ds-material-fibre: var(--ds-material-fibre-live, url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='150'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.03 .75' numOctaves='2' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .9  0 0 0 .065 -.015'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>"));
+  --ds-material-fibre: var(--ds-material-fibre-live, none);
   --ds-material-sheet: var(--ds-material-fibre), linear-gradient(180deg, var(--pigment-material-sheet-night-top), var(--pigment-material-sheet-night-bottom));
   /* Entwurf Praegung: controls embossed out of the card, lit from the upper left (stronger relief). */
   --ds-shadow-emboss-raised: inset var(--ds-space-compact) var(--ds-space-compact) var(--ds-space-segment) calc(-1 * var(--ds-space-compact)) rgb(255 238 214 / 0.22), inset calc(-1 * var(--ds-space-compact)) calc(-1 * var(--ds-space-compact)) var(--ds-space-small) calc(-1 * var(--ds-space-compact)) rgb(3 2 6 / 0.65), var(--ds-space-micro) var(--ds-space-tight) var(--ds-space-control-dense) calc(-1 * var(--ds-space-micro)) rgb(3 2 6 / 0.4), calc(-1 * var(--ds-space-micro)) calc(-1 * var(--ds-space-micro)) var(--ds-space-control-dense) calc(-1 * var(--ds-space-micro)) rgb(255 238 214 / 0.06);
@@ -465,10 +464,6 @@
   --ds-material-title-l-color: #fff6e6;
   --ds-material-title-l-text-shadow: 0 0 var(--ds-tracking-label) rgb(255 200 130 / 0.7),
     0 0 0.35em rgb(255 190 120 / 0.35);
-  --ds-material-ded-name-background: var(--ds-print-foil-band) 62% 0 / 300% 100% no-repeat, var(--ds-print-crinkle) 0 0 / var(--ds-print-crinkle-size), linear-gradient(180deg, var(--ds-gold-ink-deep) 8%, var(--ds-gold-ink) 52%, var(--ds-gold-ink-deep) 96%);
-  --ds-material-ded-name-vendor-background-clip: text;
-  --ds-material-ded-name-background-clip: text;
-  --ds-material-ded-name-filter: drop-shadow(0 var(--ds-space-hairline) 0 rgb(255 236 200 / 0.08)) drop-shadow(0 calc(-1 * var(--ds-space-hairline)) var(--ds-space-hairline) rgb(0 0 0 / 0.5));
   --ds-material-landing-name-ink-filter: drop-shadow(0 var(--ds-space-content) var(--ds-space-row) rgb(0 0 0 / 0.5)) drop-shadow(0 var(--ds-space-micro) var(--ds-space-micro) rgb(0 0 0 / 0.28));
   --ds-material-drop-veil-background: rgba(13, 12, 22, 0.88);
   --ds-material-drop-slot-background: rgb(255 244 228 / 0.03);
@@ -483,7 +478,6 @@
   --ds-ground-texture: var(--ds-print-lamp), var(--ds-material-fibre);
   /* The pages around the app (sign-in): the same ground, plain until its paper is laid (lay-paper.ts). */
   --ds-account-ground: var(--ds-print-lamp), var(--ds-material-fibre-live, none);
-  --ds-landing-texture-display: block;
   /* Complete themed materials, effects and renderer paints. Equal existing values preserve parity. */
   --ds-material-paper-swatch-glow: var(--pigment-material-paper-swatch-glow);
   --ds-material-paper-swatch-line: var(--pigment-material-paper-swatch-line);
@@ -937,10 +931,6 @@
   --ds-choice-padding: var(--ds-space-none) var(--ds-space-sheet-dense) var(--ds-space-none) var(--ds-space-section-dense);
   --ds-choice-motion: transform var(--ds-duration-fast), box-shadow var(--ds-duration-normal);
   --ds-choice-hover-transform: translateY(calc(-1 * var(--ds-space-hairline)));
-  --ds-library-landing-empty-padding-top: 1rem;
-  --ds-library-landing-empty-p-first-child-font: 500 var(--ds-space-heading) var(--ds-font-body);
-  --ds-library-landing-empty-btn-margin: var(--ds-space-action) auto var(--ds-space-none);
-  --ds-library-landing-empty-link-btn-margin: var(--ds-space-action) auto var(--ds-space-none);
   --ds-library-prompt-max: calc(100vw - var(--ds-space-toolbar));
   --ds-library-prompt-heading: 500 var(--ds-space-sheet-dense)/1.2 var(--ds-font-display);
   --ds-library-popover-min: 220px;
@@ -962,11 +952,6 @@
  --ds-navigation-switch-gap:.22em;
  --ds-navigation-switch-icon:.5em;
  --ds-navigation-switch-hover-opacity:.9;
- --ds-navigation-other-size:.66em;
- --ds-navigation-other-opacity:.75;
- --ds-navigation-other-padding: var(--ds-space-none) .15em;
- --ds-navigation-other-rule-width:.9em;
- --ds-navigation-other-rule-margin: var(--ds-space-none) .45em .18em var(--ds-space-none);
  --ds-account-email-font:400 var(--ds-space-control) var(--ds-font-auth-mono);
  --ds-account-heading-font:500 var(--ds-size-caption)/1.5 var(--ds-font-auth-mono);
  --ds-account-input-font:400 var(--ds-space-content) var(--ds-font-auth-body);
@@ -1158,7 +1143,6 @@
   --ds-library-paper-swatch-width: 150px;
   --ds-library-paper-swatch-height: 84px;
   --ds-library-mode-btn-height-neu: 54px;
-  --ds-library-landing-empty-max-width: 360px;
   --ds-library-search-input-padding: var(--ds-space-hairline) var(--ds-space-micro);
   --ds-library-prompt-transition: transform var(--ds-duration-normal) var(--ds-ease-standard),opacity var(--ds-duration-fast);
   --ds-library-popover-transition: opacity var(--ds-duration-fast), transform var(--ds-duration-fast) var(--ds-ease-standard);
@@ -1171,7 +1155,6 @@
   --ds-library-tag-padding: var(--ds-space-control-dense) var(--ds-space-small);
   --ds-account-navigation-switch-transition: opacity var(--ds-duration-fast),transform var(--ds-duration-fast);
   --ds-account-navigation-switch-transform: translateY(var(--ds-space-micro));
-  --ds-account-navigation-other-transition: opacity var(--ds-duration-fast),color var(--ds-duration-fast);
   --ds-account-note-margin: var(--ds-space-content) var(--ds-space-none);
   --ds-account-error-margin: var(--ds-space-content) var(--ds-space-none);
   --ds-account-email-margin: var(--ds-space-compact) var(--ds-space-none) var(--ds-space-none);
@@ -1193,13 +1176,18 @@
   --ds-title-l-margin-right: 0.06em;
   --ds-app-height: 100dvh;
   --ds-app-transition: opacity 0.2s ease-out;
+  --ds-light-on: opacity 0.6s ease-out;
+  --ds-light-late: ls-appear 0.6s 4s ease-out both;
+  --ds-waiting-width: 168px;
+  --ds-waiting-appear: ls-appear 0.8s 0.7s ease-out both;
+  --ds-waiting-breath: ls-wait 2.6s ease-in-out infinite;
+  --ds-waiting-stagger: 0.18s;
+  --ds-waiting-dim: 0.25;
   --ds-landing-gap: clamp(140px, 26vh, 260px);
   --ds-landing-padding: calc(var(--ds-space-section) + var(--ds-safe-top)) max(var(--ds-space-group), var(--ds-safe-right)) calc(var(--ds-space-section) + var(--ds-safe-bottom)) max(var(--ds-space-group), var(--ds-safe-left));
   --ds-landing-name-font: 500 clamp(var(--ds-space-switch), 10vw, 112px)/1 var(--ds-font-display);
   --ds-landing-name-letter-spacing: -0.015em;
   --ds-landing-name-animation: rise 1.2s var(--ds-ease-standard) both;
-  --ds-landing-modes-animation: rise 1s 1.5s var(--ds-ease-standard) both;
-  --ds-landing-modes-max-width: 340px;
   --ds-library-top-padding: calc(var(--ds-space-small) + var(--ds-safe-top)) max(var(--ds-space-content), 3vw, var(--ds-safe-right)) var(--ds-space-small) max(var(--ds-space-content), 3vw, var(--ds-safe-left));
   --ds-library-scroll-padding: var(--ds-space-toolbar-dense) max(var(--ds-space-content), 4vw) calc(var(--ds-space-toolbar) + var(--ds-safe-bottom));
   --ds-library-head-max-width: var(--ds-width-library);
@@ -1241,10 +1229,6 @@
   --ds-title-name-animation: ink-float 7s ease-in-out 5s infinite;
   --ds-landing-score-entry: ls-appear 0.5s ease-out both;
   --ds-landing-score-aside: transform 1.3s cubic-bezier(0.65, 0, 0.35, 1);
-  --ds-landing-dedication-margin: var(--ds-space-none) var(--ds-space-none) var(--ds-space-compact);
-  --ds-landing-dedication-column-gap: 0.4em;
-  --ds-landing-dedication-font: 400 clamp(var(--ds-size-admin-mobile), 4.8vw, var(--ds-size-title-cap))/1.05 'Italianno', cursive;
-  --ds-ded-name-padding: var(--ds-space-none) 0.12em;
   --ds-power-hint-p-margin: var(--ds-space-compact) var(--ds-space-none) var(--ds-space-small);
   --ds-power-hint-p-line-height: 1.4;
   --ds-intro-z-index: 1200;
@@ -1385,9 +1369,6 @@
 :root {
   --ds-writing-mask-angle: 90deg;
   --ds-writing-mask-feather: 8%;
-  --ds-duration-dedication-enter: 1s;
-  --ds-duration-dedication-write: 1.4s;
-  --ds-delay-dedication-write: 0.25s;
 }
 @theme inline {
   --surface-print-tray-surface: var(--ds-print-tray-surface);
@@ -1409,7 +1390,6 @@
   --color-print-field-focus-edge: var(--ds-print-field-focus-edge);
   --surface-material-clear: var(--ds-material-clear);
   --animate-animation-loading: var(--ds-animation-loading);
-  --animate-landing-modes-animation: var(--ds-landing-modes-animation);
   --animate-landing-name-animation: var(--ds-landing-name-animation);
   --animate-landing-name-ink-animation: var(--ds-landing-name-ink-animation);
   --animate-landing-name-ink-animation-write: var(--ds-landing-name-ink-animation-write);
@@ -1566,9 +1546,9 @@
   --leading-power-hint-p-line-height: var(--ds-power-hint-p-line-height);
   --leading-transcription-error-line-height: var(--ds-transcription-error-line-height);
   --leading-transcription-pencil-line-height: var(--ds-transcription-pencil-line-height);
-  --motion-account-navigation-other-transition: var(--ds-account-navigation-other-transition);
   --motion-account-navigation-switch-transition: var(--ds-account-navigation-switch-transition);
   --motion-app-transition: var(--ds-app-transition);
+  --motion-light-on: var(--ds-light-on);
   --motion-intro-dots-i-transition: var(--ds-intro-dots-i-transition);
   --motion-intro-spot-transition: var(--ds-intro-spot-transition);
   --motion-intro-spot-transition-reduced: var(--ds-intro-spot-transition-reduced);
@@ -1594,7 +1574,6 @@
   --motion-player-voice-row-transition: var(--ds-player-voice-row-transition);
   --opacity-account-ribbons-opacity: var(--ds-account-ribbons-opacity);
   --opacity-opacity-hidden: var(--ds-opacity-hidden);
-  --opacity-navigation-other-opacity: var(--ds-navigation-other-opacity);
   --opacity-navigation-switch-hover-opacity: var(--ds-navigation-switch-hover-opacity);
   --opacity-opacity-disabled: var(--ds-opacity-disabled);
   --opacity-opacity-disabled-offline: var(--ds-opacity-disabled-offline);
@@ -1670,7 +1649,6 @@
   --spacing-control-gap-compact: var(--ds-control-gap-compact);
   --spacing-control-height-tour: var(--ds-control-height-tour);
   --spacing-control-textarea-height: var(--ds-control-textarea-height);
-  --spacing-ded-name-padding: var(--ds-ded-name-padding);
   --spacing-domain-heading-margin: var(--ds-domain-heading-margin);
   --spacing-domain-heading-padding-top: var(--ds-domain-heading-padding-top);
   --spacing-domain-label-gap: var(--ds-domain-label-gap);
@@ -1684,10 +1662,7 @@
   --spacing-intro-asides-margin-left: var(--ds-intro-asides-margin-left);
   --spacing-intro-card-h2-margin: var(--ds-intro-card-h2-margin);
   --spacing-intro-card-p-margin: var(--ds-intro-card-p-margin);
-  --spacing-landing-dedication-column-gap: var(--ds-landing-dedication-column-gap);
-  --spacing-landing-dedication-margin: var(--ds-landing-dedication-margin);
   --spacing-landing-gap: var(--ds-landing-gap);
-  --spacing-landing-modes-max-width: var(--ds-landing-modes-max-width);
   --spacing-landing-padding: var(--ds-landing-padding);
   --spacing-library-banner-margin: var(--ds-library-banner-margin);
   --spacing-library-banner-max-width: var(--ds-library-banner-max-width);
@@ -1696,10 +1671,6 @@
   --spacing-library-grab-offset: var(--ds-library-grab-offset);
   --spacing-library-head-margin: var(--ds-library-head-margin);
   --spacing-library-head-max-width: var(--ds-library-head-max-width);
-  --spacing-library-landing-empty-btn-margin: var(--ds-library-landing-empty-btn-margin);
-  --spacing-library-landing-empty-link-btn-margin: var(--ds-library-landing-empty-link-btn-margin);
-  --spacing-library-landing-empty-max-width: var(--ds-library-landing-empty-max-width);
-  --spacing-library-landing-empty-padding-top: var(--ds-library-landing-empty-padding-top);
   --spacing-library-link-padding: var(--ds-library-link-padding);
   --spacing-library-menu-item-padding: var(--ds-library-menu-item-padding);
   --spacing-library-mode-btn-height-neu: var(--ds-library-mode-btn-height-neu);
@@ -1732,7 +1703,6 @@
   --spacing-menu-member-width: var(--ds-menu-member-width);
   --spacing-micro: var(--ds-space-micro);
   --spacing-native-checkbox-margin: var(--ds-native-checkbox-margin);
-  --spacing-navigation-other-padding: var(--ds-navigation-other-padding);
   --spacing-navigation-switch-gap: var(--ds-navigation-switch-gap);
   --spacing-navigation-switch-icon: var(--ds-navigation-switch-icon);
   --spacing-flush: var(--ds-space-none);
@@ -1842,7 +1812,6 @@
   --surface-library-paper-swatch-background: var(--ds-library-paper-swatch-background);
   --surface-library-loading-surface: var(--ds-library-loading-surface);
   --surface-material-card: var(--ds-material-card);
-  --surface-material-ded-name-background: var(--ds-material-ded-name-background);
   --surface-material-drop-slot-background: var(--ds-material-drop-slot-background);
   --surface-material-drop-veil-background: var(--ds-material-drop-veil-background);
   --surface-material-intro-dots-i-background: var(--ds-material-intro-dots-i-background);
@@ -1890,7 +1859,6 @@
   --text-note: var(--ds-size-note);
   --text-overview-word: var(--ds-size-overview-word);
   --text-metric: var(--ds-size-metric);
-  --text-navigation-other-size: var(--ds-navigation-other-size);
   --text-overview-dense: var(--ds-size-overview-dense);
   --text-panel-offset-row: var(--ds-size-panel-offset-row);
   --text-position: var(--ds-size-position);
@@ -1922,9 +1890,7 @@
   --type-domain-heading-font: var(--ds-domain-heading-font);
   --type-intro-card-h2-font: var(--ds-intro-card-h2-font);
   --type-intro-count-font: var(--ds-intro-count-font);
-  --type-landing-dedication-font: var(--ds-landing-dedication-font);
   --type-landing-name-font: var(--ds-landing-name-font);
-  --type-library-landing-empty-p-first-child-font: var(--ds-library-landing-empty-p-first-child-font);
   --type-library-prompt-heading: var(--ds-library-prompt-heading);
   --type-library-song-title-font: var(--ds-library-song-title-font);
   --type-library-sound-prompt-font: var(--ds-library-sound-prompt-font);

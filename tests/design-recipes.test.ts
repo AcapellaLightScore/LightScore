@@ -62,7 +62,7 @@ describe("pure recipes", () => {
           continue;
         }
         // Domain appearances share token utilities across React and DOM adapters.
-        if (["ensemble-switch", "ensemble-other", "account-delete-confirm", "device-link", "landing-link", "landing-aside", "library-open", "library-row-open", "library-sort", "landing-mode", "paper-choice", "sound-prompt", "offline-update"].includes(variant)) {
+        if (["ensemble-switch", "account-delete-confirm", "device-link", "landing-link", "library-open", "library-row-open", "library-sort", "landing-mode", "paper-choice", "sound-prompt", "offline-update"].includes(variant)) {
           expect(classes.some(c => c.startsWith("tw:"))).toBe(true);
           expect(classes.some(c => /^(ds-navigation-|ds-account-|ds-library-)/.test(c))).toBe(true);
           expect(new Set(classes).size).toBe(classes.length);
@@ -116,7 +116,7 @@ describe("pure recipes", () => {
       if (part === "chevron") expect(slot).toContain("ds-library-menu-chevron"); // Generated decoration is styled by its owning item.
       else expect(slot).toMatch(/(?:^|\s)tw:/);
     }
-    for (const file of ["library", "account"]) {
+    for (const file of ["library"]) {
       const css = readFileSync(`src/design-system/${file}.css`, "utf8");
       expect(css).not.toMatch(/(?<![\w-])\d+(?:px|ms)\b|#[a-f\d]{3,8}\b/i);
       const selectors = [...css.matchAll(/(?:^|})\s*(?:\/\*[\s\S]*?\*\/\s*)?([^{}]+)\{/g)]

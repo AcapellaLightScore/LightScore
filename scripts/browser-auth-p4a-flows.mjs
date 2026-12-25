@@ -106,7 +106,6 @@ try {
   await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
   await page.waitForURL('**/app');
   assert.equal((await api('/ensembles'))[0].name, 'Browser Choir');
-  if (await page.locator('#mode-solo-btn').isVisible()) await page.locator('#mode-solo-btn').click();
   await page.locator('#lib-menu-btn').click();
   await page.getByText('Account and devices', { exact: true }).click();
   await page.locator('dialog[data-panel-state=closing]').waitFor({state:'detached'});
@@ -135,7 +134,6 @@ try {
       for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) {
         await page.setViewportSize({ width, height });
         await page.goto(base + '/app?design=' + design);
-        if (await page.locator('#mode-solo-btn').isVisible()) await page.locator('#mode-solo-btn').click();
         await page.locator('#lib-menu-btn').click();
         await page.getByText('Account and devices', { exact: true }).click();
         await page.getByText(/· This device$/).waitFor();

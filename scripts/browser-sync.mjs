@@ -119,9 +119,9 @@ try {
     e = ensembles[0].id;
   await p.addInitScript(() => localStorage.removeItem("ai-capella-seen"));
   await p.reload();
-  await p.locator("#mode-solo-btn").waitFor({ state: "visible" });
-  await shot(p, "title-ensemble-dark");
-  await p.locator("#mode-solo-btn").click();
+  // A start goes straight into the repertoire (D74).
+  await p.locator("#app.mode-library:not(.entering)").waitFor();
+  await shot(p, "repertoire-ensemble-dark");
   await p
     .locator("#import-input")
     .setInputFiles("public/evening-rise.musicxml");

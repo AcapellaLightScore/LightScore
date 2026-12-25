@@ -5,7 +5,7 @@ export {accountStageRecipe, brandRecipe} from "./auth";
 
 export function appShellRecipe() {
   return {
-    root: "tw:flex tw:flex-col tw:h-app-height tw:w-full tw:overflow-hidden tw:motion-app-transition tw:[&.arriving]:opacity-opacity-hidden tw:[&.arriving]:pointer-events-none tw:[&.arriving]:[transition:none] tw:relative tw:z-app-z-index",
+    root: "tw:flex tw:flex-col tw:h-app-height tw:w-full tw:overflow-hidden tw:motion-app-transition tw:[&.arriving]:opacity-opacity-hidden tw:[&.arriving]:pointer-events-none tw:[&.arriving]:[transition:none] tw:[&.entering]:opacity-opacity-hidden tw:[&.entering]:pointer-events-none tw:relative tw:z-app-z-index",
     view: "view tw:hidden tw:flex-1 tw:min-h-flush",
     landing: "tw:[#app.mode-landing_&]:flex tw:relative tw:select-none tw:select-none tw:touch-callout-none tw:flex-col tw:items-center tw:justify-center-safe tw:gap-landing-gap tw:p-landing-padding tw:box-border tw:overflow-y-auto tw:overflow-x-hidden tw:[&>*]:shrink-0",
     library: "tw:[#app.mode-library_&]:flex tw:[&.is-staying]:flex tw:[&.is-staying]:absolute tw:[&.is-staying]:inset-flush tw:[&.is-staying]:z-toolbar tw:relative tw:flex-col tw:[background:var(--ds-library-ground)]",
@@ -16,13 +16,18 @@ export function appShellRecipe() {
   } as const;
 }
 
+/** While the app is on its way (`entering`, `arriving`) and takes its time: the voices, breathing (D74). */
+export function waitingRecipe() {
+  return {
+    root: "tw:hidden tw:[#app.entering_~_&]:block tw:[#app.arriving_~_&]:block tw:fixed tw:inset-flush tw:m-auto tw:w-(--ds-waiting-width) tw:h-fit tw:pointer-events-none tw:[animation:var(--ds-waiting-appear)]",
+    voice: "tw:[animation:var(--ds-waiting-breath)]",
+  } as const;
+}
+
 export function landingRecipe() {
   return {
     name: "landing-name tw:relative tw:m-flush tw:type-landing-name-font tw:tracking-landing-name-letter-spacing tw:text-center tw:animate-landing-name-animation tw:leading-none tw:[&_.ink]:block tw:[&_.ink]:absolute tw:[&_.ink]:[filter:var(--ds-material-landing-name-ink-filter)] tw:[&_.ink]:animate-landing-name-ink-animation tw:[&_.ink]:[-webkit-mask-image:linear-gradient(var(--ds-writing-mask-angle),_var(--ds-writing-mask-ink)_calc(var(--written)_-_var(--ds-writing-mask-feather)),_transparent_var(--written))] tw:[&_.ink]:[mask-image:linear-gradient(var(--ds-writing-mask-angle),_var(--ds-writing-mask-ink)_calc(var(--written)_-_var(--ds-writing-mask-feather)),_transparent_var(--written))] tw:motion-safe:[&_.ink]:animate-landing-name-ink-animation-write tw:motion-reduce:[&_.ink]:animate-none tw:motion-safe:[&_.ls-score]:animate-none tw:motion-safe:[&_.ls-score]:opacity-opacity-hidden tw:motion-safe:[&_.ls-name.score-in_.ls-score]:animate-landing-score-entry tw:motion-safe:[&_.ls-name.score-aside_.ls-score]:motion-landing-score-aside",
-    modes: "landing-modes tw:relative tw:flex tw:gap-control tw:flex-wrap tw:justify-center tw:animate-landing-modes-animation tw:max-phone-wide-inclusive:flex-col tw:max-phone-wide-inclusive:w-full tw:max-phone-wide-inclusive:max-w-landing-modes-max-width",
-    choice: "landing-choice tw:min-w-flush tw:max-w-full tw:relative tw:flex tw:flex-col tw:items-center tw:gap-content tw:w-full tw:[.no-ensemble_&]:items-center tw:[.no-ensemble_&]:text-center",
-    dedication: "landing-dedication tw:m-landing-dedication-margin tw:flex tw:items-baseline tw:justify-center tw:flex-wrap tw:gap-x-landing-dedication-column-gap tw:type-landing-dedication-font tw:[animation:rise_var(--ds-duration-dedication-enter)_var(--ded-delay,_var(--ded-wait))_var(--ds-ease-standard)_both] tw:motion-safe:[&.written_.ded-name]:[animation:ink-write_var(--ds-duration-dedication-write)_var(--ds-ease-writing)_calc(var(--ded-delay,_var(--ded-wait))_+_var(--ds-delay-dedication-write))_both]",
-    dedicationName: "ded-name tw:max-w-full tw:wrap-anywhere tw:hyphens-auto tw:inline-block tw:p-ded-name-padding tw:surface-material-ded-name-background tw:[-webkit-background-clip:var(--ds-material-ded-name-vendor-background-clip)] tw:[background-clip:var(--ds-material-ded-name-background-clip)] tw:text-transparent tw:[filter:var(--ds-material-ded-name-filter)] tw:[-webkit-mask-image:linear-gradient(var(--ds-writing-mask-angle),_var(--ds-writing-mask-ink)_calc(var(--written)_-_var(--ds-writing-mask-feather)),_transparent_var(--written))] tw:[mask-image:linear-gradient(var(--ds-writing-mask-angle),_var(--ds-writing-mask-ink)_calc(var(--written)_-_var(--ds-writing-mask-feather)),_transparent_var(--written))] tw:motion-reduce:[-webkit-mask-image:none] tw:motion-reduce:[mask-image:none]",
+    choice: "landing-choice tw:min-w-flush tw:max-w-full tw:relative tw:flex tw:flex-col tw:items-center tw:gap-content tw:w-full tw:text-center",
   } as const;
 }
 

@@ -29,6 +29,13 @@
             paper.initPaper();
             if (mode === 'roll' || mode === 'staff' || mode === 'overview') {
                 const c = canvas(mode === 'overview' ? 96 : 700);
+                if (mode === 'roll') {
+                    // The keyboard beside the roll is a canvas of its own (D70).
+                    const keys = document.createElement('canvas');
+                    keys.id = 'roll-keys';
+                    keys.style.cssText = 'position:absolute;left:0;top:32px;pointer-events:none';
+                    document.body.append(keys);
+                }
                 const View = mode === 'roll' ? roll.PianoRoll : mode === 'staff' ? staff.StaffView : overview.OverviewStrip;
                 const view = new View(c, score, color);
                 view.resize();
