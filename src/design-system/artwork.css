@@ -139,7 +139,7 @@
   border: var(--ds-print-relief-frame);
   border-image: var(--ds-print-window-source) var(--ds-print-window-slice) / var(--ds-print-window-depth) / 0 round;
 }
-@media (width < theme(--breakpoint-score)) {
+@media (width < theme(--breakpoint-score)) and (not ((max-height: theme(--viewport-short-landscape-height)) and (orientation: landscape))) {
   .tx-stage {
     margin-inline: calc(-1 * var(--ds-space-content));
   }
@@ -163,7 +163,7 @@
 .tx-check {
   --tx-names: var(--ds-scan-voice-column);
 }
-@media (width < theme(--breakpoint-panel)) {
+@media (width < theme(--breakpoint-panel)), ((max-height: theme(--viewport-short-landscape-height)) and (orientation: landscape)) {
   .tx-check {
     --tx-names: var(--ds-scan-voice-column-phone);
   }
@@ -177,6 +177,14 @@
   }
   .tx-check[data-view=over] {
     --ds-scan-side-height-phone: var(--ds-scan-side-height-overview);
+  }
+}
+/* Held sideways there is no height for one below the other: beside each other, as on a large screen (D76). */
+@media (max-height: theme(--viewport-short-landscape-height)) and (orientation: landscape) {
+  .tx-side,
+  .tx-side[data-view=band] {
+    height: auto;
+    margin-top: 0;
   }
 }
 /* A system that is clearly shorter ends earlier; the names keep their width. */

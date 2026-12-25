@@ -1,6 +1,6 @@
 import { createInput } from './design-system/dom';
 import { scanBandRecipe } from './design-system/recipes/shell';
-import { matchBreakpoint } from './design-system/theme';
+import { matchHandheld } from './design-system/theme';
 import { tr } from './i18n';
 import { safeSvg } from './safe-svg';
 import { spotKey, type Bow, type Spot } from './scan-edit';
@@ -64,7 +64,7 @@ export class ScanBand {
 
   /** As large as the room allows, but never so large that the place in question does not fit. */
   private fit(units: number) {
-    const phone = matchBreakpoint('panel', 'below').matches, high = Math.max(1, this.stage.clientHeight - 28) / units, most = phone ? Math.min(1.12, high) : Math.min(1.75, Math.max(1, high)), s = this.c.span;
+    const phone = matchHandheld().matches, high = Math.max(1, this.stage.clientHeight - 28) / units, most = phone ? Math.min(1.12, high) : Math.min(1.75, Math.max(1, high)), s = this.c.span;
     const wide = s ? (this.stage.clientWidth - 24) / (this.left(s.to.system) + s.to.x - this.left(s.from.system) - s.from.x + 2 * EDGE * SPACE) : Infinity;
     return Math.max(phone ? 0.56 : 0.8, Math.min(most, wide));
   }

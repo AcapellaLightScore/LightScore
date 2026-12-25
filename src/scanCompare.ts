@@ -1,6 +1,6 @@
 import { createButton, updateButton } from './design-system/dom';
 import { scanCompareRecipe } from './design-system/recipes/shell';
-import { matchBreakpoint, subscribeTheme } from './design-system/theme';
+import { matchHandheld, subscribeTheme } from './design-system/theme';
 import { tr } from './i18n';
 import { icon } from './icons';
 import { colorForPart } from './palette';
@@ -41,7 +41,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
 const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1] ?? 1;
 const cellKey = (c: Where) => [c.measure, c.part, c.staff, c.voice].join('|');
-const phone = () => matchBreakpoint('panel', 'below').matches;
+const phone = () => matchHandheld().matches;
 
 /** "S1" for "Soprano 1": what fits beside a line on a phone. */
 export function shortName(name: string): string {

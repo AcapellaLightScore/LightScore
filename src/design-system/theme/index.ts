@@ -239,3 +239,8 @@ export function breakpoint(name: Breakpoint): string {
 export function matchBreakpoint(name: Breakpoint, bound: 'min' | 'max' | 'below' = 'max') {
   return window.matchMedia(bound === 'below' ? `(width < ${breakpoint(name)})` : `(${bound}-width: ${breakpoint(name)})`);
 }
+/** A phone or upright tablet, or a phone held sideways, however wide: the same as the variant `hand` (app.css). */
+export function matchHandheld() {
+  const low = getComputedStyle(document.documentElement).getPropertyValue('--tw-viewport-short-landscape-height').trim();
+  return window.matchMedia(`(width < ${breakpoint('panel')}), ((max-height: ${low}) and (orientation: landscape))`);
+}

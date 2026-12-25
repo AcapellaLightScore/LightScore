@@ -44,9 +44,9 @@ const dialogPanel = "tw:fixed tw:h-fit tw:box-border tw:overflow-auto tw:overscr
 function dialogRecipeStyles({ variant = "dialog", destructive = false, presentation = "centered" }: DialogOptions = {}) {
   if (variant === "library-prompt" || variant === "library-sheet" || variant === "library-popover") return extensions.dialog?.(variant, destructive, presentation) ?? missingArea("library dialog");
   if (variant === "transcription-review") return {
-    panel: "tw:box-border tw:border-0 tw:border-solid tw:outline-none tw:overflow-auto tw:text-ink tw:font-auth-body tw:leading-leading-body ds-transcription-panel tw:[background-image:var(--ds-material-fibre)] tw:border-rule-strong tw:backdrop:bg-transcription-backdrop tw:backdrop:backdrop-blur-(--ds-space-control-dense) tw:w-screen tw:h-dvh tw:max-w-none tw:max-h-none tw:m-flush tw:rounded-field tw:p-section tw:max-score:p-content tw:bg-surface",
+    panel: "tw:box-border tw:border-0 tw:border-solid tw:outline-none tw:overflow-auto tw:text-ink tw:font-auth-body tw:leading-leading-body ds-transcription-panel tw:[background-image:var(--ds-material-fibre)] tw:border-rule-strong tw:backdrop:bg-transcription-backdrop tw:backdrop:backdrop-blur-(--ds-space-control-dense) tw:w-screen tw:h-dvh tw:max-w-none tw:max-h-none tw:m-flush tw:rounded-field tw:p-section tw:max-score:p-content tw:sideways:[padding:var(--ds-scan-check-inset-sideways)] tw:bg-surface",
     content: "tw:block tw:font-auth-body tw:leading-leading-body tw:text-ink",
-    header: "tw:flex tw:items-center tw:justify-between tw:gap-group tw:mb-section tw:min-h-voice-row tw:font-auth-body",
+    header: "tw:flex tw:items-center tw:justify-between tw:gap-group tw:mb-section tw:sideways:mb-flush tw:min-h-voice-row tw:font-auth-body",
     title: "tw:m-flush tw:font-auth-display tw:font-weight-medium tw:text-transcription-title tw:max-score:text-transcription-title-phone tw:leading-leading-label",
     body: "tw:m-flush tw:font-auth-body tw:text-body tw:leading-leading-body", actions: "tw:flex tw:gap-inline",
   };

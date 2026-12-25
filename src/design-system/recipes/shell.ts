@@ -115,7 +115,7 @@ export function scanScoreRecipe() {
 /** The side of a scan that is being checked: what is asked, what was changed, what to press for it. */
 export function scanFixRecipe() {
   return {
-    root: "tx-side tw:min-w-flush tw:min-h-flush tw:overflow-y-auto tw:overscroll-contain tw:flex tw:flex-col tw:gap-group tw:p-section tw:rounded-card-roomy tw:bg-surface-raised tw:border-(length:--ds-stroke-thin) tw:border-solid tw:border-rule-strong tw:max-panel:gap-control tw:max-panel:p-content tw:max-panel:mb-control tw:max-panel:max-h-scan-side-height-phone " + printStyles.slip,
+    root: "tx-side tw:relative tw:min-w-flush tw:min-h-flush tw:overflow-y-auto tw:overscroll-contain tw:flex tw:flex-col tw:gap-group tw:p-section tw:rounded-card-roomy tw:bg-surface-raised tw:border-(length:--ds-stroke-thin) tw:border-solid tw:border-rule-strong tw:hand:gap-control tw:hand:p-content tw:hand:mb-control tw:hand:max-h-scan-side-height-phone tw:sideways:mb-flush tw:sideways:max-h-none " + printStyles.slip,
     spoken: "tw:sr-only",
     title: "tw:grid tw:gap-compact",
     heading: "tw:m-flush tw:font-auth-body tw:text-position tw:font-weight-label tw:leading-leading-label tw:text-ink tw:wrap-anywhere tw:text-balance",
@@ -129,7 +129,7 @@ export function scanFixRecipe() {
     keys: "tx-keys tw:flex tw:flex-wrap tw:gap-snug",
     lengths: "tx-keys tw:flex tw:gap-compact tw:[&_button]:flex-1 tw:[&_button]:min-w-flush tw:[&_button]:px-flush",
     choice: "tx-choice tw:flex tw:flex-wrap tw:gap-compact tw:p-tight tw:rounded-segment tw:bg-surface-sunken tw:[&_button]:flex-1 " + printStyles.tray,
-    pair: "tw:grid tw:gap-inline tw:max-panel:[grid-template-columns:var(--ds-scan-button-columns)]",
+    pair: "tw:grid tw:gap-inline tw:hand:[grid-template-columns:var(--ds-scan-button-columns)]",
     quiet: "tw:flex tw:flex-wrap tw:gap-x-compact",
     apart: "tw:flex tw:justify-between",
     name: "tw:flex tw:items-center tw:gap-control",
@@ -137,9 +137,9 @@ export function scanFixRecipe() {
     readings: "tw:grid tw:gap-inline",
     progress: "tw:flex tw:gap-compact",
     list: "tw:list-none tw:m-flush tw:p-flush",
-    was: "tw:grid tw:gap-snug tw:max-panel:gap-x-control tw:max-panel:items-start tw:max-panel:[grid-template-columns:var(--ds-scan-button-columns)] tw:p-content tw:rounded-card tw:bg-surface-sunken " + printStyles.tray,
+    was: "tw:grid tw:gap-snug tw:hand:gap-x-control tw:hand:items-start tw:hand:[grid-template-columns:var(--ds-scan-button-columns)] tw:p-content tw:rounded-card tw:bg-surface-sunken " + printStyles.tray,
     before: "tw:text-body tw:font-weight-label tw:text-ink tw:wrap-anywhere",
-    figure: "tw:m-flush tw:panel:mt-small tw:grid tw:gap-compact",
+    figure: "tw:m-flush tw:roomy:mt-small tw:grid tw:gap-compact",
     entry: "tw:min-w-flush tw:flex-1",
     views: "tw:grid tw:gap-control tw:mt-auto",
     changed: "tw:grid tw:gap-control tw:p-content tw:rounded-card tw:bg-surface-sunken " + printStyles.tray,
@@ -149,15 +149,15 @@ export function scanFixRecipe() {
 /** Listening while a scan is checked: one bar below the notes. */
 export function scanPlayerRecipe() {
   return {
-    root: "tx-player tw:flex tw:items-center tw:gap-content tw:pt-control tw:max-panel:gap-inline tw:max-panel:flex-wrap tw:max-panel:frame-top-reading-review-top-rule",
-    place: "tw:flex-none tw:text-body-small tw:tabular-nums tw:whitespace-nowrap tw:text-ink-secondary tw:min-w-stage tw:max-panel:hidden",
+    root: "tx-player tw:flex tw:items-center tw:gap-content tw:pt-control tw:hand:gap-inline tw:max-transport:flex-wrap tw:hand:frame-top-reading-review-top-rule tw:sideways:border-0",
+    place: "tw:flex-none tw:text-body-small tw:tabular-nums tw:whitespace-nowrap tw:text-ink-secondary tw:min-w-stage tw:hand:hidden",
     /* One voice large plays from the measure one looks at: a place in the piece has nothing to say there. The room stays, so that what stands right of it keeps its place. */
     timeline: "tx-timeline tw:flex tw:flex-1 tw:items-center tw:min-w-flush tw:[[data-view=band]_&]:invisible",
-    who: "tw:flex-none tw:min-w-flush tw:[&:empty]:hidden tw:max-panel:[[data-view=over]_&]:hidden",
-    slider: "tx-tempo tw:flex tw:flex-none tw:items-center tw:gap-small tw:panel:w-(--ds-scan-tempo-width) tw:max-panel:w-full tw:max-panel:order-last tw:max-panel:not-data-open:hidden",
+    who: "tw:flex-none tw:min-w-flush tw:[&:empty]:hidden tw:hand:[[data-view=over]_&]:hidden",
+    slider: "tx-tempo tw:flex tw:flex-none tw:items-center tw:gap-small tw:transport:w-(--ds-scan-tempo-width) tw:max-transport:w-full tw:max-transport:order-last tw:max-transport:not-data-open:hidden",
     label: "tw:text-body-small tw:text-ink-secondary",
     value: "tw:text-body-small tw:tabular-nums tw:text-right tw:text-ink tw:min-w-stage tw:whitespace-nowrap",
-    unfold: "tw:panel:hidden tw:tabular-nums tw:w-(--ds-scan-tempo-button)",
+    unfold: "tw:transport:hidden tw:tabular-nums tw:w-(--ds-scan-tempo-button)",
     choice: "tx-choice tw:flex tw:gap-compact tw:p-tight tw:rounded-segment tw:bg-surface-sunken " + printStyles.tray,
   } as const;
 }
@@ -176,19 +176,19 @@ export function scanListenRecipe() {
 /** Checking a scan: a head line, the notes, what one can do beside them, and the player below; nothing stands between the photo and the notes. */
 export function scanCompareRecipe() {
   return {
-    root: "tx-check tw:grid tw:h-transcription-score-wrap-max-height tw:min-h-flush tw:gap-x-section tw:[grid-template:var(--ds-scan-check-layout)] tw:max-panel:[grid-template:var(--ds-scan-check-layout-phone)] tw:max-panel:gap-x-flush",
-    bar: "tx-head tw:min-w-flush tw:flex tw:items-center tw:gap-control tw:pb-control tw:max-panel:gap-snug tw:max-panel:[&[data-view=over]]:hidden",
+    root: "tx-check tw:grid tw:h-(--ds-scan-check-height) tw:max-score:h-(--ds-scan-check-height-phone) tw:min-h-flush tw:gap-x-section tw:[grid-template:var(--ds-scan-check-layout)] tw:hand:[grid-template:var(--ds-scan-check-layout-phone)] tw:hand:gap-x-flush tw:sideways:gap-x-content tw:sideways:h-(--ds-scan-check-height-sideways) tw:sideways:[grid-template:var(--ds-scan-check-layout-sideways)]",
+    bar: "tx-head tw:min-w-flush tw:flex tw:items-center tw:gap-control tw:pb-control tw:hand:gap-snug tw:hand:[&[data-view=over]]:hidden",
     heads: "tx-heads tw:grid tw:flex-1 tw:min-w-flush tw:gap-x-content tw:items-center tw:text-body-small tw:text-ink-secondary",
     undo: "tw:ml-auto tw:flex-none",
     last: "tw:flex tw:items-center",
     voice: "tx-voice-name tw:min-w-flush tw:truncate tw:text-body tw:font-weight-label tw:text-ink",
-    where: "tw:text-body tw:text-ink-secondary tw:tabular-nums tw:whitespace-nowrap tw:max-panel:hidden",
-    long: "tw:max-panel:hidden",
-    brief: "tw:hidden tw:max-panel:inline",
+    where: "tw:text-body tw:text-ink-secondary tw:tabular-nums tw:whitespace-nowrap tw:hand:hidden",
+    long: "tw:max-transport:hidden",
+    brief: "tw:hidden tw:max-transport:inline",
     stage: "tx-stage tw:relative tw:min-w-flush tw:min-h-flush tw:overflow-auto tw:outline-none",
     glyphs: "tw:absolute tw:w-flush tw:h-flush",
     /* One below the other, photo and notes of a system alternate over a whole screen: each system lies on a sheet of its own, so that one sees where it ends. */
-    system: "tx-system tw:mb-page tw:[[data-view=below]_&]:mb-section tw:[[data-view=below]_&]:p-group tw:max-panel:[[data-view=below]_&]:p-inline tw:[[data-view=below]_&]:rounded-card-roomy tw:[[data-view=below]_&]:bg-surface-overlay tw:[[data-view=below]_&]:shadow-menu tw:material-paper:[[data-view=below]_&]:[background:var(--ds-print-card-surface)] tw:material-paper:[[data-view=below]_&]:[box-shadow:var(--ds-print-slip-shadow)]",
+    system: "tx-system tw:mb-page tw:[[data-view=below]_&]:mb-section tw:[[data-view=below]_&]:p-group tw:hand:[[data-view=below]_&]:p-inline tw:[[data-view=below]_&]:rounded-card-roomy tw:[[data-view=below]_&]:bg-surface-overlay tw:[[data-view=below]_&]:shadow-menu tw:material-paper:[[data-view=below]_&]:[background:var(--ds-print-card-surface)] tw:material-paper:[[data-view=below]_&]:[box-shadow:var(--ds-print-slip-shadow)]",
     from: "tw:hidden tw:[[data-view=below]_&]:inline",
     head: "tw:flex tw:justify-between tw:gap-control tw:m-flush tw:mb-control tw:text-body-small tw:font-weight-body tw:font-auth-body tw:text-ink-secondary",
     pair: "tx-pair tw:grid tw:gap-x-content tw:items-center",

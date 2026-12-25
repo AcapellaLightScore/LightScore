@@ -1,6 +1,6 @@
 import { createButton, createInput, updateButton, type ButtonOptions } from './design-system/dom';
 import { scanFixRecipe } from './design-system/recipes/shell';
-import { matchBreakpoint } from './design-system/theme';
+import { matchHandheld } from './design-system/theme';
 import { lang, tr } from './i18n';
 import { icon } from './icons';
 import { parsePitch, type Difference, type Mend, type Reading, type Spot, type Where } from './scan-edit';
@@ -303,7 +303,7 @@ export class ScanFix {
     const name = el('div', r.name), h = el('h2', r.heading + ' ' + r.center, [note.rest ? tr('rest') : sung ? spokenPitch(pitch) : tr('note'), base ? lengthName(note.length!) : ''].filter(Boolean).join(', '));
     name.append(this.key('previous', tr('previousNote'), sign('chevronLeft'), () => c.walk(-1)), h, this.key('following', tr('nextNote'), sign('chevronRight'), () => c.walk(1)));
     out.push(name);
-    const tabs: [Tab, string][] = [...(sung ? [['pitch', 'pitchTab'] as [Tab, string]] : []), ['length', 'length'], ...(note.rest ? [] : [['bow', 'slurName'], ['word', 'syllable']] as [Tab, string][])], tab = tabs.some(([t]) => t === this.tab) ? this.tab : tabs[0][0], phone = matchBreakpoint('panel', 'below').matches;
+    const tabs: [Tab, string][] = [...(sung ? [['pitch', 'pitchTab'] as [Tab, string]] : []), ['length', 'length'], ...(note.rest ? [] : [['bow', 'slurName'], ['word', 'syllable']] as [Tab, string][])], tab = tabs.some(([t]) => t === this.tab) ? this.tab : tabs[0][0], phone = matchHandheld().matches;
     if (phone) out.push(this.row(tr('change'), tabs.map(([t, text]) => this.button('tab-' + t, tr(text), () => { this.tab = t; this.render(); }, { variant: 'segment', size: 'standard', pressed: t === tab })), r.choice));
     const part = (t: Tab, label: string, ...content: Element[]) => { if (phone && t !== tab) return; const box = el('div', r.group); if (!phone) box.append(el('h3', r.label, label)); box.append(...content); out.push(box); };
     if (sung) {

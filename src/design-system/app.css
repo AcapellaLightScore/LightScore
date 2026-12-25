@@ -40,6 +40,11 @@
 @utility elevation-* { box-shadow: --value(--elevation-*); }
 @custom-variant material-paper { @container style(--ds-material-family: paper) { @slot; } }
 @custom-variant short-landscape { @media (width < theme(--breakpoint-panel)) and (max-height: theme(--viewport-short-landscape-height)) and (orientation: landscape) { @slot; } }
+/* D76: a phone or upright tablet, and any phone held sideways (the large ones are wider than the panel
+   breakpoint); roomy is the rest. sideways comes last, so that it wins over hand. */
+@custom-variant roomy { @media (width >= theme(--breakpoint-panel)) and (not ((max-height: theme(--viewport-short-landscape-height)) and (orientation: landscape))) { @slot; } }
+@custom-variant hand { @media (width < theme(--breakpoint-panel)), ((max-height: theme(--viewport-short-landscape-height)) and (orientation: landscape)) { @slot; } }
+@custom-variant sideways { @media (max-height: theme(--viewport-short-landscape-height)) and (orientation: landscape) { @slot; } }
 @custom-variant max-phone-wide-inclusive { @media (max-width: theme(--breakpoint-phone-wide)) { @slot; } }
 @custom-variant max-compact-inclusive { @media (max-width: theme(--breakpoint-compact)) { @slot; } }
 @custom-variant max-phone-inclusive { @media (max-width: theme(--breakpoint-phone)) { @slot; } }
