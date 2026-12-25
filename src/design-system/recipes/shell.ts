@@ -115,10 +115,22 @@ export function scanScoreRecipe() {
 /** The side of a scan that is being checked: what is asked, what was changed, what to press for it. */
 export function scanFixRecipe() {
   return {
-    root: "tx-side tw:relative tw:min-w-flush tw:min-h-flush tw:overflow-y-auto tw:overscroll-contain tw:flex tw:flex-col tw:gap-group tw:p-section tw:rounded-card-roomy tw:bg-surface-raised tw:border-(length:--ds-stroke-thin) tw:border-solid tw:border-rule-strong tw:hand:gap-control tw:hand:p-content tw:hand:mb-control tw:hand:max-h-scan-side-height-phone tw:sideways:mb-flush tw:sideways:max-h-none " + printStyles.slip,
+    root: "tx-side tw:relative tw:min-w-flush tw:min-h-flush tw:overflow-hidden tw:flex tw:flex-col tw:gap-content tw:p-section tw:rounded-card-roomy tw:bg-surface-raised tw:border-(length:--ds-stroke-thin) tw:border-solid tw:border-rule-strong tw:hand:gap-control tw:hand:p-content tw:hand:mb-control tw:hand:max-h-scan-side-height-phone tw:sideways:mb-flush tw:sideways:max-h-none " + printStyles.slip,
+    /* What scrolls; the foot below it stays in view. As far out as the card's edge, so that no shadow of a button is cut off. */
+    body: "tx-side-body tw:min-h-flush tw:flex tw:flex-col tw:gap-group tw:hand:gap-control tw:overflow-y-auto tw:overscroll-contain",
+    foot: "tw:flex-none tw:grid tw:gap-inline tw:empty:hidden",
+    where: "tw:grid tw:gap-inline",
+    stand: "tw:m-flush tw:flex-1 tw:text-center tw:text-body-small tw:font-weight-label tw:tabular-nums tw:text-ink-secondary",
+    aside: "tw:hand:hidden",
+    upright: "tw:sideways:hidden",
+    hint: "tw:m-flush tw:text-body tw:text-ink-secondary tw:text-pretty tw:sideways:hidden",
+    /* Only while one writes there. */
+    help: "tw:m-flush tw:hidden tw:[:focus-within>&]:block tw:text-body-small tw:text-ink-secondary",
+    glyph: "tw:block tw:text-position tw:leading-none",
+    said: "tw:m-flush tw:text-body tw:font-weight-label tw:text-ink tw:wrap-anywhere",
     spoken: "tw:sr-only",
     title: "tw:grid tw:gap-compact",
-    heading: "tw:m-flush tw:font-auth-body tw:text-position tw:font-weight-label tw:leading-leading-label tw:text-ink tw:wrap-anywhere tw:text-balance",
+    heading: "tw:m-flush tw:font-auth-body tw:text-position tw:font-weight-label tw:leading-leading-label tw:text-ink tw:wrap-anywhere tw:text-balance tw:sideways:text-body",
     center: "tw:flex-1 tw:text-center",
     done: "tx-done tw:flex tw:items-center tw:gap-inline",
     kick: "tw:m-flush tw:text-body-small tw:font-weight-label tw:text-transcription-accent",
@@ -127,9 +139,12 @@ export function scanFixRecipe() {
     label: "tw:m-flush tw:font-auth-body tw:text-body-small tw:font-weight-body tw:text-ink-secondary",
     group: "tw:grid tw:gap-snug tw:justify-items-stretch",
     keys: "tx-keys tw:flex tw:flex-wrap tw:gap-snug",
-    lengths: "tx-keys tw:flex tw:gap-compact tw:[&_button]:flex-1 tw:[&_button]:min-w-flush tw:[&_button]:px-flush",
+    /* Eight lengths in two rows, five for the pitch in one: all as wide as each other. */
+    lengths: "tx-keys tw:grid tw:grid-cols-4 tw:gap-snug tw:[&_button]:min-w-flush tw:[&_button]:px-flush",
+    five: "tx-keys tw:grid tw:grid-cols-5 tw:gap-snug tw:[&_button]:min-w-flush tw:[&_button]:px-flush",
+    shifts: "tx-keys tw:grid tw:grid-cols-2 tw:gap-snug",
     choice: "tx-choice tw:flex tw:flex-wrap tw:gap-compact tw:p-tight tw:rounded-segment tw:bg-surface-sunken tw:[&_button]:flex-1 " + printStyles.tray,
-    pair: "tw:grid tw:gap-inline tw:hand:[grid-template-columns:var(--ds-scan-button-columns)]",
+    pair: "tw:grid tw:gap-inline tw:sideways:gap-snug tw:sideways:[&_button]:px-flush tw:sideways:[&_button]:text-body-small tw:hand:[grid-template-columns:var(--ds-scan-button-columns)]",
     quiet: "tw:flex tw:flex-wrap tw:gap-x-compact",
     apart: "tw:flex tw:justify-between",
     name: "tw:flex tw:items-center tw:gap-control",
@@ -142,7 +157,7 @@ export function scanFixRecipe() {
     figure: "tw:m-flush tw:roomy:mt-small tw:grid tw:gap-compact",
     entry: "tw:min-w-flush tw:flex-1",
     views: "tw:grid tw:gap-control tw:mt-auto",
-    changed: "tw:grid tw:gap-control tw:p-content tw:rounded-card tw:bg-surface-sunken " + printStyles.tray,
+    changed: "tw:grid tw:gap-compact tw:px-content tw:py-inline tw:sideways:py-compact tw:rounded-card tw:bg-surface-sunken " + printStyles.tray,
     warn: "tw:grid tw:gap-control tw:justify-items-start tw:p-content tw:rounded-card tw:bg-surface-sunken " + printStyles.tray,
   } as const;
 }
@@ -203,6 +218,7 @@ export function scanCompareRecipe() {
 export function scanBandRecipe() {
   return {
     tape: "tx-tape tw:relative tw:flex tw:w-max tw:my-auto",
+    frame: "tx-frame tw:absolute tw:pointer-events-none tw:rounded-control",
     block: "tx-block tw:relative tw:flex-none",
     photo: "tx-strip tw:relative tw:overflow-hidden",
     canvas: "tw:block tw:w-full tw:h-full",

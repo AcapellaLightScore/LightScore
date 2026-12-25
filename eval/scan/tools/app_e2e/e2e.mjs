@@ -57,7 +57,7 @@ try{
  if(open){await next.click();await button('Ja, stimmt so').click();if(await left()!==open-1)throw Error('one place less');if(open>1)await back();}
  await page.locator('.tx-stage').focus();await page.keyboard.press('Enter');await view('band');await change();await page.waitForTimeout(700);await page.screenshot({path:S+'/shots/changed.png'});
  // What was changed is said, and asks for a yes.
- await page.locator('.tx-changed').getByRole('button',{name:'So übernehmen',exact:true}).click();await page.waitForTimeout(300);if(await page.locator('.tx-changed').count())throw Error('accepted, and still asking');if(await page.locator('.tx-stage').getAttribute('data-view')==='band')await back();
+ await page.locator('.tx-side').getByRole('button',{name:'So übernehmen',exact:true}).click();await page.waitForTimeout(300);if(await page.locator('.tx-changed').count())throw Error('accepted, and still asking');if(await page.locator('.tx-stage').getAttribute('data-view')==='band')await back();
  const song=async v=>{const p=(await db.query('select id,ensemble_id from music_pieces')).rows[0];return (await ctx.request.get(`${base}/api/ensembles/${p.ensemble_id}/pieces/${p.id}/versions/${v}`)).text();},plainNotes=x=>x.replace(/id="[^"]*"/g,'');
  const jobOf=async()=>(await db.query("select result_xml,provenance->'edits' as edits from transcription_jobs where imported_piece_id is not null")).rows[0];
  const take=button('Übernehmen'),imp=page.waitForResponse(r=>r.url().endsWith('/import'));await take.click();say('import',(await imp).status());await page.waitForTimeout(2500);await page.screenshot({path:S+'/shots/imported.png'});

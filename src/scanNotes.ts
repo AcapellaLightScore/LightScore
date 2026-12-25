@@ -3,6 +3,7 @@ import type { ScanSystem } from './scanStrip';
 export const SPACE = 12; // units per staff space in everything drawn here
 const VEROVIO = 180; // its staff space at scale 100
 export const LYRICS = 7.5, VERSE = 1.7;
+const EVEN = 0.72; // of the room an engraver would give it, a note has at least this much
 const DYNAMICS = 4.9; // staff spaces below the middle line
 
 /** Our notes, set so that every measure is as wide as the printed one and every note stands under or beside the printed. */
@@ -11,13 +12,14 @@ export interface Notes {
   glyphs: string;
   /** Per system, staff line and measure an SVG fragment; x from the system's first barline, y from the middle line. */
   systems: string[][][];
-  /** Per system where each note or rest stands, by its name; same units. */
-  heads: Map<string, [number, number]>[];
+  /** Per system where each note or rest stands, by its name, and how high its stem ends if it has one; same units. */
+  heads: Map<string, Head>[];
   /** Per staff line of the score. */
   lines: { part: number; name: string; ruled: number }[];
   /** Per staff line and measure what is written there, to tell apart divided voices that sing the same. */
   written: string[][];
 }
+export type Head = [x: number, y: number, stem?: number];
 interface Syllable { text: string; verse: number }
 interface Read { doc: Document; beats: Map<string, number>; syllables: Map<string, Syllable[]>; lines: { part: number; name: string }[]; written: string[][] }
 
@@ -66,6 +68,27 @@ const escaped = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
 /** The middle of a note's or rest's head. */
 const center = (el: Element) => { const use = el.querySelector('g.notehead use') ?? el.querySelector('use'); return use ? where(use)[0] + 105 : null; };
+
+/** How far a note or rest reaches to both sides of its middle, with sign, dots and flag. */
+function sides(el: Element): [number, number] {
+  const mid = center(el)!, x = (path: string) => [...el.querySelectorAll(path)].map((u) => where(u)[0]), rest = kind(el) === 'rest';
+  const left = [...x('use'), mid - 105], right = [mid + (rest ? 150 : 115), ...x('g.flag use').map((v) => v + 190), ...[...el.querySelectorAll('g.dots ellipse')].map((d) => Number(d.getAttribute('cx')) + 50)];
+  return [mid - Math.min(...left), Math.max(...right) - mid];
+}
+/** Moves places apart until every two are as far from each other as they need, as little as possible; both ends hold. */
+function apart(places: number[], need: number[], from: number, to: number): number[] {
+  const x = [...places], all = need.reduce((a, b) => a + b, 0), k = Math.min(1, (to - from) / Math.max(1, all));
+  for (let round = 0, moved = true; moved && round < 200; round++) {
+    moved = false;
+    if (x[0] < from) x[0] = from;
+    if (x[x.length - 1] > to) x[x.length - 1] = to;
+    for (let i = 1; i < x.length; i++) {
+      const over = need[i - 1] * k - (x[i] - x[i - 1]);
+      if (over > 0.05) { x[i - 1] -= over / 2; x[i] += over / 2; moved = true; }
+    }
+  }
+  return x;
+}
 
 type Toolkit = InstanceType<typeof import('verovio/esm').VerovioToolkit>;
 let toolkit: Promise<Toolkit> | undefined;
@@ -175,12 +198,30 @@ function place(system: Element, printed: ScanSystem, lineOf: (line: number) => n
       if (knots.length === 1 && own.length && mi === 0) knots.push([own[0][1], left + Math.min((right - left) / 2, K * (own[0][1] - L))]);
       knots.push([R, right]);
       knots = knots.filter((p, n) => !n || (p[0] > knots[n - 1][0] && p[1] >= knots[n - 1][1]));
-      const x = (v: number) => {
+      const along = (v: number) => {
         let n = 1;
         while (n < knots.length - 1 && knots[n][0] < v) n++;
         const [a, b] = [knots[n - 1], knots[n] ?? knots[n - 1]];
         return a[1] + ((b[1] - a[1]) * (v - a[0])) / Math.max(1, b[0] - a[0]);
       };
+      // Where the photo was hard to read, places can lie too close: no note stands on another, on its sign or its flag.
+      const here = new Map<number, { x: number; sides: [number, number] }>();
+      for (const el of staff.querySelectorAll('g.note,g.rest')) {
+        const beat = beats.get(el.id), mid = center(el), whole = el.closest('g.chord') ?? el;
+        if (beat === undefined || mid === null) continue;
+        const own = sides(whole), known = here.get(beat);
+        here.set(beat, known ? { x: known.x, sides: [Math.max(known.sides[0], own[0] + known.x - mid), Math.max(known.sides[1], own[1] + mid - known.x)] } : { x: mid, sides: own });
+      }
+      const timed = [...here].sort((a, b) => a[0] - b[0]), stand = timed.map(([, e]) => e), AIR = 45;
+      if (stand.length && !staff.querySelector('g.mRest')) {
+        const signs = [...staff.querySelectorAll('g.clef use,g.keySig use,g.meterSig use')].map((u) => where(u)[0]).filter((v) => v < stand[0].x), start = signs.length ? left + K * (Math.max(...signs) + 200 - L) : left;
+        const from = start + K * (stand[0].sides[0] + AIR), to = right - K * (stand[stand.length - 1].sides[1] + AIR);
+        // An engraver gives a longer note more room, though not twice as much for twice the length.
+        const share = timed.slice(1).map(([beat], n) => (beat - timed[n][0]) ** 0.6), all = share.reduce((a, b) => a + b, 0);
+        const spots = apart(stand.map((e) => along(e.x)), stand.slice(1).map((e, n) => Math.max(K * (stand[n].sides[1] + e.sides[0] + AIR), (EVEN * (to - from) * share[n]) / all)), from, to);
+        knots = [[L, left] as [number, number], ...stand.map((e, n) => [e.x, spots[n]] as [number, number]), [R, right] as [number, number]].filter((p, n, all) => !n || p[0] > all[n - 1][0]);
+      }
+      const x = along;
       const heads = [...staff.querySelectorAll('g.note,g.rest')].map(center).filter((v) => v !== null);
       /** Signs close to a head keep their distance from it. */
       const near = (v: number) => {
@@ -226,7 +267,8 @@ function place(system: Element, printed: ScanSystem, lineOf: (line: number) => n
           } else if (['note', 'chord', 'rest'].includes(is) && center(el) !== null) {
             const x = center(el)!, i = home(el, 0), to = maps[i].x(x);
             put(i, markup(el), to - K * x);
-            for (const n of [el, ...el.querySelectorAll('g.note')]) { const use = n.querySelector('g.notehead use') ?? n.querySelector('use'); if (n.id && use) found.set(n.id, [to, K * (where(use)[1] - middle[i])]); }
+            const stem = numbers(el.querySelector('g.stem > path')?.getAttribute('d') ?? null)[3];
+            for (const n of [el, ...el.querySelectorAll('g.note')]) { const use = n.querySelector('g.notehead use') ?? n.querySelector('use'); if (n.id && use) found.set(n.id, [to, K * (where(use)[1] - middle[i]), ...(stem === undefined ? [] : [K * (stem - middle[i])])] as Head); }
             const words = [el, ...el.querySelectorAll('g.note')].map((n) => syllables.get(n.id)).find(Boolean) ?? [];
             for (const w of words) out[i] += `<text class="tx-syllable" x="${to.toFixed(1)}" y="${((LYRICS + w.verse * VERSE) * SPACE).toFixed(1)}">${escaped(w.text)}</text>`;
           } else walk(el);

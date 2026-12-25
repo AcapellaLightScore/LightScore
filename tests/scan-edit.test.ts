@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest';
-import { applyEdits, eventsByNote, ScanEdits, type Where } from '../src/scan-edit';
+import { applyEdits, eventsByNote, notate, ScanEdits, type Where } from '../src/scan-edit';
 import { tr } from '../src/i18n';
 import { changesOf, EditsSaver, portions } from '../src/scanSave';
 import { changeName, spokenPitch } from '../src/scanFix';
@@ -214,4 +214,54 @@ test('what was changed is said against what was read, also after it was kept and
 test('notes are named as singers say them', () => {
   localStorage.clear();
   expect(['F#4', 'Bb4', 'B4', 'Eb4', 'Ab3', 'C4'].map(spokenPitch)).toEqual(['F♯', 'B♭', 'B', 'E♭', 'A♭', 'C']);
+});
+test('a sign stands only where it is needed: a barline ends every one before it', () => {
+  // As a helper library writes it: a reminder after the barline, another one for the key's own flat, none where one is needed.
+  const doc = score([['B4/4 Bb4/4 B4/2', 'Bb4/4 B4/4 Bb4/2(', ')Bb4/1']], -1), marks = (m: number) => [...doc.querySelectorAll('measure')[m].querySelectorAll('note')].map((n) => n.querySelector('accidental')?.textContent ?? '');
+  for (const n of doc.querySelectorAll('note')) n.querySelector('type')!.insertAdjacentHTML('afterend', '<accidental>flat</accidental>');
+  notate(doc);
+  expect([marks(0), marks(1), marks(2)]).toEqual([['natural', 'flat', 'natural'], ['', 'natural', 'flat'], ['']]);
+});
+test('sixteenths under one beam keep both of their beams from the first to the last', () => {
+  const doc = score([['C4/16 C4/16 C4/16 C4/16 C4/8 C4/16 C4/16 C4/2']]), all = [...doc.querySelectorAll('note')], beam = (n: number, kind: string) => `<beam number="${n}">${kind}</beam>`;
+  // Broken in two, as the file has it.
+  [['begin', 'begin'], ['continue', 'end'], ['continue', 'begin'], ['end', 'end'], ['begin', ''], ['continue', 'begin'], ['end', 'end']].forEach(([one, two], i) => all[i].insertAdjacentHTML('beforeend', beam(1, one) + (two ? beam(2, two) : '')));
+  notate(doc);
+  expect(all.slice(0, 7).map((n) => n.querySelector('beam[number="2"]')?.textContent ?? '')).toEqual(['begin', 'continue', 'continue', 'end', '', 'begin', 'end']);
+});
+test('a sign is taken away again, and what came after it in the measure follows', () => {
+  const edits = new ScanEdits(score([['F#4/4 F#4/4 G4/2', 'F4/1']])), w = at(0);
+  expect([edits.hasSign(w, 0, 0), edits.hasSign(w, 1, 0), edits.hasSign(w, 2, 0)]).toEqual([true, false, false]);
+  expect(edits.plain(w, 0, 0)).toBe(true);
+  expect([now(edits, w), edits.hasSign(w, 0, 0)]).toEqual(['F4/4 F4/4 G4/2', false]);
+  edits.undo();
+  expect(now(edits, w)).toBe('F#4/4 F#4/4 G4/2');
+});
+test('several notes move together: by steps they follow the key, by octaves each keeps its sign, a tie stays whole', () => {
+  const make = () => score([['C4/4 F#4/4 G4/2(', ')G4/2 A4/2']]), edits = new ScanEdits(make()), spots = [0, 1, 2].map((event) => ({ ...at(0), event }));
+  expect(edits.moveAll(spots, 1)).toBe(true);
+  expect([now(edits, at(0)), now(edits, at(1))]).toEqual(['D4/4 G4/4 A4/2', 'A4/2 A4/2']);
+  expect(heard(written(edits, make), 0, 0)).toBe('D4/1 G4/1 A4/2(');
+  edits.undo();
+  expect(edits.moveAll(spots, -7)).toBe(true);
+  expect([now(edits, at(0)), now(edits, at(1))]).toEqual(['C3/4 F#3/4 G3/2', 'G3/2 A4/2']);
+  edits.undo();
+  expect(now(edits, at(1))).toBe('G4/2 A4/2'); // one step
+  expect([edits.moveAll(spots, 7 * 9), edits.canUndo]).toEqual([false, false]); // there is no such note
+});
+test('several notes get one length, become rests or go; a measure that is emptied keeps its rests', () => {
+  const edits = new ScanEdits(score([['C4/8:la D4/8 E4/4 F4/2', 'G4/1']])), w = at(0), spots = [0, 1].map((event) => ({ ...w, event }));
+  edits.setLengths(spots, '16');
+  expect([now(edits, w), edits.off(w) !== 0]).toEqual(['C4/16 D4/16 E4/4 F4/2', true]);
+  edits.undo();
+  edits.removeAll(spots, true);
+  expect(now(edits, w)).toBe('r/8 r/8 E4/4 F4/2');
+  edits.undo();
+  edits.removeAll(spots, false);
+  expect(now(edits, w)).toBe('E4/4 F4/2');
+  edits.undo();
+  edits.removeAll([0, 1, 2, 3].map((event) => ({ ...w, event })), false);
+  expect(now(edits, w)).toBe('r/8 r/8 r/4 r/2');
+  edits.undo();
+  expect(edits.edits.cells).toEqual([]);
 });

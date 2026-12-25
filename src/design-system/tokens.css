@@ -1316,6 +1316,7 @@
   --ds-scan-check-layout-sideways: "bar side" auto "stage side" minmax(0,1fr) "play side" auto / minmax(0,1fr) clamp(232px, 36%, 340px);
   --ds-scan-check-inset-sideways: var(--ds-space-small) max(var(--ds-space-content), var(--ds-safe-right)) max(var(--ds-space-row), var(--ds-safe-bottom)) max(var(--ds-space-content), var(--ds-safe-left));
   --ds-scan-check-height-sideways: calc(100dvh - var(--ds-space-voice-row) - var(--ds-space-small) - max(var(--ds-space-row), var(--ds-safe-bottom)));
+  --ds-scan-button-columns-sideways: repeat(auto-fit, minmax(calc(var(--ds-space-page) * 2.2),1fr));
   --ds-scan-button-columns: repeat(auto-fit, minmax(calc(var(--ds-space-page) * 2.8),1fr));
   --ds-scan-voice-column: calc(var(--ds-space-page) * 2.2);
   --ds-scan-voice-column-phone: var(--ds-space-page);

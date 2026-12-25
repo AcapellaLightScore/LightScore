@@ -3614,6 +3614,10 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    cannot be changed; two people correcting the same voice of the same measure: the later one counts. In measures 7 and 8 of one
    piece with several verses (voices meeting on one note) the check could not match all lines, not looked into further.
    Open: free text (step 3) and the wavering lines on the card.
+   **Correcting, second round, 2026-12-25 (owner, D77):** signs and inner beams are drawn from the pitches and lengths (`notate` in
+   `src/scan-edit.ts`) instead of taken from the file, where music21 adds reminders after a barline and breaks the second beam in the
+   middle; the stored file and the evaluation are untouched, and scans already made look right too. Several notes at once
+   (`moveAll`, `setLengths`, `removeAll`), a sign is taken away by pressing it again, thirty-seconds, back to places looked at.
    **Slurs are read since 2026-12-24** (owner; harness-v38, `eval/scan/scaneval/slurs.py`, no model call, no prompt changed). Before,
    `sung.py` only added them where one syllable is held over several notes (71 % of the 1014 slurs printed in the reference scores).
    homr, which reads along anyway, marks slurs on its notes; code lays them on the notes of the reading. Ties are told apart by the

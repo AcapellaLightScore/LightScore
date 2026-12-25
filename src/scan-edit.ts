@@ -389,7 +389,75 @@ export class ScanEdits {
     }
     return done || this.forget();
   }
+  /** Whether a sign stands before this head; what follows from the key or from a note before it shows none. */
+  hasSign(w: Where, i: number, head: number): boolean {
+    const notes = this.show(w), name = notes[i]?.pitches[head], p = name ? parsePitch(name) : null;
+    return !!p && p.alter !== this.bare(w, notes.slice(0, i), p.step, p.octave);
+  }
+  /** Takes the sign before a head away: it sounds as the key and what stands before it say. */
+  plain(w: Where, i: number, head: number): boolean {
+    const notes = this.show(w), name = notes[i]?.pitches[head], p = name ? parsePitch(name) : null;
+    return !!p && this.sign(w, i, head, this.bare(w, notes.slice(0, i), p.step, p.octave));
+  }
   private forget() { this.past.pop(); return false; }
+
+  /* Several notes of one voice at once; each of these is one step. */
+  private before(at: Spot): Spot | null {
+    if (at.event) return { ...at, event: at.event - 1 };
+    const there = { ...at, measure: at.measure - 1 }, n = this.events(there) ? this.show(there).length : 0;
+    return n ? { ...there, event: n - 1 } : null;
+  }
+  /** Changes notes voice by voice; none: nothing can be done. */
+  private each(spots: Spot[], change: (n: Shown, at: Spot) => Shown | null | undefined): boolean {
+    const by = new Map<string, Spot[]>();
+    for (const s of [...spots].sort((a, b) => a.measure - b.measure || a.event - b.event)) by.set(key(s), [...(by.get(key(s)) ?? []), s]);
+    this.remember();
+    let done = false;
+    for (const own of by.values()) {
+      const notes = this.show(own[0]) as (Shown | null)[];
+      for (const s of own) {
+        const now = notes[s.event] && change(notes[s.event]!, s);
+        if (now === undefined) continue;
+        notes[s.event] = now;
+        done = true;
+      }
+      this.write(own[0], notes.filter((n) => n !== null));
+    }
+    return done || this.forget();
+  }
+  /** Up or down by lines and spaces, with all they are tied to; by whole octaves every sign stays. */
+  moveAll(spots: Spot[], by: number): boolean {
+    const all = new Map(spots.map((s) => [spotKey(s), s])), name = (s: Spot) => this.show(s)[s.event]?.pitches ?? [], ties = (s: Spot) => this.show(s)[s.event]?.ties ?? [];
+    for (const s of all.values()) { // grows while it runs
+      const to = this.next(s), from = this.before(s);
+      if (to && name(s).some((p, k) => ties(s)[k] && name(to).includes(p))) all.set(spotKey(to), all.get(spotKey(to)) ?? to);
+      if (from && name(from).some((p, k) => ties(from)[k] && name(s).includes(p))) all.set(spotKey(from), all.get(spotKey(from)) ?? from);
+    }
+    const heights = [...all.values()].flatMap((s) => name(s).map((p) => height(parsePitch(p)) + by));
+    if (!by || !heights.length || Math.min(...heights) < 0 || Math.max(...heights) > 62) return false;
+    // What a tied note becomes is settled where the tie begins.
+    const was = new Map([...all.values()].map((s) => [spotKey(s), { pitches: name(s), ties: ties(s), to: this.next(s) }])), held = new Map<string, string>();
+    const now = new Map<string, Shown[]>();
+    return this.each([...all.values()], (n, at) => {
+      if (n.rest || n.drum || !n.pitches.length) return undefined;
+      const cell = now.get(key(at)) ?? this.show(at), old = was.get(spotKey(at))!;
+      const pitches = n.pitches.map((p) => {
+        const known = held.get(spotKey(at) + p), { alter, ...line } = parsePitch(p), h = height({ alter, ...line }) + by, step = STEPS[h % 7], octave = Math.floor(h / 7);
+        return known ?? pitchName({ step, octave, alter: by % 7 ? this.bare(at, cell.slice(0, at.event), step, octave) : alter });
+      });
+      old.pitches.forEach((p, k) => { if (old.ties[k] && old.to) held.set(spotKey(old.to) + p, pitches[k]); });
+      cell[at.event] = { ...n, pitches };
+      now.set(key(at), cell);
+      return { ...n, pitches };
+    });
+  }
+  setLengths(spots: Spot[], length: string): boolean { return this.each(spots, (n) => (n.length === length ? undefined : { ...n, length, ticks: ticksOf(length) })); }
+  /** Takes notes away, or leaves rests in their places. */
+  removeAll(spots: Spot[], rests: boolean): boolean {
+    const whole = new Set(spots.map(key).filter((k) => { const own = spots.filter((s) => key(s) === k); return own.length >= this.show(own[0]).length; }));
+    // A measure that is emptied keeps its rests, so that it still adds up.
+    return this.each(spots, (n, at) => (rests || whole.has(key(at)) ? (n.rest ? undefined : { ...n, rest: true, pitches: [], ties: [], bows: [], words: new Map() }) : null));
+  }
 
   /** How much a voice is too long (more than 0) or too short for its measure. */
   off(w: Where): number {
@@ -756,7 +824,6 @@ function writeVoice(part: Element, bar: Bar, voice: Voice, targets: Target[]) {
 }
 
 function beams(bar: Bar, voice: Voice) {
-  const flags = (e: Event) => ({ '8': 1, '16': 2, '32': 3, '64': 4 }[/^\d+/.exec(e.length ?? '')?.[0] ?? ''] ?? 0);
   const groups: Event[][] = [];
   for (const e of voice.events) {
     e.heads.forEach((h) => drop(h, 'beam', ...(bar.voices.length === 1 ? ['stem'] : [])));
@@ -765,13 +832,42 @@ function beams(bar: Bar, voice: Voice) {
     else if (before && Math.floor(before.onset / bar.beat) === Math.floor(e.onset / bar.beat)) last.push(e);
     else groups.push([e]);
   }
-  for (const group of groups.filter((g) => g.length > 1)) group.forEach((e, i) => {
+  groups.filter((g) => g.length > 1).forEach((g) => beamed(g));
+}
+const flags = (e: Event) => ({ '8': 1, '16': 2, '32': 3, '64': 4 }[/^\d+/.exec(e.length ?? '')?.[0] ?? ''] ?? 0);
+/** The beams over one group: each runs on as long as the notes beside are as short. from: the first level that is written. */
+function beamed(group: Event[], from = 1) {
+  group.forEach((e, i) => {
     const lead = leadOf(e.heads);
-    for (let level = 1; level <= flags(e); level++) {
+    for (let level = from; level <= flags(e); level++) {
       const left = i > 0 && flags(group[i - 1]) >= level, right = i < group.length - 1 && flags(group[i + 1]) >= level;
-      put(lead, 'beam', left && right ? 'continue' : left ? 'end' : right ? 'begin' : i ? 'backward hook' : 'forward hook', { number: String(level) });
+      // One short note between longer ones leans to the one it shares the beat with.
+      const alone = !i || (i < group.length - 1 && e.onset % (QUARTER / 2) === 0) ? 'forward hook' : 'backward hook';
+      put(lead, 'beam', left && right ? 'continue' : left ? 'end' : right ? 'begin' : alone, { number: String(level) });
     }
   });
+}
+/**
+ * Signs and beams as one reads them in print. What assembles the scan repeats a sign as a reminder after the barline and
+ * breaks the second beam after every two notes; neither says anything about the page.
+ */
+export function notate(doc: Document): Document {
+  for (const part of partsOf(doc)) for (const bar of readPart(part)) {
+    signs(bar);
+    for (const voice of bar.voices) {
+      let group: Event[] = [];
+      const first = (e: Event) => { const all = e.heads.flatMap((h) => children(h, 'beam')); return all.find((x) => (x.getAttribute('number') ?? '1') === '1')?.textContent?.trim(); };
+      for (const e of voice.events) {
+        const at = first(e);
+        if (at === 'begin') group = [e]; else if (at && group.length) group.push(e); else group = [];
+        if (at !== 'end' || group.length < 2) continue;
+        group.forEach((x) => x.heads.forEach((h) => { for (const old of children(h, 'beam')) if (old.getAttribute('number') !== '1') old.remove(); }));
+        beamed(group, 2);
+        group = [];
+      }
+    }
+  }
+  return doc;
 }
 /** Brackets over triplets: as many notes as fill a plain length. */
 function tuplets(voice: Voice) {
@@ -793,7 +889,7 @@ function tuplets(voice: Voice) {
   }
 }
 
-/** The signs that stand before the notes of a measure, from the key and what came before in it. */
+/** The signs that stand before the notes of a measure: where one departs from the key and what came before in it. A barline ends them all. */
 function signs(bar: Bar) {
   const names: Record<string, string> = { '2': 'double-sharp', '1': 'sharp', '0': 'natural', '-1': 'flat', '-2': 'flat-flat' };
   const notes = bar.voices.flatMap((v) => v.events.filter((e) => !e.rest).flatMap((e) => e.heads.map((h) => ({ h, at: e.onset, staff: v.staff })))).sort((a, b) => a.at - b.at), now = new Map<string, number>();
@@ -801,8 +897,8 @@ function signs(bar: Bar) {
     if (!child(h, 'pitch')) continue;
     const p = parsePitch(pitchOf(h)), line = staff + p.step + p.octave, held = children(h, 'tie').some((t) => t.getAttribute('type') === 'stop');
     const before = now.get(line) ?? keyAlter(bar.fifths, p.step);
-    // A sign that was read stays, needed or not: setPitch has taken it away where the note is another.
-    if (before !== p.alter && !(held && at === 0) && !child(h, 'accidental')) put(h, 'accidental', names[String(p.alter)]);
+    drop(h, 'accidental');
+    if (before !== p.alter && !(held && at === 0)) put(h, 'accidental', names[String(p.alter)]);
     if (!(held && at === 0)) now.set(line, p.alter);
   }
 }

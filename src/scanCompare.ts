@@ -5,8 +5,8 @@ import { tr } from './i18n';
 import { icon } from './icons';
 import { colorForPart } from './palette';
 import { safeSvg } from './safe-svg';
-import { ScanEdits, applyEdits, eventsByNote, spotKey, ticksOf, type Bow, type CellEdit, type Edits, type Mend, type Reading, type Spot, type Where } from './scan-edit';
-import { EDGE, ScanBand, curve } from './scanBand';
+import { ScanEdits, applyEdits, eventsByNote, notate, parsePitch, spotKey, ticksOf, type Bow, type CellEdit, type Edits, type Mend, type Reading, type Shown, type Spot, type Where } from './scan-edit';
+import { EDGE, ScanBand, bowBelow, curve } from './scanBand';
 import { ScanFix, lengthName, spokenPitch, type Picked } from './scanFix';
 import { LYRICS, SPACE, engrave, noteName, type Notes } from './scanNotes';
 import { ScanPlayer } from './scanPlayer';
@@ -20,7 +20,11 @@ export type Arrangement = 'beside' | 'below';
 /** A bow that is being drawn: asks for the note it begins or ends on. instead: the one it takes the place of. */
 export interface Draw { asks: 'from' | 'to'; from: Spot | null; to: Spot | null; instead?: Bow }
 /** What one is looking at. */
-export interface Look { band: boolean; /** Staff line of the notes as printed. */ line: number; measure: number; /** -1: none. */ stop: number; picked: Picked | null; bow: Bow | null; draw: Draw | null }
+export interface Look { band: boolean; /** Staff line of the notes as printed. */ line: number; measure: number; /** -1: none. */ stop: number; picked: Picked | null; bow: Bow | null; draw: Draw | null; /** Several notes picked at once, `picked` among them; [] for one. */ group: Spot[]; /** The next note one presses is the other end of a group. */ many: boolean }
+
+// The keys MuseScore has for them.
+const LENGTH_KEYS: Record<string, string> = { '1': '64', '2': '32', '3': '16', '4': '8', '5': '4', '6': '2', '7': '1' };
+const SIGN_KEYS: Record<string, number> = { '+': 1, '#': 1, '-': -1, '=': 0 };
 
 const LINE: Band = { up: 5.6, down: 9.2 }; // room of a line of ours that has no printed staff to follow
 const SHEET = 1 / 1.414; // width by height, close enough before the page is there
@@ -29,7 +33,7 @@ const PAGES = 2; // pages kept in memory
 interface Row { staff: number | null; lines: number[]; part: number; band: Band }
 interface Strip { canvas: HTMLCanvasElement; system: number; staff: number; band: Band; from: number; to: number; done: boolean }
 /** One thing people changed, as it is told to them. steps: how many steps there were with it. */
-interface Said { steps: number; text: string; key: string; was?: string }
+interface Said { steps: number; text: string; key: string; was?: string; /** A group: by how many lines and spaces in all. */ by?: number }
 const add = (el: Element, recipe: string) => el.classList.add(...recipe.split(' ').filter(Boolean));
 const sign = (name: Parameters<typeof icon>[0]) => document.createRange().createContextualFragment(icon(name));
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
@@ -57,7 +61,7 @@ export function shortName(name: string): string {
 export class ScanCompare {
   readonly root = el('div', scanCompareRecipe().root);
   readonly stage = el('div', scanCompareRecipe().stage);
-  readonly look: Look = { band: false, line: 0, measure: 0, stop: -1, picked: null, bow: null, draw: null };
+  readonly look: Look = { band: false, line: 0, measure: 0, stop: -1, picked: null, bow: null, draw: null, group: [], many: false };
   arrangement: Arrangement = phone() ? 'below' : 'beside';
   readonly systems: ScanSystem[];
   readonly measures: { system: number; at: number; number: string }[] = [];
@@ -128,8 +132,8 @@ export class ScanCompare {
     this.systems = comparison.systems.map((s) => (s.page && s.staves.length ? s : { ...s, page: null, staves: [], widths: s.numbers.map(() => 26), of: [], notes: [] }));
     this.systems.forEach((s, system) => s.numbers.forEach((number, at) => this.measures.push({ system, at, number })));
     const parse = (xml: string) => new DOMParser().parseFromString(xml, 'application/xml');
-    this.clean = parse(comparison.printed);
-    this.apart = comparison.divided ? parse(comparison.divided) : null;
+    this.clean = notate(parse(comparison.printed));
+    this.apart = comparison.divided ? notate(parse(comparison.divided)) : null;
     this.edits = new ScanEdits(this.clean, comparison.edits);
     this.player = new ScanPlayer(() => options.song(this.edits.edits.cells), {
       measures: options.sung.length,
@@ -298,7 +302,8 @@ export class ScanCompare {
       if (event.ctrlKey || event.metaKey) {
         if (event.key.toLowerCase() !== 'z' || event.shiftKey || !this.edits.canUndo) return;
         this.undo();
-      } else if (!this.key(event.key, !!(event.target as Element).closest('button'))) return;
+      } else if (event.shiftKey && this.look.picked && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) this.stretch(event.key === 'ArrowRight' ? 1 : -1);
+      else if (!this.key(event.key, !!(event.target as Element).closest('button'))) return;
       event.preventDefault();
       event.stopPropagation(); // Esc takes back one step at a time, it does not close the window
     });
@@ -308,13 +313,16 @@ export class ScanCompare {
     const { look } = this;
     if (key === ' ' && !onButton) this.start();
     else if (!look.band) { if (key !== 'Enter' || onButton) return false; this.enter(look.line, look.measure); }
-    else if (key === 'Escape') { if (look.draw) this.stopDrawing(); else if (look.picked || look.bow) this.pick(null); else this.leave(); }
+    else if (key === 'Escape') { if (look.many) this.gather(false); else if (look.draw) this.stopDrawing(); else if (look.picked || look.bow) this.pick(null); else this.leave(); }
     else if (look.bow && (key === 'Delete' || key === 'Backspace')) this.removeBow();
     else if (key === 'ArrowRight' || key === 'ArrowLeft') { if (look.picked) this.walk(key === 'ArrowRight' ? 1 : -1); else this.pickFirst(); }
     else if (!look.picked) { if (key !== 'Enter' || onButton) return false; this.pickFirst(); }
     else if (key === 'ArrowUp' || key === 'ArrowDown') this.move(key === 'ArrowUp' ? 1 : -1);
     else if (key === 'Delete' || key === 'Backspace') this.removeNote();
-    else if (key.toLowerCase() === 'b') this.startBow(look.picked);
+    else if (key.toLowerCase() === 'b') { if (look.group.length) this.bowOver(); else this.startBow(look.picked); }
+    else if (LENGTH_KEYS[key]) this.setLength(LENGTH_KEYS[key]);
+    else if (key === '.') this.dot();
+    else if (key in SIGN_KEYS) this.sign(SIGN_KEYS[key]);
     else if (key === 'Enter' && !onButton) this.accept();
     else return false;
     return true;
@@ -338,15 +346,18 @@ export class ScanCompare {
   /** Which staff of its part a line is. */
   staffOf(line: number) { return String(line - this.notes.lines.findIndex((l) => l.part === this.notes.lines[line].part) + 1); }
   lineOfSpot(w: Where) { return this.notes.lines.findIndex((l) => l.part === w.part) + Number(w.staff) - 1; }
-  /** The second voice on a staff: its bows lie below. */
-  isLower(w: Where) { const all = this.edits.voicesIn(w.measure, w.part).filter((v) => v.staff === w.staff); return all.findIndex((v) => v.voice === w.voice) > 0; }
+  /** Two voices on one staff: the bows of the first lie above, those of the second below. null: the staff is one voice's own. */
+  sideOf(w: Where): 'above' | 'below' | null {
+    const all = this.edits.voicesIn(w.measure, w.part).filter((v) => v.staff === w.staff && this.edits.show(v).some((n) => !n.rest));
+    return all.length < 2 ? null : all.findIndex((v) => v.voice === w.voice) > 0 ? 'below' : 'above';
+  }
   /** The voices of a line in one measure. */
   voices(line: number, measure: number) { const staff = this.staffOf(line); return this.edits.voicesIn(measure, this.notes.lines[line].part).filter((w) => w.staff === staff); }
   /** Where the notes of a line stand, in the order they are sung. */
   places(line: number) {
     return this.measures.flatMap(({ system }, measure) => this.voices(line, measure).flatMap((w) => this.edits.show(w).flatMap((n, event) => {
       const spot: Spot = { ...w, event }, at = (this.names.get(spotKey(spot)) ?? []).flatMap((id) => { const p = this.notes.heads[system].get(id); return p ? [p] : []; });
-      return at.length ? [{ spot, system, x: at[0][0], ys: at.map((p) => p[1]), rest: n.rest }] : [];
+      return at.length ? [{ spot, system, x: at[0][0], ys: at.map((p) => p[1]), stem: at[0][2], rest: n.rest }] : [];
     })).sort((a, b) => a.x - b.x));
   }
   /** The names a note goes by in the drawing. */
@@ -380,8 +391,8 @@ export class ScanCompare {
   /** Large: a place worth a look, or any measure of a line. */
   go(i: number, line = this.lineFor(i)) { this.show({ band: true, stop: i, measure: this.stops[i].measure, line }); }
   enter(line: number, measure: number) {
-    const part = this.notes.lines[line].part, i = this.stops.findIndex((s, n) => s.measure === measure && (!s.parts || s.parts.includes(part)) && this.isOpen(n));
-    this.show({ band: true, stop: i, measure, line });
+    const part = this.notes.lines[line].part, here = this.stops.flatMap((s, n) => (s.measure === measure && (!s.parts || s.parts.includes(part)) ? [n] : []));
+    this.show({ band: true, stop: here.find((n) => this.isOpen(n)) ?? here[0] ?? -1, measure, line });
   }
   private show(to: Partial<Look>) {
     if (!this.look.band) this.scrolled = this.stage.scrollTop;
@@ -390,7 +401,7 @@ export class ScanCompare {
     this.stage.querySelectorAll('.tx-now').forEach((n) => n.removeAttribute('data-on'));
     this.band.stop();
     const again = this.look.band && to.line === this.look.line;
-    Object.assign(this.look, { picked: null, bow: null, draw: null }, to);
+    Object.assign(this.look, { picked: null, bow: null, draw: null, group: [], many: false }, to);
     this.base = this.edits.steps;
     this.accepted = false;
     this.player.mix();
@@ -399,6 +410,13 @@ export class ScanCompare {
     if (again && this.span === null) this.mark(); else this.draw();
     if (this.look.band) this.band.bring(this.look.measure, again);
     this.stage.focus({ preventScroll: true });
+  }
+  /** The place before or after where one is, looked at or not. */
+  stopBeside(by: 1 | -1): number | undefined {
+    const { stop, measure } = this.look;
+    if (stop >= 0) return this.stops[stop + by] && stop + by;
+    const i = by > 0 ? this.stops.findIndex((s) => s.measure > measure) : this.stops.findLastIndex((s) => s.measure < measure);
+    return i < 0 ? undefined : i;
   }
   /** On to the next place still open; none left: back, where the song can be taken. */
   next(from = this.look.stop) {
@@ -429,12 +447,44 @@ export class ScanCompare {
   pick(picked: Picked | null, aloud = false) {
     const { look } = this;
     if (!picked && !look.picked && !look.bow) return;
-    Object.assign(look, { picked, bow: null, draw: null });
+    Object.assign(look, { picked, bow: null, draw: null, group: [], many: false });
     this.accepted = false;
     if (picked) { look.measure = picked.measure; if (aloud) this.tone(); }
     this.mark();
     this.render();
   }
+  /** Several notes at once; the first is the one that sounds. */
+  select(spots: Spot[], far = spots.at(-1) ?? null) {
+    if (spots.length < 2) { this.pick(spots[0] ? { ...spots[0], head: 0 } : null, true); return; }
+    this.far = far;
+    this.accepted = false;
+    const { picked } = this.look, keep = picked && spots.some((s) => spotKey(s) === spotKey(picked));
+    Object.assign(this.look, { picked: keep ? picked : { ...spots[0], head: 0 }, bow: null, draw: null, group: spots, many: false });
+    this.look.measure = this.look.picked!.measure;
+    this.mark();
+    this.render();
+  }
+  /** The end of the group that moves when it is made larger or smaller. */
+  private far: Spot | null = null;
+  /** Everything of this voice from the picked note to this one. */
+  extendTo(spot: Spot) {
+    const p = this.look.picked;
+    if (!p) return;
+    const own = this.places(this.look.line).map((x) => x.spot).filter((s) => s.voice === p.voice), at = (s: Spot) => own.findIndex((x) => spotKey(x) === spotKey(s)), [a, b] = [at(p), at(spot)];
+    if (a < 0 || b < 0) return;
+    this.select(own.slice(Math.min(a, b), Math.max(a, b) + 1), spot);
+  }
+  private stretch(by: number) {
+    const { picked, group } = this.look, to = picked && this.beside(group.length && this.far ? this.far : picked, by);
+    if (!to) return;
+    this.extendTo(to);
+    this.band.reach(to);
+  }
+  wholeMeasure() { const p = this.look.picked; if (p) this.select(this.edits.show(p).map((_, event) => ({ measure: p.measure, part: p.part, staff: p.staff, voice: p.voice, event }))); }
+  /** Asks for the other end of a group. */
+  gather(on: boolean) { this.look.many = on; this.mark(); this.render(); }
+  /** What is picked, one note or several, as it reads now. */
+  get chosen(): Shown[] { const { picked, group } = this.look; return (group.length ? group : picked ? [picked] : []).map((s) => this.edits.show(s)[s.event]).filter(Boolean); }
   private pickFirst() { const w = this.voices(this.look.line, this.look.measure)[0]; if (w) this.pick({ ...w, event: 0, head: 0 }, true); }
   /** What is picked, as it reads now. */
   get note() { const p = this.look.picked; return p ? this.edits.show(p)[p.event] : undefined; }
@@ -463,12 +513,12 @@ export class ScanCompare {
   /* ---------------------------------------------------------------- changing */
 
   /** Something that can be changed is changed, said and drawn. key: the same thing once more counts as one step. */
-  private act(text: string, run: () => unknown, key = '', was?: string): boolean {
+  private act(text: string, run: () => unknown, key = '', was?: string, by?: number): boolean {
     const { edits } = this, steps = edits.steps;
     if (!run() || edits.steps === steps) return false;
     const last = this.said.at(-1);
     if (key && last?.key === key && last.steps === steps && steps > this.base) { edits.join(steps - 1); last.text = text; }
-    else this.said.push({ steps: edits.steps, text, key, was });
+    else this.said.push({ steps: edits.steps, text, key, was, by });
     this.accepted = false;
     this.after();
     return true;
@@ -479,6 +529,8 @@ export class ScanCompare {
       const notes = edits.show(p), event = Math.min(p.event, notes.length - 1);
       look.picked = event < 0 ? null : { ...p, event, head: Math.min(p.head, Math.max(0, notes[event].pitches.length - 1)) };
     }
+    look.group = look.group.filter((s) => s.event < edits.show(s).length);
+    if (!look.picked || look.group.length < 2) look.group = [];
     if (look.bow) look.bow = edits.bowAt(look.bow.from, look.bow.to) ?? null;
     this.options.onEdit(edits.edits);
     clearTimeout(this.refreshing);
@@ -511,14 +563,34 @@ export class ScanCompare {
       return;
     }
     this.base = this.edits.steps;
-    Object.assign(look, { picked: null, bow: null, draw: null });
+    Object.assign(look, { picked: null, bow: null, draw: null, group: [], many: false });
     this.accepted = changed;
     this.mark();
     this.render();
   }
 
-  move(by: number) { this.pitched((p) => this.edits.move(p, p.event, p.head, by)); }
-  sign(alter: number) { this.pitched((p) => this.edits.sign(p, p.event, p.head, alter)); }
+  move(by: number) { if (this.look.group.length) this.shift(by); else this.pitched((p) => this.edits.move(p, p.event, p.head, by)); }
+  /** Whether a sign stands before the picked note. */
+  get signed() { const p = this.look.picked; return !!p && this.edits.hasSign(p, p.event, p.head); }
+  /** Puts a sign before the note; the one that is there already is taken away. */
+  sign(alter: number) {
+    const p = this.look.picked, pitch = p && this.note?.pitches[p.head];
+    if (!pitch || this.look.group.length) return;
+    this.pitched((x) => (this.signed && parsePitch(pitch).alter === alter ? this.edits.plain(x, x.event, x.head) : this.edits.sign(x, x.event, x.head, alter)));
+  }
+  /** Moves a group. However often it is moved, it is one change, and back where it was it is none. */
+  private shift(by: number) {
+    const { edits } = this, { group } = this.look, key = 'group' + group.map(spotKey).join(), last = this.said.at(-1), on = last?.key === key && last.steps === edits.steps && last.steps > this.base ? last : null, total = (on?.by ?? 0) + by;
+    const move = (steps: number) => this.act(this.movedBy(steps), () => edits.moveAll(group, steps), key, undefined, steps);
+    if (on) { edits.undo(); this.said.pop(); }
+    if (!total) { this.after(); this.mark(); }
+    else if (!move(total) && on) move(on.by!);
+    this.tone();
+  }
+  private movedBy(steps: number) {
+    const n = this.chosen.filter((x) => !x.rest).length, far = Math.abs(steps), whole = far % 7 === 0;
+    return tr(steps > 0 ? 'groupUp' : 'groupDown', { n, x: whole ? tr(far === 7 ? 'octaveOne' : 'octaves', { n: far / 7 }) : tr(far === 1 ? 'stepOne' : 'steps', { n: far }) });
+  }
   private pitched(run: (p: Picked) => boolean) {
     const p = this.look.picked, before = p && this.edits.show(p)[p.event];
     if (!p || !before || before.rest || before.drum) return;
@@ -534,8 +606,13 @@ export class ScanCompare {
   }
   private called(at: Spot) { const n = this.edits.show(at)[at.event]; return n.rest ? tr('rest') : n.drum || !n.pitches.length ? tr('note') : spokenPitch(n.pitches[n.pitches.length - 1]); }
   setLength(length: string) {
-    const p = this.look.picked;
-    if (p) this.act(tr('lengthNow', { a: this.called(p), b: lengthName(length) }), () => this.edits.setLength(p, p.event, length), 'length' + spotKey(p));
+    const p = this.look.picked, { group } = this.look;
+    if (group.length) this.act(tr('lengthsNow', { n: group.length, b: lengthName(length) }), () => this.edits.setLengths(group, length), 'lengths' + group.map(spotKey).join());
+    else if (p) this.act(tr('lengthNow', { a: this.called(p), b: lengthName(length) }), () => this.edits.setLength(p, p.event, length), 'length' + spotKey(p));
+  }
+  dot() {
+    const all = new Set(this.chosen.map((n) => n.length ?? '')), [length = ''] = all;
+    if (all.size === 1 && length && !length.endsWith('t') && !length.startsWith('64')) this.setLength(length.endsWith('.') ? length.slice(0, -1) : length + '.');
   }
   mend(w: Where, event: number, m: Mend) {
     const text = m.kind === 'note' ? tr('noteAdded') : tr('measureChanged', { n: this.number(w.measure) });
@@ -547,8 +624,9 @@ export class ScanCompare {
     this.tone();
   }
   toggleRest() {
-    const p = this.look.picked, was = p && this.called(p);
+    const p = this.look.picked, was = p && this.called(p), { group } = this.look;
     if (!p) return;
+    if (group.length) { this.act(tr('groupRests', { n: group.length }), () => this.edits.removeAll(group, true)); return; }
     this.act(tr(this.note!.rest ? 'isNoteNow' : 'isRestNow', { a: was! }), () => this.edits.toggleRest(p, p.event));
     this.tone();
   }
@@ -560,7 +638,11 @@ export class ScanCompare {
     this.render();
     this.tone();
   }
-  removeNote() { const p = this.look.picked; if (p) this.act(tr('noteGone', { a: this.called(p) }), () => this.edits.remove(p, p.event, p.head)); }
+  removeNote() {
+    const p = this.look.picked, { group } = this.look;
+    if (group.length) { this.look.group = []; if (!this.act(tr('groupGone', { n: group.length }), () => this.edits.removeAll(group, false))) this.look.group = group; else this.mark(); return; }
+    if (p) this.act(tr('noteGone', { a: this.called(p) }), () => this.edits.remove(p, p.event, p.head));
+  }
   word(at: Spot, verse: string, text: string) {
     const word = text.trim();
     this.act(word ? tr('wordNow', { w: word }) : tr('wordGone'), () => this.edits.setWord(at, at.event, verse, text));
@@ -605,7 +687,7 @@ export class ScanCompare {
   /* ---------------------------------------------------------------- bows */
 
   pickBow(bow: Bow | null) {
-    Object.assign(this.look, { bow, picked: null, draw: null });
+    Object.assign(this.look, { bow, picked: null, draw: null, group: [], many: false });
     this.accepted = false;
     if (bow) this.look.measure = bow.from.measure;
     this.mark();
@@ -614,7 +696,7 @@ export class ScanCompare {
   /** from: the note it begins on, if one is picked already. */
   startBow(from: Spot | null = null, instead?: Bow, asks: Draw['asks'] = from ? 'to' : 'from') {
     if (from && this.edits.show(from)[from.event]?.rest) return;
-    Object.assign(this.look, { picked: null, bow: null, draw: { asks, from: instead ? instead.from : from, to: instead?.to ?? null, instead } });
+    Object.assign(this.look, { picked: null, bow: null, group: [], many: false, draw: { asks, from: instead ? instead.from : from, to: instead?.to ?? null, instead } });
     this.accepted = false;
     this.mark();
     this.render();
@@ -646,6 +728,8 @@ export class ScanCompare {
     this.pickBow(made);
     this.sing([from, to]);
   }
+  /** Over the picked group, from its first to its last note. */
+  bowOver() { const sung = this.look.group.filter((s) => !this.edits.show(s)[s.event].rest), to = sung.at(-1); if (sung.length > 1 && to) this.bow(sung[0], to); }
   removeBow() { const b = this.look.bow; if (b) this.act(tr(b.tie ? 'tieGone' : 'slurGone'), () => (this.edits.removeBow(b), true)); }
   private sing(spots: (Spot | null)[]) { spots.forEach((s, i) => { const n = s && this.edits.show(s)[s.event]; if (n && !n.rest && !n.drum) window.setTimeout(() => this.player.tone(n.pitches[n.pitches.length - 1]), i * 400); }); }
 
@@ -823,8 +907,10 @@ export class ScanCompare {
     if (system !== this.systems.length - 1) return '';
     const { part } = this.notes.lines[line], staff = this.staffOf(line), end = this.reach(system).to * SPACE;
     return this.edits.bows(part).filter((b) => !b.to && b.from.staff === staff).map((b) => {
-      const at = this.drawn(b.from).flatMap((id) => { const p = this.notes.heads[system].get(id); return p ? [p] : []; }), y = Math.min(...at.map((p) => p[1]));
-      return at.length ? `<g class="tx-ours"><path class="tx-curve" d="${curve(at[0][0], y, end, y, [], false)}"/></g>` : '';
+      const at = this.places(line).find((p) => spotKey(p.spot) === spotKey(b.from));
+      if (!at) return '';
+      const below = bowBelow(this.sideOf(b.from), b.tie, [at]), y = below ? Math.max(...at.ys) : Math.min(...at.ys);
+      return `<g class="tx-ours"><path class="tx-curve" d="${curve(at.x, y, end, y, [], below)}"/></g>`;
     }).join('');
   }
 
@@ -896,8 +982,8 @@ export class ScanCompare {
       }
     }
     this.stage.querySelectorAll('.tx-picked').forEach((n) => n.classList.remove('tx-picked'));
-    const p = this.look.picked, id = this.look.band && p ? this.drawn(p)[p.head] : undefined;
-    if (id) this.stage.querySelector('.tx-' + id)?.classList.add('tx-picked');
+    const p = this.look.picked, { group } = this.look;
+    if (this.look.band && p) for (const id of group.length ? group.flatMap((s) => this.drawn(s)) : [this.drawn(p)[p.head]]) if (id) this.stage.querySelector('.tx-' + id)?.classList.add('tx-picked');
   }
   /** The printed measure that was heard last. */
   private here = 0;

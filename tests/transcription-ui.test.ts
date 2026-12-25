@@ -7,6 +7,7 @@ import { inside,shapesOf } from '../src/scanOriginal';
 import { alongside } from '../src/scanScore';
 import { bandsOf,gapsOf,placeOfBeat,straighten,type ScanSystem } from '../src/scanStrip';
 import { engrave,SPACE } from '../src/scanNotes';
+import { bowBelow } from '../src/scanBand';
 const job=(patch:Partial<TranscriptionJob>={}):TranscriptionJob=>({id:'job',state:'queued',stage:'queued',pages:[{page_number:0,source_page:1,object_id:'source',content_type:'image/png',state:'queued'}],...patch});
 for(const language of ['de','en'] as const){
  for(const [state,key] of [['queued','queued'],['completed','ready'],['failed','failed'],['cancelled','cancelled']] as const)test(`${language} ${state}`,()=>expect(jobPresentation(job({state,stage:state,failure_reason:'cancelled'}),language).text).toBe(tr(key,{reason:tr('cancelled',{},language)},language)));
@@ -107,6 +108,18 @@ test('a strip of the photo is laid straight, and the strips of all voices meet w
 test('the sounding beat stands between the notes of all voices',()=>{
  expect(placeOfBeat(slanted,0,0,4)).toBeCloseTo(.3);expect(placeOfBeat(slanted,0,2,4)).toBeCloseTo(.6);expect(placeOfBeat(slanted,0,3,4)).toBeCloseTo(.8);expect(placeOfBeat(slanted,0,4,4)).toBe(1);
  expect(placeOfBeat(slanted,1,0,4)).toBeLessThan(.1);
+});
+test('notes the photo puts too close together, or in the wrong order, still keep a distance',async()=>{
+ const note=(step:string)=>`<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type></note>`;
+ const xml=`<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Alt</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>${note('G')+note('A')+note('G')+note('A')}</measure></part></score-partwise>`;
+ const at=async(places:[number,number][])=>[...(await engrave(xml,[{...slanted,numbers:['1'],widths:[30],staves:[slanted.staves[0]],of:[0],notes:[[places]]}],i=>i)).heads[0].values()].map(h=>h[0]);
+ const good=await at([[0,.2],[1,.4],[2,.6],[3,.8]]);expect(good[1]-good[0]).toBeCloseTo(.2*30*SPACE,-1); // as printed
+ for(const bad of [[[0,.2],[1,.21],[2,.22],[3,.8]],[[0,.2],[1,.5],[2,.45],[3,.8]]] as [number,number][][]){const x=await at(bad);for(let i=1;i<4;i++)expect(x[i]-x[i-1]).toBeGreaterThan(1.5*SPACE);}
+});
+test('a bow stands away from the stems; two voices on a staff have theirs outside',()=>{
+ const up={ys:[0],stem:-40},down={ys:[0],stem:40};
+ expect([bowBelow(null,true,[up,up]),bowBelow(null,true,[down,down]),bowBelow(null,false,[up,up]),bowBelow(null,false,[up,down])]).toEqual([true,false,true,false]);
+ expect([bowBelow('above',true,[up,up]),bowBelow('below',true,[down,down])]).toEqual([false,true]);
 });
 test('our notes take the places of the printed ones; whole rests and a change of clef are never lost',async()=>{
  const attributes='<attributes><divisions>1</divisions><key><fifths>-1</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>';

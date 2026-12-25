@@ -42,7 +42,8 @@ const stops: Stop[] = [{ measure: 0, parts: [0], why: ['Ton unsicher'], codes: [
 
 let view: ScanCompare, kept: Edits[], take: HTMLButtonElement, taken: number;
 const side = () => view.root.querySelector<HTMLElement>('.tx-side')!;
-const says = () => side().querySelector('h2')!.textContent;
+/** What is read out: a change or a measure that does not add up, else the heading. */
+const says = () => (side().querySelector('[data-say]') ?? side().querySelector('h2'))!.textContent;
 const press = (name: string, where: HTMLElement = view.root) => {
   const b = [...where.querySelectorAll('button')].find((x) => (x.getAttribute('aria-label') ?? x.textContent) === name);
   if (!b) throw Error(`no button "${name}" among ${[...where.querySelectorAll('button')].map((x) => x.getAttribute('aria-label') ?? x.textContent).join(' | ')}`);
@@ -260,4 +261,78 @@ test('where a second reading exists, the first and the second are put side by si
 });
 test('names are short beside a line on a phone', () => {
   expect(['Soprano 1', 'Bass', 'Vocal Percussion', 'Alto 2', ''].map(shortName)).toEqual(['S1', 'Ba', 'VP', 'A2', '–']);
+});
+test('one goes back to a place already looked at and forward again; the card always says which place it is', () => {
+  const stand = () => side().textContent;
+  press(tr('firstPlace'));
+  expect(stand()).toContain(tr('stopOf', { n: 1, m: 2 }));
+  expect(side().querySelector<HTMLButtonElement>('[data-do=before]')!.disabled).toBe(true);
+  press(tr('yesRight'));
+  expect(stand()).toContain(tr('stopOf', { n: 2, m: 2 }));
+  press(tr('placeBefore'));
+  expect([says(), stand()!.includes(tr('stopOf', { n: 1, m: 2 }))]).toEqual([tr('seenAlready'), true]);
+  expect(side().querySelectorAll('.tx-progress [data-here][data-seen]')).toHaveLength(1);
+  press(tr('nextOpen'));
+  expect([says(), view.look.stop]).toEqual([tr('askBows'), 1]);
+  // Opened from the overview, a place that was looked at is still that place.
+  view.enter(0, 0);
+  expect(view.look.stop).toBe(0);
+  // Beside the places the arrows lead to the nearest one on either side.
+  view.enter(1, 0);
+  expect([view.look.stop, view.stopBeside(-1), view.stopBeside(1)]).toEqual([-1, undefined, 1]);
+});
+test('with a note in hand there is one way out, always at the foot', () => {
+  view.go(0);
+  key('Enter');
+  expect(has(tr('placeBefore'))).toBe(false); // only one row of arrows at a time
+  press(tr('done'));
+  expect([view.look.picked, view.look.stop, has(tr('yesRight'))]).toEqual([null, 0, true]);
+  key('Enter');
+  press(tr('length32'));
+  expect(view.note!.length).toBe('32');
+  expect([has(tr('done')), has(tr('undo'))]).toEqual([false, true]); // it does not add up
+});
+test('a sign that is pressed once more is taken away', () => {
+  view.enter(1, 0);
+  key('Enter');
+  const sharp = () => side().querySelector<HTMLButtonElement>('[data-do=sharp]')!, natural = () => side().querySelector<HTMLButtonElement>('[data-do=natural]')!;
+  expect([sharp().getAttribute('aria-pressed'), natural().getAttribute('aria-pressed'), natural().disabled]).toEqual(['false', 'false', true]); // sounds like that by the key
+  sharp().click();
+  expect([view.note!.pitches, sharp().getAttribute('aria-pressed')]).toEqual([['F#4'], 'true']);
+  sharp().click();
+  expect([view.note!.pitches, has(tr('acceptIt'))]).toEqual([['F4'], false]);
+  key('-');
+  expect(view.note!.pitches).toEqual(['Fb4']);
+  key('-');
+  expect(view.note!.pitches).toEqual(['F4']);
+});
+test('several notes are picked and changed together, as one change', () => {
+  const line = (measure: number) => view.edits.show({ measure, part: 0, staff: '1', voice: '1' }).map((n) => (n.rest ? 'r' : n.pitches[0]) + '/' + n.length);
+  view.enter(0, 0);
+  key('Enter');
+  key('ArrowRight', { shiftKey: true });
+  key('ArrowRight', { shiftKey: true });
+  expect([says(), view.look.group.length]).toEqual([tr('notesPicked', { n: 3 }), 3]);
+  key('ArrowLeft', { shiftKey: true });
+  expect(view.look.group).toHaveLength(2);
+  key('ArrowUp'); key('ArrowUp');
+  expect([says(), line(0), line(1)[0]]).toEqual([tr('groupUp', { n: 2, x: tr('steps', { n: 2 }) }), ['E4/2', 'F4/2'], 'E4/2']);
+  expect(view.fresh).toHaveLength(1);
+  key('ArrowDown'); key('ArrowDown');
+  expect([line(0), view.fresh, view.edits.canUndo]).toEqual([['C4/2', 'D4/2'], [], false]);
+  press(tr('octaveUp'));
+  expect([says(), line(0)]).toEqual([tr('groupUp', { n: 2, x: tr('octaveOne', { n: 1 }) }), ['C5/2', 'D5/2']]);
+  key('z', { metaKey: true });
+  // By touch: the other end is asked for.
+  key('Escape'); key('Enter');
+  press(tr('manyNotes'));
+  expect(says()).toBe(tr('otherEnd'));
+  press(tr('wholeMeasure'));
+  expect(view.look.group).toHaveLength(2);
+  press(tr('toRests'));
+  expect(line(0)).toEqual(['r/2', 'r/2']);
+  press(tr('undo'));
+  expect(line(0)).toEqual(['C4/2', 'D4/2']);
+  press(tr('bowOver'));
+  expect(view.edits.bows(0).map((b) => [b.from.event, b.to?.event])).toEqual([[0, 1]]);
 });

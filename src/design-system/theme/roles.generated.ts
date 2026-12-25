@@ -795,6 +795,7 @@ export const themeRoleNames = [
   "scan-bow-reach",
   "scan-bow-stroke",
   "scan-button-columns",
+  "scan-button-columns-sideways",
   "scan-card-columns",
   "scan-check-height",
   "scan-check-height-phone",

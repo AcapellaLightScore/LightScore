@@ -23,8 +23,9 @@ const head = (open: boolean) => `<ellipse cx="10" cy="18.5" rx="3.6" ry="2.7" tr
 const stem = '<path d="M13.4 17.6V4" stroke="currentColor" stroke-width="1.5" fill="none"/>', flag = (y: number) => `<path d="M13.4 ${y}c.6 3.4 5 3.6 3.6 8.4" stroke="currentColor" stroke-width="1.6" fill="none"/>`;
 const NOTES: [string, string][] = [
   ['1', '<ellipse cx="12" cy="13" rx="4.8" ry="3.1" fill="none" stroke="currentColor" stroke-width="2"/>'],
-  ['2', head(true) + stem], ['4', head(false) + stem], ['8', head(false) + stem + flag(4)], ['16', head(false) + stem + flag(4) + flag(8)],
+  ['2', head(true) + stem], ['4', head(false) + stem], ['8', head(false) + stem + flag(4)], ['16', head(false) + stem + flag(4) + flag(8)], ['32', head(false) + stem + flag(2.6) + flag(6) + flag(9.4)],
 ];
+const LENGTH_KEY: Record<string, string> = { '1': '7', '2': '6', '4': '5', '8': '4', '16': '3', '32': '2' }, SIGN_KEY: Record<string, string> = { flat: '-', natural: '=', sharp: '+' };
 const BOW = '<path d="M1 11C7 1 19 1 25 11C19 4 7 4 1 11Z" fill="currentColor"/>';
 const SIGNS: [number, string, string][] = [[-1, '♭', 'flat'], [0, '♮', 'natural'], [1, '♯', 'sharp']];
 
@@ -63,19 +64,23 @@ export function changeName(d: Difference): string {
 }
 
 /**
- * The side of a scan that is being checked. It always says one thing: how much there is still to look at, what is asked
- * here, or what was just changed, and what to press for it.
+ * The side of a scan that is being checked: at the top which place one is at and the way to the ones beside it, below it
+ * what is asked or what one can do, and at the foot, always in view, the one thing to press when one is through.
  */
 export class ScanFix {
   readonly root = el('aside', scanFixRecipe().root);
   private tab: Tab = 'pitch';
   private pictures = new Map<string, SVGSVGElement | null>();
   private heard = '';
+  private place = '';
   private told = el('p', scanFixRecipe().spoken);
+  private body = el('div', scanFixRecipe().body);
+  private foot = el('div', scanFixRecipe().foot);
 
   constructor(private c: ScanCompare) {
     this.told.setAttribute('role', 'status');
     this.root.setAttribute('aria-label', tr('checking'));
+    this.root.append(this.told, this.body, this.foot);
   }
 
   /* what the panel is made of */
@@ -96,8 +101,8 @@ export class ScanFix {
   }
   private first(name: string, text: string, run: () => void, disabled = false) { return this.button(name, text, run, { intent: 'primary', disabled }); }
   private quiet(name: string, text: string, run: () => void, disabled = false) { return this.button(name, text, run, { variant: 'scan-quiet', disabled }); }
-  private key(name: string, label: string, content: string | Node, run: () => void, pressed?: boolean, disabled = false) {
-    const b = createButton({ text: '', variant: 'scan-key', pressed, disabled, onClick: run, attrs: { 'aria-label': label, title: label } });
+  private key(name: string, label: string, content: string | Node, run: () => void, pressed?: boolean, disabled = false, hint = '') {
+    const b = createButton({ text: '', variant: 'scan-key', pressed, disabled, onClick: run, attrs: { 'aria-label': label, title: hint ? `${label} (${hint})` : label } });
     b.append(content);
     b.dataset.do = name;
     return b;
@@ -121,8 +126,11 @@ export class ScanFix {
   render() {
     const { c } = this, { look } = c, at = document.activeElement as HTMLElement | null, was = at && this.root.contains(at) ? at.dataset.do : undefined;
     const from = was && at instanceof HTMLInputElement ? [at.selectionStart, at.selectionEnd] : null, typed = at instanceof HTMLInputElement ? at.value : '';
-    const content = !look.band ? this.overview() : look.draw ? this.drawing() : [...this.changed(), ...(look.picked ? this.tools() : look.bow ? this.bow() : look.stop >= 0 ? this.stop() : this.free())];
-    this.root.replaceChildren(this.told, ...content);
+    const content = !look.band ? this.overview() : [this.where(), ...(look.draw || look.many ? this.drawing() : [...this.wrong(), ...(look.picked ? (look.group.length ? this.several() : this.tools()) : look.bow ? this.bow() : look.stop >= 0 ? this.stop() : this.free())])];
+    const place = [look.band, look.stop, look.measure, !!look.picked].join();
+    this.body.replaceChildren(...content);
+    if (place !== this.place) { this.place = place; this.body.scrollTop = 0; }
+    this.foot.replaceChildren(...(look.band && !look.draw && !look.many ? this.through() : []));
     this.root.dataset.view = look.band ? 'band' : 'over';
     if (was) {
       const again = this.root.querySelector<HTMLElement>(`[data-do="${CSS.escape(was)}"]`) ?? this.root.querySelector<HTMLElement>('[data-ds=button]:not(:disabled)');
@@ -130,7 +138,7 @@ export class ScanFix {
       if (from && again instanceof HTMLInputElement && again.value === typed) again.setSelectionRange(from[0], from[1]);
     }
     // Said once, for those who hear the page.
-    const say = this.root.querySelector('h2')?.textContent ?? '';
+    const say = (this.root.querySelector('[data-say]') ?? this.root.querySelector('h2'))?.textContent ?? '';
     if (say !== this.heard) { this.heard = say; this.told.textContent = say; }
   }
 
@@ -193,24 +201,51 @@ export class ScanFix {
     if (has(/lyric/)) return { ask: tr('askWords'), short: tr('shortWords'), bows: false };
     return { ask: tr('askMeasure'), short: tr('shortMeasure'), bows: false };
   }
-  /** After any change: what is different now, and a yes to it. A measure that does not add up comes first. */
-  private changed(): Element[] {
-    const { c } = this, r = scanFixRecipe(), fresh = c.fresh, wrong = c.wrong[0], out: Element[] = [];
-    if (wrong) {
-      const line = c.lineOfSpot(wrong), here = line === c.look.line, p = c.look.picked, last = here && p && p.measure === wrong.measure && p.voice === wrong.voice ? p.event : c.edits.show(wrong).length - 1, box = el('div', 'tx-warn ' + r.warn);
-      box.append(el('h2', r.heading, `${here ? '' : c.nameOf(line) + ', '}${tr('measure', { n: c.number(wrong.measure) })}: ${c.offBy(wrong.off)}`));
-      if (here) box.append(this.row(tr('measureOff'), c.edits.mends(wrong, last).map((m, i) => this.wide('mend' + i, this.mendName(m), () => c.mend(wrong, last, m)))));
-      else box.append(this.wide('wrong', tr('lookAtMeasure'), () => c.enter(line, wrong.measure)));
-      box.append(this.quiet('back', tr('undo'), () => c.undo(), !c.edits.canUndo));
-      out.push(box);
-    } else if (fresh.length) {
-      const box = el('div', 'tx-changed ' + r.changed);
-      box.append(this.title(fresh[fresh.length - 1], { kick: tr('changedNow'), about: fresh.length > 1 ? tr('moreChanges', { n: fresh.length - 1 }) : undefined }));
-      box.append(this.pair(this.first('accept', tr('acceptIt'), () => c.accept()), this.button('back', tr('undo'), () => c.undo())));
-      out.push(box);
-    }
-    return out;
+  /** Which place this is, and the way to the one before and after it: also back to one that was looked at already. */
+  private where(): Element {
+    const { c } = this, r = scanFixRecipe(), box = el('div', r.where), row = el('div', r.name), { stop, measure } = c.look, before = c.stopBeside(-1), after = c.stopBeside(1);
+    const to = (name: string, label: string, picture: 'chevronLeft' | 'chevronRight', i: number | undefined) => { const b = this.key(name, tr(label), sign(picture), () => c.go(i!), undefined, i === undefined); return b; };
+    const text = el('p', r.stand, stop >= 0 ? tr('stopOf', { n: stop + 1, m: c.stops.length }) : tr('measure', { n: c.number(measure) }));
+    if (!c.stops.length) { row.append(text); box.append(row); return box; }
+    // With a note or a bow in hand the arrows below go from note to note; two such rows would be mixed up.
+    if (c.look.picked || c.look.bow || c.look.draw) { const bar = this.progress(); bar.classList.add(...r.aside.split(' ')); text.classList.add(...r.upright.split(' ')); box.append(text, bar); return box; }
+    row.append(to('before', 'placeBefore', 'chevronLeft', before), text, to('later', 'placeAfter', 'chevronRight', after));
+    box.append(row, this.progress());
+    return box;
   }
+  /** A measure that does not add up comes first. */
+  private wrong(): Element[] {
+    const { c } = this, r = scanFixRecipe(), wrong = c.wrong[0];
+    if (!wrong) return [];
+    const line = c.lineOfSpot(wrong), here = line === c.look.line, p = c.look.group.findLast((s) => s.measure === wrong.measure) ?? c.look.picked, last = here && p && p.measure === wrong.measure && p.voice === wrong.voice ? p.event : c.edits.show(wrong).length - 1, box = el('div', 'tx-warn ' + r.warn), h = el('h2', r.heading, `${here ? '' : c.nameOf(line) + ', '}${tr('measure', { n: c.number(wrong.measure) })}: ${c.offBy(wrong.off)}`);
+    h.dataset.say = '';
+    box.append(h);
+    if (here) box.append(this.row(tr('measureOff'), c.edits.mends(wrong, last).map((m, i) => this.wide('mend' + i, this.mendName(m), () => c.mend(wrong, last, m)))));
+    else box.append(this.wide('wrong', tr('lookAtMeasure'), () => c.enter(line, wrong.measure)));
+    return [box];
+  }
+  /** The foot: what was changed and a yes to it, or the one thing to press when one is through here. */
+  private through(): Element[] {
+    const { c } = this, r = scanFixRecipe(), { look, fresh } = c, stop = look.stop, undo = () => this.button('back', tr('undo'), () => c.undo(), { disabled: !c.edits.canUndo });
+    if (c.wrong.length) return [undo()];
+    if (fresh.length) {
+      const said = el('p', r.said, fresh[fresh.length - 1]), text = el('div', 'tx-changed ' + r.changed);
+      said.dataset.say = '';
+      text.append(said);
+      if (fresh.length > 1) text.append(el('p', r.small, tr('moreChanges', { n: fresh.length - 1 })));
+      return [text, this.pair(this.first('accept', tr('acceptIt'), () => c.accept()), undo())];
+    }
+    if (look.picked) return [this.first('done', tr('done'), () => c.pick(null))];
+    if (look.bow) return [this.first('done', tr('done'), () => c.pickBow(null))];
+    if (stop >= 0) {
+      const q = this.question(stop), readings = this.readings();
+      if (!c.isOpen(stop)) return [c.openStops.length ? this.first('accept', tr('nextOpen'), () => c.accept()) : this.first('leave', tr('backToOverview'), () => c.leave())];
+      const yes = this.first('accept', tr(readings.length ? 'thisRight' : 'yesRight'), () => c.accept());
+      return [readings.length ? yes : this.pair(yes, this.button('no', tr('noChange'), () => this.wrongHere(q.bows)))];
+    }
+    return [this.first('leave', tr('backToOverview'), () => c.leave()), ...(c.accepted && c.openStops.length ? [this.button('stops', tr('nextPlace'), () => c.next(-1))] : [])];
+  }
+  private readings() { const { c } = this, part = c.notes.lines[c.look.line].part; return c.edits.readings(c.readings, c.stops[c.look.stop].measure).filter((x) => x.part === part); }
   private mendName(m: Mend): string {
     if (m.kind === 'longer' || m.kind === 'shorter' || m.kind === 'gone') return tr('mend_' + m.kind, { v: m.pitch ? spokenPitch(m.pitch) : tr('rest') });
     return tr('mend_' + m.kind);
@@ -247,24 +282,14 @@ export class ScanFix {
   private get asks() { return !this.c.fresh.length && !this.c.wrong.length; }
 
   private stop(): Element[] {
-    const { c } = this, r = scanFixRecipe(), i = c.look.stop, stop = c.stops[i], q = this.question(i), part = c.notes.lines[c.look.line].part, out: Element[] = [], open = c.isOpen(i);
-    const readings = c.edits.readings(c.readings, stop.measure).filter((x) => x.part === part), kick = tr('stopOf', { n: i + 1, m: c.stops.length });
+    const { c } = this, r = scanFixRecipe(), i = c.look.stop, stop = c.stops[i], q = this.question(i), part = c.notes.lines[c.look.line].part, out: Element[] = [], open = c.isOpen(i), readings = this.readings();
     if (this.asks) {
-      out.push(this.progress(), this.title(open ? readings.length ? tr('askReading') : q.ask : tr('seenAlready'), { kick, about: open ? stop.why.join(' · ') : undefined }));
+      out.push(this.title(open ? readings.length ? tr('askReading') : q.ask : tr('seenAlready'), { about: open ? stop.why.join(' · ') : undefined, done: !open }));
       if (stop.parts && stop.parts.length > 1) out.push(this.row(tr('voices'), stop.parts.map((p) => { const line = c.notes.lines.findIndex((l) => l.part === p); return this.button('voice' + p, c.nameOf(line), () => c.go(i, line), { variant: 'scan-key', size: 'standard', pressed: line === c.look.line }); })));
+      out.push(...this.history(!readings.length));
     }
-    if (this.asks) out.push(...this.history(!readings.length));
     if (readings.length) out.push(this.choices(part, stop.measure, readings));
-    if (this.asks) {
-      const yes = this.first('accept', tr(!open ? 'goOn' : readings.length ? 'thisRight' : 'yesRight'), () => c.accept());
-      out.push(readings.length || !open ? yes : this.pair(yes, this.button('no', tr('noChange'), () => this.wrongHere(q.bows))));
-    }
-    out.push(el('p', r.text, tr('orTap')));
-    if (this.asks) {
-      const about = el('div', r.apart);
-      about.append(this.quiet('before', '‹ ' + tr('before'), () => c.go(i - 1), !i), this.quiet('later', tr('later') + ' ›', () => (i + 1 < c.stops.length ? c.go(i + 1) : c.leave())));
-      out.push(about);
-    }
+    out.push(el('p', r.hint, tr(open ? 'orTap' : 'whatWrongText')));
     return out;
   }
   /** "No": right to what is most likely wrong. */
@@ -289,9 +314,9 @@ export class ScanFix {
   private free(): Element[] {
     const { c } = this, r = scanFixRecipe();
     if (!this.asks) return [el('p', r.text, tr('orTap'))];
-    if (c.accepted) return [this.title(tr('accepted'), { done: true, about: tr('acceptedText') }), this.first('leave', tr('backToOverview'), () => c.leave()), ...(c.openStops.length ? [this.button('stops', tr('nextPlace'), () => c.next(-1))] : [])];
+    if (c.accepted) return [this.title(tr('accepted'), { done: true, about: tr('acceptedText') })];
     const before = this.history();
-    return [...before, this.title(tr(before.length ? 'stillWrong' : 'whatWrong'), { about: tr('whatWrongText') }), this.pair(this.button('draw', tr('addBow'), () => c.startBow()), this.button('leave', tr('backToOverview'), () => c.leave()))];
+    return [...before, this.title(tr(before.length ? 'stillWrong' : 'whatWrong'), { about: tr('whatWrongText') }), this.wide('draw', tr('addBow'), () => c.startBow(), drawing(BOW, '0 0 26 12'))];
   }
 
   /* ---------------------------------------------------------------- one note */
@@ -308,21 +333,42 @@ export class ScanFix {
     const part = (t: Tab, label: string, ...content: Element[]) => { if (phone && t !== tab) return; const box = el('div', r.group); if (!phone) box.append(el('h3', r.label, label)); box.append(...content); out.push(box); };
     if (sung) {
       const { alter } = parsePitch(pitch);
-      part('pitch', tr('pitchTab'), this.row(tr('pitch'), [this.key('higher', tr('higher'), sign('chevronUp'), () => c.move(1)), this.key('lower', tr('lower'), sign('chevronDown'), () => c.move(-1)), ...SIGNS.map(([a, text, label]) => this.key(label, tr(label), text, () => c.sign(a), alter === a))]));
+      part('pitch', tr('pitchTab'), this.row(tr('pitch'), [this.key('higher', tr('higher'), sign('chevronUp'), () => c.move(1), undefined, false, '↑'), this.key('lower', tr('lower'), sign('chevronDown'), () => c.move(-1), undefined, false, '↓'), ...SIGNS.map(([a, text, label]) => {
+        // Pressed is the sign that stands there: once more takes it away. What the key says anyway needs none.
+        const on = c.signed && alter === a, b = this.key(label, tr(on ? 'signAway' : label), el('span', r.glyph, text), () => c.sign(a), on, !on && alter === a, SIGN_KEY[label]);
+        if (!on && alter === a) b.title = tr('signByKey');
+        return b;
+      })], r.five));
     }
-    const dotted = (b: string) => b !== '64', length = (b: string) => b + (b === base ? '' : three && ['2', '4', '8', '16', '32'].includes(b) ? 't' : '');
-    part('length', tr('length'), this.row(tr('length'), [...NOTES.map(([value, picture]) => this.key('length' + value, tr('length' + value), drawing(picture), () => c.setLength(length(value)), value === base)),
-      this.key('dot', tr('dotted'), drawing(head(false) + stem + '<circle cx="18" cy="18" r="1.7" fill="currentColor"/>'), () => c.setLength(base + (dot ? '' : '.')), !!dot, !base || !!three || !dotted(base)),
-      this.key('three', tr('triplet'), '3', () => c.setLength(base + (three ? '' : 't')), !!three, !base || !!dot || base === '1' || base === '64')], r.lengths));
+    part('length', tr('length'), this.lengths(base, !!dot, !!three));
     if (!note.rest) {
       const bows = c.edits.bowsOn(p);
       part('bow', tr('slurName'), this.row(tr('slurName'), [this.wide('bow', tr('bowFrom'), () => c.startBow(p), drawing(BOW, '0 0 26 12')), ...bows.slice(0, 2).map((b, i) => this.wide('bow' + i, tr(bows.length > 1 ? (b.tie ? 'tieChange' : 'slurChange') : 'bowChange'), () => c.pickBow(b)))]));
-      part('word', tr('syllable'), ...this.words(p), el('p', r.small, tr('syllableKeys')));
+      part('word', tr('syllable'), ...this.words(p), el('p', r.help, tr('syllableKeys')));
     }
     part('length', tr('insert'), this.row(tr('insert'), [this.wide('add-before', tr('noteBefore'), () => c.addNote(true)), this.wide('add-behind', tr('noteBehind'), () => c.addNote(false))]));
     const rest = el('div', r.quiet);
-    rest.append(this.quiet('silent', tr(note.rest ? 'toNote' : 'toRest'), () => c.toggleRest()), this.quiet('gone', tr('takeAway'), () => c.removeNote()));
-    if (this.asks) rest.append(this.quiet('done', tr('done'), () => c.pick(null)));
+    rest.append(this.quiet('silent', tr(note.rest ? 'toNote' : 'toRest'), () => c.toggleRest()), this.quiet('gone', tr('takeAway'), () => c.removeNote()), this.quiet('many', tr('manyNotes'), () => c.gather(true)));
+    out.push(rest);
+    return out;
+  }
+  /** base: the length that applies; '': none, or not the same for all. */
+  private lengths(base: string, dot: boolean, three: boolean) {
+    const { c } = this, length = (b: string) => b + (b === base ? '' : three && ['2', '4', '8', '16', '32'].includes(b) ? 't' : '');
+    return this.row(tr('length'), [...NOTES.map(([value, picture]) => this.key('length' + value, tr('length' + value), drawing(picture), () => c.setLength(length(value)), value === base, false, LENGTH_KEY[value])),
+      this.key('dot', tr('dotted'), drawing(head(false) + stem + '<circle cx="18" cy="18" r="1.7" fill="currentColor"/>'), () => c.dot(), dot, !base || three || base === '64', '.'),
+      this.key('three', tr('triplet'), '3', () => c.setLength(base + (three ? '' : 't')), three, !base || dot || base === '1' || base === '64')], scanFixRecipe().lengths);
+  }
+  /** Several notes: what one does with them, one does with all. */
+  private several(): Element[] {
+    const { c } = this, r = scanFixRecipe(), all = c.chosen, sung = all.filter((n) => n.pitches.length && !n.drum), same = new Set(all.map((n) => n.length ?? '')), [, base = '', dot = '', three = ''] = (same.size === 1 && /^(\d+)(\.?)(t?)$/.exec([...same][0])) || [], out: Element[] = [];
+    const part = (label: string, ...content: Element[]) => { const box = el('div', r.group); box.append(el('h3', r.label, label), ...content); out.push(box); };
+    out.push(this.title(tr('notesPicked', { n: all.length })));
+    if (sung.length) part(tr('pitchTab'), this.row(tr('pitch'), [this.key('higher', tr('higher'), sign('chevronUp'), () => c.move(1), undefined, false, '↑'), this.key('lower', tr('lower'), sign('chevronDown'), () => c.move(-1), undefined, false, '↓'), this.wide('octaveUp', tr('octaveUp'), () => c.move(7)), this.wide('octaveDown', tr('octaveDown'), () => c.move(-7))], r.shifts));
+    part(tr('length'), this.lengths(base, !!dot, !!three));
+    if (sung.length > 1) part(tr('slurName'), this.wide('bow', tr('bowOver'), () => c.bowOver(), drawing(BOW, '0 0 26 12')));
+    const rest = el('div', r.quiet);
+    rest.append(this.quiet('silent', tr('toRests'), () => c.toggleRest(), !sung.length), this.quiet('gone', tr('takeAway'), () => c.removeNote()));
     out.push(rest);
     return out;
   }
@@ -355,7 +401,9 @@ export class ScanFix {
   /* ---------------------------------------------------------------- a bow */
 
   private drawing(): Element[] {
-    const { c } = this, { asks, instead } = c.look.draw!, ends = asks === 'to';
+    const { c } = this;
+    if (c.look.many) return [this.title(tr('otherEnd'), { about: tr('otherEndText') + (matchHandheld().matches ? '' : ' ' + tr('otherEndFrame')) }), this.wide('whole', tr('wholeMeasure'), () => c.wholeMeasure()), this.quiet('cancel', tr('cancel'), () => c.gather(false))];
+    const { asks, instead } = c.look.draw!, ends = asks === 'to';
     return [this.title(tr(ends ? 'whereEnds' : 'whereBegins'), { about: tr(ends ? 'tapLast' : 'tapFirst'), kick: instead ? tr('bowChange') : undefined }), ...(c.overEdge ? [this.button('edge', tr('overEdge'), () => c.aim(null))] : []), this.quiet('cancel', tr('cancel'), () => c.stopDrawing())];
   }
   private bow(): Element[] {
@@ -365,7 +413,6 @@ export class ScanFix {
     out.push(this.pair(this.button('start', tr('moveStart'), () => c.startBow(null, b, 'from')), this.button('end', tr('moveEnd'), () => c.startBow(null, b, 'to'))));
     const rest = el('div', r.quiet);
     rest.append(this.quiet('gone', tr('removeBow'), () => c.removeBow()));
-    if (this.asks) rest.append(this.quiet('done', tr('done'), () => c.pickBow(null)));
     out.push(rest);
     return out;
   }

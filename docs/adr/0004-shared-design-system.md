@@ -258,3 +258,12 @@ as the music does in the player; on a phone the window runs past both sides (own
 the field between them always has the room of the longest reading. And a phone held sideways shows the notes while a scan is checked:
 notes and player on the left, what is asked on the right over the whole height. That goes for every phone, also the large ones that are
 wider than the breakpoint for large screens.
+
+**D77 (owner, 25 Dec, amends D66 and D73).** Correcting a scan, after the owner went through a whole piece. Our notes show a sign only
+where the print needs one: a barline ends every sign before it, so the reminders and the broken second beams that the library behind
+the reading writes into its file are drawn anew from the pitches (the file itself stays as it is). Notes keep a least distance, and a
+bow stands away from the stems. A sign that is pressed once more is taken away. Thirty-seconds are among the lengths. Several notes are picked with a frame, with
+Shift, or by asking for the other end (the way for a finger), and go up, down, by octaves, to another length, to rests or away
+together, as one change. The card has one order in every state: which place this is and the arrows to the one before and after it, also
+back to one already looked at; what is asked or what one can do; and at the foot, always in view, the one thing to press when one is
+through ("Fertig", "So übernehmen", "Ja, stimmt so"). With a note in hand only the arrows from note to note are shown.

@@ -181,6 +181,9 @@
 }
 /* Held sideways there is no height for one below the other: beside each other, as on a large screen (D76). */
 @media (max-height: theme(--viewport-short-landscape-height)) and (orientation: landscape) {
+  .tx-side {
+    --ds-scan-button-columns: var(--ds-scan-button-columns-sideways);
+  }
   .tx-side,
   .tx-side[data-view=band] {
     height: auto;
@@ -457,6 +460,13 @@
   stroke: var(--ds-ink-secondary);
   stroke-width: var(--ds-scan-barline-stroke);
 }
+.tx-frame {
+  border: var(--ds-stroke-thin) solid var(--ds-ink);
+}
+.tx-side-body {
+  margin-inline: calc(-1 * var(--ds-space-control));
+  padding-inline: var(--ds-space-control);
+}
 .tx-aim {
   animation: var(--ds-scan-aim-animation);
 }
@@ -509,6 +519,11 @@
 }
 .tx-progress [data-here]:not([data-seen]) {
   background: var(--ds-transcription-accent);
+}
+/* Where one is stands out, looked at or not. */
+.tx-progress [data-here] {
+  outline: var(--ds-stroke-focus) solid var(--ds-ink);
+  outline-offset: var(--ds-stroke-focus);
 }
 .tx-seen-mark {
   flex: none;

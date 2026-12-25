@@ -5,20 +5,22 @@ import { tr } from './i18n';
 import { safeSvg } from './safe-svg';
 import { spotKey, type Bow, type Spot } from './scan-edit';
 import type { ScanCompare } from './scanCompare';
+import type { Picked } from './scanFix';
 import { LYRICS, SPACE, VERSE } from './scanNotes';
 import type { Band } from './scanStrip';
 
 export const EDGE = 1; // staff spaces beyond the first and the last barline
+const HEAD = 2; // so many staff spaces above or below a head one still takes hold of it; beyond, one draws a frame
 const GAP = 1; // between the end of one printed line and the beginning of the next
 const REACH = 3.4; // staff spaces beside a head that still mean this note
 const STEP = SPACE / 2; // from a line to the next space
 const FINGER = 11; // px a finger moves for one step at least
 const PHOTO: [Band, Band] = [{ up: 4.6, down: 5 }, { up: 6.4, down: 9.4 }], OURS: Band = { up: 6.6, down: 8.4 };
 
-/** A note as it stands on the tape; ys: its heads, lowest pitch first. */
-interface Place { spot: Spot; system: number; x: number; ys: number[]; rest: boolean }
+/** A note as it stands on the tape; ys: its heads, lowest pitch first; stem: how high its stem ends. */
+interface Place { spot: Spot; system: number; x: number; ys: number[]; stem?: number; rest: boolean }
 interface Block { root: HTMLElement; ours: HTMLElement; marks: SVGSVGElement; photo: SVGSVGElement | null }
-interface Grab { spot?: Spot; end?: 'from' | 'to'; bow?: Bow; x: number; y: number; steps: number; pulls: boolean; moved: boolean; step: number }
+interface Grab { /** A frame is being drawn round notes; a press without pulling picks this one. */ frame?: { pick: Picked | null; box: HTMLElement }; spot?: Spot; end?: 'from' | 'to'; bow?: Bow; x: number; y: number; steps: number; pulls: boolean; moved: boolean; step: number }
 
 const NS = 'http://www.w3.org/2000/svg';
 const shape = (tag: string, attributes: Record<string, string | number>, text = '') => {
@@ -28,6 +30,13 @@ const shape = (tag: string, attributes: Record<string, string | number>, text = 
   return e;
 };
 const div = (cls: string) => { const e = document.createElement('div'); e.className = cls; return e; };
+
+/** Whether a bow lies below its notes: away from the stems. A slur over notes whose stems point both ways lies above. */
+export function bowBelow(side: 'above' | 'below' | null, tie: boolean, notes: { ys: number[]; stem?: number }[]): boolean {
+  if (side) return side === 'below';
+  const up = (n: { ys: number[]; stem?: number }) => (n.stem === undefined ? Math.max(...n.ys) > 0 : n.stem < Math.min(...n.ys));
+  return tie ? up(notes[0]) : notes.every(up);
+}
 
 /** A curve above (or below) two notes and everything between them. */
 export function curve(x0: number, y0: number, x1: number, y1: number, between: number[], below: boolean): string {
@@ -54,7 +63,7 @@ export class ScanBand {
     t.addEventListener('pointerdown', (e) => this.down(e));
     t.addEventListener('pointermove', (e) => this.pull(e));
     t.addEventListener('pointerup', (e) => this.up(e));
-    t.addEventListener('pointercancel', () => { this.grab = null; this.show(null); });
+    t.addEventListener('pointercancel', () => { this.grab?.frame?.box.remove(); this.grab = null; this.show(null); });
     // A finger on the end of a bow pulls it; browsers take that for scrolling unless told here.
     t.addEventListener('touchstart', (e) => { if ((e.target as Element).closest('[data-end]')) e.preventDefault(); }, { passive: false });
     t.addEventListener('dblclick', (e) => this.twice(e));
@@ -144,17 +153,25 @@ export class ScanBand {
       for (const p of this.places) if (p.system === i) this.held(p, marks);
     });
     const { picked, bow, draw } = look, p = this.at(picked);
-    if (p) this.blocks[p.system].marks.prepend(shape('circle', { class: 'tx-halo', cx: p.x, cy: p.ys[picked!.head] ?? 0, r: 1.5 * SPACE }));
+    const halo = (q: Place, y: number) => this.blocks[q.system].marks.prepend(shape('circle', { class: 'tx-halo', cx: q.x, cy: y, r: 1.5 * SPACE }));
+    if (p && !look.group.length) halo(p, p.ys[picked!.head] ?? 0);
+    // Several: one frame round them, one for each system.
+    const all = look.group.map((s) => this.at(s)).filter((q) => !!q);
+    for (const system of new Set(all.map((q) => q.system))) {
+      const own = all.filter((q) => q.system === system), xs = own.map((q) => q.x), ys = own.flatMap((q) => q.ys), [l, t] = [Math.min(...xs) - 1.5 * SPACE, Math.min(...ys) - 1.5 * SPACE];
+      this.blocks[system].marks.prepend(shape('rect', { class: 'tx-halo', x: l, y: t, width: Math.max(...xs) + 1.5 * SPACE - l, height: Math.max(...ys) + 1.5 * SPACE - t, rx: SPACE }));
+    }
     // The one that is being pulled is shown as it will be.
     for (const b of bows) if (!this.preview || this.grab?.bow?.id !== b.id) this.arc(b, spotKey(b.from) + b.id === (bow ? spotKey(bow.from) + bow.id : ''), !draw);
     if (this.preview) this.arc({ id: '', tie: false, ...this.preview }, true, false);
     const from = this.at(draw?.asks === 'to' ? draw.from : null);
     if (from) this.blocks[from.system].marks.append(shape('circle', { class: 'tx-grip tx-new', cx: from.x, cy: this.tip(from, false) - 12, r: 6 / this.scale }));
-    this.tape.toggleAttribute('data-draw', !!draw);
+    this.tape.toggleAttribute('data-draw', !!draw || look.many);
     this.tape.querySelectorAll('.tx-aim').forEach((e) => e.classList.remove('tx-aim'));
     if (draw) for (const q of this.places) if (c.canAim(q.spot)) c.drawn(q.spot).forEach((id) => this.tape.querySelector('.tx-' + id)?.classList.add('tx-aim'));
   }
-  private tip(p: Place, below: boolean) { return below ? Math.max(...p.ys) : Math.min(...p.ys); }
+  /** Where a note ends on one side; stems: with its stem. */
+  private tip(p: Place, below: boolean, stems = false) { const all = stems && p.stem !== undefined ? [...p.ys, p.stem] : p.ys; return below ? Math.max(...all) : Math.min(...all); }
   /** A line behind a syllable that is held on ("la_"), as far as no other begins. */
   private held(p: Place, into: Element) {
     [...this.c.edits.show(p.spot)[p.spot.event].words].forEach(([verse, word], row) => {
@@ -166,11 +183,11 @@ export class ScanBand {
     });
   }
   private arc(b: Bow, on: boolean, live: boolean) {
-    const { c } = this, a = this.at(b.from)!, z = this.at(b.to), below = c.isLower(b.from), away = z ? this.left(z.system) - this.left(a.system) : 0, last = c.edges(c.firstOf(a.system) + c.systems[a.system].numbers.length - 1)[1];
-    const x1 = z ? z.x + away : last + 1.4 * SPACE, y0 = this.tip(a, below), y1 = z ? this.tip(z, below) : y0, i = this.places.indexOf(a), j = z ? this.places.indexOf(z) : i;
+    const { c } = this, a = this.at(b.from)!, z = this.at(b.to), i = this.places.indexOf(a), j = z ? this.places.indexOf(z) : i, among = this.places.slice(i, j + 1).filter((p) => !p.rest), below = bowBelow(c.sideOf(b.from), b.tie, among), away = z ? this.left(z.system) - this.left(a.system) : 0, last = c.edges(c.firstOf(a.system) + c.systems[a.system].numbers.length - 1)[1];
+    const x1 = z ? z.x + away : last + 1.4 * SPACE, tip = (p: Place) => this.tip(p, below, !b.tie), y0 = tip(a), y1 = z ? tip(z) : y0;
     // Two that begin on one note lie one above the other.
     const nested = !b.tie && c.edits.bows(b.from.part).some((o) => o.tie && spotKey(o.from) === spotKey(b.from)) ? (below ? 9 : -9) : 0;
-    const d = curve(a.x, y0 + nested, x1, y1 + nested, this.places.slice(i + 1, j).filter((p) => !p.rest).map((p) => this.tip(p, below) + nested), below), into = this.blocks[a.system].marks;
+    const d = curve(a.x, y0 + nested, x1, y1 + nested, among.slice(1, z ? -1 : undefined).map((p) => tip(p) + nested), below), into = this.blocks[a.system].marks;
     into.append(shape('path', { class: on ? 'tx-bow tx-picked-bow' : 'tx-bow', d }));
     if (!live) return;
     const hit = shape('path', { class: 'tx-bow-hit', d: d.slice(0, d.lastIndexOf('C')) });
@@ -238,9 +255,17 @@ export class ScanBand {
       if (begins && e.pointerType === 'mouse') this.grab = { ...base, end: 'to', spot: n.spot };
       return;
     }
+    if (n && c.look.picked && (e.shiftKey || c.look.many)) { c.extendTo(n.spot); return; }
+    // With the mouse, pulling beside the notes draws a frame round several of them.
+    if (e.pointerType === 'mouse' && (!n || (n.y < 5 * SPACE && Math.min(...n.ys.map((y) => Math.abs(y - n.y))) > HEAD * SPACE))) {
+      this.grab = { ...base, frame: { pick: n && { ...n.spot, head: n.head }, box: div(scanBandRecipe().frame) } };
+      return;
+    }
     if (!n) { c.pick(null); return; }
     // With a finger only the note already picked is pulled: anything else may be meant for scrolling.
-    this.grab = { ...base, spot: n.spot, pulls: n.ours && n.y < 5 * SPACE && (e.pointerType === 'mouse' || (!!c.look.picked && spotKey(c.look.picked) === spotKey(n.spot))) };
+    const among = c.look.group.some((s) => spotKey(s) === spotKey(n.spot));
+    this.grab = { ...base, spot: n.spot, pulls: n.ours && n.y < 5 * SPACE && (e.pointerType === 'mouse' || among || (!!c.look.picked && spotKey(c.look.picked) === spotKey(n.spot))) };
+    if (among) return;
     if (this.grab.pulls && c.look.picked && spotKey(c.look.picked) === spotKey(n.spot)) this.grab.steps = 0;
     else c.pick({ ...n.spot, head: n.head });
   }
@@ -251,6 +276,14 @@ export class ScanBand {
       const n = this.near(e, 5), ends = g.bow ? { from: g.bow.from, to: g.bow.to } : { from: g.spot!, to: null };
       const next = n && { ...ends, [g.end]: n.spot };
       this.show(next?.to && c.edits.canBow(next.from, next.to) ? { from: next.from, to: next.to } : null);
+      return;
+    }
+    if (g.frame) {
+      const { box } = g.frame, over = this.tape.getBoundingClientRect(), [l, r] = [g.x, e.clientX].sort((a, b) => a - b), [t, b] = [g.y, e.clientY].sort((x, y) => x - y);
+      if (!g.moved && Math.hypot(r - l, b - t) < 7) return;
+      if (!g.moved) { this.tape.append(box); this.tape.setPointerCapture(e.pointerId); }
+      g.moved = true;
+      Object.assign(box.style, { left: `${l - over.left}px`, top: `${t - over.top}px`, width: `${r - l}px`, height: `${b - t}px` });
       return;
     }
     if (!g.pulls || !c.look.picked) return;
@@ -265,8 +298,22 @@ export class ScanBand {
     this.grab = null;
     this.show(null);
     if (!g) return;
+    if (g.frame) {
+      const inside = g.moved ? this.within(g.frame.box.getBoundingClientRect()) : null;
+      g.frame.box.remove();
+      if (inside) c.select(inside); else c.pick(g.frame.pick, true);
+      return;
+    }
     if (g.end) { if (aimed && (g.bow || spotKey(aimed.to) !== spotKey(g.spot!))) c.bow(aimed.from, aimed.to, g.bow); return; }
     if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 8) { const n = this.near(e); if (n) c.pick({ ...n.spot, head: n.head }, true); }
+  }
+  /** The notes inside a frame, of the voice that begins first; round the photo only their places count. */
+  private within(box: DOMRect): Spot[] {
+    const inside = this.places.filter((p) => {
+      const { ours, root } = this.blocks[p.system], x = root.getBoundingClientRect().left + (p.x + EDGE * SPACE) * this.scale, below = ours.getBoundingClientRect();
+      return x >= box.left && x <= box.right && (box.bottom < below.top || p.rest || p.ys.some((y) => { const at = below.top + (y + OURS.up * SPACE) * this.scale; return at >= box.top - 8 && at <= box.bottom + 8; }));
+    });
+    return inside.filter((p) => p.spot.voice === inside[0].spot.voice).map((p) => p.spot);
   }
   private show(preview: ScanBand['preview']) {
     const name = (p: ScanBand['preview']) => p && spotKey(p.from) + spotKey(p.to);
