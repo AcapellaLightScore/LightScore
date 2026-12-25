@@ -411,7 +411,7 @@ export class ScanCompare {
     this.show({ band: false, stop: -1 });
     this.stage.scrollTo({ top: this.scrolled });
     const section = this.stage.querySelector<HTMLElement>(`[data-system="${this.systemOf(measure)}"]`);
-    if (section && (section.offsetTop + section.offsetHeight < this.stage.scrollTop || section.offsetTop > this.stage.scrollTop + this.stage.clientHeight)) this.stage.scrollTo({ top: section.offsetTop });
+    if (section && (section.offsetTop + section.offsetHeight < this.stage.scrollTop || section.offsetTop > this.stage.scrollTop + this.stage.clientHeight)) this.stage.scrollTo({ top: section.offsetTop - 16 });
   }
   /** To the voice above or below, at the same measure. */
   turn(by: number) {

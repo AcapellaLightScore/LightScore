@@ -116,7 +116,48 @@
 
 /* A scan that is checked. Photo and notes share one drawing space, so the same frames and the same light lie on both. */
 .tx-head { grid-area: bar; }
-.tx-stage { grid-area: stage; }
+.tx-stage,
+.tx-check::after { grid-area: stage; }
+/* D75: photo and notes lie in a window cut into the card, as the player's music does (stage.css). Its
+   frame is generated content over the stage, a little larger than it, so nothing below is repainted
+   and the scrolling notes run under its edge. On a phone the window runs past both sides. */
+.tx-stage {
+  background: var(--ds-print-stage-shadow);
+}
+.tx-stage:not([data-view=band]) {
+  padding: var(--ds-space-content);
+}
+.tx-heads {
+  padding-inline: var(--ds-space-content);
+}
+.tx-check::after {
+  content: "";
+  position: relative;
+  z-index: var(--ds-layer-content);
+  margin: var(--ds-print-window-reach);
+  pointer-events: none;
+  border: var(--ds-print-relief-frame);
+  border-image: var(--ds-print-window-source) var(--ds-print-window-slice) / var(--ds-print-window-depth) / 0 round;
+}
+@media (width < theme(--breakpoint-score)) {
+  .tx-stage {
+    margin-inline: calc(-1 * var(--ds-space-content));
+  }
+  .tx-stage:not([data-view=band]) {
+    padding: var(--ds-space-control) var(--ds-space-inline);
+  }
+  .tx-check::after {
+    margin-inline: calc(-1 * var(--ds-space-content));
+    border-inline: 0;
+    border-image-width: var(--ds-print-window-depth) 0;
+  }
+}
+/* The keyboard's frame goes round the window, not under its edge. */
+.tx-check:has(> .tx-stage:focus-visible)::after {
+  border-radius: var(--ds-radius-card-roomy);
+  outline: var(--ds-job-focus-outline);
+  outline-offset: calc(-1 * var(--ds-space-micro));
+}
 .tx-side { grid-area: side; }
 .tx-player { grid-area: play; }
 .tx-check {
@@ -125,6 +166,10 @@
 @media (width < theme(--breakpoint-panel)) {
   .tx-check {
     --tx-names: var(--ds-scan-voice-column-phone);
+  }
+  /* Between the window's edge and the card below it one sees the paper. */
+  .tx-side {
+    margin-top: var(--ds-space-control);
   }
   /* The same height all along, so that the notes stay where they are while the questions change. */
   .tx-side[data-view=band] {

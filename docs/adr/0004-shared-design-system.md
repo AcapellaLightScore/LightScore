@@ -251,4 +251,5 @@ And one kind of thing looks one way, in every window and while a scan is checked
 to choose from lies in a dark tray, the chosen one a slide standing in it (tempo steps, languages, views, "only S" and "all"). What is
 switched on or off is the ivory disc in its groove, at the right end of its line, gold when it is on. Where one writes is a hollow. A box
 to tick is a small hollow with a gold tick, or one in the voice's colour. A note's length or sign that applies is pressed in, in gold.
-The side of the check view and its sheets are the same paper card as everything else.
+The side of the check view and its sheets are the same paper card as everything else, and photo and notes lie in a window cut into it,
+as the music does in the player; on a phone the window runs past both sides (owner: "Fenster einlassen").

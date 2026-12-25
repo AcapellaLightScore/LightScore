@@ -177,7 +177,7 @@ export function scanListenRecipe() {
 export function scanCompareRecipe() {
   return {
     root: "tx-check tw:grid tw:h-transcription-score-wrap-max-height tw:min-h-flush tw:gap-x-section tw:[grid-template:var(--ds-scan-check-layout)] tw:max-panel:[grid-template:var(--ds-scan-check-layout-phone)] tw:max-panel:gap-x-flush",
-    bar: "tx-head tw:min-w-flush tw:flex tw:items-center tw:gap-control tw:pb-control tw:max-panel:gap-snug tw:max-panel:pb-small tw:max-panel:[&[data-view=over]]:hidden",
+    bar: "tx-head tw:min-w-flush tw:flex tw:items-center tw:gap-control tw:pb-control tw:max-panel:gap-snug tw:max-panel:[&[data-view=over]]:hidden",
     heads: "tx-heads tw:grid tw:flex-1 tw:min-w-flush tw:gap-x-content tw:items-center tw:text-body-small tw:text-ink-secondary",
     undo: "tw:ml-auto tw:flex-none",
     last: "tw:flex tw:items-center",
@@ -185,7 +185,7 @@ export function scanCompareRecipe() {
     where: "tw:text-body tw:text-ink-secondary tw:tabular-nums tw:whitespace-nowrap tw:max-panel:hidden",
     long: "tw:max-panel:hidden",
     brief: "tw:hidden tw:max-panel:inline",
-    stage: "tx-stage tw:relative tw:w-full tw:min-w-flush tw:min-h-flush tw:overflow-auto tw:focus-visible:[outline:var(--ds-job-focus-outline)]",
+    stage: "tx-stage tw:relative tw:min-w-flush tw:min-h-flush tw:overflow-auto tw:outline-none",
     glyphs: "tw:absolute tw:w-flush tw:h-flush",
     /* One below the other, photo and notes of a system alternate over a whole screen: each system lies on a sheet of its own, so that one sees where it ends. */
     system: "tx-system tw:mb-page tw:[[data-view=below]_&]:mb-section tw:[[data-view=below]_&]:p-group tw:max-panel:[[data-view=below]_&]:p-inline tw:[[data-view=below]_&]:rounded-card-roomy tw:[[data-view=below]_&]:bg-surface-overlay tw:[[data-view=below]_&]:shadow-menu tw:material-paper:[[data-view=below]_&]:[background:var(--ds-print-card-surface)] tw:material-paper:[[data-view=below]_&]:[box-shadow:var(--ds-print-slip-shadow)]",
@@ -207,7 +207,7 @@ export function scanBandRecipe() {
     photo: "tx-strip tw:relative tw:overflow-hidden",
     canvas: "tw:block tw:w-full tw:h-full",
     missing: "tw:m-flush tw:p-content tw:text-body-small tw:text-ink-secondary",
-    ours: "tx-notes tw:relative tw:text-ink tw:bg-surface-sunken",
+    ours: "tx-notes tw:relative tw:text-ink",
   } as const;
 }
 
