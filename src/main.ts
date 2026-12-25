@@ -930,6 +930,8 @@ function lightOffsetLabel(ms: number): string {
 }
 
 function wantSung(on: boolean) {
+  // Back to the piano also stops the singing still being made; what is sung is kept, so it goes on from there.
+  if (!on && singingAt) singing.cancel(singingAt.key);
   wantsSung = on;
   localStorage.setItem(SOUND_KEY, on ? 'sung' : 'piano');
   updateSinging();
@@ -1005,20 +1007,12 @@ function updateSinging() {
   renderSoundSwitch();
 }
 
-/** The switches by the voices, and the line over the music: being sung (with a way to stop). */
+/** The switches by the voices. */
 function renderSoundSwitch() {
   for (const group of document.querySelectorAll<HTMLElement>('[data-sound-switch]')) {
     group.hidden = syncEnabled(); // rehearsals across devices play the piano
     for (const b of group.querySelectorAll<HTMLButtonElement>('[data-sound]')) updateButton(b, { pressed: b.dataset.sound === playbackSound });
   }
-  const now = wantsSung && !syncEnabled() ? currentSinging() : null, entry = now ? singing.entry(now.key) : undefined;
-  const rendering = entry?.status === 'rendering' && !entry.quiet;
-  const hint = document.querySelector<HTMLElement>('#sound-hint')!;
-  hint.hidden = !rendering;
-  if (!rendering) return;
-  if (!hint.childElementCount)
-    hint.append(document.createElement('span'), createButton({ variant: 'library-action', intent: 'secondary', text: t('cancel'), attrs: { 'data-action': 'sing-stop' } }));
-  hint.querySelector('span')!.textContent = t('singingProgress', { pct: Math.round(entry.progress * 100) });
 }
 
 singing.onChange((key, entry) => {
@@ -3106,11 +3100,6 @@ document.addEventListener('click', (e) => {
       if (el.dataset.sound === 'sung') void chooseSung();
       else wantSung(false);
       break;
-    case 'sing-stop': {
-      const now = currentSinging();
-      if (now) singing.cancel(now.key);
-      break;
-    }
     case 'mode':
       void requestModeSwitch(el.dataset.mode === 'ensemble' ? 'ensemble' : 'solo');
       break;

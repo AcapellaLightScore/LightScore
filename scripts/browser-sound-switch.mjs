@@ -1,7 +1,7 @@
 /**
  * Piano | singing by the voices, on a phone and a desktop, with the render service stubbed: choosing
  * singing starts it at once, without a prompt; any change of tempo or key goes back to the piano and
- * stays there, starting nothing; it ends the rendering it makes useless.
+ * stays there, starting nothing; that and choosing the piano end the rendering no longer wanted.
  *
  *   node scripts/browser-sound-switch.mjs        (screenshots: SOUND_EVIDENCE=/path)
  */
@@ -19,7 +19,7 @@ window.soundHooks = {
   key: (by) => applyTranspose(by),
   mode: (m) => { sessionMode = m; renderModeControls(); updateSinging(); },
   toggle: () => togglePlay(),
-  state: () => ({ sound: playbackSound, playing: !!audioEngine?.isPlaying() }),
+  state: () => ({ sound: playbackSound, playing: !!audioEngine?.isPlaying(), status: singing.entry(currentSinging()?.key)?.status }),
 };`);
 const xml = await fs.readFile('public/evening-rise.musicxml', 'utf8');
 /** A second of silence. */
@@ -69,17 +69,19 @@ async function run(name, width, height, phone) {
     assert.equal(await on('[data-sound][aria-pressed="true"]').getAttribute('data-sound'), sound, `${name}: the switch shows what plays`);
   };
   const key = async (by, times = 1) => { for (let i = 0; i < times; i++) { await page.evaluate((d) => window.soundHooks.key(d), by); await page.waitForTimeout(80); } };
-  const hint = page.locator('#sound-hint'), sing = () => on('[data-sound="sung"]').click();
+  const is = (status) => page.waitForFunction((x) => window.soundHooks.state().status === x, status, { timeout: 8000 });
+  const sing = () => on('[data-sound="sung"]').click();
 
   await sounds('piano');
   await sing();
   await sounds('sung');
   assert.equal(await page.getByRole('dialog').filter({ visible: true }).count(), 0, `${name}: nothing is asked`);
   await page.evaluate(() => window.soundHooks.toggle());
-  await hint.getByText('40 %').waitFor();
+  await is('rendering');
+  await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(out, `${name}-singing.png`) });
   finish = true;
-  await hint.waitFor({ state: 'hidden' });
+  await is('ready');
 
   // Together across devices the piano plays, without the switch; alone again, it sings again.
   await page.evaluate(() => window.soundHooks.mode('ensemble'));
@@ -95,7 +97,6 @@ async function run(name, width, height, phone) {
   await key(-1, 4);
   await page.waitForTimeout(900);
   await sounds('piano');
-  assert.equal(await hint.isVisible(), false, `${name}: no line over the music`);
   assert.deepEqual([sung, looks - before], [[0], 0], `${name}: a change asks the service for nothing`);
   assert.equal((await state()).playing, true, `${name}: the music plays on`);
   await sing();
@@ -107,12 +108,21 @@ async function run(name, width, height, phone) {
   await key(2);
   await sounds('piano');
   await sing();
-  await hint.getByText('40 %').waitFor();
+  await is('rendering');
+  await page.waitForTimeout(300);
   await key(1);
   await sounds('piano');
   await page.waitForTimeout(200);
   assert.deepEqual([sung, stopped], [[0, 2], [2]], `${name}: what is no longer wanted is stopped`);
-  assert.equal(await hint.isVisible(), false);
+
+  // So does going back to the piano.
+  await sing();
+  await is('rendering');
+  await page.waitForTimeout(300);
+  await on('[data-sound="piano"]').click();
+  await sounds('piano');
+  await page.waitForTimeout(200);
+  assert.deepEqual([sung, stopped], [[0, 2, 3], [2, 3]], `${name}: the piano stops the singing being made`);
   assert.deepEqual(errors, [], `${name}: page errors`);
   await page.close();
   console.log(`${name}: ok`);

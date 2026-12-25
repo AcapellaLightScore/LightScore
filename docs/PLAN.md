@@ -3865,6 +3865,7 @@ For Daniel:
   instead of entries in the menu. Choosing singing starts it at once (the prompt was annoying) and stops what else is still
   being sung. Any change of tempo or key goes back to the piano, stops the rendering it makes useless, and stays there,
   also back at a tempo and key sung before, until singing is chosen again; nothing is said about it.
+  Nor is it shown that a piece is being sung (the owner found it in the way); choosing the piano stops it.
   The piano stands in for what is not sung yet; the "oo" is
   gone as a sound. Removed: "Voices and tone" (who sings, six styles; `singing-setup.ts`, last in 33a0ef9; the service still
   takes them), toasts for start/ready/cancelled. The menu keeps only what is about the piece; languages and the

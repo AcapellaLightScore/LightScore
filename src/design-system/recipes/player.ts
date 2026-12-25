@@ -16,7 +16,6 @@ const playerStyles = {
   // Piano | singing. By the chips only the chosen half says its name; it stays in place while the chips scroll under it.
   soundSeg: "tw:mx-control tw:mb-compact tw:[&_.ds-player-seg-item]:flex-1 tw:[&_.ds-player-seg-item]:justify-center tw:max-panel:[&_.ds-player-seg-item_span]:inline",
   soundSegChips: "tw:p-flush tw:flex-none tw:sticky tw:left-flush tw:z-(--ds-player-chips-mixer-z-index) tw:max-panel:[&_.ds-player-seg-item[aria-pressed='true']_span]:inline",
-  soundHint: "tw:absolute tw:left-row tw:bottom-row tw:max-w-(--ds-player-sound-hint-width) tw:flex tw:[&[hidden]]:hidden tw:items-center tw:gap-control tw:py-tight tw:pl-control tw:pr-tight tw:rounded-card tw:surface-material-vellum-strong tw:frame-all-player-segment-border tw:border-material-edge tw:text-body-small tw:text-ink tw:[&_span]:flex-1 tw:max-panel:right-row tw:max-panel:max-w-none tw:reduced-transparency:surface-surface-raised tw:material-paper:[:root:root_&]:relief-raised",
   pTop: "tw:box-border tw:[grid-area:var(--ds-player-header-grid-area)] tw:flex tw:items-center tw:gap-action tw:p-player-header-padding tw:frame-bottom-player-header-border-bottom tw:min-w-flush tw:surface-material-vellum tw:backdrop-filter-none tw:elevation-player-header-box-shadow tw:max-panel:p-player-header-padding-phone tw:max-panel:gap-compact tw:[&_.ds-player-seg]:backdrop-filter-none tw:reduced-transparency:backdrop-filter-none tw:reduced-transparency:surface-surface-raised" + " " + printStyles.levelDown,
   backBtn: "tw:min-w-control-target-touch tw:min-h-control-target-touch tw:inline-flex tw:items-center tw:gap-compact tw:h-toolbar tw:p-player-back-button-padding tw:rounded-icon tw:text-ink-secondary tw:font-weight-label tw:text-button tw:flex-none tw:[&:hover]:bg-surface-overlay tw:[&:hover]:text-ink tw:max-panel:p-player-back-button-padding-phone tw:max-panel:[&_span]:hidden",
   pTitle: "tw:flex tw:items-baseline tw:gap-row tw:min-w-flush tw:flex-1 tw:max-panel:block tw:max-panel:pl-micro",
@@ -94,7 +93,6 @@ const playerParts = {
   "view-group": ["ds-player-part ds-player-seg ds-player-view-seg seg view-seg", playerStyles.part, playerStyles.seg].join(" "),
   "sound-group": ["ds-player-part ds-player-seg ds-player-sound-seg seg", playerStyles.part, playerStyles.seg, playerStyles.soundSeg].join(" "),
   "sound-group-chips": ["ds-player-part ds-player-seg ds-player-sound-seg seg", playerStyles.part, playerStyles.seg, playerStyles.soundSegChips].join(" "),
-  "sound-hint": ["ds-player-part ds-player-sound-hint sound-hint", playerStyles.part, playerStyles.soundHint].join(" "),
   "live-dot": ["ds-player-part ds-player-live-dot live-dot", playerStyles.part, playerStyles.liveDot].join(" "),
   "mixer-body": ["ds-player-part ds-player-sheet-body sheet-body", playerStyles.part, playerStyles.sheetBody].join(" "),
   "switch-block": ["ds-player-part ds-player-ctl-block ds-player-switch-row ctl-block switch-row", playerStyles.part, playerStyles.ctlBlock, playerStyles.switchRow].join(" "),

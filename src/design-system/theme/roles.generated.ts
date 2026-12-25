@@ -589,7 +589,6 @@ export const themeRoleNames = [
   "player-sing-along-chips-chip-padding",
   "player-sing-along-chips-mixer-padding",
   "player-song-title-font",
-  "player-sound-hint-width",
   "player-switch-after-transition",
   "player-switch-checked-after-transform",
   "player-switch-transition",
