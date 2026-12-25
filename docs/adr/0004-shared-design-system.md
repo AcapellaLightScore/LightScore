@@ -213,3 +213,11 @@ less motion.
 voices and the music, and the notes disappear beneath it: one always sees which row is which tone. A key that is touched goes down
 and sounds at once, and sliding on plays the next one. That the keys also go down with the music is on trial (`?tasten=1`), because
 the owner expects it to be restless; without it nothing moves there by itself.
+
+**D72 (owner, 25 Dec, replaces how D68 looked, not what it says).** The first booklet that opened was a flat board on a hinge: "very
+2D, early 2000s, flimsy". It is a thing in space now. Paper has a thickness, the cover and three leaves bend as they turn, each in its
+own time; one lamp from the upper left lights them, shines warm through a leaf that stands before it, and lets them throw soft shadow
+on each other, on the page and on the linen. One comes closer to the booklet instead of the booklet being stretched to the screen, so
+the page keeps its shape and has a margin around the player, as a printed page has. What lies on the pages is still the player itself.
+It is drawn with a small model of our own: a library such as three.js would bring much more to load and could not show the living page
+either. Where a device is too slow for it, or has no graphics card, the piece simply comes.

@@ -40,7 +40,7 @@ import { clearLibrary, scoreBody, deleteImportedSong, readScoreFile, saveSongOrd
 const serverLibraryEnabled = true;
 import { animateRibbons, drawMark, prepareCanvas } from './artwork';
 import { RepertoirePictures } from './booklet';
-import { closeBooklet, openBooklet, type Opening } from './opening';
+import { closeBooklet, openBooklet, prepareBooklets, type Opening } from './opening';
 import { layLinen } from './linen';
 import { composerName, composerOrder, voicing } from './pieceFacts';
 import { strandsFromScore, type Strands } from './strands';
@@ -441,7 +441,7 @@ document.querySelector<HTMLButtonElement>('#library-back-btn')!.addEventListener
 function leavePlayer() {
   setViewMode('library');
   const booklet = bookletOf(loadedSongId);
-  if (booklet) closeBooklet(booklet, playerScreen);
+  if (booklet) closeBooklet(booklet, playerScreen, (scale) => pictures.cover(booklet, scale));
 }
 
 // Bumped (v2) to force every device that already has a stored choice from earlier testing back
@@ -1541,6 +1541,7 @@ function markLastOpened() {
 function showRepertoire() {
   layLinen();
   markLastOpened();
+  if (libraryView !== 'list') setTimeout(prepareBooklets, 400);
 }
 const cardUnder = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('.song-card');
 songGridEl.addEventListener('pointerover', (e) => pictures.light(cardUnder(e) ?? cardOf(lastOpened())));
@@ -1589,14 +1590,11 @@ function bookletOf(id: string | null): HTMLElement | null {
   const { top, bottom } = place.getBoundingClientRect();
   return bottom > 0 && top < libraryScreen.clientHeight ? place : null;
 }
-/** Opens a piece from the repertoire: its booklet opens, and only once it moves is the piece read. */
+/** Opens a piece from the repertoire: its booklet is taken in hand, and opens once the piece is read. */
 async function openPiece(song: SongEntry) {
   if (opening && !opening.over) return;
   const booklet = syncEnabled() && !sharedReady ? null : bookletOf(song.id);
-  if (booklet) {
-    opening = openBooklet(booklet, playerScreen);
-    await opening.moving;
-  }
+  if (booklet) opening = openBooklet(booklet, playerScreen, (scale) => pictures.cover(booklet, scale));
   await selectSong(song).catch((err) => {
     noOpening();
     throw err;
@@ -1818,7 +1816,10 @@ const fontsReady = canvasFontsReady();
 /** Does the actual work of loading a song locally. Only ever called from applyPlaybackState(). */
 async function loadSongLocally(song: SongEntry, replaceAt?:number) {
   stopRenderLoop();
-  const score = parseSong(song, await readSongText(song));
+  const text = await readSongText(song);
+  // (Reading it holds the page up: not while its booklet is on the way into the hand.)
+  await opening?.inHand;
+  const score = parseSong(song, text);
   // Allocate from the stored import, before removal/display ordering. Splits get new IDs.
   const baseNumbers = assignVoiceNumbers(score.parts, song.voiceNumbers);
   if (song.splitParts?.length) splitStaves(score, song.splitParts);
