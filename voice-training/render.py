@@ -299,6 +299,8 @@ def options(argv=None):
                     help='the acoustic model: onnx (default; measured on an M5 Pro with loaded workers, '
                          'PyTorch on the GPU was no faster); auto = PyTorch on the Apple GPU when there is '
                          'one and torch_acoustic.py prepare has run, else ONNX; torch = PyTorch (GPU or CPU)')
+    ap.add_argument('--threads', type=int, default=0, help='CPU threads per voice model (default: one per core)')
+    ap.add_argument('--spin', action='store_true', help='idle threads wait busily, as before (for check_speed.py)')
     ap.add_argument('--cache', default=os.path.expanduser('~/.cache/lightscore-voice'))
     ap.add_argument('--serve', action='store_true',
                     help='stay loaded and sing one score per request: JSON lines on stdin '
@@ -322,7 +324,7 @@ class Singer:
             self.ph_map = json.load(f)
         with open(model_file(var, '.languages.json')) as f:
             self.lang_map = json.load(f)
-        sess = lambda f: Session(f, a.onnx == 'coreml')  # noqa: E731
+        sess = lambda f: Session(f, a.onnx == 'coreml', cpu_options(a.threads, a.spin))  # noqa: E731
         self.linguistic = sess(model_file(var, '.linguistic.onnx'))
         self.dur = sess(model_file(var, '.dur.onnx'))
         self.pitch = sess(model_file(var, '.pitch.onnx'))
@@ -809,11 +811,22 @@ def acoustic_model(a, aco: str, sess):
         return onnx_model()
 
 
+def cpu_options(threads: int = 0, spin: bool = False):
+    """Idle threads sleep instead of spinning. ONNX Runtime's default keeps every core busy waiting, per model
+    and per render worker: two workers then sing slower than one, and anything else on the computer makes it
+    much worse (measured on 4 cores, two workers: half the time and less than half the CPU without)."""
+    o = ort.SessionOptions()
+    o.intra_op_num_threads = threads
+    if not spin:
+        o.add_session_config_entry('session.intra_op.allow_spinning', '0')
+    return o
+
+
 class Session:
     """A voice model on the CPU, or (coreml) on the Apple Neural Engine/GPU through the copy that
     coreml_patch.py made; should that fail to load or run, the CPU takes over."""
-    def __init__(self, path: str, coreml: bool = False):
-        self.path, self.coreml = path, None
+    def __init__(self, path: str, coreml: bool = False, options=None):
+        self.path, self.coreml, self.options = path, None, options or cpu_options()
         patched = path[:-len('.onnx')] + '.coreml.onnx'
         if coreml and os.path.exists(patched) and 'CoreMLExecutionProvider' in ort.get_available_providers():
             for opts in ({'ModelFormat': 'MLProgram', 'MLComputeUnits': 'ALL'}, {}):
@@ -822,7 +835,7 @@ class Session:
                     break
                 except Exception as e:  # noqa: BLE001
                     print(f'CoreML: {os.path.basename(patched)} not loaded ({str(e)[:200]})', file=sys.stderr)
-        self.cpu = None if self.coreml else ort.InferenceSession(path, providers=['CPUExecutionProvider'])
+        self.cpu = None if self.coreml else ort.InferenceSession(path, self.options, providers=['CPUExecutionProvider'])
 
     def run(self, names, feed):
         if self.coreml:
@@ -832,7 +845,7 @@ class Session:
                 print(f'CoreML: {os.path.basename(self.path)} failed, on the CPU instead ({str(e)[:200]})', file=sys.stderr)
                 self.coreml = None
         if self.cpu is None:
-            self.cpu = ort.InferenceSession(self.path, providers=['CPUExecutionProvider'])
+            self.cpu = ort.InferenceSession(self.path, self.options, providers=['CPUExecutionProvider'])
         return self.cpu.run(names, feed)
 
 

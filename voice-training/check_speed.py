@@ -1,8 +1,8 @@
-"""How fast the render service's workers sing with the model in use, by how many of them sing side by side
-(the service: 2 on an Apple-silicon Mac), and with the model from before. Same phrases each time (Evening
+"""How fast the render service's workers sing: as until 2026-12-25 (idle cores spin) and now, with fewer cores
+each, by how many sing side by side, and with the model from before. Same phrases each time (Evening
 Rise, bass and tenor, cut as the service cuts them). Run by check_speed.sh; the cache is only read.
 """
-import argparse, glob, json, os, queue, subprocess, sys, tempfile, threading, time
+import argparse, glob, json, os, queue, subprocess, sys, tempfile, threading, time, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCAL = os.path.join(HERE, '.local')
@@ -25,11 +25,11 @@ def phrases(tmp, most):
 
 
 class Singer:
-    def __init__(self, a, model, tmp, n):
+    def __init__(self, a, model, tmp, n, extra=()):
         self.log = os.path.join(tmp, f'{n}.log')
         with open(self.log, 'w') as log:
             self.proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'render.py'), '--serve', '--model', model,
-                                          '--vocoder', a.vocoder, '--diffsinger', a.diffsinger],
+                                          '--vocoder', a.vocoder, '--diffsinger', a.diffsinger, *extra],
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True)
         self.out = os.path.join(tmp, f'{n}.wav')
         if not self.proc.stdout.readline():
@@ -43,7 +43,7 @@ class Singer:
             raise RuntimeError(answer['error'])
 
 
-def trial(a, name, model, tmp, singers, work):
+def trial(name, singers, work):
     """The phrases sung by `singers` (each takes the next one); a first round, not counted, warms them up."""
     try:
         for counted in (False, True):
@@ -67,9 +67,9 @@ def trial(a, name, model, tmp, singers, work):
             if failed:
                 raise failed[0]
         sung = sum(sec for _, sec in work)
-        print(f'{name:<34}{took:6.1f} s for {sung:.0f} s of singing   ({took / sung:.3f})', flush=True)
+        print(f'{name:<36}{took:6.1f} s for {sung:.0f} s of singing   ({took / sung:.3f})', flush=True)
     except Exception as e:  # noqa: BLE001
-        print(f'{name:<34}FAILED: {str(e)[-200:]}', flush=True)
+        print(f'{name:<36}FAILED: {str(e)[-200:]}', flush=True)
     for s in singers:
         for line in open(s.log, errors='replace'):
             if 'on the CPU' in line:
@@ -83,7 +83,7 @@ def main():
     ap.add_argument('--before', default=os.path.join(LOCAL, 'models', 'onnx'), help='the model from before, if it is still there')
     ap.add_argument('--vocoder', default=os.path.join(LOCAL, 'models', 'vocoder'))
     ap.add_argument('--diffsinger', default=os.path.join(LOCAL, 'DiffSinger'))
-    ap.add_argument('--workers', type=int, default=4, help='up to how many side by side')
+    ap.add_argument('--trials', type=int, default=100)
     ap.add_argument('--phrases', type=int, default=100)
     a = ap.parse_args()
     import torch
@@ -94,23 +94,31 @@ def main():
             print(f'The service lately: {json.load(f)["speed"]} s per second of singing and voice (fewer is faster)')
     except (OSError, KeyError, ValueError):
         pass
+    try:
+        with urllib.request.urlopen('http://127.0.0.1:8765/v1/jobs', timeout=3) as r:
+            for job in json.load(r):
+                print(f'NOTE: the service is singing "{job["title"]}" just now ({job["progress"]:.0%}): the times below are too long.')
+    except (OSError, ValueError, KeyError):
+        pass
     print(flush=True)
-    singers = []
     with tempfile.TemporaryDirectory() as tmp:
         work = phrases(tmp, a.phrases)
-        try:
-            for n in range(1, a.workers + 1):
-                singers.append(Singer(a, a.model, tmp, n))
-                trial(a, f'{n} side by side' + (' (as now)' if n == (2 if gpu else 1) else ''), a.model, tmp, singers, work)
-            while singers:
-                singers.pop().proc.terminate()
-            if glob.glob(os.path.join(a.before, 'acoustic', '*.onnx')) and os.path.realpath(a.before) != os.path.realpath(a.model):
-                for n in (1, 2) if a.workers > 1 else (1,):
-                    singers.append(Singer(a, a.before, tmp, f'before{n}'))
-                trial(a, f'model from before, {len(singers)}', a.before, tmp, singers, work)
-        finally:
-            for s in singers:
-                s.proc.terminate()
+        trials = [('2 side by side, as until now', a.model, 2, ['--spin']), ('2, idle cores sleep (new)', a.model, 2, []),
+                  ('2, and 8 cores each', a.model, 2, ['--threads', '8']), ('2, and 4 cores each', a.model, 2, ['--threads', '4']),
+                  ('1 alone, idle cores sleep', a.model, 1, []), ('3, and 4 cores each', a.model, 3, ['--threads', '4'])]
+        if glob.glob(os.path.join(a.before, 'acoustic', '*.onnx')) and os.path.realpath(a.before) != os.path.realpath(a.model):
+            trials.append(('2, new, with the model from before', a.before, 2, []))
+        for name, model, count, extra in trials[:a.trials]:
+            singers = []
+            try:
+                for n in range(count):
+                    singers.append(Singer(a, model, tmp, n, extra))
+                trial(name, singers, work)
+            except RuntimeError as e:
+                print(f'{name:<36}FAILED: {e}', flush=True)
+            finally:
+                for s in singers:
+                    s.proc.terminate()
     print('\nPlease send these lines to Claude.')
 
 

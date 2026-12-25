@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Is singing as fast as it should be on this computer? About two minutes; changes nothing.
+# Is singing as fast as it should be on this computer? A few minutes; changes nothing.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 [ -d "$HERE/.local/venv" ] || { echo "Run ./setup_mac.sh first."; exit 1; }

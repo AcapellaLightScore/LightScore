@@ -29,7 +29,7 @@ def record_feeds(model_dir, score):
     feeds, real = {}, render.ort.InferenceSession
 
     class Recorder:
-        def __init__(self, path, **kw):
+        def __init__(self, path, options=None, **kw):
             self.path, self.sess = path, real(path, providers=['CPUExecutionProvider'])
 
         def run(self, names, feed):
