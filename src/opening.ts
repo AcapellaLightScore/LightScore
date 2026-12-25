@@ -1,23 +1,24 @@
-import { lightStrands, paintCover } from './booklet';
+import { paintCover } from './booklet';
 import { createLibraryPart } from './design-system/dom';
 import type { Strands } from './strands';
 
-// A booklet opens into the player, and closes again on the way back (D68). It is picked up from the
-// cloth (in the index it rises out of its row), turns its cover and grows until its open pages are
-// the screen: two of them on a wide one, one on an upright one. The lines on the cover run on across
-// the pages, and the player appears on the paper. Everything that moves is a transform or an opacity
-// on layers painted once in their last size: the browser moves them by itself, however busy the
-// page is reading the piece and laying it out meanwhile.
+// A booklet opens into the player, and closes again on the way back (D68). The cover carries the
+// lines, and behind it lies the player itself, never a picture of something else: what one sees on
+// the pages while they grow is what stays. So the booklet is only taken in hand at first, and opens
+// once the piece is read and laid out. On a wide screen the player is a double page (its left half
+// comes in on the inside of the cover, as a likeness), on an upright one a single page.
+// Everything that moves is a transform or an opacity on layers painted once in their last size:
+// the browser moves them by itself, however busy the page is meanwhile.
 
-const OPEN_MS = 680;
-/** From here on the pages cover the screen but for a hair. */
-const COVERED_MS = 560;
-const CLOSE_MS = 520;
-const APPEAR_MS = 260;
-const COVER_MS = 130;
-/** So much of the way out of a row is standing up. */
-const STANDS = 0.12;
-/** A piece that never comes: the booklet closes again. */
+/** Out of the pile and into the hand: no sooner does it open. */
+const LIFT_MS = 240;
+/** Held there it is never quite still. */
+const HOLD_MS = 2400;
+const OPEN_MS = 640;
+const CLOSE_MS = 560;
+/** Closing: so much of the way is lying down in the row again. */
+const STANDS = 0.2;
+/** A piece that never comes: the booklet is laid back. */
 const PATIENCE_MS = 12000;
 
 export interface Booklet {
@@ -33,9 +34,9 @@ export interface Opening {
   readonly moving: Promise<unknown>;
   /** The player has come, or it came to nothing. */
   readonly over: boolean;
-  /** The player is laid out: once the pages cover the screen, `uncover` puts it behind them and it appears. */
-  reveal(uncover: () => void): void;
-  /** It came to nothing: the booklet closes and lies back down. */
+  /** The player is laid out: the booklet opens on it. `open`: nothing lies over it any more. */
+  reveal(open: () => void): void;
+  /** It came to nothing: the booklet lies back down. */
   cancel(): void;
 }
 
@@ -45,156 +46,190 @@ const part = (name: Parameters<typeof createLibraryPart>[1], ...inside: Element[
   return el;
 };
 
-/** The card as it lies there, with what is painted on its canvases. */
-function likeness(card: HTMLElement): HTMLElement {
-  const copy = card.cloneNode(true) as HTMLElement;
-  const painted = card.querySelectorAll('canvas');
+/** A part of the page as it stands there, with what is painted on its canvases. Only to be looked at. */
+function likeness(of: HTMLElement): HTMLElement {
+  const copy = of.cloneNode(true) as HTMLElement;
+  const painted = of.querySelectorAll('canvas');
   copy.querySelectorAll('canvas').forEach((c, i) => {
     if (painted[i].width && painted[i].height) c.getContext('2d')!.drawImage(painted[i], 0, 0);
   });
+  copy.inert = true;
   return copy;
 }
 
-/** The booklet as a book over the page, and how it moves from where it lies (0) to the open pages (1). */
-function book({ place, strands, cover }: Booklet) {
+/** The booklet over the page, closed, and the ways it can move. */
+function book({ place, strands, cover }: Booklet, player: HTMLElement) {
+  const app = player.parentElement!;
   const root = part('opening');
+  const dusk = part('opening-dusk');
   root.setAttribute('aria-hidden', 'true');
-  document.body.append(root);
+  app.append(dusk, root);
   const { clientWidth: W, clientHeight: H } = root;
   const spread = matchMedia('(orientation: landscape)').matches;
   const pageW = spread ? W / 2 : W;
 
-  /** One page with its share of the lines, which run across everything that is open. */
-  const page = (side: 'left' | 'right') => {
-    const canvas = createLibraryPart('canvas', 'opening-lines');
-    // (Seen for a moment, and in motion: not painted finer than the page is large.)
-    canvas.width = Math.round(pageW);
-    canvas.height = Math.round(H);
-    const ctx = canvas.getContext('2d')!;
-    if (spread && side === 'right') ctx.translate(-pageW, 0);
-    lightStrands(ctx, strands, { x: W * 0.02, y: H * 0.3, w: W, h: H * 0.42 }, Math.min(9, 3 + W / 260));
-    return part('opening-page', canvas, ...(spread ? [part(side === 'left' ? 'opening-fold-left' : 'opening-fold-right')] : []));
-  };
-
   const front = cover ?? likeness(place);
   front.removeAttribute('data-id');
-  front.querySelector('.song-more')?.remove();
-  const dusk = part('opening-dusk');
-  const shadow = part('opening-shade');
-  const right = page('right');
-  right.append(shadow);
+  if (cover) cover.querySelector('.song-more')?.remove();
   const frontShade = part('opening-shade');
   const backShade = part('opening-shade');
-  const back = spread ? page('left') : part('opening-page');
-  back.append(backShade);
-  const inside = part('opening-back', back);
+  const folds = spread ? [part('opening-fold-left'), part('opening-fold-right')] : [];
+  // The inside of the cover: the left page, or bare paper that turns out of sight.
+  const left = part('opening-page', ...folds.slice(0, 1), backShade);
+  const inside = part('opening-back', left);
   inside.style.transform = 'rotateY(180deg)';
   const leaf = part('opening-leaf', part('opening-face', front, frontShade), inside);
-  const half = part('opening-half', right);
+  // The right page is the player itself, beneath: here is only what falls on it.
+  const shadow = part('opening-shade');
+  const half = part('opening-half', ...folds.slice(1), shadow);
   leaf.style.width = half.style.width = `${pageW}px`;
   // The cover turns above the page, not in one space with it: browsers draw sheets that touch through each other.
   const under = part('opening-book', half);
   const over = part('opening-book', leaf);
-  root.append(dusk, under, over);
+  root.append(under, over);
+  under.style.visibility = 'hidden';
 
   // Where it lies: a card as it is lifted under the pointer, or edge-on in the middle of its row.
   const at = (cover ? place.querySelector('[data-strip]')! : place).getBoundingClientRect();
-  const lift = new DOMMatrix(cover ? undefined : getComputedStyle(place).transform);
+  const tilt = new DOMMatrix(cover ? undefined : getComputedStyle(place).transform);
   if (!cover) front.style.width = `${place.offsetWidth}px`;
   const w = front.offsetWidth;
   const h = front.offsetHeight;
-  const x = at.left + at.width / 2 - lift.e;
-  const y = at.top + at.height / 2 - lift.f;
+  const x = at.left + at.width / 2 - tilt.e;
+  const y = at.top + at.height / 2 - tilt.f;
   /** The booklet with its middle at (x, y), `size` times as large as it lies there. */
-  const held = (x: number, y: number, held: DOMMatrix, size = 1) =>
+  const pose = (x: number, y: number, size = 1, turned = new DOMMatrix()) =>
     new DOMMatrix()
       .translate(x, y)
-      .multiply(held)
+      .multiply(turned)
       .scale(size)
       .translate(-w / 2, -h / 2)
       .scale(w / pageW, h / H, w / pageW)
       .translate(pageW - W, 0)
       .toString();
+  const lying = cover ? pose(x, y, 1, new DOMMatrix().rotateAxisAngle(1, 0, 0, 84)) : pose(x, y, 1, tilt);
+  /** In the hand: nearer, a little towards the middle, all of it on the screen. */
+  const held = (size: number, inwards: number) => {
+    const within = (v: number, half: number, all: number) => Math.min(Math.max(v + (all / 2 - v) * inwards, half + 12), Math.max(all - half - 12, half + 12));
+    return pose(within(x, (w * size) / 2, W), within(y, (h * size) / 2, H), size);
+  };
   const open = new DOMMatrix().scale(1, 1, 1.0001).toString();
-  let path: Keyframe[] = [{ transform: held(x, y, lift) }, { transform: open }];
   if (cover) {
     cover.classList.add('is-lit');
     paintCover(cover, strands);
-    // Out of a row it stands up first, all of it on the screen, and then opens.
-    const inside = (v: number, half: number, all: number) => Math.min(Math.max(v, half + 8), all - half - 8);
-    const up = held(inside(x, w * 0.55, W), inside(y, h * 0.55, H), new DOMMatrix(), 1.1);
-    path = [{ transform: held(x, y, new DOMMatrix().rotateAxisAngle(1, 0, 0, 84)) }, { transform: up, offset: STANDS }, { transform: open }];
   }
   front.style.transform = `scale(${pageW / w}, ${H / h})`;
-  if (!cover) place.style.visibility = 'hidden';
+  place.style.visibility = cover ? '' : 'hidden';
 
-  /** Every movement of it, from lying to open or back. */
-  const move = (duration: number, direction: PlaybackDirection) => {
+  /** The player comes to lie behind the cover, and its left half on the inside of it. */
+  const fill = () => {
+    player.classList.add('is-turning');
+    if (spread) {
+      const copy = likeness(player);
+      copy.style.width = `${W}px`;
+      left.prepend(copy);
+      player.style.clipPath = `inset(0 0 0 ${pageW}px)`;
+    }
+    under.style.visibility = '';
+  };
+  const lift = () => {
+    const frames = [
+      { transform: lying, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' },
+      { transform: held(1.22, 0.1), offset: LIFT_MS / HOLD_MS, easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)' },
+      { transform: held(1.3, 0.14) },
+    ];
+    return [
+      over.animate(frames, { duration: HOLD_MS, fill: 'both' }),
+      dusk.animate([{ opacity: 0 }, { opacity: 0.55 }], { duration: LIFT_MS, fill: 'both' }),
+    ];
+  };
+  let ofPlayer: Animation | undefined;
+  /** Every movement between closed (`from`) and open. */
+  const turn = (from: Keyframe[], duration: number, direction: PlaybackDirection) => {
     const run = (el: Element, frames: Keyframe[], easing: string) => el.animate(frames, { duration, direction, easing, fill: 'both' });
     // (Closing, the curves run backwards.)
     const grow = direction === 'normal' ? 'cubic-bezier(0.5, 0, 0.16, 1)' : 'cubic-bezier(0.8, 0, 0.6, 1)';
-    const turn = direction === 'normal' ? 'cubic-bezier(0.42, 0, 0.2, 1)' : 'cubic-bezier(0.75, 0, 0.55, 1)';
+    const swing = direction === 'normal' ? 'cubic-bezier(0.42, 0, 0.2, 1)' : 'cubic-bezier(0.75, 0, 0.55, 1)';
+    const closed = from.at(-1)!;
+    const start = closed.offset ?? 0;
+    // (While it lies down in its row again the player is out of sight behind it.)
+    const page = [
+      ...(start ? [{ transform: closed.transform, opacity: 0 }, { transform: closed.transform, opacity: 0, offset: start }] : []),
+      { transform: closed.transform, opacity: 1, offset: start },
+      { transform: open, opacity: 1 },
+    ];
     return [
-      ...[under, over].map((el) => run(el, path, grow)),
-      run(leaf, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(0deg)', offset: cover ? STANDS : 0 }, { transform: 'rotateY(-180deg)' }], turn),
-      run(dusk, [{ opacity: 0 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }], 'linear'),
+      run(over, [...from, { transform: open }], grow),
+      run(under, page, grow),
+      (ofPlayer = run(player, page, grow)),
+      run(leaf, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(0deg)', offset: start }, { transform: 'rotateY(-180deg)' }], swing),
+      run(dusk, [{ opacity: direction === 'normal' ? 0.55 : 0 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }], 'linear'),
       // The lamp: the cover turns away from it, its inside into it, and the page comes out of its shadow.
-      run(frontShade, [{ opacity: 0 }, { opacity: 0.6, offset: 0.5 }, { opacity: 0.6 }], turn),
-      run(backShade, [{ opacity: 0.65 }, { opacity: 0.65, offset: 0.45 }, { opacity: 0 }], turn),
-      run(shadow, [{ opacity: 0.85 }, { opacity: 0.6, offset: 0.4 }, { opacity: 0 }], turn),
+      run(frontShade, [{ opacity: 0 }, { opacity: 0.6, offset: 0.5 }, { opacity: 0.6 }], swing),
+      run(backShade, [{ opacity: 0.65 }, { opacity: 0.65, offset: 0.45 }, { opacity: 0 }], swing),
+      run(shadow, [{ opacity: 0.9 }, { opacity: 0.6, offset: 0.4 }, { opacity: 0 }], swing),
+      // The fold flattens out as the pages become the screen.
+      ...folds.map((fold) => run(fold, [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], swing)),
     ];
   };
   const away = () => {
     root.remove();
+    dusk.remove();
     place.style.visibility = '';
+    player.classList.remove('is-turning');
+    player.style.clipPath = '';
+    ofPlayer?.cancel();
   };
-  return { root, move, away };
+  return { root, over, lying, held, lift, fill, turn, away };
 }
 
-export function openBooklet(booklet: Booklet): Opening {
-  const { root, move, away } = book(booklet);
-  const moves = move(OPEN_MS, 'normal');
-  const covered = root.animate([], { duration: COVERED_MS }).finished;
+export function openBooklet(booklet: Booklet, player: HTMLElement): Opening {
+  const { over: body, lift, fill, turn, away } = book(booklet, player);
+  const lifted = lift();
+  const inHand = new Promise((done) => setTimeout(done, LIFT_MS));
   let over = false;
   const cancel = () => {
     if (over) return;
     over = true;
     clearTimeout(patience);
-    for (const m of moves) m.reverse();
-    void Promise.all(moves.map((m) => m.finished)).then(away, away);
+    for (const m of lifted) {
+      m.currentTime = Math.min(Number(m.currentTime), LIFT_MS);
+      m.reverse();
+    }
+    void Promise.all(lifted.map((m) => m.finished)).then(away, away);
   };
   const patience = setTimeout(cancel, PATIENCE_MS);
   return {
-    moving: moves[0].ready,
+    moving: lifted[0].ready,
     get over() {
       return over;
     },
-    reveal(uncover) {
-      if (over) return uncover();
+    reveal(open) {
+      if (over) return open();
       over = true;
       clearTimeout(patience);
       const laidOut = new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-      void Promise.all([covered, laidOut]).then(() => {
-        uncover();
-        return root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: APPEAR_MS, easing: 'ease-out', fill: 'both' }).finished;
-      }).then(away, away);
+      void Promise.all([inHand, laidOut])
+        .then(() => {
+          fill();
+          const moves = turn([{ transform: getComputedStyle(body).transform }], OPEN_MS, 'normal');
+          return Promise.all(moves.map((m) => m.finished));
+        })
+        .catch(() => {})
+        .finally(() => {
+          open();
+          away();
+        });
     },
     cancel,
   };
 }
 
-/** The way back: the pages come over the player, `uncover` puts the repertoire behind them, and the booklet closes. */
-export function closeBooklet(booklet: Booklet, uncover: () => void) {
-  const { root, move, away } = book(booklet);
+/** The way back: the player is the open booklet, and closes over the repertoire. */
+export function closeBooklet(booklet: Booklet, player: HTMLElement) {
+  const { root, lying, held, fill, turn, away } = book(booklet, player);
   root.classList.add('is-closing');
-  const moves = move(CLOSE_MS, 'reverse');
-  for (const m of moves) m.pause();
-  root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: COVER_MS, easing: 'ease-out', fill: 'both' }).finished
-    .then(() => {
-      uncover();
-      for (const m of moves) m.play();
-      return Promise.all(moves.map((m) => m.finished));
-    })
-    .catch(uncover)
-    .finally(away);
+  fill();
+  const from = booklet.cover ? [{ transform: lying }, { transform: held(1.1, 0), offset: STANDS }] : [{ transform: lying }];
+  void Promise.all(turn(from, CLOSE_MS, 'reverse').map((m) => m.finished)).then(away, away);
 }

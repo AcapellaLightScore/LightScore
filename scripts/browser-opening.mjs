@@ -14,12 +14,15 @@ try{
   await page.addInitScript(view=>{localStorage.setItem('ai-capella-intro-off','1');localStorage.setItem('lightscore-library-view',view);},view);
   await page.goto(base+'owner.html');await page.waitForFunction(()=>window.ownerReady);
   await page.waitForFunction(()=>[...document.querySelectorAll('.song-card canvas')].slice(0,2).every(c=>c.width>1));
-  await page.evaluate(()=>{window.seen=[];new MutationObserver(records=>{for(const r of records){for(const n of r.addedNodes)if(n.classList?.contains('ds-library-opening'))seen.push(n.classList.contains('is-closing')?'closes':'opens');for(const n of r.removedNodes)if(n.classList?.contains('ds-library-opening'))seen.push('gone');}}).observe(document.body,{childList:true});});
+  await page.evaluate(()=>{window.seen=[];new MutationObserver(records=>{for(const r of records){for(const n of r.addedNodes)if(n.classList?.contains('ds-library-opening'))seen.push(n.classList.contains('is-closing')?'closes':'opens');for(const n of r.removedNodes)if(n.classList?.contains('ds-library-opening'))seen.push('gone');}}).observe(document.querySelector('#app'),{childList:true});});
   const mode=()=>page.evaluate(()=>document.querySelector('#app').className.match(/mode-(\w+)/)[1]);
   const settled=n=>page.waitForFunction(n=>seen.filter(s=>s==='gone').length===n,n);
-  const clean=async()=>{assert.equal(await page.locator('.is-staying').count(),0,'Only one screen is left');assert.equal(await page.locator('.song-card').evaluateAll(cards=>cards.filter(c=>c.style.visibility).length),0,'Every booklet lies in its place');};
+  const clean=async()=>{assert.equal(await page.locator('.is-staying,.is-turning').count(),0,'Only one screen is left');assert.deepEqual(await page.locator('#player').evaluate(e=>[e.getAttribute('style')||'',e.getAnimations().length]),['',0],'The player stands still, whole and in its place');assert.equal(await page.locator('.song-card').evaluateAll(cards=>cards.filter(c=>c.style.visibility).length),0,'Every booklet lies in its place');};
   const title=await page.locator('.song-card .song-title').first().innerText();
-  await page.locator('.song-open').first().click();await settled(1);
+  await page.locator('.song-open').first().click();
+  // What lies behind the cover is the player itself: its left half on the inside of the cover, or all of it.
+  const pages=await page.waitForFunction(()=>{const p=document.querySelector('#player.is-turning');return p&&{playing:document.querySelector('#app').className.includes('mode-player'),left:document.querySelectorAll('.ds-library-opening #roll').length,cut:p.style.clipPath};}).then(h=>h.jsonValue());
+  assert.deepEqual(pages,{playing:true,left:name==='wide'?1:0,cut:name==='wide'?`inset(0px 0px 0px ${width/2}px)`:''});await settled(1);
   assert.equal(await mode(),'player');assert.equal(await page.locator('#song-title').innerText(),title);assert.ok(await page.locator('#library').isHidden());await clean();
   await page.locator('#library-back-btn').click();await settled(2);
   assert.equal(await mode(),'library');assert.ok(await page.locator('#player').isHidden());await clean();

@@ -422,8 +422,8 @@ function setViewMode(mode: 'landing' | 'library' | 'player') {
     // The canvases were hidden (display:none) while in library mode, so their layout size wasn't
     // knowable until now.
     resizeCanvases();
-    // The repertoire stays in sight until the open booklet covers it; the player is laid out beneath.
-    libraryScreen.classList.toggle('is-staying', !!opening);
+    // The repertoire stays in sight until the open booklet is the screen; the player is laid out beneath.
+    if (opening) libraryScreen.classList.add('is-staying');
     opening?.reveal(() => libraryScreen.classList.remove('is-staying'));
     opening = null;
   } else noOpening();
@@ -443,8 +443,7 @@ async function leavePlayer() {
   setViewMode('library');
   const booklet = await bookletOf(loadedSongId);
   if (!booklet) return;
-  playerScreen.classList.add('is-staying');
-  closeBooklet(booklet, () => playerScreen.classList.remove('is-staying'));
+  closeBooklet(booklet, playerScreen);
 }
 
 // Bumped (v2) to force every device that already has a stored choice from earlier testing back
@@ -1636,7 +1635,7 @@ async function openPiece(song: SongEntry) {
   if (opening && !opening.over) return;
   const booklet = syncEnabled() && !sharedReady ? null : await bookletOf(song.id);
   if (booklet) {
-    opening = openBooklet(booklet);
+    opening = openBooklet(booklet, playerScreen);
     await opening.moving;
   }
   await selectSong(song).catch((err) => {
