@@ -77,8 +77,9 @@ see a change, otherwise one command per block. Design questions with pictures, n
   dynamic (most do): the level stayed put and jumped at its end. It now glides, for the light and the sound alike.
 - D67 (repertoire as booklets or index): approved as pictures and built on 24 Dec; the owner's look at the real app is pending.
   Not built yet: adding a missing composer when renaming a piece (`music_pieces` has no field for it; needs a migration).
-- D68 (a booklet opens into the player, `src/opening.ts`, check: `scripts/browser-opening.mjs`): built on 24 Dec at the owner's
-  wish; their look is pending. Even in Chromium without a GPU; Safari and a real phone are not checked. Tempo to turn: `OPEN_MS`.
+- D68 (a booklet opens into the player, `src/opening.ts`, check: `scripts/browser-opening.mjs`): approved by the owner on 25 Dec
+  ("Ich finde es sehr gut"), for the booklets only, never from the index. Safari and a real phone are not checked. Tempo to turn:
+  `OPEN_MS`, and `LIFT_MS` for the moment in the hand.
 - Decided, not open (owner, 24 Dec): the list of running scans in the library ("In Arbeit") stays wider than the song cards.
 
 ## Kept for later

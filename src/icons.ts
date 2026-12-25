@@ -21,6 +21,8 @@ const PATHS = {
   upload: `<g ${S}><path d="M12 15V4.5M7.5 9L12 4.5 16.5 9"/><path d="M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></g>`,
   user: `<g ${S} stroke-width="1.8"><circle cx="12" cy="8" r="3.7"/><path d="M4.8 20c.9-3.7 3.6-5.7 7.2-5.7s6.3 2 7.2 5.7"/></g>`,
   users: `<g ${S} stroke-width="1.8"><circle cx="9" cy="8.5" r="3.3"/><path d="M2.8 19.5c.8-3.3 3.1-5 6.2-5s5.4 1.7 6.2 5"/><circle cx="16.8" cy="7.2" r="2.7"/><path d="M16.3 12.6c2.9 0 4.8 1.6 5.4 4.7"/></g>`,
+  piano: `<g ${S} stroke-width="1.8"><rect x="3.5" y="4.5" width="17" height="15" rx="1.8"/><path d="M9.2 13v6.5M14.8 13v6.5"/><path d="M9.2 4.8V13M14.8 4.8V13" stroke-width="3.6"/></g>`,
+  sing: `<g ${S} stroke-width="1.8"><circle cx="9" cy="8" r="3.6"/><path d="M2.6 19.8c.8-3.7 3.2-5.6 6.4-5.6s5.6 1.9 6.4 5.6"/><path d="M16 5.6c1.3 1.4 1.3 3.5 0 4.9M18.9 3.4c2.6 2.7 2.6 6.6 0 9.3"/></g>`,
   chevronRight: `<path d="M9.5 5.5L16 12l-6.5 6.5" ${S} stroke-width="2"/>`,
   fitHeight: `<g ${S} stroke-width="1.8"><path d="M12 3.5v6M9.3 6.2L12 3.5l2.7 2.7M12 20.5v-6M9.3 17.8L12 20.5l2.7-2.7"/><path d="M4.5 12h15"/></g>`,
   chevronLeft: `<path d="M14.5 5.5L8 12l6.5 6.5" ${S} stroke-width="2"/>`,

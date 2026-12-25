@@ -3604,7 +3604,7 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    every change; progress up to "Take over". Checked with 5,640 random corrections on 47 stored readings: no broken measure, tie or slur,
    and no measure that does not add up left without a suggestion. Not tried yet: a real phone, and the sound by ear.
    Still open: free text (always as a suggestion first), and the wavering lines on the card.
-   **Listening while comparing, rebuilt 2026-12-25 (owner, D-new):** one voice alone or all, a line through the piece, metronome, tempo as a
+   **Listening while comparing, rebuilt 2026-12-25 (owner, D70):** one voice alone or all, a line through the piece, metronome, tempo as a
    slider. Found on the way: the tempo slider of the older view also set how loud the other voices are beside a solo voice in the app
    (it carried the class `duck-range`); sliders that are not that now use the field variant `player-range`. A copy of the app without the
    sandbox (the app run directly on a Mac) now says that it cannot show the original and that the scan is saved.
@@ -3859,3 +3859,14 @@ For Daniel:
 - DECIDED **Tempo changes the file does not have** (owner, 2026-12-24): what a scan does not read is not there; no
   setting them by hand (Bohemian Rhapsody: 140 bars, one misread mark, plays in one tempo). Also not done: rit./accel.
   and fermatas without numbers; the player shows the starting tempo, not the one of the moment.
+- DONE **Piano | singing by the voices** (owner, 2026-12-25): a switch at the head of the voices (panel, chips, sheet)
+  instead of entries in the menu. Singing is made only when confirmed. Any change of tempo or key goes back to the piano
+  and stops the rendering it makes useless; a line over the music offers to sing it anew. What was sung before is picked up
+  again by itself (one free look, 600 ms after the last change). The piano stands in for what is not sung yet; the "oo" is
+  gone as a sound. Removed: "Voices and tone" (who sings, six styles; `singing-setup.ts`, last in 33a0ef9; the service still
+  takes them), toasts for start/ready/cancelled. The menu keeps only what is about the piece; languages and the
+  introduction are in its settings. Check: `npm run test:browser:sound-switch`.
+- **Later, singing (owner, 2026-12-25):** a fixed basic setting per voice, or tags per piece saying which setting suits; names
+  of the voices as parts (Tenor 2, Baritone) rather than persons; how a hosted service limits its cost. Rehearsals across
+  devices play the piano (the switch is hidden there); they get a look of their own later.
+  Not wanted: keys strip, singing yourself/mixing piano and voices per part, saved casting, ensemble page.

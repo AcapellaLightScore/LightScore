@@ -1,7 +1,7 @@
 /**
  * Real player, stubbed API: the audio schedule is laid a little at a time (audioEngine.ts), and
  * must still start every note exactly once, at its own time, well before it sounds -- with the
- * usual timer, with one slowed to a second (a background tab), across a seek and for both sounds.
+ * usual timer, with one slowed to a second (a background tab), across a seek.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -91,8 +91,8 @@ async function run(name, { sound = 'piano', slowTimer = false, seek = false, thr
   await context.close();
   assert.deepEqual(errors, [], `${name}: page errors`);
 
-  // One source per note with the piano's samples; with the voice two (and a vibrato on long notes).
-  const perNote = sound === 'piano' ? 1 : 2;
+  // One source per note with the piano's samples.
+  const perNote = 1;
   const sources = state.started.filter((s) => !s.lfo);
   if (sound === 'piano') assert.ok(sources.every((s) => s.kind === 'AudioBufferSourceNode'), `${name}: the sampled piano plays`);
   const expected = [];
@@ -141,7 +141,6 @@ try {
   await run('piano on a slow CPU', { throttle: 4 });
   await run('piano, timer once a second', { slowTimer: true });
   await run('piano after a seek', { seek: true });
-  await run('voice', { sound: 'voice' });
   await fs.writeFile(path.join(out, 'results.json'), JSON.stringify(results, null, 1));
   console.log(results.join('\n'));
   console.log('playback schedule: ok');

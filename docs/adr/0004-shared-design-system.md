@@ -200,13 +200,16 @@ one opened. Beside the booklets stands a printed index (one row a piece, with th
 device remembers, a phone begins with the index. Its numbers are the lead's order; "Title" and "By" sort it for oneself. The two
 buttons for adding became one that asks. Covers in ivory were tried and dropped: the owner stays with night paper.
 
-**D68 (asked for by the owner, 24 Dec, adds to D67).** A booklet opens into the player. It is picked up, turns its cover and grows until
-its open pages are the screen (two on a wide screen, one on an upright one); the voices' lines run on across them, and the player
-appears on the paper. In the index a booklet stands up out of its row first. "Repertoire" goes the same way back. The piece
-is read and laid out meanwhile, so that it takes under a second in all, on the device that opened it only. Someone who asked for less
-motion gets a plain change.
+**D68 (asked for by the owner, 24 and 25 Dec, adds to D67).** A booklet opens into the player, and what lies behind its cover is the
+player itself. The cover keeps the lines; the first version ran them on across empty pages and faded into the player, which the owner
+found "sketchy": two different pictures of one piece at once. So nothing fades here. The booklet is taken in hand, waits there until the
+piece is read, and only then opens: on a wide screen the player is a double page, on an upright one a single page, and it grows until
+it is the screen. "Repertoire" closes it again, wherever in the piece one is and in either view. The movement is to say where one is
+going and to fill the wait with something true, not to be watched: about a second, on the device that opened it only. The index is a
+list, and nobody expects a list to open like a book (owner): from there a piece simply comes. So it does for someone who asked for
+less motion.
 
-**D-new (owner, 25 Dec, amends D66).** Listening while a scan is compared. A press on a voice's name gives that voice alone, another name
+**D70 (owner, 25 Dec, amends D66).** Listening while a scan is compared. A press on a voice's name gives that voice alone, another name
 changes over, the same name again (or "All") brings everyone back; no choosing of several ("Machen wir es da nicht zu kompliziert").
 The sentence that explained this is gone. The bar below is one row in which nothing moves its place: play and pause, the
 measure, a line through the whole piece to go to a measure, the metronome, and the tempo as a slider (40 to 120 percent) in place

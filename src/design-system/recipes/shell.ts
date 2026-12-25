@@ -9,7 +9,7 @@ export function appShellRecipe() {
     view: "view tw:hidden tw:flex-1 tw:min-h-flush",
     landing: "tw:[#app.mode-landing_&]:flex tw:relative tw:select-none tw:select-none tw:touch-callout-none tw:flex-col tw:items-center tw:justify-center-safe tw:gap-landing-gap tw:p-landing-padding tw:box-border tw:overflow-y-auto tw:overflow-x-hidden tw:[&>*]:shrink-0",
     library: "tw:[#app.mode-library_&]:flex tw:[&.is-staying]:flex tw:[&.is-staying]:absolute tw:[&.is-staying]:inset-flush tw:[&.is-staying]:z-toolbar tw:relative tw:flex-col tw:[background:var(--ds-library-ground)]",
-    player: "tw:[&.is-staying]:pointer-events-none tw:[#app.mode-player_&]:grid tw:[&.is-staying]:grid tw:[&.is-staying]:absolute tw:[&.is-staying]:inset-flush tw:[&.is-staying]:z-toolbar",
+    player: "tw:[#app.mode-player_&]:grid tw:[&.is-turning]:grid tw:[&.is-turning]:absolute tw:[&.is-turning]:inset-flush tw:[&.is-turning]:z-(--ds-opening-page-layer) tw:[&.is-turning]:origin-top-left tw:[&.is-turning]:will-change-transform tw:[&.is-turning]:[background:var(--ds-page-background)] tw:[&.is-turning]:pointer-events-none",
     overview: "overview tw:reduced-transparency:[-webkit-backdrop-filter:none] tw:reduced-transparency:[backdrop-filter:none] tw:reduced-transparency:surface-surface-raised",
     stage: "stage tw:surface-material-stage-background tw:material-paper:[:root:root_&]:[background:var(--ds-print-stage-shadow)]",
     layer: "stage-layer tw:absolute tw:inset-flush tw:w-full tw:h-full tw:pointer-events-none tw:opacity-opacity-hidden tw:will-change-(--ds-compositor-opacity)",

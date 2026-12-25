@@ -1019,6 +1019,7 @@
     --ds-player-chip-is-muted-i-opacity: 0.25;
     --ds-player-chips-mixer-padding: var(--ds-space-none) var(--ds-space-row) var(--ds-space-none) var(--ds-space-heading);
     --ds-player-mixer-chip-padding: var(--ds-space-none) var(--ds-size-caption);
+    --ds-player-sound-hint-width: 440px;
     --ds-player-zoom-font: 600 var(--ds-size-label)/1 var(--ds-font-mono);
     --ds-player-info-row-padding: var(--ds-space-none) var(--ds-space-content) var(--ds-space-none) var(--ds-space-action);
     --ds-player-info-metro-opacity: 0.35;
@@ -1262,9 +1263,10 @@
   --ds-power-hint-p-margin: var(--ds-space-compact) var(--ds-space-none) var(--ds-space-small);
   --ds-power-hint-p-line-height: 1.4;
   --ds-intro-z-index: 1200;
-  --ds-opening-layer: calc(var(--ds-intro-z-index) + 1);
+  --ds-opening-dusk-layer: calc(var(--ds-layer-toolbar) + 1);
+  --ds-opening-page-layer: calc(var(--ds-layer-toolbar) + 2);
+  --ds-opening-layer: calc(var(--ds-layer-toolbar) + 3);
   --ds-opening-perspective: 190vmax;
-  --ds-opening-cover-width: 170px;
   --ds-intro-spot-transition: transform 0.55s var(--ds-ease-standard),
     width 0.55s var(--ds-ease-standard),
     height 0.55s var(--ds-ease-standard),

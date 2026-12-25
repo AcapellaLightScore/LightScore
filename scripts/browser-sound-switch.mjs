@@ -1,0 +1,125 @@
+/**
+ * Piano | singing by the voices, on a phone and a desktop, with the render service stubbed: singing is
+ * made only when confirmed; clicking through keys starts nothing, falls back to the piano and says so;
+ * a key sung before sings again by itself; a change ends the rendering it makes useless.
+ *
+ *   node scripts/browser-sound-switch.mjs        (screenshots: SOUND_EVIDENCE=/path)
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { ownerFixture } from './owner-decisions-fixture.mjs';
+
+const out = path.resolve(process.env.SOUND_EVIDENCE ?? '.review-evidence/sound-switch');
+await fs.mkdir(out, { recursive: true });
+const { server, base } = await ownerFixture(out, `
+window.soundHooks = {
+  load: async (xml) => { sessionMode = 'solo'; await loadSongLocally({ id: 'sound', title: 'Sound', xml, format: 'musicxml' }); setActiveView('roll'); renderNow(); },
+  key: (by) => applyTranspose(by),
+  toggle: () => togglePlay(),
+  state: () => ({ sound: playbackSound, playing: !!audioEngine?.isPlaying() }),
+};`);
+const xml = await fs.readFile('public/evening-rise.musicxml', 'utf8');
+/** A second of silence. */
+const wav = (() => {
+  const n = 44100, d = Buffer.alloc(44 + n * 2);
+  d.write('RIFF', 0); d.writeUInt32LE(36 + n * 2, 4); d.write('WAVEfmt ', 8); d.writeUInt32LE(16, 16); d.writeUInt16LE(1, 20); d.writeUInt16LE(1, 22);
+  d.writeUInt32LE(44100, 24); d.writeUInt32LE(88200, 28); d.writeUInt16LE(2, 32); d.writeUInt16LE(16, 34); d.write('data', 36); d.writeUInt32LE(n * 2, 40);
+  return d;
+})();
+
+const browser = await chromium.launch({ args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'], ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) });
+async function run(name, width, height, phone) {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: phone, isMobile: phone });
+  const errors = [], sung = [], stopped = [], jobs = new Map();
+  let looks = 0, finish = false;
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('http://127.0.0.1:8765/**', async (route) => {
+    const request = route.request(), url = new URL(request.url()).pathname, method = request.method();
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    const json = (body) => route.fulfill({ headers, contentType: 'application/json', body: JSON.stringify(body) });
+    if (method === 'OPTIONS') return json({});
+    if (url === '/v1/health') return json({ ok: true });
+    if (url.endsWith('.wav')) return route.fulfill({ headers, contentType: 'audio/wav', body: wav });
+    if (url === '/v1/jobs' && method === 'GET') return json([]);
+    if (url === '/v1/jobs') {
+      const { transpose, dryRun } = JSON.parse(request.postData());
+      if (dryRun) { looks++; return json({ estimateSec: 170, cached: !!jobs.get(transpose)?.done, active: null }); }
+      sung.push(transpose);
+      const job = jobs.get(transpose) ?? { id: (jobs.size + 10).toString(16), transpose };
+      jobs.set(transpose, job);
+      return json({ id: job.id });
+    }
+    const job = [...jobs.values()].find((j) => url.startsWith(`/v1/jobs/${j.id}`));
+    if (method === 'DELETE') { stopped.push(job.transpose); return json({}); }
+    if (url.endsWith('/listen')) return json({});
+    if (finish) job.done = true;
+    return json({ state: job.done ? 'done' : 'running', progress: job.done ? 1 : 0.4, offsetSec: 0.4, parts: { P1: { name: 'S', state: job.done ? 'done' : 'running', url: '/a.wav', segments: [{ start: 0, url: '/s.wav' }] } } });
+  });
+  await page.addInitScript(() => localStorage.setItem('ai-capella-lang', 'en'));
+  await page.goto(`${base}owner.html`);
+  await page.waitForFunction(() => window.ownerReady, null, { timeout: 60_000 });
+  await page.evaluate((x) => window.soundHooks.load(x), xml);
+  const on = (selector) => page.locator(selector).filter({ visible: true }).first();
+  const state = () => page.evaluate(() => window.soundHooks.state());
+  const sounds = async (sound) => {
+    await page.waitForFunction((s) => window.soundHooks.state().sound === s, sound, { timeout: 8000 });
+    assert.equal(await on('[data-sound][aria-pressed="true"]').getAttribute('data-sound'), sound, `${name}: the switch shows what plays`);
+  };
+  const key = async (by, times = 1) => { for (let i = 0; i < times; i++) { await page.evaluate((d) => window.soundHooks.key(d), by); await page.waitForTimeout(80); } };
+  const hint = page.locator('#sound-hint'), generate = page.getByRole('button', { name: 'Generate' });
+
+  await sounds('piano');
+  await on('[data-sound="sung"]').click();
+  await generate.waitFor();
+  assert.deepEqual(sung, [], `${name}: nothing is sung before it is confirmed`);
+  await page.keyboard.press('Escape');
+  await generate.waitFor({ state: 'hidden' });
+  await sounds('piano');
+  await on('[data-sound="sung"]').click();
+  await generate.click();
+  await sounds('sung');
+  await page.evaluate(() => window.soundHooks.toggle());
+  await hint.getByText('40 %').waitFor();
+  await page.screenshot({ path: path.join(out, `${name}-singing.png`) });
+  finish = true;
+  await hint.waitFor({ state: 'hidden' });
+
+  // Clicked through the keys: one look where it comes to rest, no singing, the piano plays on.
+  const before = looks;
+  await key(1, 4);
+  await sounds('piano');
+  await hint.getByText('Not sung like this yet').waitFor();
+  await page.screenshot({ path: path.join(out, `${name}-not-sung.png`) });
+  assert.equal(looks - before, 1, `${name}: one look for four changes`);
+  assert.deepEqual(sung, [0], `${name}: a change starts no singing`);
+  assert.equal((await state()).playing, true, `${name}: the music plays on`);
+  await key(-1, 4);
+  await sounds('sung');
+  await hint.waitFor({ state: 'hidden' });
+
+  // Asked for from the hint, then changed away from: that rendering is stopped.
+  finish = false;
+  await key(2);
+  await hint.getByRole('button').click();
+  await generate.click();
+  await sounds('sung');
+  await hint.getByText('40 %').waitFor();
+  await key(1);
+  await sounds('piano');
+  await page.waitForTimeout(200);
+  assert.deepEqual([sung, stopped], [[0, 2], [2]], `${name}: what is no longer wanted is stopped`);
+  await on('[data-sound="piano"]').click();
+  await hint.waitFor({ state: 'hidden' });
+  assert.deepEqual(errors, [], `${name}: page errors`);
+  await page.close();
+  console.log(`${name}: ok`);
+}
+try {
+  await run('phone', 390, 844, true);
+  await run('desktop', 1280, 800, false);
+} finally {
+  await browser.close();
+  await server.close();
+}
