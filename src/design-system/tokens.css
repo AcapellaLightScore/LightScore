@@ -1041,6 +1041,10 @@
   --ds-panel-leading-single: 1;
   --ds-panel-popover-width: 320px;
   --ds-panel-tempo-width: 84px;
+  /* The longest a stepper has to show ("= 300", "Cis · −4" in the mono face, one letter a ch), so that
+     minus and plus never move under the finger. */
+  --ds-panel-tempo-room: calc(5ch + var(--ds-size-input) + var(--ds-space-compact) + 2 * var(--ds-space-small));
+  --ds-panel-key-room: calc(8ch + 2 * var(--ds-space-small));
   --ds-panel-layer-sync-debug: 10000;
   --ds-panel-layer-fps: 2000;
   --ds-panel-toast-transition: opacity var(--ds-duration-normal), transform var(--ds-duration-normal) var(--ds-ease-standard);
@@ -1304,6 +1308,14 @@
   --ds-scan-side-height-overview: 32dvh;
   --ds-scan-check-layout: "bar side" auto "stage side" minmax(0,1fr) "play side" auto / minmax(0,1fr) 352px;
   --ds-scan-check-layout-phone: "bar" auto "stage" minmax(0,1fr) "side" auto "play" auto / minmax(0,1fr);
+  /* What the title and the dialog's own margins leave, so that only the notes scroll. */
+  --ds-scan-check-height: calc(100dvh - var(--ds-space-voice-row) - 3 * var(--ds-space-section));
+  --ds-scan-check-height-phone: calc(100dvh - var(--ds-space-voice-row) - var(--ds-space-section) - 2 * var(--ds-space-content));
+  /* Held sideways (D76): notes and player on the left, what is asked on the right over the whole height,
+     clear of the notch; the title keeps one line. */
+  --ds-scan-check-layout-sideways: "bar side" auto "stage side" minmax(0,1fr) "play side" auto / minmax(0,1fr) clamp(232px, 36%, 340px);
+  --ds-scan-check-inset-sideways: var(--ds-space-small) max(var(--ds-space-content), var(--ds-safe-right)) max(var(--ds-space-row), var(--ds-safe-bottom)) max(var(--ds-space-content), var(--ds-safe-left));
+  --ds-scan-check-height-sideways: calc(100dvh - var(--ds-space-voice-row) - var(--ds-space-small) - max(var(--ds-space-row), var(--ds-safe-bottom)));
   --ds-scan-button-columns: repeat(auto-fit, minmax(calc(var(--ds-space-page) * 2.8),1fr));
   --ds-scan-voice-column: calc(var(--ds-space-page) * 2.2);
   --ds-scan-voice-column-phone: var(--ds-space-page);

@@ -50,6 +50,16 @@ try {
   const button=(await chip.isVisible())?chip:page.locator('#voice-list [data-mix="solo"]').last();await button.focus();await page.keyboard.press('Space');
   assert.equal(await button.getAttribute('aria-pressed'),'true');await page.keyboard.press('Space');
   }
+  // D76: whatever key or tempo they show, the steppers' minus and plus stay under the finger.
+  if(!baseline&&width===1440){
+   const steps=['bpm-down','bpm-up','transpose-down','transpose-up'],button=name=>page.locator(`.ds-panel-stepper [data-action=${name}]`);
+   const places=()=>Promise.all(steps.map(async name=>(await button(name).boundingBox()).x)),rest=await places(),keys=new Set;
+   for(const [name,times] of [['transpose-down',7],['transpose-up',14],['bpm-up',12],['bpm-down',20]])for(let i=0;i<times;i++){
+    await button(name).click();keys.add(await page.locator('.ds-panel-stepper [data-bind=key-short]').textContent());
+    for(const [n,x] of (await places()).entries())assert.ok(Math.abs(x-rest[n])<0.5,`${steps[n]} moved from ${rest[n]} to ${x}`);
+   }
+   assert.equal(keys.size,15);
+  }
   await page.close();
  }
  assert.deepEqual(errors,[]);

@@ -253,3 +253,8 @@ switched on or off is the ivory disc in its groove, at the right end of its line
 to tick is a small hollow with a gold tick, or one in the voice's colour. A note's length or sign that applies is pressed in, in gold.
 The side of the check view and its sheets are the same paper card as everything else, and photo and notes lie in a window cut into it,
 as the music does in the player; on a phone the window runs past both sides (owner: "Fenster einlassen").
+
+**D76 (owner, 25 Dec).** Whoever changes key or tempo several times in a row presses the same spot: minus and plus stand still, because
+the field between them always has the room of the longest reading. And a phone held sideways shows the notes while a scan is checked:
+notes and player on the left, what is asked on the right over the whole height. That goes for every phone, also the large ones that are
+wider than the breakpoint for large screens.
