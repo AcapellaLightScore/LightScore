@@ -129,6 +129,10 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   three times faster, same sound (difference 101 dB down). Concerns CPU rendering (this container, a CPU server, the
   Mac's fallback); on the Mac's GPU and on a rented NVIDIA GPU NOT measured: each phrase logs its worker's peak
   ("memory at most", `.local/cache/worker-N.log`), it should level off there too.
+- Speed (owner, 2026-12-25: Crucifixus seemed much slower, voices one after another): nothing in the service changed since
+  2e573e4; still two workers, phrase by phrase in the order of the music. In this container voices-v2 takes about 10 %
+  longer than bass-v1 (one more model, `curves`). Not explained yet: `voice-training/check_speed.sh` measures on the Mac
+  1-4 workers and the model from before, awaiting the owner's lines. If 3 or 4 are faster there, raise `--parallel`.
 - Fast scat is "etwas unsauber geschliffen" (owner). One held-out scat take: vocoder on the real spectrogram keeps
   0.99 of the frame-to-frame change, the acoustic model's own spectrogram 0.90 (0.89 with its own timing, which is
   5 ms off on average). So the acoustic model smooths, not the vocoder or timing; more sampling steps (10 vs 20)
