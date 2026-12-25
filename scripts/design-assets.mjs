@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import postcss from 'postcss';
 const assets = new URL('../src/design-system/assets/', import.meta.url);
-/** Browser-installed artwork cannot inherit page CSS. Generate its default-theme values from tokens. */
-export function designAssets(source = fs.readFileSync(new URL('../src/design-system/tokens.css', import.meta.url), 'utf8')) {
+const tokens = () => fs.readFileSync(new URL('../src/design-system/tokens.css', import.meta.url), 'utf8');
+/** `text` with the default theme's value in place of each var(--ds-…). */
+export function withRoles(text, source = tokens()) {
   const values = new Map();
   postcss.parse(source).walkRules(rule => {
     if (rule.selector === ':root' || rule.selector.includes('data-theme="night-paper"'))
@@ -12,9 +13,11 @@ export function designAssets(source = fs.readFileSync(new URL('../src/design-sys
     if (seen.has(name) || !values.has(name)) throw Error(`Unresolved browser artwork role ${name}`);
     return values.get(name).replace(/var\((--[\w-]+)\)/g, (_, next) => resolve(next, new Set([...seen, name])));
   };
-  return Object.fromEntries(['favicon.svg', 'manifest.webmanifest'].map(file => [file,
-    fs.readFileSync(new URL(file, assets), 'utf8').replace(/var\((--ds-[\w-]+)\)/g, (_, role) => resolve(role)),
-  ]));
+  return text.replace(/var\((--ds-[\w-]+)\)/g, (_, role) => resolve(role));
+}
+/** Browser-installed artwork cannot inherit page CSS. Generate its default-theme values from tokens. */
+export function designAssets(source = tokens()) {
+  return Object.fromEntries(['favicon.svg', 'manifest.webmanifest'].map(file => [file, withRoles(fs.readFileSync(new URL(file, assets), 'utf8'), source)]));
 }
 /** Identical assets in Vite development, production output and the offline asset manifest. */
 export function designAssetsPlugin() {

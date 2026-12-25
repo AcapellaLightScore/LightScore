@@ -1,4 +1,4 @@
-// Pen strokes along a polyline, for the paper design's hand-drawn lines (title animation, app mark,
+// Pen strokes along a polyline, for the paper design's hand-drawn lines (title animation,
 // covers). Two kinds of pen:
 //   broad nib:   a flat nib held at a fixed angle -- broad where the line runs across the nib, a
 //                hairline where it runs along it (calligraphy, the hand of old manuscript scores);

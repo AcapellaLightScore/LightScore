@@ -16,11 +16,12 @@ export function appShellRecipe() {
   } as const;
 }
 
-/** While the app is on its way (`entering`, `arriving`) and takes its time: the voices, breathing (D74). */
+/** While the app is on its way (`entering`, `arriving`) and takes its time: its mark, breathing (D74, D75). */
 export function waitingRecipe() {
   return {
     root: "tw:hidden tw:[#app.entering_~_&]:block tw:[#app.arriving_~_&]:block tw:fixed tw:inset-flush tw:m-auto tw:w-(--ds-waiting-width) tw:h-fit tw:pointer-events-none tw:[animation:var(--ds-waiting-appear)]",
-    voice: "tw:[animation:var(--ds-waiting-breath)]",
+    mouth: "waiting-mouth tw:origin-center tw:[animation:var(--ds-waiting-mouth)]",
+    voice: "waiting-voice tw:[animation:var(--ds-waiting-breath)]",
   } as const;
 }
 
@@ -86,7 +87,7 @@ export function ensemblePanelRecipe() {
     identity: "member-identity tw:min-w-flush tw:flex-1 tw:wrap-anywhere tw:hyphens-auto tw:[&_b]:type-member-identity-b-font",
     email: "member-email tw:block tw:wrap-anywhere tw:whitespace-normal tw:m-member-email-margin tw:text-ink-secondary tw:type-member-email-font",
     invitationState: "invitation-state tw:type-domain-gold-invitation-state-font tw:uppercase tw:tracking-domain-gold-invitation-state-tracking tw:text-ink-secondary",
-    capabilities: "capability-row tw:min-w-flush tw:[&>*]:min-w-flush tw:[&>*]:max-w-full tw:[&_*]:wrap-anywhere tw:flex tw:flex-wrap tw:gap-capability-row-gap",
+    capabilities: "capability-row tw:min-w-flush tw:[&>*]:min-w-flush tw:[&>*]:max-w-full tw:[&_*]:wrap-anywhere tw:flex tw:flex-wrap tw:gap-capability-row-gap tw:[&>label]:px-flush",
     rowMenu: "row-menu tw:relative tw:flex-none tw:[&_summary]:list-none tw:touch:[&_summary]:box-border tw:touch:[&_summary]:inline-flex tw:touch:[&_summary]:items-center tw:touch:[&_summary]:justify-center tw:touch:[&_summary]:min-h-control-target-touch tw:touch:[&_summary]:min-w-control-target-touch tw:[&_summary]:cursor-pointer tw:[&_summary]:p-row-menu-summary-padding tw:[&_summary]:text-workspace-wordmark tw:[&_summary]:text-ink-secondary",
   } as const;
 }
@@ -114,7 +115,7 @@ export function scanScoreRecipe() {
 /** The side of a scan that is being checked: what is asked, what was changed, what to press for it. */
 export function scanFixRecipe() {
   return {
-    root: "tx-side tw:min-w-flush tw:min-h-flush tw:overflow-y-auto tw:overscroll-contain tw:flex tw:flex-col tw:gap-group tw:p-section tw:rounded-card-roomy tw:bg-surface-raised tw:border-(length:--ds-stroke-thin) tw:border-solid tw:border-rule-strong tw:shadow-menu tw:max-panel:gap-control tw:max-panel:p-content tw:max-panel:mb-control tw:max-panel:max-h-scan-side-height-phone",
+    root: "tx-side tw:min-w-flush tw:min-h-flush tw:overflow-y-auto tw:overscroll-contain tw:flex tw:flex-col tw:gap-group tw:p-section tw:rounded-card-roomy tw:bg-surface-raised tw:border-(length:--ds-stroke-thin) tw:border-solid tw:border-rule-strong tw:max-panel:gap-control tw:max-panel:p-content tw:max-panel:mb-control tw:max-panel:max-h-scan-side-height-phone " + printStyles.slip,
     spoken: "tw:sr-only",
     title: "tw:grid tw:gap-compact",
     heading: "tw:m-flush tw:font-auth-body tw:text-position tw:font-weight-label tw:leading-leading-label tw:text-ink tw:wrap-anywhere tw:text-balance",
@@ -126,8 +127,8 @@ export function scanFixRecipe() {
     label: "tw:m-flush tw:font-auth-body tw:text-body-small tw:font-weight-body tw:text-ink-secondary",
     group: "tw:grid tw:gap-snug tw:justify-items-stretch",
     keys: "tx-keys tw:flex tw:flex-wrap tw:gap-snug",
-    lengths: "tx-keys tw:flex tw:gap-compact tw:[&_button]:flex-1",
-    choice: "tx-choice tw:flex tw:flex-wrap tw:gap-compact tw:p-compact tw:rounded-card tw:bg-surface-sunken tw:[&_button]:flex-1",
+    lengths: "tx-keys tw:flex tw:gap-compact tw:[&_button]:flex-1 tw:[&_button]:min-w-flush tw:[&_button]:px-flush",
+    choice: "tx-choice tw:flex tw:flex-wrap tw:gap-compact tw:p-tight tw:rounded-segment tw:bg-surface-sunken tw:[&_button]:flex-1 " + printStyles.tray,
     pair: "tw:grid tw:gap-inline tw:max-panel:[grid-template-columns:var(--ds-scan-button-columns)]",
     quiet: "tw:flex tw:flex-wrap tw:gap-x-compact",
     apart: "tw:flex tw:justify-between",
@@ -136,13 +137,13 @@ export function scanFixRecipe() {
     readings: "tw:grid tw:gap-inline",
     progress: "tw:flex tw:gap-compact",
     list: "tw:list-none tw:m-flush tw:p-flush",
-    was: "tw:grid tw:gap-snug tw:max-panel:gap-x-control tw:max-panel:items-start tw:max-panel:[grid-template-columns:var(--ds-scan-button-columns)] tw:p-content tw:rounded-card tw:bg-surface-sunken",
+    was: "tw:grid tw:gap-snug tw:max-panel:gap-x-control tw:max-panel:items-start tw:max-panel:[grid-template-columns:var(--ds-scan-button-columns)] tw:p-content tw:rounded-card tw:bg-surface-sunken " + printStyles.tray,
     before: "tw:text-body tw:font-weight-label tw:text-ink tw:wrap-anywhere",
     figure: "tw:m-flush tw:panel:mt-small tw:grid tw:gap-compact",
     entry: "tw:min-w-flush tw:flex-1",
     views: "tw:grid tw:gap-control tw:mt-auto",
-    changed: "tw:grid tw:gap-control tw:p-content tw:rounded-card tw:bg-surface-sunken",
-    warn: "tw:grid tw:gap-control tw:justify-items-start tw:p-content tw:rounded-card tw:bg-surface-sunken",
+    changed: "tw:grid tw:gap-control tw:p-content tw:rounded-card tw:bg-surface-sunken " + printStyles.tray,
+    warn: "tw:grid tw:gap-control tw:justify-items-start tw:p-content tw:rounded-card tw:bg-surface-sunken " + printStyles.tray,
   } as const;
 }
 /** Listening while a scan is checked: one bar below the notes. */
@@ -157,7 +158,7 @@ export function scanPlayerRecipe() {
     label: "tw:text-body-small tw:text-ink-secondary",
     value: "tw:text-body-small tw:tabular-nums tw:text-right tw:text-ink tw:min-w-stage tw:whitespace-nowrap",
     unfold: "tw:panel:hidden tw:tabular-nums tw:w-(--ds-scan-tempo-button)",
-    choice: "tx-choice tw:flex tw:gap-compact tw:p-compact tw:rounded-card tw:bg-surface-sunken",
+    choice: "tx-choice tw:flex tw:gap-compact tw:p-tight tw:rounded-segment tw:bg-surface-sunken " + printStyles.tray,
   } as const;
 }
 export function scanListenRecipe() {
@@ -165,7 +166,7 @@ export function scanListenRecipe() {
     root: "tx-listen tw:flex tw:flex-col tw:gap-group tw:mt-section",
     head: "tx-listen-head tw:flex tw:items-center tw:gap-control",
     place: "tx-listen-place tw:m-flush tw:text-body-small tw:text-ink-secondary",
-    voices: "tx-listen-voices tw:flex tw:flex-wrap tw:gap-x-content",
+    voices: "tx-listen-voices tw:flex tw:flex-wrap tw:gap-compact tw:p-tight tw:rounded-segment " + printStyles.tray,
     speed: "tx-listen-speed tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-inline tw:[&_input]:w-full",
     label: "tw:text-body-small tw:text-ink-secondary",
     value: "tw:text-body-small tw:text-ink",
@@ -187,7 +188,7 @@ export function scanCompareRecipe() {
     stage: "tx-stage tw:relative tw:w-full tw:min-w-flush tw:min-h-flush tw:overflow-auto tw:focus-visible:[outline:var(--ds-job-focus-outline)]",
     glyphs: "tw:absolute tw:w-flush tw:h-flush",
     /* One below the other, photo and notes of a system alternate over a whole screen: each system lies on a sheet of its own, so that one sees where it ends. */
-    system: "tx-system tw:mb-page tw:[[data-view=below]_&]:mb-section tw:[[data-view=below]_&]:p-group tw:max-panel:[[data-view=below]_&]:p-inline tw:[[data-view=below]_&]:rounded-media tw:[[data-view=below]_&]:bg-surface-overlay tw:[[data-view=below]_&]:shadow-menu",
+    system: "tx-system tw:mb-page tw:[[data-view=below]_&]:mb-section tw:[[data-view=below]_&]:p-group tw:max-panel:[[data-view=below]_&]:p-inline tw:[[data-view=below]_&]:rounded-card-roomy tw:[[data-view=below]_&]:bg-surface-overlay tw:[[data-view=below]_&]:shadow-menu tw:material-paper:[[data-view=below]_&]:[background:var(--ds-print-card-surface)] tw:material-paper:[[data-view=below]_&]:[box-shadow:var(--ds-print-slip-shadow)]",
     from: "tw:hidden tw:[[data-view=below]_&]:inline",
     head: "tw:flex tw:justify-between tw:gap-control tw:m-flush tw:mb-control tw:text-body-small tw:font-weight-body tw:font-auth-body tw:text-ink-secondary",
     pair: "tx-pair tw:grid tw:gap-x-content tw:items-center",
@@ -218,7 +219,7 @@ export function transcriptionJobRecipe() {
     choices: "tx-choices tw:material-paper:mt-small tw:material-paper:[:root:root_&]:items-stretch tw:flex tw:gap-inline tw:items-center tw:flex-wrap tw:max-score-inclusive:gap-small",
     actions: "tx-actions tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:max-score:col-start-1 tw:max-score:col-span-full tw:max-score:row-auto tw:max-score:mt-control tw:self-center tw:flex tw:gap-inline tw:items-center tw:flex-wrap",
     tile: "tx-tile tw:material-paper:text-center tw:[&_.ic]:w-transcription-tile-icon-width tw:[&_.ic]:h-transcription-tile-icon-height tw:[&_.ic]:mb-snug tw:[&_.tx-pencil]:text-small tw:[&_.tx-pencil]:font-weight-body tw:max-score-inclusive:[&_.tx-pencil]:text-caption",
-    language: "tx-language tw:flex tw:items-center tw:gap-inline tw:flex-wrap tw:frame-bottom-reading-language-bottom-rule tw:pb-snug tw:max-score-inclusive:gap-small" + " " + printStyles.scored,
+    language: "tx-language tw:flex tw:flex-wrap tw:gap-compact tw:p-tight tw:rounded-segment tw:[&_button]:flex-1 " + printStyles.tray,
     pencil: "tx-pencil tw:text-body-small tw:leading-transcription-pencil-line-height tw:text-ink-secondary",
     start: "tx-start tw:mt-inline",
     error: "tx-error tw:text-danger tw:leading-transcription-error-line-height tw:[&:empty]:hidden",

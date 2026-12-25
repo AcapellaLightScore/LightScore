@@ -46,7 +46,16 @@
     opacity: var(--ds-title-breathe-opacity-dim);
   }
 }
-/* The voices of the waiting picture breathe one after the other, requiring keyframes. */
+/* The waiting mark opens like a singing mouth, its voices one after the other, requiring keyframes. */
+@keyframes ls-sing {
+  0%,
+  100% {
+    transform: var(--ds-waiting-closed);
+  }
+  50% {
+    transform: none;
+  }
+}
 @keyframes ls-wait {
   0%,
   100% {
@@ -54,6 +63,12 @@
   }
   50% {
     opacity: var(--ds-opacity-visible);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .waiting-voice,
+  .waiting-mouth {
+    animation: none;
   }
 }
 /* The typed writing percentage must interpolate from hidden to completed ink. */
@@ -433,7 +448,8 @@
   flex: 1;
   height: var(--ds-space-snug);
   border-radius: var(--ds-radius-pill);
-  background: var(--ds-surface-hover);
+  background: var(--ds-print-groove-surface);
+  box-shadow: var(--ds-print-groove-shadow);
 }
 .tx-progress [data-seen] {
   background: var(--ds-success);

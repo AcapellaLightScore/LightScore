@@ -1179,7 +1179,7 @@ function offerIntro(tour: 'library' | 'player') {
 function drawMarks() {
   document.querySelectorAll<HTMLCanvasElement>('canvas.mark').forEach((c) => {
     const p = prepareCanvas(c);
-    if (p) drawMark(p.ctx, p.w, false);
+    if (p) drawMark(p.ctx, p.w);
   });
 }
 

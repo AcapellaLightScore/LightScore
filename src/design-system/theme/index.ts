@@ -19,7 +19,7 @@ export const colorRoles = [
   'booklet-paper-lit', 'booklet-paper-shade', 'booklet-lamp', 'booklet-hollow', 'booklet-dusk', 'booklet-leaf', 'booklet-leaf-inner', 'booklet-leaf-gap',
   'material-lantern-occlusion',
   'material-lantern-glow', 'material-paper-strand-shadow', 'material-paper-strand-light', 'material-paper-warm-fleck',
-  'brand-mark-tile', 'page-background', 'surface',
+  'page-background', 'surface',
   'surface-sunken', 'surface-raised', 'surface-overlay', 'surface-hover',
   'ink', 'ink-secondary', 'ink-muted', 'rule',
   'rule-strong', 'accent', 'focus', 'danger',

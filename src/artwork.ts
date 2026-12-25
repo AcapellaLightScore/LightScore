@@ -2,7 +2,8 @@ import { memoizeByTheme, readTheme, subscribeTheme } from './design-system/theme
 import type { Score } from './score';
 import { colorForPart } from './palette';
 import { drawLightRibbons, RibbonField } from './lightRibbons';
-import { pointedPen, type Pt } from './pen';
+import { MARK_LIGHT, markPaths } from './mark';
+import { type Pt } from './pen';
 import { reliefPicture } from './relief';
 
 export interface RibbonOptions {
@@ -60,36 +61,18 @@ function writing(voices: number, sec: number): { progress: number[]; done: numbe
   return { progress, done: start(voices - 1) + dur };
 }
 
-/** The app mark: four voice lines that part and meet again. `withTile` adds the app-icon tile. */
-export function drawMark(ctx: CanvasRenderingContext2D, size: number, withTile: boolean) {
+/** The app's mark (mark.ts): four voices that open and meet again, in light at both ends. */
+export function drawMark(ctx: CanvasRenderingContext2D, size: number) {
   ctx.clearRect(0, 0, size, size);
-  if (withTile) {
-    const r = size * 0.24;
-    ctx.fillStyle = readTheme().color('brand-mark-tile').css;
-    ctx.beginPath();
-    ctx.moveTo(r, 0);
-    ctx.arcTo(size, 0, size, size, r);
-    ctx.arcTo(size, size, 0, size, r);
-    ctx.arcTo(0, size, 0, 0, r);
-    ctx.arcTo(0, 0, size, 0, r);
-    ctx.fill();
-  }
-  const x0 = size * (withTile ? 0.19 : 0.06);
-  const x1 = size * (withTile ? 0.81 : 0.94);
-  // Written with a pointed pen, as in the title animation (and the app icon, public/icon-*.png).
-  for (let i = 0; i < 4; i++) {
-    const k = i - 1.5;
-    const pts: Pt[] = [];
-    for (let s = 0; s <= 48; s++) {
-      const u = s / 48;
-      const env = Math.sin(Math.PI * u);
-      pts.push([x0 + (x1 - x0) * u, size * 0.5 + k * size * (withTile ? 0.105 : 0.12) * env + Math.sin(u * Math.PI * 2 + i * 0.9) * size * 0.03 * env]);
-    }
-    const stroke = new Path2D();
-    pointedPen(stroke, pts, { w: Math.max(2, size * (withTile ? 0.052 : 0.07)), hair: Math.max(0.9, size * 0.018), taper: 0.12 });
-    ctx.fillStyle = colorForPart(i, 4);
-    ctx.fill(stroke, 'nonzero');
-  }
+  const light = ctx.createLinearGradient(0, 0, size, 0), glow = readTheme().color('ribbon-highlight');
+  for (const [at, strength] of MARK_LIGHT) light.addColorStop(at, glow.rgba(strength));
+  markPaths({ size }).forEach((d, i, all) => {
+    const voice = new Path2D(d);
+    ctx.fillStyle = colorForPart(i, all.length);
+    ctx.fill(voice);
+    ctx.fillStyle = light;
+    ctx.fill(voice);
+  });
 }
 
 /** Per-voice pitch contour, sampled at even time steps and smoothed -- the lines of a scan (scanGrowth.ts). */

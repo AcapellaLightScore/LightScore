@@ -109,7 +109,6 @@ it('preserves renderer materials while D02 unifies cover and brand paper layers'
     'material-paper-strand-shadow': 'rgb(4,2,8)',
     'material-paper-strand-light': 'rgb(255,244,228)',
     'material-paper-warm-fleck': 'rgb(70,40,20)',
-    'brand-mark-tile': '#1b1621',
     'material-paper-swatch-glow': 'rgb(255,208,156)',
     'material-paper-swatch-line': 'rgb(239,231,218)',
   };

@@ -490,7 +490,6 @@
   --ds-material-wordmark-rim: var(--pigment-material-wordmark-rim);
   --ds-material-paper-strand-light: var(--pigment-material-paper-strand-light);
   --ds-material-paper-warm-fleck: var(--pigment-material-paper-warm-fleck);
-  --ds-brand-mark-tile: var(--ds-surface);
   --ds-shadow-material-lift: 0 var(--ds-space-action) var(--ds-space-touch) calc(-1 * var(--ds-space-group)) var(--pigment-shadow-material-lift);
   --ds-scan-lift-shade: var(--pigment-shadow-material-lift);
   --ds-focus: var(--ds-accent);
@@ -598,6 +597,8 @@
   --ds-transcription-glyph-warning-border: var(--ds-space-hairline) solid currentColor;
   --ds-transcription-review-panel-border-top: var(--ds-space-hairline) solid var(--ds-rule-strong);
   --ds-icon-ground: var(--ds-page-background);
+  --ds-icon-lamp: rgb(255 212 160 / 0.16);
+  --ds-icon-light: var(--ds-ribbon-highlight);
   --ds-icon-voice-1: var(--ds-voice-1);
   --ds-icon-voice-3: var(--ds-voice-3);
   --ds-icon-voice-6: var(--ds-voice-6);
@@ -721,6 +722,8 @@
   /* The slider: a groove cut into the card, a disc of ivory board in it. */
   --ds-print-groove-surface: linear-gradient(180deg, #040306, #0f0b12);
   --ds-print-groove-shadow: inset var(--ds-space-hairline) var(--ds-space-micro) 2.5px #000, 0.4px var(--ds-space-hairline) 0 rgb(255 238 214 / 0.2);
+  --ds-print-tick: polygon(16% 53%, 27% 42%, 42% 57%, 74% 21%, 86% 32%, 43% 80%);
+  --ds-print-chosen: inset 0 0 0 var(--ds-stroke-focus) var(--ds-accent);
   --ds-print-disc-surface: radial-gradient(circle at 50% 50%, rgb(90 64 34 / 0.16) 0 26%, rgb(90 64 34 / 0.42) 29%, rgb(255 253 246 / 0.9) 33%, transparent 38%), radial-gradient(circle at 62% 66%, rgb(255 253 246 / 0.55) 0 16%, transparent 26%), radial-gradient(circle at 32% 24%, #fffaf0 0, #ebe1cd 50%, #bfae90 100%);
   --ds-print-disc-shadow: inset 0.8px var(--ds-space-hairline) 0.8px rgb(255 255 255 / 0.9), inset -1.4px -1.8px var(--ds-space-micro) rgb(80 56 28 / 0.55), 1.4px var(--ds-space-micro) 1.6px rgb(3 2 6 / 0.85), var(--ds-space-compact) 7px var(--ds-space-small) rgb(3 2 6 / 0.6);
   /* Entwurf Praegung: the card's tooth breaks the ink into specks; gold is pressed into the card;
@@ -1178,11 +1181,13 @@
   --ds-app-transition: opacity 0.2s ease-out;
   --ds-light-on: opacity 0.6s ease-out;
   --ds-light-late: ls-appear 0.6s 4s ease-out both;
-  --ds-waiting-width: 168px;
+  --ds-waiting-width: 192px;
   --ds-waiting-appear: ls-appear 0.8s 0.7s ease-out both;
-  --ds-waiting-breath: ls-wait 2.6s ease-in-out infinite;
-  --ds-waiting-stagger: 0.18s;
-  --ds-waiting-dim: 0.25;
+  --ds-waiting-mouth: ls-sing 3.6s ease-in-out infinite;
+  --ds-waiting-breath: ls-wait 3.6s ease-in-out infinite;
+  --ds-waiting-stagger: 0.16s;
+  --ds-waiting-dim: 0.45;
+  --ds-waiting-closed: scaleY(0.62);
   --ds-landing-gap: clamp(140px, 26vh, 260px);
   --ds-landing-padding: calc(var(--ds-space-section) + var(--ds-safe-top)) max(var(--ds-space-group), var(--ds-safe-right)) calc(var(--ds-space-section) + var(--ds-safe-bottom)) max(var(--ds-space-group), var(--ds-safe-left));
   --ds-landing-name-font: 500 clamp(var(--ds-space-switch), 10vw, 112px)/1 var(--ds-font-display);
@@ -1291,7 +1296,7 @@
   --ds-transcription-photo-img-height: 130px;
   --ds-transcription-job-margin: var(--ds-space-control) var(--ds-space-none);
   --ds-transcription-segments-margin: var(--ds-space-small) var(--ds-space-none) var(--ds-space-none);
-  --ds-scan-card-columns: minmax(0, 1fr) auto;
+  --ds-scan-card-columns: minmax(0, 1fr) fit-content(60%);
   --ds-scan-growth-height: clamp(var(--ds-space-stage), 9vw, calc(var(--ds-space-page) * 2));
   --ds-transcription-job-summary-padding: var(--ds-space-none) var(--ds-space-control);
   --ds-review-columns: minmax(0,1fr) 280px;
@@ -1377,6 +1382,7 @@
   --shadow-print-field-bed: var(--ds-print-field-bed);
   --shadow-print-field-focus: var(--ds-print-field-focus);
   --shadow-print-groove-shadow: var(--ds-print-groove-shadow);
+  --shadow-print-chosen: var(--ds-print-chosen);
   --shadow-print-hollow-focus: var(--ds-print-hollow-focus);
   --shadow-print-hollow-filled: var(--ds-print-hollow-filled);
   --shadow-print-hollow-filled-focus: var(--ds-print-hollow-filled-focus);

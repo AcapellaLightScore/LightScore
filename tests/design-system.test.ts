@@ -5,6 +5,7 @@ import { themeRegistry, themeBootstrapScript } from '../src/design-system/theme/
 import { normalizeColor } from '../src/design-system/theme/color';
 import { testTheme } from './theme-extension-fixture.mjs';
 import { withAlpha, towardPaper, towardInk } from '../src/theme';
+import { MARK_LIGHT, MARK_VOICES, markPaths } from '../src/mark';
 
 const tokenSchemes = (await import('node:fs')).readFileSync('src/design-system/tokens.css','utf8').match(/:root\[data-theme="[^"]+"\][^{]*\{[^}]+\}/g)?.join('\n') ?? '';
 
@@ -317,4 +318,24 @@ it('keeps native unbounded size utilities independent of the zero-spacing scale'
     expect(css).toContain(`${prop}: none`);
     expect(css,`${prop} must not collapse to the zero-spacing token`).not.toMatch(new RegExp(`${prop}:\\s*var\\(--ds-space-`));
   }
+});
+
+describe('the app\'s mark has one geometry (D75)', () => {
+  const points = (d: string) => [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  it('draws a closed path a voice, inside its square, the lower voices being the upper ones turned round', () => {
+    const paths = markPaths({ size: 100 });
+    expect(paths).toHaveLength(MARK_VOICES.length);
+    for (const d of paths) {
+      expect(d).toMatch(/^M.*Z$/);
+      for (const [x, y] of points(d)) { expect(x).toBeGreaterThan(0); expect(x).toBeLessThan(100); expect(y).toBeGreaterThan(20); expect(y).toBeLessThan(80); }
+    }
+    const top = (d: string) => Math.min(...points(d).map(([, y]) => y)), bottom = (d: string) => Math.max(...points(d).map(([, y]) => y));
+    expect(top(paths[0]) + bottom(paths[3])).toBeCloseTo(100, 1);
+    expect(top(paths[1]) + bottom(paths[2])).toBeCloseTo(100, 1);
+    expect(MARK_LIGHT.map(([at]) => at)).toEqual([...MARK_LIGHT.map(([at]) => at)].sort((a, b) => a - b));
+  });
+  it('is what the browser\'s symbol shows: after a change run scripts/app-icons.mjs', async () => {
+    const symbol = (await import('node:fs')).readFileSync('src/design-system/assets/favicon.svg', 'utf8');
+    for (const d of markPaths({ size: 64, margin: 0.09 })) expect(symbol).toContain(d);
+  });
 });
