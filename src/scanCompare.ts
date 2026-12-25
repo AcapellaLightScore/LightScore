@@ -746,6 +746,8 @@ export class ScanCompare {
     const r = scanCompareRecipe(), system = this.systems[i], rows = this.rows[i], total = sum(system.widths), n = system.numbers.length, { from, to } = this.reach(i);
     const section = el('section', r.system), head = el('h3', r.head, n > 1 ? tr('measures', { n: system.numbers[0], m: system.numbers[n - 1] }) : tr('measure', { n: system.numbers[0] }));
     section.dataset.system = String(i);
+    // Which page a sheet comes from; with one page there is nothing to say.
+    if (system.page && this.systems.some((s) => s.page && s.page !== system.page)) head.append(el('span', r.from, tr('page', { n: system.page })));
     section.append(head);
     if (!system.page) section.append(el('p', r.note, tr('notOnPage')));
     section.style.setProperty('--tx-share', String(Math.min(1, total > common * 0.8 ? 1 : total / common)));
@@ -765,7 +767,7 @@ export class ScanCompare {
       if (row.staff !== null) {
         const canvas = el('canvas', r.canvas);
         canvas.setAttribute('role', 'img');
-        canvas.setAttribute('aria-label', `${tr('originalHead')}, ${head.textContent}`);
+        canvas.setAttribute('aria-label', `${tr('originalHead')}, ${head.firstChild!.textContent}`);
         canvas.style.aspectRatio = String((to - from) / (up + down));
         photo.append(canvas, safeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${this.box({ from, to }, up, up + down)}">${this.cells(i, row, 0, 0)}</svg>`));
         this.name(photo.lastElementChild!, i);

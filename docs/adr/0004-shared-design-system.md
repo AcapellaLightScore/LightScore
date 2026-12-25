@@ -220,3 +220,9 @@ The sentence that explained this is gone. The bar below is one row in which noth
 measure, a line through the whole piece to go to a measure, the metronome, and the tempo as a slider (40 to 120 percent) in place
 of "Slowly". Pausing leaves a mark where it stopped and goes on from there. One voice large has no line through the piece: it plays from
 the measure one looks at. On a phone the tempo unfolds from its value. All of it is made of what the app's player already has.
+
+**D-new (owner, 25 Dec, amends D62, D66 and D71).** The comparison, after the owner tried it. One below the other, every system lies on a
+sheet of its own ("das ist ein Blatt, das ist ein Blatt"), because photo and notes alternate there over a whole screen and one could
+not see where a system ends; the sheet says its page where a scan has several. The side is a card, a step lighter than the ground and with
+a shadow, so that it does not lie on the same level as the music. Back at a measure that was changed, it says what was read there, in words
+("F statt Es") and as notes; at a place that was looked at and left, why it was in question. The list of changes says the same.

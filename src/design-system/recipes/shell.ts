@@ -109,7 +109,7 @@ export function scanScoreRecipe() {
 /** The side of a scan that is being checked: what is asked, what was changed, what to press for it. */
 export function scanFixRecipe() {
   return {
-    root: "tx-side tw:min-w-flush tw:min-h-flush tw:overflow-y-auto tw:overscroll-contain tw:flex tw:flex-col tw:gap-group tw:p-compact tw:max-panel:gap-control tw:max-panel:max-h-scan-side-height-phone tw:max-panel:frame-top-reading-review-top-rule tw:max-panel:pt-control",
+    root: "tx-side tw:min-w-flush tw:min-h-flush tw:overflow-y-auto tw:overscroll-contain tw:flex tw:flex-col tw:gap-group tw:p-section tw:rounded-card-roomy tw:bg-surface-raised tw:border-(length:--ds-stroke-thin) tw:border-solid tw:border-rule-strong tw:shadow-menu tw:max-panel:gap-control tw:max-panel:p-content tw:max-panel:mb-control tw:max-panel:max-h-scan-side-height-phone",
     spoken: "tw:sr-only",
     title: "tw:grid tw:gap-compact",
     heading: "tw:m-flush tw:font-auth-body tw:text-position tw:font-weight-label tw:leading-leading-label tw:text-ink tw:wrap-anywhere tw:text-balance",
@@ -131,6 +131,9 @@ export function scanFixRecipe() {
     readings: "tw:grid tw:gap-inline",
     progress: "tw:flex tw:gap-compact",
     list: "tw:list-none tw:m-flush tw:p-flush",
+    was: "tw:grid tw:gap-snug tw:max-panel:gap-x-control tw:max-panel:items-start tw:max-panel:[grid-template-columns:var(--ds-scan-button-columns)] tw:p-content tw:rounded-card tw:bg-surface-sunken",
+    before: "tw:text-body tw:font-weight-label tw:text-ink tw:wrap-anywhere",
+    figure: "tw:m-flush tw:panel:mt-small tw:grid tw:gap-compact",
     entry: "tw:min-w-flush tw:flex-1",
     views: "tw:grid tw:gap-control tw:mt-auto",
     changed: "tw:grid tw:gap-control tw:p-content tw:rounded-card tw:bg-surface-sunken",
@@ -178,8 +181,10 @@ export function scanCompareRecipe() {
     brief: "tw:hidden tw:max-panel:inline",
     stage: "tx-stage tw:relative tw:w-full tw:min-w-flush tw:min-h-flush tw:overflow-auto tw:focus-visible:[outline:var(--ds-job-focus-outline)]",
     glyphs: "tw:absolute tw:w-flush tw:h-flush",
-    system: "tx-system tw:mb-page",
-    head: "tw:m-flush tw:mb-control tw:text-body-small tw:font-weight-body tw:font-auth-body tw:text-ink-secondary",
+    /* One below the other, photo and notes of a system alternate over a whole screen: each system lies on a sheet of its own, so that one sees where it ends. */
+    system: "tx-system tw:mb-page tw:[[data-view=below]_&]:mb-section tw:[[data-view=below]_&]:p-group tw:max-panel:[[data-view=below]_&]:p-inline tw:[[data-view=below]_&]:rounded-media tw:[[data-view=below]_&]:bg-surface-overlay tw:[[data-view=below]_&]:shadow-menu",
+    from: "tw:hidden tw:[[data-view=below]_&]:inline",
+    head: "tw:flex tw:justify-between tw:gap-control tw:m-flush tw:mb-control tw:text-body-small tw:font-weight-body tw:font-auth-body tw:text-ink-secondary",
     pair: "tx-pair tw:grid tw:gap-x-content tw:items-center",
     voices: "tx-voices tw:grid tw:justify-items-start tw:self-center",
     photo: "tx-strip tw:relative",

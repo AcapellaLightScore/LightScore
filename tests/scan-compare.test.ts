@@ -114,6 +114,36 @@ test('whatever is changed is said and asks for a yes; taking it back leaves noth
   key('Enter'); key('ArrowUp'); key('ArrowDown');
   expect(has(tr('acceptIt'))).toBe(false);
 });
+test('back at a measure one dealt with, it says what was read there and what was made of it', () => {
+  view.enter(0, 1);
+  expect(side().querySelector('.tx-was')).toBeNull();
+  key('Enter'); key('ArrowUp');
+  press(tr('acceptIt'));
+  view.leave();
+  expect(side().textContent).toContain(tr('insteadOf', { a: 'E', b: 'F' })); // also in the list of what was changed
+  view.enter(0, 1);
+  const was = () => side().querySelector('.tx-was');
+  expect(was()!.querySelector('li')!.textContent).toBe(tr('insteadOf', { a: 'E', b: 'F' }));
+  expect(says()).toBe(tr('stillWrong'));
+  view.enter(1, 1);
+  expect(was()).toBeNull(); // another voice
+  // Looked at and found right: why it was a question.
+  view.go(0);
+  press(tr('yesRight'));
+  view.enter(0, 0);
+  expect(side().textContent).toContain(tr('leftAsRead', { w: 'Ton unsicher' }));
+});
+test('one below the other, a sheet says which page it is from, but only where there are several', async () => {
+  const from = () => [...view.stage.querySelectorAll('.tx-system h3 span')].map((n) => n.textContent);
+  expect(from()).toEqual([]);
+  const two = comparison(), [first] = two.systems;
+  two.systems = [{ ...first, numbers: ['1'], widths: [30], notes: first.notes.map((l) => [l[0]]) }, { ...first, page: 2, numbers: ['2'], widths: [30], notes: first.notes.map((l) => [l[1]]) }] as typeof two.systems;
+  const other = new ScanCompare(two, [], { ...view.options });
+  document.body.replaceChildren(other.root);
+  await other.open();
+  expect([...other.stage.querySelectorAll('.tx-system h3 span')].map((n) => n.textContent)).toEqual([tr('page', { n: 1 }), tr('page', { n: 2 })]);
+  other.dispose();
+});
 test('a note that is missing is put in, and a measure that does not add up can not be accepted', () => {
   view.go(0);
   key('Enter');
