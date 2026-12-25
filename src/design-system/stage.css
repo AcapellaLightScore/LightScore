@@ -41,6 +41,18 @@
 #roll[hidden] + .roll-breath {
     display: none
 }
+/* The keyboard at the roll's left edge (D70): it stands above the music and its shadows, in the same
+   recess. The roll itself takes the touches meant for it. */
+.roll-keys {
+    position: absolute;
+    inset: var(--ds-print-ruler-height) auto 0 0;
+    height: calc(100% - var(--ds-print-ruler-height));
+    pointer-events: none;
+    will-change: transform
+}
+#roll[hidden] ~ .roll-keys {
+    display: none
+}
 /* On paper the roll and the sheet lie recessed in a box (D53): the music fades into the stage's
    shadow toward the left and comes into the light toward the right. The bar ruler is its own layer
    above it: in the same canvas, but masked apart (only slightly shaded at the sides, not from above).

@@ -104,8 +104,6 @@ it('preserves renderer materials while D02 unifies cover and brand paper layers'
     'score-lantern-cavity': '#08060c',
     'score-row-shadow': 'rgb(0,0,0)',
     'score-hole-edge': 'rgb(6,4,10)',
-    'score-key-separator': 'rgb(13,12,22)',
-    'score-key-shadow': 'rgb(0,0,0)',
     'material-lantern-occlusion': 'rgb(6,4,12)',
     'material-lantern-glow': 'rgb(255,208,156)',
     'material-paper-strand-shadow': 'rgb(4,2,8)',

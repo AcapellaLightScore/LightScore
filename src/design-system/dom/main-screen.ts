@@ -500,6 +500,7 @@ export function createMainScreen(copy: MainCopy) {
         shell("div", { id: "stage", class: "stage" }, appShellRecipe().stage),
         append(shell("canvas", { id: "roll" })),
         append(shell("div", { id: "roll-breath", class: "roll-breath", "aria-hidden": "true" })),
+        append(shell("canvas", { id: "roll-keys", class: "roll-keys", "aria-hidden": "true" })),
         append(shell("canvas", { id: "staff", hidden: true })),
         append(
           createPlayerPart("div", "zoom", {

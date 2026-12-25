@@ -1922,6 +1922,7 @@ async function loadSongLocally(song: SongEntry, replaceAt?:number) {
   setViewMode('player');
   pianoRoll = new PianoRoll(canvas, played, partColor);
   pianoRoll.setVoiceLight(voiceLight);
+  pianoRoll.setKeysFollow(keysFollow);
   pianoRoll.setLoopRegion(null);
   pianoRoll.setAutoFit(followActive());
   staffView = new StaffView(staffCanvas, score, partColor);
@@ -3442,6 +3443,20 @@ function clientXToBeat(clientX: number): number {
 
 const rollPinch = new PinchZoomTracker();
 
+/** On trial (D70): with ?tasten=1 in the address the keys go down with the music, too. */
+const keysFollow = new URLSearchParams(location.search).get('tasten') === '1';
+
+/** The finger on the keyboard at the roll's edge, and the key it holds down. */
+let keysPointerId: number | null = null;
+let keyHeld: number | null = null;
+function holdKey(midi: number | null) {
+  if (midi === keyHeld) return;
+  keyHeld = midi;
+  pianoRoll?.pressKey(midi);
+  if (midi != null) audioEngine?.previewNote(midi);
+  scheduleRender();
+}
+
 canvas.addEventListener('pointerdown', (e) => {
   if (!pianoRoll || !currentScore) return;
   rollPinch.onPointerDown(e);
@@ -3449,11 +3464,21 @@ canvas.addEventListener('pointerdown', (e) => {
     // A second finger just came down mid-drag -- abandon whatever single-pointer gesture (pan,
     // scroll, or a ruler loop-selection) was in progress and hand off to the pinch instead.
     dragPointerId = null;
+    keysPointerId = null;
+    holdKey(null);
     loopSelectStartBeat = null;
     canvas.classList.remove('dragging');
     return;
   }
   updateCanvasRect();
+  // The keyboard is played, as one would: at once, and sliding on to the next key.
+  const key = pianoRoll.keyAt(e.clientX - canvasLeft, e.clientY - canvasTop);
+  if (key != null) {
+    keysPointerId = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
+    holdKey(key);
+    return;
+  }
   dragPointerId = e.pointerId;
   dragStartX = e.clientX;
   dragStartY = e.clientY;
@@ -3478,6 +3503,10 @@ canvas.addEventListener('pointermove', (e) => {
     // Fingers one above the other set the rows' height; side by side, the time scale.
     if (rollPinch.axis === 'y') zoomRowsByHand(pinchRatio, rollPinch.midY - canvasTop);
     else applyZoom(pinchRatio);
+    return;
+  }
+  if (keysPointerId === e.pointerId && pianoRoll) {
+    holdKey(pianoRoll.keyAt(e.clientX - canvasLeft, e.clientY - canvasTop));
     return;
   }
   if (dragPointerId !== e.pointerId || !pianoRoll) return;
@@ -3505,6 +3534,10 @@ canvas.addEventListener('pointermove', (e) => {
 });
 function endDrag(e: PointerEvent) {
   rollPinch.onPointerUp(e);
+  if (keysPointerId === e.pointerId) {
+    keysPointerId = null;
+    holdKey(null);
+  }
   if (dragPointerId !== e.pointerId) return;
   dragPointerId = null;
   canvas.classList.remove('dragging');
@@ -3538,10 +3571,6 @@ function endDrag(e: PointerEvent) {
         renderNow();
       }, PREVIEW_NOTE_LABEL_MS);
     } else {
-      const keyboardMidi = pianoRoll.hitTestKeyboard(e.clientX - canvasLeft, e.clientY - canvasTop, displayBeat());
-      // The keyboard strip near beat 0 (see pianoRoll.ts) isn't a real NoteEvent -- just plays the
-      // tone, no preview label.
-      if (keyboardMidi != null) audioEngine?.previewNote(keyboardMidi);
       pianoRoll.setPreviewNote(null);
     }
     // Nothing else forces a redraw while paused -- without this the label would never appear.
@@ -3552,6 +3581,8 @@ canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', (e) => {
   rollPinch.onPointerUp(e);
   dragPointerId = null;
+  keysPointerId = null;
+  holdKey(null);
   loopSelectStartBeat = null;
   canvas.classList.remove('dragging');
 });

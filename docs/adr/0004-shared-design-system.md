@@ -208,3 +208,8 @@ it is the screen. "Repertoire" closes it again, wherever in the piece one is and
 going and to fill the wait with something true, not to be watched: about a second, on the device that opened it only. The index is a
 list, and nobody expects a list to open like a book (owner): from there a piece simply comes. So it does for someone who asked for
 less motion.
+
+**D70 (owner, 25 Dec, adds to D56).** The keyboard stays. It stands at the left edge of the roll as a layer of its own, between the
+voices and the music, and the notes disappear beneath it: one always sees which row is which tone. A key that is touched goes down
+and sounds at once, and sliding on plays the next one. That the keys also go down with the music is on trial (`?tasten=1`), because
+the owner expects it to be restless; without it nothing moves there by itself.
