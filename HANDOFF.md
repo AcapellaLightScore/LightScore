@@ -135,8 +135,10 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   the workers. First run there (load 48 on 18 cores, a Docker VM and probably the service itself singing beside it):
   1 worker 0.25 s per sung second, 2 0.41, 3 0.43, 4 1.0; in use 2.5 (Dec 15: 0.06 for the whole). The service's two
   workers alone took 6-12 cores: ONNX Runtime's idle threads spin. Off now (`cpu_options`): here, two workers' voice
-  models 8.2 -> 4.3 s, beside other load 11.8 -> 6.9 s, CPU time halved. On the Mac not measured yet, nor `--threads`
-  (default: all cores).
+  models 8.2 -> 4.3 s, beside other load 11.8 -> 6.9 s, CPU time halved.
+  Owner's Mac, less busy (load 10, 2026-12-25), 54 s of singing: 2 workers spinning 4.7 s, sleeping 4.4 s; 8 cores each
+  5.7 s, 4 cores each 7.9 s; 1 worker 8.7 s; 3 with 4 cores 6.5 s; bass-v1 4.8 s. In use 0.167 per phrase (was 2.516).
+  So: 2 workers, all cores, no spinning stay as they are; most of the slowness was the overloaded Mac.
 - Fast scat is "etwas unsauber geschliffen" (owner). One held-out scat take: vocoder on the real spectrogram keeps
   0.99 of the frame-to-frame change, the acoustic model's own spectrogram 0.90 (0.89 with its own timing, which is
   5 ms off on average). So the acoustic model smooths, not the vocoder or timing; more sampling steps (10 vs 20)
