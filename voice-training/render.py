@@ -63,6 +63,13 @@ def read_score(path: str):
     return lang, items
 
 
+# Phones the readings know but the voices never sang (Latin and foreign words): the nearest one they did.
+NEAREST = {'de/e': ['de/eː'], 'de/i': ['de/iː'], 'de/o': ['de/oː'], 'de/ø': ['de/øː'], 'de/u': ['de/uː'],
+           'de/ʒ': ['en/zh', 'de/ʃ'], 'de/dʒ': ['en/jh', 'de/tʃ'], 'de/w': ['en/w', 'de/v'], 'de/r': ['de/ʁ'], 'de/ɾ': ['de/ʁ'],
+           'de/c': ['de/k'], 'de/cʰ': ['de/k'], 'de/ɟ': ['de/ɡ'], 'de/ʎ': ['de/l'], 'de/ɫ': ['de/l'], 'de/ɱ': ['de/m'],
+           'de/n̩': ['de/n'], 'de/m̩': ['de/m'], 'de/l̩': ['de/l'], 'de/kʰ': ['de/k'], 'de/pʰ': ['de/p'], 'de/tʰ': ['de/t']}
+
+
 def name_of(lang: str, p: str, ph_map: dict) -> str:
     """A phone's name in the voice's phone set. English unstressed AH is a schwa: en/ax where the voice
     has it (v2); bass-v1 merged it with stressed AH (a full "ah"), so there the German schwa stands in."""
@@ -70,7 +77,8 @@ def name_of(lang: str, p: str, ph_map: dict) -> str:
         for cand in ('en/ax', 'de/ə'):
             if cand in ph_map:
                 return cand
-    return f'{lang}/{p.rstrip("012")}'
+    name = f'{lang}/{p.rstrip("012")}'
+    return name if name in ph_map else next((c for c in NEAREST.get(name, []) if c in ph_map), name)
 
 
 def vowel(p: str) -> bool:
@@ -134,7 +142,7 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
             group(['SP'], frames(gap), None)
             group(['AP'], frames(secs[0][0] - gap), None)
             continue
-        ws = words_of(word)
+        ws = words_of(word) or ['a']                # no letters in it: still a note to sing
         first_group = len(word_div)
         phones = [p for w in ws for p in g2p.word(w, lang, len(ns) if len(ws) == 1 else None)[0]]
         # English "the" before a vowel is "thee" (the only, the act).
@@ -143,7 +151,7 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
             first = g2p.word(words_of(nxt)[0], lang)[0][:1] if nxt and words_of(nxt) else []
             if first and is_vowel(lang, first[0].rstrip('012').lower()):
                 phones = ['dh', 'iy0']
-        phones = [name_of(lang, p, ph_map) for p in phones]
+        phones = [name_of(lang, p, ph_map) for p in phones if p != 'ʔ'] or [name_of(lang, 'a' if lang == 'de' else 'aa1', ph_map)]
         # Split into groups at each vowel; consonants before the first vowel go to the group before.
         groups, lead = [], []
         for p in phones:

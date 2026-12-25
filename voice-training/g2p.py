@@ -3,7 +3,7 @@ dictionary (CC BY 4.0; uvular R, vocalised R as ɐ), compounds split into dictio
 espeak-ng as the last resort for both. Each word reports where its phones came from, so unknown
 words can be checked.
 """
-import os, re, subprocess
+import os, re, subprocess, unicodedata
 import cmudict
 from phones import ARPA, GERMAN, GERMAN_VOWELS, arpa_tokens, german_tokens, is_vowel
 
@@ -253,8 +253,20 @@ def edit(a: list[str], b: list[str]) -> int:
     return d[-1]
 
 
+def plain_letters(text: str) -> str:
+    """Accents taken off but for the umlauts (José, cælis -> Jose, celis): the readings know a-z and äöüß.
+    Umlauts written as two signs (a file from a Mac) become one."""
+    out = []
+    for c in unicodedata.normalize('NFC', text):
+        if c.lower() not in 'äöüß':
+            c = {'æ': 'e', 'œ': 'e', 'ø': 'ö', 'ł': 'l'}.get(c.lower()) or ''.join(
+                x for x in unicodedata.normalize('NFD', c) if not unicodedata.combining(x))
+        out.append(c)
+    return ''.join(out)
+
+
 def words_of(line: str) -> list[str]:
     """A lyric line as lower-case words (apostrophes kept for English contractions)."""
     # Every apostrophe-like sign as one (scores write sah´n, geht`s, we’ll).
-    line = re.sub('[’‘ʼ´`]', "'", line.lower()).replace('-', ' ')
+    line = re.sub('[’‘ʼ´`]', "'", plain_letters(line).lower()).replace('-', ' ')
     return [w.strip("'") for w in re.findall(r"[a-zäöüß']+", line) if w.strip("'")]

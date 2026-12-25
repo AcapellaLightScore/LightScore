@@ -10,6 +10,7 @@ the timeline's "bpm" turns them into seconds (one tempo, as the app plays a piec
 import argparse, json, math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from g2p import words_of  # noqa: E402
 from musicxml_score import score_lines  # noqa: E402
 
 NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -48,7 +49,7 @@ def timeline_lines(part: dict, bpm: float, lang: str) -> list[str]:
             joined = join
         events.append(['note', note_name(n['midi']), n['dur'] * sec, text, syllabic, False])
         pos = n['start'] + n['dur']
-    first = next((n.get('lyric') for n in part['notes'] if (n.get('lyric') or '').strip()), 'a')
+    first = next((n.get('lyric') for n in part['notes'] if words_of(n.get('lyric') or '')), 'a')
     # Lengths are in seconds: the score's tempo line says 60, one beat a second.
     return score_lines(events, lang, 60.0, first_lyric=first)
 

@@ -191,6 +191,33 @@ class ScoreLines(unittest.TestCase):
             musicxml_score.known_words = known
 
 
+class LyricsWithoutLetters(unittest.TestCase):
+    """A verse's "2.", "…" or a lone dash under a note stopped the whole piece (IndexError, 2026-12-25)."""
+    def lines(self, *lyrics):
+        from timeline_score import timeline_lines
+        notes = [{'start': i, 'dur': 1, 'midi': 60 + i, 'lyric': t} for i, t in enumerate(lyrics)]
+        return [l.split() for l in timeline_lines({'id': 'P', 'name': 'T', 'notes': notes}, 60, 'de')[1:]]
+
+    def test_they_are_no_syllables(self):
+        for odd in ('2.', '…', '–', '-', '♪', '_', '’', '十'):
+            rows = self.lines('la', odd, 'du')
+            self.assertEqual([r[0] for r in rows], ['la', 'du'], odd)
+            self.assertTrue(all(len(r) == 3 for r in rows), odd)
+            self.assertEqual(self.lines(odd, 'du')[0][0], 'du', odd)      # at the start: the first real one
+            self.assertEqual(self.lines(odd)[0][0], 'a', odd)
+
+    def test_every_phone_of_the_readings_has_a_sung_one(self):
+        import render
+        sung = {f'de/{p}' for p in 'a aː b d eː f h iː j k l m n oː p s t uː v øː ŋ ɡ ʁ ʃ tʃ'.split()} | {'en/zh', 'en/jh', 'en/w'}
+        for p in render.NEAREST:
+            self.assertIn(render.name_of('de', p.split('/')[1], sung), sung, p)
+        self.assertEqual(render.name_of('de', 'i', {'de/i': 1, 'de/iː': 2}), 'de/i')     # a voice that has it keeps it
+
+    def test_accents_are_read_as_their_letter(self):
+        from g2p import words_of
+        self.assertEqual(words_of('José cælis scho\u0308n fu\u0308r Ärger süß'), ['jose', 'celis', 'schön', 'für', 'ärger', 'süß'])
+
+
 class GlossaryTests(unittest.TestCase):
     def setUp(self):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

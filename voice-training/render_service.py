@@ -48,7 +48,7 @@ from urllib.parse import urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCAL = os.path.join(HERE, '.local')
 # Bump when the rendered audio for the same request changes (renderer or converter behaviour).
-VERSION = '2026.12.25'
+VERSION = '2026.12.26'
 OFFSET_SEC = 0.4          # render.py starts every voice with this much silence before beat 0
 MAX_BODY = 20 * 1024 * 1024
 # speaker: the singer's name in the model. sung: what the training recordings cover (1st and 99th
@@ -622,6 +622,12 @@ class Service:
                     try:
                         worker.sing(score, out, r['transpose'], job.voices[pid]['speaker'],
                                     job.styles[pid])
+                    except RuntimeError as e:
+                        if job.cancelled or job.halted:
+                            raise
+                        # Where: the voice and the phrase's first words, so the note can be found in the score.
+                        words = [r[0] for r in map(str.split, voice.score(k).splitlines()[1:]) if r and r[0] not in ('rest', 'breath', 'dyn')]
+                        raise RuntimeError(f'{e} ({part["name"]}: {" ".join(words[:6])})') from e
                     finally:
                         job.current.pop((pid, k), None)
                     raw = sf.read(out, dtype='float32')[0]

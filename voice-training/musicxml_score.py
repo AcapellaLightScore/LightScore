@@ -13,6 +13,8 @@ the other parts.
 import argparse, re
 import xml.etree.ElementTree as ET
 
+from g2p import plain_letters, words_of
+
 STEPS = 'CDEFGAB'
 SCAT = re.compile(r'^[bdtgklmnhjw]?(?:[aeiouäöü]|au|ai|ei)+h*(?:m|n|ng)?$|^[bdtgkh][mn]$|^m+h*$')
 
@@ -122,6 +124,13 @@ def score_lines(events, lang: str, tempo: float, fixes: dict | None = None, firs
             cur = None
             continue
         _, name, beats, text, syllabic, breath = e
+        # Without a letter (a verse's "2.", "…", a lone dash) it is no syllable: sung on like a note without text.
+        if text is not None:
+            text = plain_letters(text)
+            if not words_of(text):
+                if syllabic in ('single', 'end', None):
+                    cur = None
+                text = None
         if text is None:
             # A melisma: the note belongs to the syllable before.
             lw = last_sung()
@@ -131,7 +140,7 @@ def score_lines(events, lang: str, tempo: float, fixes: dict | None = None, firs
                 continue
             # No syllable after a rest: choir scores mean the last one again (never drop the note,
             # or this voice falls out of time with the others).
-            text, syllabic = (last_syllable or re.sub(r'[^\w\'’-]', '', first_lyric) or 'a'), 'single'
+            text, syllabic = (last_syllable or (re.sub(r'[^\w\'’-]', '', plain_letters(first_lyric)) if words_of(first_lyric) else 'a')), 'single'
         clean = re.sub(r'[^\w\'’-]', '', text)
         last_syllable = clean or last_syllable
         punct = text[len(text.rstrip('.,;:!?')):]

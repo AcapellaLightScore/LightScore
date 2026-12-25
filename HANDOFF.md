@@ -139,6 +139,11 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   Owner's Mac, less busy (load 10, 2026-12-25), 54 s of singing: 2 workers spinning 4.7 s, sleeping 4.4 s; 8 cores each
   5.7 s, 4 cores each 7.9 s; 1 worker 8.7 s; 3 with 4 cores 6.5 s; bass-v1 4.8 s. In use 0.167 per phrase (was 2.516).
   So: 2 workers, all cores, no spinning stay as they are; most of the slowness was the overloaded Mac.
+- "IndexError: list index out of range" in the app (owner, 2026-12-25): a lyric without a letter ("2.", "…", a dash) stopped
+  the piece. Such a note is now sung on like one without text. Accents are read as their letter (é was dropped), and
+  phones the voices never sang (short i e o u of Latin words, the g of Orange) become the nearest one (`NEAREST`):
+  they stopped a piece too. A failed phrase now names its voice and words. VERSION 2026.12.26: pieces are sung anew once.
+  The owner's own piece was not seen; the cause was found by feeding such lyrics.
 - Fast scat is "etwas unsauber geschliffen" (owner). One held-out scat take: vocoder on the real spectrogram keeps
   0.99 of the frame-to-frame change, the acoustic model's own spectrogram 0.90 (0.89 with its own timing, which is
   5 ms off on average). So the acoustic model smooths, not the vocoder or timing; more sampling steps (10 vs 20)
