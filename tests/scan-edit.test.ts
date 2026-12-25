@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest';
 import { applyEdits, eventsByNote, ScanEdits, type Where } from '../src/scan-edit';
+import { tr } from '../src/i18n';
 import { changesOf, EditsSaver, portions } from '../src/scanSave';
-import { spokenPitch } from '../src/scanFix';
+import { changeName, spokenPitch } from '../src/scanFix';
 
 /** "C4/4 F#4/8. r/2" with a syllable after a colon; "(" ties to the next note, ")" from the one before. 12 parts to a quarter. */
 const TYPE: Record<string, string> = { 1: 'whole', 2: 'half', 4: 'quarter', 8: 'eighth', 16: '16th' };
@@ -189,6 +190,26 @@ test('only what changed is sent, in small requests; a failed one is tried again'
   expect(sent).toEqual([changesOf(none, a)]);
   expect([told, saver.pending]).toEqual([[true, false], false]);
   vi.useRealTimers();
+});
+test('what was changed is said against what was read, also after it was kept and opened again', () => {
+  const make = () => score([['E4/4:la F4/4 G4/4 A4/4', 'C4/2 C4/2']]), said = (edits: ScanEdits, w: Where) => new ScanEdits(make(), edits.edits).differences(w).map(changeName);
+  const edits = new ScanEdits(make());
+  expect(said(edits, at(0))).toEqual([]);
+  edits.move(at(0), 0, 0, 1);
+  edits.setWord(at(0), 0, '1', 'lu');
+  edits.toggleRest(at(0), 3);
+  expect(said(edits, at(0))).toEqual([tr('insteadOf', { a: 'E', b: 'F' }), tr('wordInstead', { a: 'la', b: 'lu' }), tr('insteadOf', { a: 'A', b: tr('rest') })]);
+  expect(said(edits, at(1))).toEqual([]);
+  const others = new ScanEdits(make());
+  for (let i = 0; i < 7; i++) others.move(at(1), 0, 0, 1);
+  expect(said(others, at(1))).toEqual([tr('higherThanRead', { a: 'C' })]);
+  others.reset(1);
+  others.bow({ ...at(0), event: 1 }, { ...at(0), event: 2 });
+  expect(said(others, at(0))).toEqual([tr('slurAdded')]);
+  others.reset(0);
+  others.add(at(0), 1, false);
+  others.mend(at(0), 1, { kind: 'halve' });
+  expect(said(others, at(0))).toEqual([`F: ${tr('insteadOf', { a: tr('length4'), b: tr('length8') })}`, tr('putIn', { a: 'F' })]);
 });
 test('notes are named as singers say them', () => {
   localStorage.clear();

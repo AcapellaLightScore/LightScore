@@ -186,6 +186,14 @@ interface State { cells: Map<string, CellEdit>; whole: Map<string, CellEdit | nu
 /** What differs from what was read, in kinds a person would name. */
 export interface Change extends Where { kinds: ('pitch' | 'length' | 'bow' | 'word')[] }
 
+/** One thing that reads differently than it was read, note by note; was/now: null where there is no such note. */
+export type Difference =
+  | { kind: 'pitch'; was: string[]; now: string[] } // [] is a rest
+  | { kind: 'length'; at: string[]; was: string; now: string }
+  | { kind: 'added' | 'gone'; at: string[] }
+  | { kind: 'word'; was: string; now: string }
+  | { kind: 'tie' | 'slur'; now: 'added' | 'gone' | 'moved' };
+
 /** The notes as printed and what people changed in them. */
 export class ScanEdits {
   private parts: Bar[][];
@@ -227,6 +235,30 @@ export class ScanEdits {
       if (c.notes.length < events.length) kinds.add('length');
       return { measure: c.measure, part: c.part, staff: c.staff, voice: c.voice, kinds: (['pitch', 'length', 'bow', 'word'] as const).filter((k) => kinds.has(k)) };
     }).sort((a, b) => a.measure - b.measure || a.part - b.part);
+  }
+  /** What was read in a voice of a measure and what stands there now. */
+  differences(w: Where): Difference[] {
+    const edit = this.cells.get(key(w)), events = this.events(w);
+    if (!edit || !events) return [];
+    const read = shownNotes(events, events.map((_, from) => ({ from }))), now = this.show(w), out: Difference[] = [], same = (a: string[], b: string[]) => a.join() === b.join();
+    const bows = { was: new Set<string>(), now: new Set<string>() };
+    now.forEach((n, i) => {
+      if (i && n.from !== null) for (let gone = (now.slice(0, i).findLast((x) => x.from !== null)?.from ?? -1) + 1; gone < n.from; gone++) out.push({ kind: 'gone', at: read[gone].pitches });
+      const was = n.from === null ? undefined : read[n.from];
+      if (!was) { out.push({ kind: 'added', at: n.pitches }); n.bows.forEach((b) => bows.now.add(b.slice(1))); return; }
+      if (!i) for (let gone = 0; gone < n.from!; gone++) out.push({ kind: 'gone', at: read[gone].pitches });
+      if (!same(n.pitches, was.pitches) || n.rest !== was.rest) out.push({ kind: 'pitch', was: was.pitches, now: n.pitches });
+      if (n.length && was.length && n.length !== was.length) out.push({ kind: 'length', at: n.pitches, was: was.length, now: n.length });
+      if (!n.rest) for (const verse of new Set([...was.words.keys(), ...n.words.keys()])) if ((was.words.get(verse) ?? '') !== (n.words.get(verse) ?? '')) out.push({ kind: 'word', was: was.words.get(verse) ?? '', now: n.words.get(verse) ?? '' });
+      const held = (x: Shown) => x.ties.some(Boolean);
+      if (held(n) !== held(was)) out.push({ kind: 'tie', now: held(n) ? 'added' : 'gone' });
+      n.bows.forEach((b) => bows.now.add(b.slice(1)));
+    });
+    for (let gone = (now.findLast((x) => x.from !== null)?.from ?? -1) + 1; gone < read.length; gone++) out.push({ kind: 'gone', at: read[gone].pitches });
+    read.forEach((n) => n.bows.forEach((b) => bows.was.add(b.slice(1))));
+    const more = [...bows.now].some((b) => !bows.was.has(b)), less = [...bows.was].some((b) => !bows.now.has(b));
+    if (more || less) out.push({ kind: 'slur', now: more && less ? 'moved' : more ? 'added' : 'gone' });
+    return out;
   }
   isSettled(measure: number) { return this.settledSet.has(measure); }
   isChanged(measure: number) { return [...this.cells.values()].some((c) => c.measure === measure); }

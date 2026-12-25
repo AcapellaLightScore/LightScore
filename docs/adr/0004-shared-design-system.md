@@ -229,6 +229,12 @@ the page keeps its shape and has a margin around the player, as a printed page h
 It is drawn with a small model of our own: a library such as three.js would bring much more to load and could not show the living page
 either. Where a device is too slow for it, or has no graphics card, the piece simply comes.
 
+**D73 (owner, 25 Dec, amends D62, D66 and D71).** The comparison, after the owner tried it. One below the other, every system lies on a
+sheet of its own ("das ist ein Blatt, das ist ein Blatt"), because photo and notes alternate there over a whole screen and one could
+not see where a system ends; the sheet says its page where a scan has several. The side is a card, a step lighter than the ground and with
+a shadow, so that it does not lie on the same level as the music. Back at a measure that was changed, it says what was read there, in words
+("F statt Es") and as notes; at a place that was looked at and left, why it was in question. The list of changes says the same.
+
 **D74 (owner, 25 Dec, amends D64).** From signing in one comes straight into the repertoire. The title screen that asked for the
 ensemble and for "alone" or "together" is gone: most people are in one ensemble, and both can be changed at the head of the
 repertoire. A start after a while away is alone (nobody joins a rehearsal by opening the app); within half an hour, or after a

@@ -3,11 +3,12 @@ import { scanFixRecipe } from './design-system/recipes/shell';
 import { matchBreakpoint } from './design-system/theme';
 import { lang, tr } from './i18n';
 import { icon } from './icons';
-import { parsePitch, type Mend, type Reading, type Spot } from './scan-edit';
+import { parsePitch, type Difference, type Mend, type Reading, type Spot, type Where } from './scan-edit';
 import type { ScanCompare } from './scanCompare';
 
 /** One head of one note of the printed score. */
 export interface Picked extends Spot { head: number }
+const SAID = 4; // changes named one by one
 type Tab = 'pitch' | 'length' | 'bow' | 'word';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
@@ -38,6 +39,26 @@ export function spokenPitch(name: string): string {
 export function lengthName(length: string, n = 1): string {
   const [, base, dot, three] = /^(\d+)(\.?)(t?)$/.exec(length)!, plain = tr('length' + base) + (n > 1 && lang !== 'de' ? 's' : '');
   return dot ? tr('dottedNote', { n: plain }) : three ? `${plain} (${tr('triplet')})` : plain;
+}
+
+/** What was read and what stands there now, in a few words: "F♯, was read as F". */
+export function changeName(d: Difference): string {
+  const name = (pitches: string[]) => (pitches.length ? pitches.map(spokenPitch).join(' + ') : tr('rest'));
+  switch (d.kind) {
+    case 'pitch': {
+      const [a, b] = [name(d.was), name(d.now)];
+      if (a !== b) return tr('insteadOf', { a, b });
+      // The same name in another octave.
+      const high = (pitches: string[]) => pitches.reduce((sum, p) => sum + parsePitch(p).octave, 0);
+      return tr(high(d.now) > high(d.was) ? 'higherThanRead' : 'lowerThanRead', { a });
+    }
+    case 'length': return `${name(d.at)}: ${tr('insteadOf', { a: lengthName(d.was), b: lengthName(d.now) })}`;
+    case 'added': return tr('putIn', { a: name(d.at) });
+    case 'gone': return tr('noteGone', { a: name(d.at) });
+    case 'word': return d.was && d.now ? tr('wordInstead', { a: d.was, b: d.now }) : tr(d.now ? 'wordAdded' : 'wordTaken', { w: d.now || d.was });
+    case 'tie': return tr(d.now === 'gone' ? 'tieGone' : 'tieAdded');
+    case 'slur': return tr({ added: 'slurAdded', gone: 'slurGone', moved: 'bowMoved' }[d.now]);
+  }
 }
 
 /**
@@ -137,7 +158,7 @@ export class ScanFix {
     if (told.childElementCount) out.push(told);
     if (total) out.push(this.list(tr('places'), c.stops.map((s, i) => ({ text: `${tr('measure', { n: c.number(s.measure) })}, ${s.parts?.length ? s.parts.map((p) => c.nameOf(c.notes.lines.findIndex((l) => l.part === p))).join(', ') : tr('allVoices')}`, about: c.isOpen(i) ? this.question(i).short : tr('seen'), seen: !c.isOpen(i), run: () => c.go(i) }))));
     const changes = c.edits.changes;
-    if (changes.length) out.push(this.list(tr('changedList'), changes.map((x) => ({ text: `${tr('measure', { n: c.number(x.measure) })}, ${c.nameOf(c.lineOfSpot(x))}`, about: x.kinds.map((k) => tr('kind_' + k)).join(', '), run: () => c.enter(c.lineOfSpot(x), x.measure) }))));
+    if (changes.length) out.push(this.list(tr('changedList'), changes.map((x) => ({ text: `${tr('measure', { n: c.number(x.measure) })}, ${c.nameOf(c.lineOfSpot(x))}`, about: this.namesOf([x]).join(', ') || x.kinds.map((k) => tr('kind_' + k)).join(', '), run: () => c.enter(c.lineOfSpot(x), x.measure) }))));
     out.push(el('p', r.text, tr('tapHint')));
     const choices = this.row(tr('view'), (['beside', 'below'] as const).map((a) => this.button('lay-' + a, tr(a), () => c.lay(a), { variant: 'scan-key', size: 'standard', pressed: c.arrangement === a })), r.choice), box = el('div', r.views);
     box.append(choices);
@@ -193,6 +214,35 @@ export class ScanFix {
     if (m.kind === 'longer' || m.kind === 'shorter' || m.kind === 'gone') return tr('mend_' + m.kind, { v: m.pitch ? spokenPitch(m.pitch) : tr('rest') });
     return tr('mend_' + m.kind);
   }
+  /** The changes of these voices in words; a long list is cut short. */
+  private namesOf(voices: Where[]): string[] {
+    const all = voices.flatMap((w) => this.c.edits.differences(w)).map(changeName);
+    return all.length > SAID ? [...all.slice(0, SAID - 1), tr('andMore', { n: all.length - SAID + 1 })] : all;
+  }
+  /** Back at a measure that was dealt with: what was read there and what was made of it. Nobody has to remember that. */
+  private history(pictured = true): Element[] {
+    const { c } = this, r = scanFixRecipe(), { line, measure } = c.look, { part } = c.notes.lines[line], names = this.namesOf(c.edits.voicesIn(measure, part)), stop = c.stops.find((s, i) => s.measure === measure && (!s.parts || s.parts.includes(part)) && !c.isOpen(i));
+    if (!names.length) return stop ? [el('p', r.text, tr('leftAsRead', { w: stop.why.join(' · ') || tr('shortMeasure') }))] : [];
+    const box = el('section', 'tx-was ' + r.was), ul = el('ul', r.list);
+    ul.append(...names.map((name) => el('li', r.before, name)));
+    const said = el('div', r.group);
+    said.append(el('h3', r.label, tr('changedHere')), ul);
+    box.append(said);
+    if (pictured) {
+      const read = this.picture([measure, part, 0].join(), line, measure, null);
+      if (read) { const figure = el('figure', r.figure); figure.append(el('figcaption', r.label, tr('wasRead')), read); box.append(figure); }
+    }
+    return [box];
+  }
+  /** A measure as one reading has it. null while it is being drawn; then the panel is built again. */
+  private picture(id: string, line: number, measure: number, reading: Reading | null): Node | null {
+    const known = this.pictures.get(id);
+    if (known === undefined) {
+      this.pictures.set(id, null);
+      void this.c.small(line, measure, reading).then((svg) => { if (!svg) return; this.pictures.set(id, svg); this.render(); }).catch((e) => console.error('Reading could not be drawn', e));
+    }
+    return known?.cloneNode(true) ?? null;
+  }
   private get asks() { return !this.c.fresh.length && !this.c.wrong.length; }
 
   private stop(): Element[] {
@@ -202,6 +252,7 @@ export class ScanFix {
       out.push(this.progress(), this.title(open ? readings.length ? tr('askReading') : q.ask : tr('seenAlready'), { kick, about: open ? stop.why.join(' · ') : undefined }));
       if (stop.parts && stop.parts.length > 1) out.push(this.row(tr('voices'), stop.parts.map((p) => { const line = c.notes.lines.findIndex((l) => l.part === p); return this.button('voice' + p, c.nameOf(line), () => c.go(i, line), { variant: 'scan-key', size: 'standard', pressed: line === c.look.line }); })));
     }
+    if (this.asks) out.push(...this.history(!readings.length));
     if (readings.length) out.push(this.choices(part, stop.measure, readings));
     if (this.asks) {
       const yes = this.first('accept', tr(!open ? 'goOn' : readings.length ? 'thisRight' : 'yesRight'), () => c.accept());
@@ -230,12 +281,7 @@ export class ScanFix {
       const id = [measure, part, i].join(), label = tr(['firstReading', 'secondReading', 'thirdReading'][Math.min(2, i)]), pressed = reading ? taken === reading : own;
       const b = createButton({ text: '', variant: 'scan-choice', pressed, attrs: { 'aria-label': label }, onClick: () => { if (!pressed) c.take(part, reading); } });
       b.dataset.do = 'reading' + i;
-      const known = this.pictures.get(id);
-      if (known) b.append(known.cloneNode(true)); else b.append(label);
-      if (known === undefined) {
-        this.pictures.set(id, null);
-        void c.small(line, measure, reading).then((svg) => { if (!svg) return; this.pictures.set(id, svg); this.render(); }).catch((e) => console.error('Reading could not be drawn', e));
-      }
+      b.append(this.picture(id, line, measure, reading) ?? label);
       return b;
     }), r.readings);
   }
@@ -243,7 +289,8 @@ export class ScanFix {
     const { c } = this, r = scanFixRecipe();
     if (!this.asks) return [el('p', r.text, tr('orTap'))];
     if (c.accepted) return [this.title(tr('accepted'), { done: true, about: tr('acceptedText') }), this.first('leave', tr('backToOverview'), () => c.leave()), ...(c.openStops.length ? [this.button('stops', tr('nextPlace'), () => c.next(-1))] : [])];
-    return [this.title(tr('whatWrong'), { about: tr('whatWrongText') }), this.pair(this.button('draw', tr('addBow'), () => c.startBow()), this.button('leave', tr('backToOverview'), () => c.leave()))];
+    const before = this.history();
+    return [...before, this.title(tr(before.length ? 'stillWrong' : 'whatWrong'), { about: tr('whatWrongText') }), this.pair(this.button('draw', tr('addBow'), () => c.startBow()), this.button('leave', tr('backToOverview'), () => c.leave()))];
   }
 
   /* ---------------------------------------------------------------- one note */
