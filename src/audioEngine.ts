@@ -53,8 +53,8 @@ interface Voice {
   until: number;
 }
 
-/** The playback sound, chosen per device: the sampled grand piano, a sustained sung "oo", or the
- *  voices sung with their lyrics (singing.ts) -- where those aren't ready, the "oo" stands in. */
+/** The playback sound, chosen per device: the sampled grand piano, or the voices sung with
+ *  their lyrics (singing.ts) -- where those aren't ready, the piano stands in. */
 export type Sound = 'piano' | 'sung';
 
 // (The note functions below are exported for the sound check in the development notes; the app
@@ -144,83 +144,6 @@ export function playSampledNote(ctx: AudioContext, destination: AudioNode, start
     }
   });
   return { sources: [source], gain, until: stopTime };
-}
-
-// ---- Sustained voice ("oo") ------------------------------------------------------------------
-// For practising long notes, where a piano tone dies away: two slightly detuned buzzy sources (a
-// small chorus) through the vowel formants of the starting-tone "du", without its consonant, with
-// a singer's vibrato fading in on longer notes. Low voices get slightly darker formants.
-const VOICE_LEVEL = 0.1; // a sustained tone sounds louder than a decaying one at the same peak -- matched by ear-level RMS
-
-export function playVoiceNote(ctx: AudioContext, destination: AudioNode, startTime: number, duration: number, midi: number): Voice {
-  const freq = midiToFreq(midi);
-  const noteOff = startTime + duration;
-  const darker = midi < 55 ? 0.9 : 1;
-  const sources: OscillatorNode[] = [];
-  const nodes: AudioNode[] = [];
-  const mix = ctx.createGain();
-  for (const detune of [-4, 4]) {
-    const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.value = freq;
-    osc.detune.value = detune;
-    osc.connect(mix);
-    sources.push(osc);
-  }
-  if (duration > 0.55) {
-    const lfo = ctx.createOscillator();
-    lfo.frequency.value = 5.2;
-    const depth = ctx.createGain();
-    depth.gain.setValueAtTime(0, startTime);
-    depth.gain.setValueAtTime(0, startTime + 0.3);
-    depth.gain.linearRampToValueAtTime(freq * 0.0045, startTime + Math.min(duration, 0.9));
-    lfo.connect(depth);
-    for (const osc of sources) depth.connect(osc.frequency);
-    sources.push(lfo);
-    nodes.push(depth);
-  }
-  const out = ctx.createGain();
-  for (const f of DU_FORMANTS) {
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = f.freq * darker;
-    bp.Q.value = f.freq / f.bw;
-    const g = ctx.createGain();
-    g.gain.value = f.gain * 3;
-    mix.connect(bp).connect(g).connect(out);
-    nodes.push(bp, g);
-  }
-  const body = ctx.createBiquadFilter();
-  body.type = 'lowpass';
-  body.frequency.value = Math.max(700, freq * 1.5);
-  const bodyGain = ctx.createGain();
-  bodyGain.gain.value = 0.6;
-  mix.connect(body).connect(bodyGain).connect(out);
-  nodes.push(mix, body, bodyGain);
-
-  const amp = ctx.createGain();
-  const onFormant = Math.exp(-(Math.log2(freq / DU_FORMANTS[0].freq) ** 2) / (2 * 0.35 ** 2));
-  const peak = VOICE_LEVEL * (1 - 0.3 * onFormant);
-  amp.gain.setValueAtTime(0, startTime);
-  amp.gain.linearRampToValueAtTime(peak, startTime + Math.min(0.06, duration * 0.4));
-  amp.gain.setValueAtTime(peak, Math.max(startTime + Math.min(0.06, duration * 0.4), noteOff - 0.02));
-  amp.gain.setTargetAtTime(0, noteOff, 0.05);
-  out.connect(amp).connect(destination);
-  nodes.push(out, amp);
-  for (const src of sources) {
-    src.start(startTime);
-    src.stop(noteOff + 0.35);
-  }
-  sources[0].addEventListener('ended', () => {
-    for (const n of [...sources, ...nodes]) {
-      try {
-        n.disconnect();
-      } catch {
-        // already disconnected
-      }
-    }
-  });
-  return { sources, gain: amp, until: noteOff + 0.35 };
 }
 
 // ---- Room --------------------------------------------------------------------------------------
@@ -688,7 +611,7 @@ export class AudioEngine {
     this.applyTone();
   }
 
-  /** The brightening is for the piano only; the sung "oo" stays as it is. */
+  /** The brightening is for the piano only; the sung voices stay as they are. */
   private applyTone() {
     const piano = this.sound === 'piano';
     for (const { air, body } of this.pianoTone) {
