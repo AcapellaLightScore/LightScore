@@ -2,6 +2,7 @@ import { shouldHandlePlayerShortcut } from './player-shortcuts';
 import { assignVoiceNumbers, voiceColor } from './voiceIdentity';
 import { themeRegistry } from './design-system/theme';
 import { appShellRecipe, landingRecipe } from "./design-system/recipes/shell";
+import { libraryPartRecipe } from './design-system/recipes/library';
 import { createMainScreen, createPanelPart, createSectionMark, createOffsetControl, createCheckbox, createPlayerPart, createVoiceRow, createVoiceChip, createSoundSwitch, createMixerVolume, createPlayerGlyph, createButton, updateButton, updateField, createLoading, createEmptyState, createSwitch, updateSwitch, createStatus, createAccountPart, createIconButton, createInput, createSelect, createField, createCard, createBadge, createLibraryPart, updateLibraryBanner, createDialog, createSheet, createMenu, createMenuOverlay, toast } from './design-system/dom';
 import { matchBreakpoint, hasExperimentalAppearance, setAppearanceRehearsing } from './design-system/theme';
 import { localLibrary } from './local-library';
@@ -32,13 +33,17 @@ import { VoiceLight, type VoiceSource } from './voice/voiceLight';
 import { PianoRoll, RULER_HEIGHT_PX, type LoopRegion } from './pianoRoll';
 import { StaffView } from './staffView';
 import { OverviewStrip } from './overview';
-import { colorForPart } from './palette';
 import { measureAtBeat, playedBeat, type Score } from './score';
 import { tempoMapOf } from './tempoMap';
 import { singing, singingKey, timelineOf, type Timeline } from './singing';
 import { clearLibrary, scoreBody, deleteImportedSong, readScoreFile, saveSongOrder, songOrder, saveImportedSong, saveScanMarks, saveSongConfig, saveSongSections, subscribeToSongs, updateSongMetadata, saveVoiceNumbers, type ScanMark, type SongFormat, type StoredSong, type VoiceClef } from './library';
 const serverLibraryEnabled = true;
-import { animateRibbons, coverDataFromScore, drawCover, drawMark, prepareCanvas, type CoverData } from './artwork';
+import { animateRibbons, drawMark, prepareCanvas } from './artwork';
+import { RepertoirePictures } from './booklet';
+import { closeBooklet, openBooklet, type Booklet, type Opening } from './opening';
+import { layLinen } from './linen';
+import { composerName, composerOrder, voicing } from './pieceFacts';
+import { strandsFromScore, type Strands } from './strands';
 import { icon } from './icons';
 import { countLabel, keyName, lang, setLang, t, type MessageKey } from './i18n';
 import { subscribeRendererTheme } from './rendererTheme';
@@ -364,6 +369,14 @@ let stopLandingRibbons: (() => void) | null = null;
  * choose between) the first time, then the repertoire so you can browse/import scores; picking a
  * song switches to the player.
  */
+/** The booklet that is just being opened (opening.ts). */
+let opening: Opening | null = null;
+function noOpening() {
+  opening?.cancel();
+  opening = null;
+}
+const libraryScreen = document.querySelector<HTMLElement>('#library')!;
+const playerScreen = document.querySelector<HTMLElement>('#player')!;
 function setViewMode(mode: 'landing' | 'library' | 'player') {
   if(mode === 'landing') renderLanding(true);
   app.classList.toggle('mode-landing', mode === 'landing');
@@ -400,7 +413,7 @@ function setViewMode(mode: 'landing' | 'library' | 'player') {
   stopIntro();
   if (mode === 'library') {
     offerIntro('library');
-    requestAnimationFrame(drawAllCovers);
+    showRepertoire();
     // The header's mark had no size while the title screen was showing.
     requestAnimationFrame(drawMarks);
   }
@@ -408,7 +421,11 @@ function setViewMode(mode: 'landing' | 'library' | 'player') {
     // The canvases were hidden (display:none) while in library mode, so their layout size wasn't
     // knowable until now.
     resizeCanvases();
-  }
+    // The repertoire stays in sight until the open booklet is the screen; the player is laid out beneath.
+    if (opening) libraryScreen.classList.add('is-staying');
+    opening?.reveal(() => libraryScreen.classList.remove('is-staying'));
+    opening = null;
+  } else noOpening();
   if (mode !== 'player') releaseWakeLock();
 }
 
@@ -418,8 +435,15 @@ document.querySelector<HTMLButtonElement>('#library-back-btn')!.addEventListener
   // silently still playing for the rest of the group. Safe no-op if nothing is loaded/playing
   // (stopPlayback's own guard).
   stopPlayback();
-  setViewMode('library');
+  void leavePlayer();
 });
+/** Back to the repertoire: the piece closes, and lies there as its booklet. */
+async function leavePlayer() {
+  setViewMode('library');
+  const booklet = await bookletOf(loadedSongId);
+  if (!booklet) return;
+  closeBooklet(booklet, playerScreen);
+}
 
 // Bumped (v2) to force every device that already has a stored choice from earlier testing back
 // through the landing screen once -- real rehearsal participants should always land on the
@@ -668,7 +692,7 @@ document.querySelector('#landing-samples')!.addEventListener('click',()=>{setAct
 function renderLibraryHead() {
  const btn=createButton({variant:'ensemble-switch',text:ensembleName(currentEnsemble)});btn.append(libraryIcon('chevronDown'));btn.onclick=()=>void openEnsembleMenu(btn);libTitleEl.replaceChildren(btn);libTitleEl.classList.add('ens-title');
  updateButton(importBtn,{disabled:isOffline()});importBtn.title=isOffline()?off('online'):'';
- importBtn.hidden=inPublicFolder();importBtn.querySelector('span')!.textContent=editable()?t('addArrangement'):pt('openLocal');document.querySelector<HTMLElement>('.lib-tip')!.hidden=!editable();
+ importBtn.hidden=inPublicFolder();importBtn.querySelector('span')!.textContent=editable()?t('addShort'):pt('openLocal');importBtn.setAttribute('aria-label',editable()?t('addArrangement'):pt('openLocal'));
 }
 async function openEnsembleMenu(anchor:HTMLElement) {
  const items:MenuItem[]=[...unlockedEnsembles(),PUBLIC_ID].map(id=>({label:ensembleName(id),icon:'users',checked:id===currentEnsemble,onSelect:()=>void switchEnsemble(id)}));
@@ -1095,7 +1119,7 @@ function appearanceItems() {
 // Font completion uses the same repaint path.
 function repaintForTheme() {
   pianoRoll?.repaint();
-  drawAllCovers();
+  pictures.repaint();
   drawMarks();
   renderNow();
 }
@@ -1202,14 +1226,14 @@ function allSongs(): SongEntry[] {
 
 interface SongMeta {
   tempo?: number;
-  voices: number;
+  by: string;
+  voices: string;
   bars: number;
   key: string;
-  time: string;
-  cover: CoverData;
+  strands: Strands;
 }
 const metaCache = new Map<string, Promise<SongMeta | null>>();
-const coverCanvases = new Map<HTMLCanvasElement, CoverData>();
+const pictures = new RepertoirePictures();
 let metaQueue: Promise<unknown> = Promise.resolve();
 
 async function readSongText(song: SongEntry): Promise<string> {
@@ -1251,9 +1275,9 @@ function timeSignatureList(score: Score): string {
   return [...new Set(score.measures.map((m) => `${m.beats}/${m.beatType}`))].join(', ');
 }
 
-/** Voices, bars, key, time signature and cover for a library card -- parsed once per song version, one at a time so a big library doesn't freeze the page. */
+/** What a piece's booklet and its line in the index show -- parsed once per song version, one at a time so a big library doesn't freeze the page. */
 function songMeta(song: SongEntry): Promise<SongMeta | null> {
-  const key = `${song.id}:${song.contentHash ?? song.xml?.length ?? 0}`;
+  const key = `${song.id}:${song.contentHash ?? song.xml?.length ?? 0}:${JSON.stringify(song.partNameOverrides ?? '')}`;
   let cached = metaCache.get(key);
   if (!cached) {
     cached = (metaQueue = metaQueue.then(
@@ -1263,14 +1287,16 @@ function songMeta(song: SongEntry): Promise<SongMeta | null> {
             try {
               const score = parseSong(song, await readSongText(song));
               const first = score.measures[0];
+              const by = composerName(score.composer);
+              composers.set(song.id, by);
               resolve({
                 tempo: score.tempo,
-                voices: score.parts.length,
+                by,
+                voices: voicing(score.parts.map((p) => song.partNameOverrides?.[p.id] ?? p.name)) || countLabel(score.parts.length, 'voicesOne', 'voicesMany'),
                 bars: barCount(score),
                 // MIDI imports carry no key signature (older ones not even a fifths field), so no key is named for them.
                 key: first && song.format !== 'score' ? keyName(first.fifths, first.mode) : '',
-                time: timeSignatureList(score),
-                cover: coverDataFromScore(score),
+                strands: strandsFromScore(score),
               });
             } catch {
               resolve(null);
@@ -1282,71 +1308,136 @@ function songMeta(song: SongEntry): Promise<SongMeta | null> {
   }
   return cached;
 }
+const composers = new Map<string, string>(); // by song, as far as they are known yet (search, sorting)
 
-function drawCoverCanvas(c: HTMLCanvasElement) {
-  const data = coverCanvases.get(c);
-  if (!data || !c.isConnected) {
-    coverCanvases.delete(c);
-    return;
-  }
-  const p = prepareCanvas(c);
-  if (p) drawCover(p.ctx, p.w, p.h, data);
+// The repertoire lies there as booklets or as a printed index (D67): each device keeps to the one it
+// chose; without a choice a phone shows the index, where twice as many pieces fit.
+type LibraryView = 'booklets' | 'list';
+const LIBRARY_VIEW_KEY = 'lightscore-library-view';
+let libraryView: LibraryView = (() => {
+  const saved = localStorage.getItem(LIBRARY_VIEW_KEY);
+  return saved === 'booklets' || saved === 'list' ? saved : matchBreakpoint('compact', 'max').matches ? 'list' : 'booklets';
+})();
+// The index can be sorted by a column, for oneself and for now; the numbers stay the ensemble's.
+let indexOrder: 'number' | 'title' | 'by' = 'number';
+const sorted = () => libraryView === 'list' && indexOrder !== 'number';
+
+/** The piece last opened on this device: its lines shine as long as no other is in the hand. */
+let openedBefore: string | null = null; // on an earlier visit (see notePlace)
+function lastOpened(): string | null {
+  return loadedSongId ?? openedBefore;
 }
+const cardOf = (id: string | null) => (id ? songGridEl.querySelector<HTMLElement>(`.song-card[data-id="${CSS.escape(id)}"]`) : null);
 
-function drawAllCovers() {
-  for (const c of coverCanvases.keys()) drawCoverCanvas(c);
-}
+const OFFLINE_MARK = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M7 17H6a4 4 0 0 1-1-8 6 6 0 0 1 11-2 5 5 0 0 1 2 10h-1M9 16l2 2 4-5"/></svg>';
+/** Thicker the longer the piece is. */
+const leavesOf = (bars: number) => (bars < 54 ? 'thin' : bars < 90 ? 'slim' : bars < 126 ? 'full' : 'thick');
 
-function voiceDots(count: number): HTMLSpanElement {
-  const dots = createLibraryPart('span', 'vdots');
-  dots.setAttribute('aria-hidden', 'true');
-  for (let i = 0; i < Math.min(count, 8); i++) {
-    const d = document.createElement('i');
-    d.style.setProperty('--c', colorForPart(i, count));
-    d.dataset.themeVoice = String(i); d.dataset.themeVoiceCount = String(count);
-    dots.appendChild(d);
-  }
-  return dots;
-}
-
-function songCard(song: SongEntry): HTMLLIElement {
+function songCard(song: SongEntry, row = libraryView === 'list', known?: SongMeta): HTMLLIElement {
   // Built with DOM APIs and textContent throughout -- song titles come from the shared library,
   // where anyone with the PIN can set them, so they must never be parsed as HTML.
-  const li = createCard({as:'li',variant:'library'}) as HTMLLIElement;
+  const li = createCard({ as: 'li', variant: row ? 'library-row' : 'library' }) as HTMLLIElement;
   li.dataset.id = song.id;
-  const open = createButton({text:'',variant:'library-open'});
+  const open = createButton({ text: '', variant: row ? 'library-row-open' : 'library-open' });
   open.setAttribute('aria-label', t('open', { title: song.title }));
-  const cover = createLibraryPart('canvas', 'cover');
+  const cover = createLibraryPart('canvas', row ? 'row-cover' : 'booklet-cover');
   cover.setAttribute('aria-hidden', 'true');
-  const body = createLibraryPart('span', 'song-body');
-  const title = createLibraryPart('span', 'song-title');
-  title.textContent = song.title;
-  const meta = createLibraryPart('span', 'song-meta', {text:'\u00a0'});
-  body.append(title, meta);
-  open.append(cover, body);
-  li.appendChild(open);
-  if(song.imported && isPrepared(song.id)) {
-    const mark=createBadge({variant:'offline-prepared',text:''});mark.title=off('available');mark.setAttribute('aria-label',off('available'));
-    mark.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25"><path d="M7 17H6a4 4 0 0 1-1-8 6 6 0 0 1 11-2 5 5 0 0 1 2 10h-1M9 16l2 2 4-5"/></svg>';li.append(mark);
+  const title = createLibraryPart('span', row ? 'row-title' : 'booklet-title', { text: song.title });
+  // A word too long for a cover is set smaller, before it would have to break.
+  if (song.title.split(/[\s-]+/).some((word) => word.length > 12)) title.dataset.long = '';
+  const unavailable = !!song.imported && isOffline() && !isPrepared(song.id);
+  const note = unavailable ? off('unavailable') : song.imported ? '' : song.localOnly ? pt('privatePractice') : t('sample');
+  const by = createLibraryPart('span', row ? 'row-fact' : 'booklet-by');
+  const voices = createLibraryPart('span', row ? 'row-fact-voices' : 'booklet-foot', { text: row ? '' : note });
+  let mark: HTMLElement | null = null;
+  if (song.imported && isPrepared(song.id)) {
+    mark = createBadge({ variant: row ? 'offline-prepared-row' : 'offline-prepared', text: '' });
+    mark.title = off('available');
+    mark.setAttribute('aria-label', off('available'));
+    mark.innerHTML = OFFLINE_MARK;
   }
-  if(song.imported && isOffline() && !isPrepared(song.id)){updateButton(open,{disabled:true});li.setAttribute('data-offline-unavailable','');open.title=off('unavailable');meta.textContent=off('unavailable');}
+  if (unavailable) {
+    updateButton(open, { disabled: true });
+    li.setAttribute('data-offline-unavailable', '');
+    open.title = off('unavailable');
+  }
+  let filled: (m: SongMeta) => void;
+  if (row) {
+    const body = createLibraryPart('span', 'song-body');
+    const phone = createLibraryPart('span', 'row-phone', { text: note });
+    body.append(title);
+    if (mark) body.append(mark);
+    if (note) body.append(createLibraryPart('span', 'row-note', { text: note }));
+    body.append(phone);
+    const course = createLibraryPart('span', 'row-covers');
+    course.append(cover);
+    cover.dataset.strip = '';
+    const key = createLibraryPart('span', 'row-fact-wide');
+    const bars = createLibraryPart('span', 'row-figure');
+    open.append(createLibraryPart('span', 'row-number'), body, by, course, voices, key, bars);
+    li.append(open);
+    filled = (m) => {
+      by.textContent = m.by;
+      voices.textContent = m.voices;
+      key.textContent = m.key;
+      bars.textContent = String(m.bars);
+      phone.textContent = [m.by, m.voices, note].filter(Boolean).join(' · ');
+    };
+  } else {
+    open.append(by, title, voices);
+    li.append(cover, open);
+    if (mark) li.append(mark);
+    filled = (m) => {
+      by.textContent = m.by;
+      voices.textContent = [m.voices, note].filter(Boolean).join(' · ');
+      li.dataset.leaves = leavesOf(m.bars);
+    };
+  }
   if (song.imported) {
-    const more = createIconButton({variant:'library-more',label:t('moreFor', { title: song.title })});
-    more.setAttribute('aria-label', t('moreFor', { title: song.title }));
+    const more = createIconButton({ variant: row ? 'library-row-more' : 'library-more', label: t('moreFor', { title: song.title }) });
     more.innerHTML = icon('more');
     li.appendChild(more);
-  } else if(!song.imported) {
-    const tag = createBadge({variant:'library',text:song.localOnly ? pt('privatePractice') : t('sample')});
-    li.appendChild(tag);
   }
-  if (!isOffline() || !song.imported || isPrepared(song.id)) void songMeta(song).then((m) => {
-    if (!m) return;
-    const parts = [countLabel(m.voices, 'voicesOne', 'voicesMany'), countLabel(m.bars, 'barsOne', 'barsMany'), m.key].filter(Boolean);
-    meta.replaceChildren(voiceDots(m.voices), document.createTextNode(parts.join(' · ')));
-    coverCanvases.set(cover, m.cover);
-    requestAnimationFrame(() => drawCoverCanvas(cover));
+  if (known) filled(known);
+  else if (!unavailable) void songMeta(song).then((m) => {
+    if (!m || !li.isConnected) return;
+    filled(m);
+    pictures.show(li, cover, m.strands);
+    if (sorted() && indexOrder === 'by') sortSoon();
   });
   return li;
+}
+
+/** The index's own headings; "Title" and "By" sort it for oneself, "No." puts it back in order. */
+function indexHead(): HTMLLIElement {
+  const head = createLibraryPart('li', 'index-head') as HTMLLIElement;
+  const word = (key: MessageKey, order?: typeof indexOrder) => {
+    if (!order) return createLibraryPart('span', 'index-word', { text: t(key) });
+    const button = createButton({ variant: 'library-sort', text: t(key), pressed: indexOrder === order });
+    button.dataset.sort = order;
+    return button;
+  };
+  head.append(word('indexNumber', 'number'), word('indexTitle', 'title'), word('indexBy', 'by'), word('indexCourse'), word('indexVoices'), createLibraryPart('span', 'index-word-wide', { text: t('indexKey') }), createLibraryPart('span', 'index-word-figure', { text: t('indexBars') }));
+  return head;
+}
+let sortTimer = 0;
+/** The composers arrive one by one: sorted anew once a few more are known. */
+function sortSoon() {
+  sortTimer ||= window.setTimeout(() => {
+    sortTimer = 0;
+    renderSongList();
+  }, 200);
+}
+
+/** The songs' cards as they stand, by what they show: a card that shows the same stays the same. */
+const cards = new Map<string, { shows: string; card: HTMLLIElement }>();
+function cardFor(song: SongEntry): HTMLLIElement {
+  const shows = JSON.stringify([libraryView, song.title, song.contentHash ?? song.xml?.length, song.partNameOverrides, song.imported, song.localOnly, isPrepared(song.id), isOffline()]);
+  const known = cards.get(song.id);
+  if (known?.shows === shows) return known.card;
+  const card = songCard(song);
+  cards.set(song.id, { shows, card });
+  return card;
 }
 
 function renderSongList() {
@@ -1358,8 +1449,19 @@ function renderSongList() {
   const songs = allSongs();
   const q = searchInput.value.trim().toLowerCase();
   searchWrapEl.hidden = songs.length <= SEARCH_THRESHOLD && !q;
-  const shown = q ? songs.filter((s) => s.title.toLowerCase().includes(q)) : songs;
-  const items: HTMLElement[] = shown.map(songCard);
+  const shown = q ? songs.filter((s) => `${s.title} ${composers.get(s.id) ?? ''}`.toLowerCase().includes(q)) : [...songs];
+  if (sorted()) {
+    const by = (s: SongEntry) => composerOrder(composers.get(s.id) ?? '');
+    const compare = (a: string, b: string) => a.localeCompare(b, lang, { numeric: true, sensitivity: 'base' });
+    // (Pieces nobody signed come last.)
+    shown.sort((a, b) => (indexOrder === 'by' && (Number(!by(a)) - Number(!by(b)) || compare(by(a), by(b)))) || compare(a.title, b.title));
+  }
+  for (const id of cards.keys()) if (!songs.some((s) => s.id === id)) cards.delete(id);
+  const items: HTMLElement[] = shown.map(cardFor);
+  if (libraryView === 'list') {
+    shown.forEach((song, i) => (items[i].querySelector('.song-number')!.textContent = String(songs.indexOf(song) + 1)));
+    if (shown.length) items.unshift(indexHead());
+  }
   if (libraryState === 'loading') {
     const loading = createLibraryPart('li', 'empty-note');
     loading.append(createLoading({text:t('loadingLibrary')}));
@@ -1370,11 +1472,15 @@ function renderSongList() {
     empty.append(createEmptyState({title:t('noMatches', { q: searchInput.value.trim() })}));
     items.push(empty);
   }
-  coverCanvases.clear();
+  songGridEl.className = libraryPartRecipe(libraryView === 'list' && shown.length ? 'song-index' : 'song-grid');
   songGridEl.replaceChildren(...items);
+  pictures.keep((card) => cards.get(card.dataset.id!)?.card === card);
+  markLastOpened();
   if (!songs.length && libraryState === 'ready') {const empty=createLibraryPart('li','empty-note');empty.append(createEmptyState({title:pt(editable()?'emptyEditable':'emptyPieces')}));songGridEl.append(empty);}
+  // How to add a piece by dropping it is for a repertoire that has only just begun.
+  document.querySelector<HTMLElement>('.lib-tip')!.hidden = !editable() || !songs.length || songs.length > SEARCH_THRESHOLD;
   const count = countLabel(songs.length, 'arrangementsOne', 'arrangementsMany');
-  libCountEl.textContent = !serverLibraryEnabled ? t('onThisDevice', { count }) : inPublicFolder() ? t('publicCount', { count }) : libraryState === 'ready' ? t('sharedWithChoir', { count }) : t('onThisDevice', { count });
+  libCountEl.textContent = !songs.length ? '' : !serverLibraryEnabled ? t('onThisDevice', { count }) : inPublicFolder() ? t('publicCount', { count }) : libraryState === 'ready' ? t('sharedWithChoir', { count }) : t('onThisDevice', { count });
   renderLibraryBanner();
 }
 
@@ -1409,8 +1515,50 @@ function renderLibraryBanner() {
 
 searchInput.addEventListener('input', renderSongList);
 
+document.querySelectorAll<HTMLButtonElement>('#lib-view [data-library-view]').forEach((b) => {
+  updateButton(b, { pressed: b.dataset.libraryView === libraryView });
+  b.addEventListener('click', () => {
+    libraryView = b.dataset.libraryView as LibraryView;
+    localStorage.setItem(LIBRARY_VIEW_KEY, libraryView);
+    document.querySelectorAll<HTMLButtonElement>('#lib-view [data-library-view]').forEach((other) => updateButton(other, { pressed: other === b }));
+    renderSongList();
+  });
+});
+
+// Light lies on one piece only: the one in the hand (pointed at, or reached by keyboard), else the
+// one last opened.
+function markLastOpened() {
+  const last = cardOf(lastOpened());
+  songGridEl.querySelector('.song-note[data-last]')?.remove();
+  if (last && libraryView === 'list') {
+    const note = createLibraryPart('span', 'row-note', { text: t('lastOpened') });
+    note.dataset.last = '';
+    last.querySelector('.song-title')!.after(note);
+  }
+  pictures.light(last);
+}
+/** The repertoire comes into sight. */
+function showRepertoire() {
+  layLinen();
+  markLastOpened();
+}
+const cardUnder = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('.song-card');
+songGridEl.addEventListener('pointerover', (e) => pictures.light(cardUnder(e) ?? cardOf(lastOpened())));
+songGridEl.addEventListener('pointerleave', () => pictures.light(cardOf(lastOpened())));
+songGridEl.addEventListener('focusin', (e) => {
+  if ((e.target as HTMLElement).matches(':focus-visible')) pictures.light(cardUnder(e) ?? cardOf(lastOpened()));
+});
+songGridEl.addEventListener('focusout', () => pictures.light(cardOf(lastOpened())));
+
 songGridEl.addEventListener('click', (e) => {
   const target = e.target as HTMLElement;
+  const sort = target.closest<HTMLElement>('[data-sort]');
+  if (sort) {
+    indexOrder = sort.dataset.sort as typeof indexOrder;
+    renderSongList();
+    songGridEl.querySelector<HTMLElement>(`[data-sort=${indexOrder}]`)?.focus({ preventScroll: true });
+    return;
+  }
   const li = target.closest<HTMLElement>('li.song-card');
   const song = allSongs().find((s) => s.id === li?.dataset.id);
   if (!song) return;
@@ -1431,8 +1579,34 @@ songGridEl.addEventListener('click', (e) => {
     );
     return;
   }
-  if (target.closest('.song-open')) void selectSong(song);
+  if (target.closest('.song-open')) void openPiece(song);
 });
+
+/** The piece as the booklet it lies there as, if that is in sight and may move. */
+async function bookletOf(id: string | null): Promise<Booklet | null> {
+  const place = cardOf(id);
+  const strands = place && pictures.strandsOf(place);
+  if (!strands || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  const { top, bottom } = place.getBoundingClientRect();
+  if (bottom <= 0 || top >= libraryScreen.clientHeight) return null;
+  if (libraryView !== 'list') return { place, strands };
+  const song = allSongs().find((s) => s.id === id);
+  const meta = song && (await songMeta(song));
+  return meta ? { place, strands, cover: songCard(song, false, meta) } : null;
+}
+/** Opens a piece from the repertoire: its booklet opens, and only once it moves is the piece read. */
+async function openPiece(song: SongEntry) {
+  if (opening && !opening.over) return;
+  const booklet = syncEnabled() && !sharedReady ? null : await bookletOf(song.id);
+  if (booklet) {
+    opening = openBooklet(booklet, playerScreen);
+    await opening.moving;
+  }
+  await selectSong(song).catch((err) => {
+    noOpening();
+    throw err;
+  });
+}
 
 /** Back to the scan a song was read from: whatever is noticed later can still be held against the original. */
 function compareItems(song: SongEntry): MenuItem[] {
@@ -1548,7 +1722,7 @@ async function importFiles(files: FileList | File[]) {
 // is only part of the order, so nothing moves then.
 let songListStale = false;
 const reorder = attachReorder(songGridEl, document.querySelector<HTMLElement>('.lib-scroll')!, {
-  movable: (card) => !inPublicFolder() && editable() && libraryState === 'ready' && !searchInput.value.trim() && !!importedSongs.find((s) => s.id === card.dataset.id),
+  movable: (card) => !inPublicFolder() && editable() && libraryState === 'ready' && !searchInput.value.trim() && !sorted() && !!importedSongs.find((s) => s.id === card.dataset.id),
   onDrop: (ids) => {
     const places=ids.filter(id=>importedSongs.some(song=>song.id===id)).map((id,sortKey)=>({id,sortKey}));
     for(const place of places){const song=importedSongs.find(s=>s.id===place.id);if(song)song.order=place.sortKey;}
@@ -1557,38 +1731,23 @@ const reorder = attachReorder(songGridEl, document.querySelector<HTMLElement>('.
     saveSongOrder(places).catch(()=>location.reload());
   },
   onEnd: () => {
-    if (songListStale) {
+    // (In the index the numbers are the order.)
+    if (songListStale || libraryView === 'list') {
       songListStale = false;
       renderSongList();
     }
   },
 });
 
-// Repertoire cards tilt a little toward the pointer, with a spot of light following it -- only
-// with a real mouse (not touch) and not when the system asks for reduced motion.
-const tiltQuery = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
-songGridEl.addEventListener('pointermove', (e) => {
-  if (!tiltQuery.matches || reorder.dragging()) return;
-  const card = (e.target as HTMLElement).closest<HTMLElement>('.song-card:not(.skeleton)');
-  if (!card) return;
-  const r = card.getBoundingClientRect();
-  const u = (e.clientX - r.left) / r.width;
-  const v = (e.clientY - r.top) / r.height;
-  card.style.setProperty('--rx', ((u - 0.5) * 2).toFixed(3));
-  card.style.setProperty('--ry', ((v - 0.5) * 2).toFixed(3));
-  card.style.setProperty('--mx', `${(u * 100).toFixed(1)}%`);
-  card.style.setProperty('--my', `${(v * 100).toFixed(1)}%`);
-  card.classList.add('is-tilted');
+// One way to add a piece, two ways to do it: a file that is there already, or read from sheet music.
+importBtn.addEventListener('click', () => {
+  const read = document.querySelector<HTMLButtonElement>('#transcription-entry')!;
+  if (read.hidden) return importInput.click();
+  openLibraryMenu(importBtn, [
+    { label: t('addFromFile'), icon: 'file', onSelect: () => importInput.click() },
+    { label: tr('entry'), icon: 'sheet', disabled: read.disabled, onSelect: () => read.click() },
+  ], t('addArrangement'));
 });
-songGridEl.addEventListener('pointerout', (e) => {
-  const card = (e.target as HTMLElement).closest<HTMLElement>('.song-card');
-  if (!card || card.contains(e.relatedTarget as Node | null)) return;
-  card.classList.remove('is-tilted');
-  card.style.removeProperty('--rx');
-  card.style.removeProperty('--ry');
-});
-
-importBtn.addEventListener('click', () => importInput.click());
 importInput.addEventListener('change', () => {
   if (importInput.files?.length) void importFiles(importInput.files);
   importInput.value = '';
@@ -1853,6 +2012,7 @@ function applyPlaybackState(state: PlaybackState): Promise<void> {
         } catch (err) {
           // One state failing (a song that won't load) mustn't stop the ones after it.
           console.error('Could not apply the rehearsal state:', err);
+          noOpening();
         }
       }
     } finally {
@@ -1874,6 +2034,7 @@ async function applyPlaybackStateNow(state: PlaybackState) {
     if (!song) {
       pendingSongId = state.songId;
       toast(t('waitingForSong'));
+      noOpening();
       return;
     }
     pendingSongId = null;
@@ -3794,18 +3955,16 @@ function resizeCanvases() {
 
 window.addEventListener('resize', () => {
   resizeCanvases();
-  drawAllCovers();
   drawMarks();
 });
 
 // The paper design's paper (paper.ts): on the CSS surfaces from the start; another one chosen on
 // this device is painted everywhere at once.
 initPaper();
-initPrintMaterial({ cards: true });
+initPrintMaterial();
 subscribeRendererTheme({ score: () => currentScore, repaint: repaintForTheme, resize: resizeCanvasMetrics });
 window.addEventListener('paperchange', () => {
   pianoRoll?.repaint();
-  drawAllCovers();
   renderNow();
 });
 
@@ -4023,6 +4182,7 @@ type Place = {
   zoom?: { roll: number; staff: number };
   mix?: Record<string, PartMixState>; // the voices not at 'normal'
   duck?: number; // the others' volume while a voice is soloed
+  last?: string | null; // the piece last opened
 };
 const recentlyHere = (() => {
   try {
@@ -4038,6 +4198,7 @@ const lastPlace = ((): Place | null => {
     return null;
   }
 })();
+openedBefore = lastPlace?.last ?? null;
 function noteSeen() {
   if(leavingAccount)return;
   try {
@@ -4067,6 +4228,7 @@ function notePlace() {
     zoom: { ...zoomOf },
     mix,
     duck: duckVolume,
+    last: lastOpened(),
   };
   localStorage.setItem(PLACE_KEY, JSON.stringify(place));
 }
@@ -4344,7 +4506,7 @@ function deviceLabel(ua:string='') { const browser=/Edg/.test(ua)?'Edge':/Firefo
 window.addEventListener('piece:conflict',()=>{toast(pt('conflict'));if(currentSong)void reloadCurrentSong();});
 function clearPrivateContext() {
  clearLibrary();localLibrary.clear();audioEngine?.dispose();audioEngine=null;
- importedSongs=[];privateSongs=[];currentSong=null;currentScore=null;metaCache.clear();coverCanvases.clear();notesByPart.clear();partMix.clear();
+ importedSongs=[];privateSongs=[];currentSong=null;currentScore=null;metaCache.clear();cards.clear();composers.clear();pictures.clear();notesByPart.clear();partMix.clear();
  pianoRoll=null;staffView=null;overview=null;songTitleEl.textContent='';songGridEl.replaceChildren();
 }
 function clearRevokedEnsemble(id: string) {
@@ -4356,7 +4518,7 @@ window.addEventListener('offline:ensemble-purged',event=>{const detail=(event as
 window.addEventListener('offline:refresh-failed',()=>toast(lang==='de'?'Offline-Kopie konnte nicht aktualisiert werden':'Could not update offline copy'));
 window.addEventListener('offline:unavailable',()=>toast(lang==='de'?'Offline-Speicher nicht verfügbar':'Offline storage unavailable'));
 let checkingMembership=false;
-async function checkMembership(){if(checkingMembership || leavingAccount)return;checkingMembership=true;const name=ensembleName(currentEnsemble),previous=JSON.stringify(ensembleById(currentEnsemble));try{const me=await api('/me');if(leavingAccount)return;if(me.user.id!==account?.id){clearPrivateContext();if(account)await purgeAccount(account.id);location.reload();return;}await refreshEnsembleNames();window.dispatchEvent(new Event('membership:changed'));if(!inPublicFolder()&&!ensembleById(currentEnsemble)){leavePlaybackSession();audioEngine?.stop();clearLibrary();if(account)await purgeEnsemble(account.id,currentEnsemble);importedSongs=[];privateSongs=[];currentSong=null;currentScore=null;metaCache.clear();coverCanvases.clear();notesByPart.clear();partMix.clear();audioEngine?.dispose();audioEngine=null;pianoRoll=null;staffView=null;overview=null;songTitleEl.textContent='';renderSongList();setViewMode('landing');renderLanding(true);toast(pt('removedMembership',{name}));}else if(previous!==JSON.stringify(ensembleById(currentEnsemble))){window.dispatchEvent(new Event('membership:changed'));renderLibraryHead();renderSongList();if(currentScore)void reloadCurrentSong();refreshBindings();}}catch{if(isOffline() && !(await restoreIdentity())){leavePlaybackSession();audioEngine?.stop();clearLibrary();location.replace('/?state=expired');}}finally{checkingMembership=false;}}
+async function checkMembership(){if(checkingMembership || leavingAccount)return;checkingMembership=true;const name=ensembleName(currentEnsemble),previous=JSON.stringify(ensembleById(currentEnsemble));try{const me=await api('/me');if(leavingAccount)return;if(me.user.id!==account?.id){clearPrivateContext();if(account)await purgeAccount(account.id);location.reload();return;}await refreshEnsembleNames();window.dispatchEvent(new Event('membership:changed'));if(!inPublicFolder()&&!ensembleById(currentEnsemble)){leavePlaybackSession();audioEngine?.stop();clearLibrary();if(account)await purgeEnsemble(account.id,currentEnsemble);importedSongs=[];privateSongs=[];currentSong=null;currentScore=null;metaCache.clear();cards.clear();composers.clear();pictures.clear();notesByPart.clear();partMix.clear();audioEngine?.dispose();audioEngine=null;pianoRoll=null;staffView=null;overview=null;songTitleEl.textContent='';renderSongList();setViewMode('landing');renderLanding(true);toast(pt('removedMembership',{name}));}else if(previous!==JSON.stringify(ensembleById(currentEnsemble))){window.dispatchEvent(new Event('membership:changed'));renderLibraryHead();renderSongList();if(currentScore)void reloadCurrentSong();refreshBindings();}}catch{if(isOffline() && !(await restoreIdentity())){leavePlaybackSession();audioEngine?.stop();clearLibrary();location.replace('/?state=expired');}}finally{checkingMembership=false;}}
 setInterval(()=>void checkMembership(),60000);
 window.addEventListener('membership:refresh',()=>void checkMembership());
 

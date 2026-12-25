@@ -111,6 +111,8 @@ export interface ScoreMark {
 
 export interface Score {
   title: string;
+  // Who the piece is by, as its file says (pieceFacts.ts composerName); absent where it says nothing.
+  composer?: string;
   parts: PartInfo[];
   notes: NoteEvent[];
   measures: MeasureInfo[];

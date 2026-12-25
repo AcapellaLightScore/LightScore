@@ -105,7 +105,7 @@ try {
   await page.keyboard.press('Escape');
   await page.evaluate(()=>qa.export());await audit('export');await page.locator('dialog[open] summary').click();await audit('export-voices');await page.keyboard.press('Escape');
   await page.evaluate(async()=>{await(await import('/src/design-system/theme/index.ts')).setAppearanceRehearsing(false);qa.library();document.querySelector('#lib-menu-btn').click();});await page.locator('dialog[open]').waitFor();await audit('main-menu');await page.keyboard.press('Escape');
-  await page.locator('#transcription-entry').click();await audit('upload');await page.keyboard.press('Escape');
+  await page.locator('#import-btn').click();await audit('add');await page.getByRole('menuitem').last().click();await audit('upload');await page.keyboard.press('Escape');
   await page.evaluate(()=>qa.account());await audit('account');await page.keyboard.press('Escape');
   await page.goto(base+'qa.html');await page.evaluate(async theme=>{(await import('/src/design-system/theme/index.ts')).setThemePreference(theme);await(await import('/qa-auth.tsx')).mountAuth();},theme);await page.locator('form').waitFor();await audit('signin');
   if(width===1440&&!hasTouch){await page.locator('button[type=submit]').hover();await page.screenshot({path:`${evidence}/${theme}-${lang}-signin-hover.png`});}

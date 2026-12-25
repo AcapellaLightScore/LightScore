@@ -22,7 +22,6 @@
   --ds-leading-none: 0;
   --ds-score-staff-glow-blur: 12;
   --ds-score-note-release: 0.6; /* beats a note's light takes to fade once it has sounded */
-  --ds-scale-card-lift: 1.03;
   --ds-compositor-opacity: opacity;
   --ds-position-center: 50%;
   --ds-space-note: calc(var(--ds-space-control) + var(--ds-space-tight) / 2);
@@ -156,17 +155,13 @@
   --ds-type-tour-title-font-size: var(--ds-size-tour-title);
   --ds-type-tour-title-line-height: var(--ds-leading-dialog);
   --ds-type-tour-title-letter-spacing: var(--ds-tracking-heading);
-  --ds-type-library-song-font-size: var(--ds-size-song);
-  --ds-type-library-song-line-height: var(--ds-leading-label);
   --ds-type-library-song-letter-spacing: var(--ds-tracking-song);
-  --ds-type-library-meta-font-size: var(--ds-size-small);
   --ds-type-library-prompt-font-size: var(--ds-size-dialog);
   --ds-type-library-prompt-line-height: var(--ds-leading-dialog);
   --ds-type-library-prompt-letter-spacing: var(--ds-tracking-heading);
   --ds-type-player-song-font-size: var(--ds-size-song-player);
   --ds-type-player-song-line-height: var(--ds-leading-song-player);
   --ds-type-player-song-letter-spacing: var(--ds-tracking-song);
-  --ds-type-library-song-phone-size: var(--ds-size-song);
   --ds-type-player-song-phone-size: var(--ds-size-song-player);
 }
 
@@ -203,7 +198,7 @@
   --ds-tracking-auth-label: .1em;
   --ds-tracking-heading: .07em;
   --ds-tracking-song: .01em;
-  --ds-size-library-title: clamp(32px, 4.2vw, var(--ds-size-title-cap));
+  --ds-size-library-title: clamp(1.75rem, 3.8vw, 2.5rem);
   --ds-control-height: 42px;
   --ds-radius-none: 0px;
   --ds-radius-field: var(--ds-radius-none);
@@ -244,7 +239,6 @@
   --ds-size-input: 17px;
   --ds-size-section: 20px;
   --ds-size-dialog: 21px;
-  --ds-size-song: 22px;
   --ds-size-transcription-mobile: 25px;
   --ds-size-song-player: 27px;
   --ds-size-auth-title: 28px;
@@ -417,24 +411,47 @@
   --ds-component-menu-check: #e2c48c;
   --ds-component-overlay-shadow: 0 var(--ds-size-transcription-title) 80px rgba(0, 0, 0, 0.6);
   --ds-component-toast-shadow: 0 var(--ds-space-content) var(--ds-space-toolbar) rgba(0, 0, 0, 0.5);
-  --ds-library-card-surface: var(--ds-print-card-surface);
-  --ds-library-song-card-border-color: rgb(255 244 228 / 0.07);
-  --ds-library-song-card-box-shadow: inset 0 var(--ds-space-hairline) 0 rgb(255 244 228 / 0.07),
-    0 var(--ds-space-hairline) 0 rgb(0 0 0 / 0.4),
-    var(--ds-space-control-dense) var(--ds-space-snug) 0 calc(-1 * var(--ds-space-micro)) #19141f,
-    0 var(--ds-space-section) var(--ds-space-toolbar) calc(-1 * var(--ds-space-heading)) rgb(0 0 0 / 0.95);
+  /* D67: the repertoire lies on linen (linen.ts), and only there: the far ground. A piece is a booklet
+     of night paper, its fold at the left, as many leaves as it is long; the index is one sheet of it. */
+  --ds-library-linen: #17131b;
+  --ds-library-linen-weave: .037;
+  --ds-library-ground: radial-gradient(110% 90% at 32% 0, rgb(255 236 212 / 0.05), transparent 60%), radial-gradient(130% 120% at 50% 40%, transparent 50%, rgb(0 0 0 / 0.35)), var(--ds-library-linen);
+  --ds-library-cloth: var(--ds-library-linen-live, none) 0 0 / 256px 256px local;
+  --ds-booklet-paper: linear-gradient(155deg, #2b2430, #231d29);
+  --ds-booklet-rim: linear-gradient(rgb(255 238 214 / 0.16), rgb(255 238 214 / 0.16)) 0 0 / 100% 0.8px no-repeat, linear-gradient(rgb(255 238 214 / 0.09), rgb(255 238 214 / 0.09)) 0 0 / 0.8px 100% no-repeat;
+  --ds-booklet-fold: linear-gradient(90deg, rgb(255 238 214 / 0.09), rgb(255 238 214 / 0.02) 3.6px, rgb(3 2 6 / 0.26) 6.5px, rgb(3 2 6 / 0.05) var(--ds-space-small), rgb(255 238 214 / 0.055) var(--ds-space-segment-dense), transparent calc(var(--ds-space-control) + var(--ds-space-hairline)));
+  --ds-booklet-surface: var(--ds-booklet-rim), var(--ds-booklet-fold), var(--ds-booklet-paper);
+  --ds-booklet-sheet-surface: var(--ds-booklet-rim), var(--ds-booklet-paper);
+  --ds-booklet-leaf: #7a7169;
+  --ds-booklet-leaf-inner: #625a57;
+  --ds-booklet-leaf-gap: #3a3235;
+  --ds-booklet-leaves-thin: 0.6px 0.4px 0 var(--ds-booklet-leaf-gap), 1.3px 1.1px 0 var(--ds-booklet-leaf);
+  --ds-booklet-leaves-slim: var(--ds-booklet-leaves-thin), 1.9px 1.6px 0 var(--ds-booklet-leaf-gap), 2.6px 2.2px 0 var(--ds-booklet-leaf-inner);
+  --ds-booklet-leaves-full: var(--ds-booklet-leaves-slim), 3.2px 2.6px 0 var(--ds-booklet-leaf-gap), 3.9px 3.3px 0 var(--ds-booklet-leaf);
+  --ds-booklet-leaves-thick: var(--ds-booklet-leaves-full), 4.5px 3.7px 0 var(--ds-booklet-leaf-gap), 5.2px 4.4px 0 var(--ds-booklet-leaf-inner);
+  --ds-booklet-shadow: var(--ds-space-hairline) var(--ds-space-micro) var(--ds-space-tight) rgb(2 1 5 / 0.85), var(--ds-space-snug) var(--ds-space-inline) var(--ds-space-group) rgb(2 1 5 / 0.6);
+  --ds-booklet-shadow-lifted: var(--ds-space-micro) var(--ds-space-compact) var(--ds-space-snug) rgb(2 1 5 / 0.6), var(--ds-space-control) var(--ds-space-section-dense) var(--ds-space-toolbar-dense) rgb(2 1 5 / 0.6);
+  --ds-booklet-row-rule: rgb(239 231 218 / 0.075);
+  --ds-booklet-head-rule: rgb(239 231 218 / 0.2);
+  --ds-booklet-row-hover: rgb(255 238 214 / 0.035);
+  /* D68: a booklet opening. */
+  --ds-opening-dusk: rgb(8 6 11 / 0.62);
+  --ds-opening-shade: linear-gradient(90deg, rgb(3 2 6 / 0.95), rgb(3 2 6 / 0.6));
+  --ds-opening-page: var(--ds-material-fibre), linear-gradient(180deg, #2a2331, #231d2a);
+  --ds-opening-fold-left: linear-gradient(270deg, rgb(3 2 6 / 0.62), rgb(3 2 6 / 0.26) 3%, rgb(255 238 214 / 0.035) 9%, transparent 22%);
+  --ds-opening-fold-right: linear-gradient(90deg, rgb(3 2 6 / 0.62), rgb(3 2 6 / 0.26) 2%, rgb(255 238 214 / 0.035) 9%, transparent 22%);
+  --ds-booklet-grain-opacity: .5;
+  --ds-booklet-grain-second: 30% 70%;
+  --ds-booklet-grain-third: 80% 20%;
+  --ds-booklet-grain-fourth: 50% 45%;
+  --ds-booklet-halo-wide-alpha: .5;
+  --ds-booklet-halo-near-alpha: .6;
   --ds-library-tilt-shadow: inset 0 var(--ds-space-hairline) 0 rgb(255 244 228 / 0.08),
       var(--ds-space-control-dense) var(--ds-space-snug) 0 calc(-1 * var(--ds-space-micro)) #19141f,
       0 var(--ds-size-admin-mobile) var(--ds-space-voice-row) calc(-1 * var(--ds-size-transcription-title)) rgb(0 0 0 / 0.95);
-  --ds-library-card-hover-edge: rgb(255 244 230 / 0.2);
   --ds-library-loading-surface: var(--ds-material-sheet);
-  --ds-library-song-card-lifted-box-shadow: 0 var(--ds-space-section-dense) var(--ds-space-page) rgb(0 0 0 / 0.55);
-  --ds-library-song-more-background: rgba(13, 12, 22, 0.72);
-  --ds-library-song-card-tag-background: rgba(13, 12, 22, 0.72);
   --ds-library-cover-overlay: transparent;
   --ds-library-sound-prompt-box-shadow: 0 0 0 var(--ds-space-snug) rgba(200, 161, 90, 0.25), 0 var(--ds-space-content) var(--ds-space-toolbar) rgba(0, 0, 0, 0.5);
-  --ds-library-card-spotlight: rgb(255 250 240 / 0.13);
-  --ds-library-phone-more-background: none;
   --ds-choice-surface: var(--ds-material-fibre), linear-gradient(180deg, #2b2432, #231d2a);
   --ds-choice-ink: #efe6d8;
   --ds-choice-text-shadow: 0 calc(-1 * var(--ds-space-hairline)) 0 rgb(0 0 0 / 0.55), 0 var(--ds-space-hairline) 0 rgb(255 244 228 / 0.06);
@@ -509,12 +526,9 @@
   --ds-transcription-selected: inset 0 0 0 var(--ds-space-hairline) var(--ds-transcription-accent);
   --ds-library-search-border: var(--ds-space-hairline) solid var(--ds-rule-strong);
   --ds-library-banner-border: var(--ds-space-hairline) solid var(--ds-rule-strong);
-  --ds-library-song-card-border: var(--ds-space-hairline) solid var(--ds-rule);
-  --ds-library-phone-song-card-border-bottom: var(--ds-space-hairline) solid var(--ds-rule);
   --ds-library-paper-option-border: var(--ds-space-hairline) solid var(--ds-rule);
   --ds-paper-selected-surface: rgb(255 244 228 / 0.04);
   --ds-library-paper-swatch-background: #1b1621;
-  --ds-library-song-card-lifted-border: var(--ds-space-hairline) solid var(--ds-rule-strong);
     --ds-player-segment-border: var(--ds-space-hairline) solid var(--ds-rule);
     --ds-player-live-dot-box-shadow: 0 0 var(--ds-space-small) var(--ds-success);
     --ds-player-header-border-bottom: var(--ds-space-hairline) solid var(--ds-rule);
@@ -582,11 +596,9 @@
   --ds-player-button-outline: var(--ds-stroke-focus) solid var(--ds-ink);
   --ds-library-button-outline: var(--ds-stroke-focus) solid var(--ds-ink);
   --ds-library-overlay-border: var(--ds-stroke-thin) solid var(--ds-material-edge);
-  --ds-library-tag-border: var(--ds-stroke-thin) solid var(--ds-rule-strong);
   --ds-account-heading-border-top: var(--ds-stroke-thin) solid var(--ds-rule-strong);
   --ds-account-input-border-bottom: var(--ds-stroke-thin) solid var(--ds-ink-secondary);
   --ds-account-body-outline: var(--ds-stroke-focus) solid var(--ds-accent);
-  --ds-library-spotlight-clear: transparent;
   --ds-focus-visible-outline: var(--ds-space-micro) solid var(--ds-ink);
   --ds-library-top-border-bottom: var(--ds-space-hairline) solid var(--ds-rule);
   --ds-drop-veil-border: var(--ds-space-micro) dashed var(--ds-ink-secondary);
@@ -678,8 +690,6 @@
   --ds-print-type-shadow: 0 0 0.5px currentColor, 0 -0.7px 0.4px rgb(3 2 6 / 0.75), 0 0.9px 0.2px rgb(255 240 220 / 0.07);
   --ds-print-type-shadow-fine: 0 0 0.3px currentColor, 0 -0.5px 0.3px rgb(3 2 6 / 0.6), 0 0.6px 0 rgb(255 240 220 / 0.05);
   --ds-print-icon-filter: drop-shadow(0 -0.5px 0.3px rgb(3 2 6 / 0.6)) drop-shadow(0 0.6px 0 rgb(255 240 220 / 0.05));
-  --ds-print-card-filter: drop-shadow(var(--ds-space-hairline) 1.6px 1.4px rgb(3 2 6 / 0.8)) drop-shadow(var(--ds-space-snug) var(--ds-space-inline) var(--ds-space-inline) rgb(3 2 6 / 0.6));
-  --ds-print-card-lifted-filter: drop-shadow(var(--ds-space-hairline) var(--ds-space-micro) var(--ds-space-micro) rgb(3 2 6 / 0.65)) drop-shadow(var(--ds-space-small) var(--ds-space-section) var(--ds-space-action) rgb(3 2 6 / 0.55));
   --ds-print-lamp: radial-gradient(130% 80% at 12% -18%, rgb(255 212 160 / 0.085), rgb(255 212 160 / 0.025) 45%, transparent 72%), radial-gradient(90% 70% at 100% 118%, rgb(0 0 0 / 0.32), transparent 70%);
   /* D56: the levels around the stage are one thick card. Its relief (relief.ts), the paint of its cut
      edge, the card itself where a window's hand-cut edge falls short, and where two levels meet the
@@ -723,11 +733,7 @@
   /* The voices' colours as gouache: lit toward the lamp, a body that casts a small shadow. */
   --ds-print-dab-light: #fff6e8;
   --ds-print-dab-dark: #0a070d;
-  --ds-print-dab-mix: 86%;
   --ds-print-dab-shadow: 0.4px 0.7px 0.5px rgb(3 2 6 / 0.6), inset -0.4px -0.5px 0.4px rgb(3 2 6 / 0.25);
-  --ds-print-dab-shape-a: 52% 46% 50% 48% / 47% 53% 46% 54%;
-  --ds-print-dab-shape-b: 46% 54% 47% 52% / 53% 46% 54% 47%;
-  --ds-print-dab-shape-c: 50% 47% 54% 46% / 50% 54% 47% 50%;
   /* Mute and solo are small tabs embossed out of the card; muted, a solid of ink in its bed. */
   --ds-print-mix-surface: var(--ds-print-raised-surface);
   --ds-print-mute-on-surface: linear-gradient(180deg, rgb(3 2 6 / 0.3), rgb(3 2 6 / 0.18));
@@ -788,18 +794,8 @@
   --ds-print-relief-ivory: var(--ds-print-relief-ivory-live, none) 60 fill / calc(var(--ds-space-row) + var(--ds-space-content)) / var(--ds-space-row);
   --ds-print-relief-pill: var(--ds-print-relief-pill-raised-live, none) 72 fill / 36px / var(--ds-space-row);
   --ds-print-relief-pill-pressed: var(--ds-print-relief-pill-pressed-live, none) 72 fill / 36px / var(--ds-space-row);
-  --ds-print-relief-card: var(--ds-print-relief-card-live, none) 80 / 40px / 0 round;
-  --ds-print-relief-card-low: var(--ds-print-relief-card-low-live, none) 80 / 40px / 0 round stretch;
-  --ds-print-card-cut-edge: var(--ds-print-relief-card-cut-live, none) 80 fill / 40px / 0 round;
-  --ds-print-card-low-cut-edge: var(--ds-print-relief-card-low-cut-live, none) 80 fill / 40px / 0 round stretch;
   --ds-print-relief-ivory-round: var(--ds-print-relief-ivory-round-live, none) center / 100% 100% no-repeat;
   /* The cards' corners, no two alike; the window's place in the card; where the "…" is printed. */
-  --ds-print-card-radius: calc(var(--ds-space-content) + var(--ds-space-hairline));
-  --ds-print-cover-gap: calc(var(--ds-space-control) + var(--ds-space-hairline));
-  --ds-print-cover-margin: var(--ds-print-cover-gap) var(--ds-print-cover-gap) var(--ds-space-none);
-  --ds-print-cover-width: calc(100% - 2 * var(--ds-print-cover-gap));
-  --ds-print-card-more-inset: auto var(--ds-space-small) var(--ds-space-small) auto;
-  --ds-print-card-more-inset-phone: 50% var(--ds-library-phone-song-more-right) auto auto;
   --ds-print-board-edge-top: calc(100% - var(--ds-space-tight));
   --ds-print-window-source: var(--ds-print-relief-window-live, none);
   --ds-print-relief-ivory-round-reach: -25%;
@@ -811,15 +807,11 @@
   --ds-print-groove-height: 7px;
   --ds-print-disc-size: var(--ds-space-section);
   /* D51 print: where a gouache dab is lit and how its body falls off. */
-  --ds-print-dab-light-at: 38% 34%;
   /* The lamp in a soloed voice's pit (D56): its light in the middle, falling off toward the wall. */
   --ds-print-solo-at: 50% 56%;
   --ds-print-solo-core: 92%;
   --ds-print-solo-body: 64%;
   --ds-print-solo-edge: 34%;
-  --ds-print-dab-light-stop: 0%;
-  --ds-print-dab-body-stop: 55%;
-  --ds-print-dab-edge-stop: 100%;
   /* Pressed, a control sinks into the paper and springs back when let go. */
   --ds-print-press-transition: background-color 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.2s, opacity 0.15s, scale 0.38s cubic-bezier(0.3, 1.8, 0.5, 1), translate 0.38s cubic-bezier(0.3, 1.8, 0.5, 1);
   --ds-print-press-in-duration: 60ms;
@@ -946,19 +938,8 @@
   --ds-library-banner-margin: var(--ds-space-none) auto var(--ds-space-section-dense);
   --ds-library-banner-padding: var(--ds-space-row) var(--ds-space-content);
   --ds-library-song-grid-margin: var(--ds-space-none) auto;
-  --ds-library-song-card-transition: border-color var(--ds-duration-fast), transform var(--ds-duration-normal) var(--ds-ease-standard);
-  --ds-library-song-card-hover-transform: translateY(calc(-1 * var(--ds-space-micro)));
-  --ds-library-song-compact: calc(-1 * var(--ds-space-tight));
-  --ds-library-song-body-padding: var(--ds-space-row) var(--ds-space-content) var(--ds-space-content);
   --ds-library-song-title-font: 500 var(--ds-size-position)/1.15 var(--ds-font-display);
-  --ds-library-song-meta-gap: var(--ds-space-compact) var(--ds-space-small);
-  --ds-library-song-card-skeleton-animation: shimmer 1.6s linear infinite;
   --ds-library-empty-note-padding: var(--ds-space-control) var(--ds-space-none);
-  --ds-library-phone-song-open-padding: var(--ds-space-control) var(--ds-space-touch) var(--ds-space-control) var(--ds-space-none);
-  --ds-library-phone-song-more-right: calc(-1 * var(--ds-space-snug));
-  --ds-library-phone-song-more-transform: translateY(-50%);
-  --ds-library-phone-song-card-tag-transform: translateY(-50%);
-  --ds-library-phone-song-card-tag-padding: var(--ds-space-tight) var(--ds-space-snug);
   --ds-library-sound-prompt-top: calc(72px + var(--ds-safe-top, var(--ds-space-none)));
   --ds-library-sound-prompt-padding: var(--ds-space-control) var(--ds-space-action);
   --ds-library-sound-prompt-font: 600 var(--ds-size-button)/1.2 var(--ds-font-body, inherit);
@@ -967,13 +948,10 @@
   --ds-library-sound-prompt-cursor: pointer;
   --ds-library-paper-option-transition: border-color var(--ds-duration-fast), background var(--ds-duration-fast);
   --ds-library-paper-text-line-height: 1.4;
-  --ds-library-pointer-song-card-transition: transform 0.6s var(--ds-ease-standard), border-color var(--ds-duration-fast), box-shadow var(--ds-duration-normal);
   --ds-library-tilt-motion: transform 0.12s linear, border-color var(--ds-duration-fast), box-shadow var(--ds-duration-normal);
-  --ds-library-pointer-song-card-after-transition: opacity 0.35s;
   --ds-choice-padding: var(--ds-space-none) var(--ds-space-sheet-dense) var(--ds-space-none) var(--ds-space-section-dense);
   --ds-choice-motion: transform var(--ds-duration-fast), box-shadow var(--ds-duration-normal);
   --ds-choice-hover-transform: translateY(calc(-1 * var(--ds-space-hairline)));
-  --ds-library-song-card-lifted-transition: scale 0.18s var(--ds-ease-standard), box-shadow 0.18s var(--ds-ease-standard);
   --ds-library-landing-empty-padding-top: 1rem;
   --ds-library-landing-empty-p-first-child-font: 500 var(--ds-space-heading) var(--ds-font-body);
   --ds-library-landing-empty-btn-margin: var(--ds-space-action) auto var(--ds-space-none);
@@ -984,10 +962,6 @@
   --ds-library-popover-max: min(360px, calc(100vw - var(--ds-space-content)));
   --ds-library-grab-offset: calc(-1 * var(--ds-space-group));
   --ds-library-half-turn: 180deg;
-  --ds-library-card-perspective: 1000px;
-  --ds-library-card-tilt: 4deg;
-  --ds-library-card-tilt-negative: -4deg;
-  --ds-library-card-lift: calc(-1 * var(--ds-space-tight));
 }
 
 :root { --ds-library-update-layer: 40; }
@@ -1146,17 +1120,54 @@
 
 /* P6a library/account utility dimensions; theme-independent parity values. */
 :root {
-  --ds-library-search-width: 280px;
+  --ds-library-search-width: 210px;
+  --ds-booklet-shape: 5 / 7;
+  --ds-booklet-corners: var(--ds-space-hairline) 2.4px 2.4px var(--ds-space-hairline);
+  --ds-booklet-sheet-corners: var(--ds-space-tight);
+  --ds-booklet-columns: repeat(auto-fill, minmax(168px, 1fr));
+  --ds-booklet-columns-tablet: repeat(auto-fill, minmax(150px, 1fr));
+  --ds-booklet-columns-phone: repeat(2, minmax(0, 1fr));
+  --ds-booklet-gap: var(--ds-space-toolbar-dense) calc(var(--ds-space-panel) + var(--ds-space-micro));
+  --ds-booklet-gap-tablet: var(--ds-space-sheet-dense) var(--ds-space-section);
+  --ds-booklet-gap-phone: var(--ds-space-section-dense) var(--ds-space-group);
+  --ds-booklet-padding: var(--ds-space-content) var(--ds-space-segment-dense) var(--ds-space-control) calc(var(--ds-space-row) + var(--ds-space-hairline));
+  --ds-booklet-lift: translate(calc(-1 * var(--ds-space-tight)), calc(-1 * var(--ds-space-segment-dense))) rotate(-0.6deg);
+  --ds-booklet-motion: transform 0.35s var(--ds-ease-standard), box-shadow 0.35s var(--ds-ease-standard);
+  --ds-booklet-light-motion: opacity 0.3s var(--ds-ease-standard);
+  --ds-booklet-title-size: var(--ds-size-dialog);
+  --ds-booklet-title-size-long: var(--ds-size-input);
+  --ds-booklet-title-leading: 1.16;
+  --ds-booklet-by-font: 500 10.5px/1.25 var(--ds-font-body);
+  --ds-booklet-by-tracking: .105em;
+  --ds-booklet-foot-font: 500 var(--ds-size-caption)/1.2 var(--ds-font-body);
+  --ds-booklet-foot-tracking: .09em;
+  --ds-booklet-mark-inset: auto auto var(--ds-space-inline) var(--ds-space-action);
+  --ds-booklet-more-inset: auto var(--ds-space-none) calc(-1 * var(--ds-space-tight)) auto;
+  --ds-index-columns: var(--ds-space-section-dense) minmax(0, 2.2fr) minmax(0, 1.3fr) 300px 92px 78px 56px;
+  --ds-index-columns-tablet: var(--ds-space-group) minmax(0, 1.7fr) minmax(0, 1fr) 180px 80px;
+  --ds-index-columns-phone: var(--ds-space-action) minmax(0, 1fr) 84px;
+  --ds-index-gap: var(--ds-space-section-dense);
+  --ds-index-padding: var(--ds-space-row) var(--ds-space-section) var(--ds-space-section) var(--ds-space-section);
+  --ds-index-padding-phone: var(--ds-space-compact) var(--ds-space-snug) var(--ds-space-small);
+  --ds-index-row-padding: var(--ds-space-none) var(--ds-space-page) var(--ds-space-none) var(--ds-space-inline);
+  --ds-index-row-padding-phone: var(--ds-space-small) var(--ds-space-toolbar) var(--ds-space-small) var(--ds-space-small);
+  --ds-index-phone-overhang: calc(-1 * var(--ds-space-small));
+  --ds-index-row-height: 50px;
+  --ds-index-row-height-phone: 60px;
+  --ds-index-head-height: var(--ds-control-height-tour);
+  --ds-index-strip-height: var(--ds-control-height-tour);
+  --ds-index-title-size: var(--ds-size-section);
+  --ds-index-title-size-phone: 18.5px;
+  --ds-index-text-font: 400 var(--ds-size-body-small)/1.3 var(--ds-font-body);
+  --ds-index-note-font: 400 12.5px/1.3 var(--ds-font-body);
+  --ds-index-head-font: 500 var(--ds-size-small)/1 var(--ds-font-body);
+  --ds-index-head-tracking: .04em;
+  --ds-library-search-width-narrow: 180px;
+  --ds-library-imprint-font: 400 var(--ds-size-label)/1.4 var(--ds-font-body);
   --ds-library-banner-max-width: var(--ds-width-library);
   --ds-library-song-grid-max-width: var(--ds-width-library);
-  --ds-library-card-width: 280px;
-  --ds-library-song-grid-grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  --ds-library-card-columns-comfortable: repeat(auto-fill, minmax(min(100%, var(--ds-library-card-width)), var(--ds-library-card-width)));
   --ds-library-cover-aspect-ratio: 16 / 10;
-  --ds-library-song-card-min-height: 260px;
-  --ds-library-song-card-border-radius: var(--ds-radius-none);
   --ds-library-song-open-grid-template-columns: var(--ds-space-stage) minmax(0, 1fr);
-  --ds-library-song-card-min-height-phone: 88px;
   --ds-library-sound-prompt-max-width: calc(100vw - var(--ds-space-panel));
   --ds-library-paper-option-grid-template-columns: 150px 1fr;
   --ds-library-paper-swatch-width: 150px;
@@ -1182,9 +1193,6 @@
   --ds-account-heading-margin: var(--ds-account-gap) var(--ds-space-none) var(--ds-space-none);
   --ds-account-input-padding: var(--ds-space-small) var(--ds-space-none);
   --ds-library-card-rest: 0;
-  --ds-library-spotlight-x: 50%;
-  --ds-library-spotlight-y: 0%;
-  --ds-library-spotlight-stop: 45%;
 }
 /* Shell, artwork and route composition values retained exactly through P6 cleanup. */
 :root {
@@ -1211,8 +1219,6 @@
   --ds-library-scroll-padding: var(--ds-space-toolbar-dense) max(var(--ds-space-content), 4vw) calc(var(--ds-space-toolbar) + var(--ds-safe-bottom));
   --ds-library-head-max-width: var(--ds-width-library);
   --ds-library-head-margin: var(--ds-space-none) auto var(--ds-space-heading);
-  --ds-library-head-h1-margin: var(--ds-space-none) var(--ds-space-none) var(--ds-space-small);
-  --ds-library-head-h1-font: 500 clamp(var(--ds-control-height-tour), 5vw, 54px)/1 var(--ds-font-display);
   --ds-library-tip-max-width: var(--ds-width-library);
   --ds-library-tip-margin: var(--ds-space-heading) auto var(--ds-space-none);
   --ds-drop-veil-z-index: 5;
@@ -1257,6 +1263,11 @@
   --ds-power-hint-p-margin: var(--ds-space-compact) var(--ds-space-none) var(--ds-space-small);
   --ds-power-hint-p-line-height: 1.4;
   --ds-intro-z-index: 1200;
+  --ds-opening-dusk-layer: calc(var(--ds-layer-toolbar) + 1);
+  --ds-opening-page-layer: calc(var(--ds-layer-toolbar) + 2);
+  --ds-opening-layer: calc(var(--ds-layer-toolbar) + 3);
+  --ds-opening-perspective: 190vmax;
+  --ds-opening-cover-width: 170px;
   --ds-intro-spot-transition: transform 0.55s var(--ds-ease-standard),
     width 0.55s var(--ds-ease-standard),
     height 0.55s var(--ds-ease-standard),
@@ -1419,7 +1430,6 @@
   --animate-landing-name-ink-animation: var(--ds-landing-name-ink-animation);
   --animate-landing-name-ink-animation-write: var(--ds-landing-name-ink-animation-write);
   --animate-landing-score-entry: var(--ds-landing-score-entry);
-  --animate-library-song-card-skeleton-animation: var(--ds-library-song-card-skeleton-animation);
   --animate-title-name-animation: var(--ds-title-name-animation);
   --animate-title-settled-motion: var(--ds-title-settled-motion);
   --aspect-library-cover-aspect-ratio: var(--ds-library-cover-aspect-ratio);
@@ -1444,8 +1454,6 @@
   --color-material-edge: var(--ds-material-edge);
   --color-choice-ink: var(--ds-choice-ink);
   --color-rule-strong: var(--ds-rule-strong);
-  --color-library-song-card-border-color: var(--ds-library-song-card-border-color);
-  --color-library-card-hover-edge: var(--ds-library-card-hover-edge);
   --color-surface-sunken: var(--ds-surface-sunken);
   --color-material-domain-gold-color: var(--ds-material-domain-gold-color);
   --color-material-intro-count-color: var(--ds-material-intro-count-color);
@@ -1523,7 +1531,6 @@
   --font-weight-weight-medium: var(--ds-weight-medium);
   --font-weight-weight-strong: var(--ds-weight-strong);
   --frame-bottom-account-input-border-bottom: var(--ds-account-input-border-bottom);
-  --frame-bottom-library-phone-card-bottom-rule: var(--ds-library-phone-song-card-border-bottom);
   --frame-bottom-library-top-border-bottom: var(--ds-library-top-border-bottom);
   --frame-bottom-member-row-border-bottom: var(--ds-member-row-border-bottom);
   --frame-bottom-player-header-border-bottom: var(--ds-player-header-border-bottom);
@@ -1534,9 +1541,6 @@
   --frame-all-library-overlay-border: var(--ds-library-overlay-border);
   --frame-all-library-paper-option-border: var(--ds-library-paper-option-border);
   --frame-all-library-search-border: var(--ds-library-search-border);
-  --frame-all-library-song-card-border: var(--ds-library-song-card-border);
-  --frame-all-library-song-card-lifted-border: var(--ds-library-song-card-lifted-border);
-  --frame-all-library-tag-border: var(--ds-library-tag-border);
   --frame-all-player-badge-border: var(--ds-player-badge-border);
   --frame-all-player-segment-border: var(--ds-player-segment-border);
   --frame-all-player-transport-command-border: var(--ds-player-transport-command-border);
@@ -1548,8 +1552,6 @@
   --frame-all-transcription-glyph-warning-border: var(--ds-transcription-glyph-warning-border);
   --frame-all-transcription-job-border: var(--ds-transcription-job-border);
   --grid-template-columns-paper-options: var(--ds-library-paper-option-grid-template-columns);
-  --grid-template-columns-library-cards: var(--ds-library-song-grid-grid-template-columns);
-  --grid-template-columns-library-comfortable: var(--ds-library-card-columns-comfortable);
   --grid-template-columns-library-open: var(--ds-library-song-open-grid-template-columns);
   --grid-template-columns-mixer-actions: var(--ds-player-sheet-body-grid-template-columns);
   --grid-template-columns-transport: var(--ds-player-transport-grid-template-columns);
@@ -1592,11 +1594,8 @@
   --motion-choice-motion: var(--ds-choice-motion);
   --motion-library-paper-option-transition: var(--ds-library-paper-option-transition);
   --motion-library-tilt-motion: var(--ds-library-tilt-motion);
-  --motion-library-pointer-song-card-transition: var(--ds-library-pointer-song-card-transition);
   --motion-library-popover-transition: var(--ds-library-popover-transition);
   --motion-library-prompt-transition: var(--ds-library-prompt-transition);
-  --motion-library-song-card-lifted-transition: var(--ds-library-song-card-lifted-transition);
-  --motion-library-song-card-transition: var(--ds-library-song-card-transition);
   --motion-panel-backdrop-transition: var(--ds-panel-backdrop-transition);
   --motion-panel-toast-transition: var(--ds-panel-toast-transition);
   --motion-panel-tour-transition: var(--ds-panel-tour-transition);
@@ -1628,7 +1627,6 @@
   --radius-field: var(--ds-radius-field);
   --radius-icon: var(--ds-radius-icon);
   --radius-indicator: var(--ds-radius-indicator);
-  --radius-library-song-card-border-radius: var(--ds-library-song-card-border-radius);
   --radius-media: var(--ds-radius-media);
   --radius-menu: var(--ds-radius-menu);
   --radius-pill: var(--ds-radius-pill);
@@ -1646,8 +1644,6 @@
   --shadow-choice-hover-shadow: var(--ds-choice-hover-shadow);
   --shadow-choice-recent-shadow: var(--ds-choice-recent-shadow);
   --shadow-library-tilt-shadow: var(--ds-library-tilt-shadow);
-  --shadow-library-song-card-box-shadow: var(--ds-library-song-card-box-shadow);
-  --shadow-library-song-card-lifted-box-shadow: var(--ds-library-song-card-lifted-box-shadow);
   --shadow-library-sound-prompt-box-shadow: var(--ds-library-sound-prompt-box-shadow);
   --shadow-material-lift: var(--ds-shadow-material-lift);
   --shadow-menu: var(--ds-shadow-menu);
@@ -1714,7 +1710,6 @@
   --spacing-library-banner-padding: var(--ds-library-banner-padding);
   --spacing-library-empty-note-padding: var(--ds-library-empty-note-padding);
   --spacing-library-grab-offset: var(--ds-library-grab-offset);
-  --spacing-library-head-h1-margin: var(--ds-library-head-h1-margin);
   --spacing-library-head-margin: var(--ds-library-head-margin);
   --spacing-library-head-max-width: var(--ds-library-head-max-width);
   --spacing-library-landing-empty-btn-margin: var(--ds-library-landing-empty-btn-margin);
@@ -1727,9 +1722,6 @@
   --spacing-choice-padding: var(--ds-choice-padding);
   --spacing-library-paper-swatch-height: var(--ds-library-paper-swatch-height);
   --spacing-library-paper-swatch-width: var(--ds-library-paper-swatch-width);
-  --spacing-library-phone-song-card-tag-padding: var(--ds-library-phone-song-card-tag-padding);
-  --spacing-library-phone-song-more-right: var(--ds-library-phone-song-more-right);
-  --spacing-library-phone-song-open-padding: var(--ds-library-phone-song-open-padding);
   --spacing-library-popover-max: var(--ds-library-popover-max);
   --spacing-library-popover-min: var(--ds-library-popover-min);
   --spacing-library-prompt-max: var(--ds-library-prompt-max);
@@ -1737,12 +1729,8 @@
   --spacing-library-search-input-padding: var(--ds-library-search-input-padding);
   --spacing-library-search-padding: var(--ds-library-search-padding);
   --spacing-library-search-width: var(--ds-library-search-width);
-  --spacing-library-song-body-padding: var(--ds-library-song-body-padding);
-  --spacing-library-song-card-min-height: var(--ds-library-song-card-min-height);
-  --spacing-library-song-card-min-height-phone: var(--ds-library-song-card-min-height-phone);
   --spacing-library-song-grid-margin: var(--ds-library-song-grid-margin);
   --spacing-library-song-grid-max-width: var(--ds-library-song-grid-max-width);
-  --spacing-library-song-meta-gap: var(--ds-library-song-meta-gap);
   --spacing-library-sound-prompt-max-width: var(--ds-library-sound-prompt-max-width);
   --spacing-library-sound-prompt-padding: var(--ds-library-sound-prompt-padding);
   --spacing-library-sound-prompt-top: var(--ds-library-sound-prompt-top);
@@ -1868,11 +1856,7 @@
   --surface-library-overlay-backdrop: var(--ds-library-overlay-backdrop);
   --surface-paper-selected-surface: var(--ds-paper-selected-surface);
   --surface-library-paper-swatch-background: var(--ds-library-paper-swatch-background);
-  --surface-library-phone-more-background: var(--ds-library-phone-more-background);
-  --surface-library-card-surface: var(--ds-library-card-surface);
   --surface-library-loading-surface: var(--ds-library-loading-surface);
-  --surface-library-song-card-tag-background: var(--ds-library-song-card-tag-background);
-  --surface-library-song-more-background: var(--ds-library-song-more-background);
   --surface-material-card: var(--ds-material-card);
   --surface-material-ded-name-background: var(--ds-material-ded-name-background);
   --surface-material-drop-slot-background: var(--ds-material-drop-slot-background);
@@ -1956,7 +1940,6 @@
   --type-intro-count-font: var(--ds-intro-count-font);
   --type-landing-dedication-font: var(--ds-landing-dedication-font);
   --type-landing-name-font: var(--ds-landing-name-font);
-  --type-library-head-h1-font: var(--ds-library-head-h1-font);
   --type-library-landing-empty-p-first-child-font: var(--ds-library-landing-empty-p-first-child-font);
   --type-library-prompt-heading: var(--ds-library-prompt-heading);
   --type-library-song-title-font: var(--ds-library-song-title-font);
@@ -2011,7 +1994,6 @@
   --ds-type-library-song-font-family: var(--ds-font-song-title);
   --ds-type-library-song-font-weight: var(--ds-weight-body);
   --ds-type-library-song-font-synthesis: none;
-  --ds-type-library-meta-white-space: nowrap;
   --ds-type-library-prompt-font-family: var(--ds-font-heading);
   --ds-type-library-prompt-font-weight: var(--ds-weight-body);
   --ds-type-library-prompt-text-transform: none;

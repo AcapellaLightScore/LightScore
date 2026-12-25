@@ -62,7 +62,7 @@ describe("pure recipes", () => {
           continue;
         }
         // Domain appearances share token utilities across React and DOM adapters.
-        if (["ensemble-switch", "ensemble-other", "account-delete-confirm", "device-link", "landing-link", "landing-aside", "library-open", "landing-mode", "paper-choice", "sound-prompt", "offline-update"].includes(variant)) {
+        if (["ensemble-switch", "ensemble-other", "account-delete-confirm", "device-link", "landing-link", "landing-aside", "library-open", "library-row-open", "library-sort", "landing-mode", "paper-choice", "sound-prompt", "offline-update"].includes(variant)) {
           expect(classes.some(c => c.startsWith("tw:"))).toBe(true);
           expect(classes.some(c => /^(ds-navigation-|ds-account-|ds-library-)/.test(c))).toBe(true);
           expect(new Set(classes).size).toBe(classes.length);

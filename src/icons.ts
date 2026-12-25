@@ -28,6 +28,8 @@ const PATHS = {
   chevronLeft: `<path d="M14.5 5.5L8 12l6.5 6.5" ${S} stroke-width="2"/>`,
   camera: `<g ${S} stroke-width="1.8"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.3l1.5-2.2h5.4L16.2 7h2.3A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.4"/></g>`,
   image: `<g ${S} stroke-width="1.8"><rect x="3.8" y="4.8" width="16.4" height="14.4" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 17.5l4.6-4.4 3.2 3 3.4-3.6 4 4.3"/></g>`,
+  booklets: `<g ${S} stroke-width="1.6"><rect x="4" y="3.5" width="6.4" height="8" rx="1"/><rect x="13.6" y="3.5" width="6.4" height="8" rx="1"/><rect x="4" y="14" width="6.4" height="6.5" rx="1"/><rect x="13.6" y="14" width="6.4" height="6.5" rx="1"/></g>`,
+  list: `<path d="M4 6h16M4 12h16M4 18h16" ${S} stroke-width="1.6"/>`,
   file: `<g ${S} stroke-width="1.8"><path d="M7 3.8h6.5L18 8.3v10.4a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 18.7V5.3A1.5 1.5 0 0 1 7 3.8z"/><path d="M13.3 4v4.5H18M8.5 13h7M8.5 16.2h5"/></g>`,
   chevronUp: `<path d="M5.5 15L12 8.5 18.5 15" ${S} stroke-width="2"/>`,
   close: `<path d="M6.5 6.5l11 11M17.5 6.5l-11 11" ${S} stroke-width="2"/>`,

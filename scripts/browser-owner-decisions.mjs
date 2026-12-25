@@ -13,15 +13,14 @@ try {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:2,reducedMotion:'reduce'});
   page.on('pageerror',e=>errors.push(e.message));await page.routeWebSocket('**',ws=>ws.close());
   await page.goto(base+'owner.html?design=papier');await page.waitForFunction(()=>window.ownerReady);
-  await page.evaluate(()=>document.fonts.ready);await page.waitForFunction(()=>[...document.querySelectorAll('.song-card .song-meta')].every(e=>e.textContent.trim()));
+  await page.evaluate(()=>document.fonts.ready);await page.waitForFunction(()=>[...document.querySelectorAll('.song-card canvas')].every(e=>e.width>1));
   await page.mouse.move(0,0);
   const prefix=`${theme}-${width}x${height}-${baseline?'before':'after'}`;
   const shot=async name=>{await page.screenshot({path:path.join(out,`${prefix}-${name}.webp`),type:'webp'});};
-  const cards=await page.locator('.song-card').evaluateAll(els=>els.map(e=>{const card=e.getBoundingClientRect(),meta=e.querySelector('.song-meta').getBoundingClientRect(),title=e.querySelector('.song-title');return {top:card.top,height:card.height,baseline:meta.bottom,title:title.textContent,clamp:getComputedStyle(title).webkitLineClamp};}));
+  const cards=await page.locator('.song-card').evaluateAll(els=>els.map(e=>{const card=e.getBoundingClientRect(),lines=e.querySelector('canvas').getBoundingClientRect(),title=e.querySelector('.song-title');return {top:card.top,height:card.height,baseline:lines.bottom,title:title.textContent,clamp:getComputedStyle(title).webkitLineClamp};}));
   for(const card of cards)assert.equal(card.clamp,'none','full title is retained');
   let mismatch=false;
   for(const row of cards){const peers=cards.filter(c=>Math.abs(c.top-row.top)<1);if(peers.length>1){const aligned=peers.every(c=>Math.abs(c.baseline-row.baseline)<1&&Math.abs(c.height-row.height)<1);mismatch ||= !aligned;if(!baseline)assert.ok(aligned,JSON.stringify(peers));}}
-  if(width===768&&!baseline)assert.ok(await page.locator('.song-card').first().evaluate(e=>Math.abs(e.getBoundingClientRect().width-280)<1),'D23 keeps the tablet card width');
   results.push({theme,width,height,cards,mismatch});await shot('library');
   await page.locator('#lib-menu-btn').click();await page.getByRole('dialog',{name:baseline?'Language':'Settings',exact:true}).waitFor();await shot('settings');await page.keyboard.press('Escape');
   if(!baseline){

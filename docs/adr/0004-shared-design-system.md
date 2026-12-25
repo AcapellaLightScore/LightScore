@@ -191,3 +191,19 @@ panel says what is missing or too much and offers the ways out ("Put a note in")
 neighbour. Uncertain places are a row of strokes that fill; once all are seen, "Take over" is the one large button. Taking over
 earlier stays possible at any time: looking is optional. A voice is turned off where its name stands; in the band one hears that voice
 or all. Our choice, not the owner's words: the names of the buttons, and that accepting a change in an uncertain place settles it.
+
+**D67 (owner, 24 Dec, replaces D59 and the song cards of D45 B, D51 and D56).** The repertoire is a table with music on it. The
+ground is linen, only here; paper is only music. Every piece is a booklet in the shape of a printed choral edition: composer,
+title, the voices' lines through the whole piece, and what it is written for. The fold is on the left, the sheets behind the cover
+stand for its length. The window, the thick frame and the dots are gone. Only one booklet is lit: the one in hand, else the last
+one opened. Beside the booklets stands a printed index (one row a piece, with the same lines as a strip); a switch chooses, each
+device remembers, a phone begins with the index. Its numbers are the lead's order; "Title" and "By" sort it for oneself. The two
+buttons for adding became one that asks. Covers in ivory were tried and dropped: the owner stays with night paper.
+
+**D68 (asked for by the owner, 24 and 25 Dec, adds to D67).** A booklet opens into the player, and what lies behind its cover is the
+player itself. The cover keeps the lines; the first version ran them on across empty pages and faded into the player, which the owner
+found "sketchy": two different pictures of one piece at once. So nothing fades here. The booklet is taken in hand, waits there until the
+piece is read, and only then opens: on a wide screen the player is a double page, on an upright one a single page, and it grows until
+it is the screen. In the index a booklet stands up out of its row first. "Repertoire" closes it again, wherever in the piece one is and
+in either view. It is to say where one is going and to fill the wait with something true, not to be watched: about a second, on the
+device that opened it only. Someone who asked for less motion gets a plain change.

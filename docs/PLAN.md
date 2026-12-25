@@ -3866,4 +3866,3 @@ For Daniel:
   of the voices as parts (Tenor 2, Baritone) rather than persons; how a hosted service limits its cost. Rehearsals across
   devices play the piano (the switch is hidden there); they get a look of their own later.
   Not wanted: keys strip, singing yourself/mixing piano and voices per part, saved casting, ensemble page.
-- The token guard hung (it followed every path between declarations, since 33a0ef9 without end); each is visited once now.

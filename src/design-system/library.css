@@ -1,32 +1,19 @@
-/* The card spotlight uses pointer coordinates on a generated overlay; it has no element to receive recipe classes. */
-.ds-library-song-card::after {
-  background: radial-gradient(circle at var(--mx, var(--ds-library-spotlight-x)) var(--my, var(--ds-library-spotlight-y)), var(--ds-library-card-spotlight), var(--ds-library-spotlight-clear) var(--ds-library-spotlight-stop));
-  /* Only a precise pointer with motion enabled creates and animates the spotlight. */
-  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    content: var(--ds-content-empty);
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
-    transition: var(--ds-library-pointer-song-card-after-transition);
-  }
+/* D67: the grain of a booklet's paper (and of the index sheet) lies over its tone and its fold, half as
+   strong as on a page; it has no element of its own. Each booklet is another piece of the sheet. */
+.ds-library-booklet::before,
+.ds-library-song-index::before {
+  content: var(--ds-content-empty);
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--ds-material-fibre);
+  opacity: var(--ds-booklet-grain-opacity);
 }
-/* The generated spotlight becomes visible only while the pointer-tilt behavior owns the card. */
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-.ds-library-song-card.is-tilted::after {
-    opacity: var(--ds-layer-content);
-  }
-}
+.ds-library-booklet:nth-child(3n + 1)::before { background-position: var(--ds-booklet-grain-second); }
+.ds-library-booklet:nth-child(4n + 2)::before { background-position: var(--ds-booklet-grain-third); }
+.ds-library-booklet:nth-child(5n + 3)::before { background-position: var(--ds-booklet-grain-fourth); }
 @container style(--ds-material-family: paper) {
-  /* The spotlight falls on the card's own sheet: cut to the same edge. */
-  :root:root .ds-library-song-card:not(.skeleton)::after {
-    border-radius: var(--ds-print-card-radius);
-    -webkit-mask-box-image: var(--ds-print-card-cut-edge);
-    @media (max-width: theme(--breakpoint-compact)) {
-      -webkit-mask-box-image: var(--ds-print-card-low-cut-edge);
-    }
-  }
   /* D56: the header is thick card lying over the page. Its lower edge is the upper edge of the
      player's window: cut by hand, facing away from the lamp, its shadow on what scrolls beneath. */
   :root:root .lib-top::after {

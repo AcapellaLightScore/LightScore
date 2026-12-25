@@ -109,7 +109,7 @@ it.each(['landing','library'])('D05 releases queued appearance when the player e
     closeOverlay:vi.fn(), stopLandingRibbons:undefined,
     titleName:null, animateRibbons:()=>vi.fn(),
     document:dom.window.document, stopIntro:vi.fn(), offerIntro:vi.fn(), requestAnimationFrame:vi.fn(),
-    drawAllCovers:vi.fn(), drawMarks:vi.fn(), resizeCanvases:vi.fn(), releaseWakeLock:vi.fn(),
+    showRepertoire:vi.fn(), libraryScreen:dom.window.document.createElement('section'), opening:null, noOpening:vi.fn(), drawMarks:vi.fn(), resizeCanvases:vi.fn(), releaseWakeLock:vi.fn(),
   });
   setView('player');expect(held).toBe(true);
   setView(mode);expect(held).toBe(false);expect(apply).toHaveBeenCalledOnce();

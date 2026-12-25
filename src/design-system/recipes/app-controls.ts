@@ -16,14 +16,14 @@ const composed = /* @__PURE__ */ createControlRecipes({
   if (variant === "landing-create") return actionRecipe(intent,pressed,"landing");
   if (variant === "library-action") return actionRecipe(intent,pressed,"library");
   if (variant === "offline-update") return actionRecipe(intent,pressed,"standard") + " " + offlineUpdateRecipe();
-  if (["ensemble-switch", "ensemble-other", "device-link", "landing-link", "landing-aside", "library-open", "landing-mode", "paper-choice", "sound-prompt"].includes(variant))
+  if (["ensemble-switch", "ensemble-other", "device-link", "landing-link", "landing-aside", "library-open", "library-row-open", "library-sort", "landing-mode", "paper-choice", "sound-prompt"].includes(variant))
     return libraryControlRecipe(variant as LibraryControl);
   return undefined;
  },
  iconButton({variant = "standard"}) {
   if (variant === "section-add") return playerControlRecipe("section-add") + " tw:absolute tw:right-compact tw:top-1/2 tw:-translate-y-1/2 tw:bg-surface tw:max-panel:hidden!";
   if (variant === "player" || variant === "player-landscape" || variant === "player-zoom" || variant === "player-follow" || variant === "voice-more") return playerControlRecipe(variant);
-  if (variant === "library-more") return libraryMoreRecipe();
+  if (variant === "library-more" || variant === "library-row-more") return libraryMoreRecipe(variant === "library-more" ? "booklet" : "row");
   return undefined;
  },
  field({variant = "ruled", invalid = false, density = "standard"}, kind) {
