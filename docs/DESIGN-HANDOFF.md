@@ -26,12 +26,9 @@ piece of work: what changed, what the owner decided, what is open.
 - Not verified: Safari, Firefox, a real phone, the voice light with a real microphone.
 
 ## Branches
-- Work on **`gesang`** and push there: it holds the whole app, including all design work so far, and it is what
-  the owner's desktop icon "LightScore Gesang" pulls and starts (app on http://localhost:3000).
-- The singing chat pushes to `gesang` too. Commit small, `git fetch` and merge `origin/gesang` before each push;
-  never force-push or rewrite its history.
-- `scan` was merged into `gesang` on 24 Dec 2026 (owner: one version for design, singing and scan). The scan engine is
-  off by default (`TRANSCRIPTION_ENGINE=pages`). Work the scan chat still pushes to `scan` has to be merged again.
+- Since 25 Dec 2026 each chat has a branch of its own, for design **`arbeit-design`**; finished work goes on to `gesang`, the common
+  state that the owner's desktop icon "LightScore Gesang" pulls and starts (app on http://localhost:3000). How: `docs/agents/parallel-chats.md`.
+- The scan engine is off by default (`TRANSCRIPTION_ENGINE=pages`).
 - Leave alone: `design-scan` and `singing-draft` (heads of the pull requests open with Daniel), `unsere-version`,
   `scan` (scan chat's own), `stimme-training` (voice model and render service). Never touch Emanorick/AI-Capella.
   No pull requests unless the owner asks.

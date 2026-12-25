@@ -28,10 +28,10 @@ try{
  const api=async(p,m='GET',b)=>{const r=await ctx.request.fetch(base+'/api'+p,{method:m,headers:{Origin:base},...(b?{data:b}:{})});if(!r.ok())throw Error(`${p} ${r.status()} ${await r.text()}`);return r.json();};
  const email=`t-${randomUUID()}@example.test`,password='Scan-fixture-password-42';await api('/auth/sign-up/email','POST',{email,password,name:'T'});await db.query('update "user" set email_verified=true');await api('/auth/sign-in/email','POST',{email,password});
  const ens=await api('/ensembles','POST',{name:'Testchor'});await page.goto(base+'/app');await page.waitForTimeout(2000);if(await page.locator('#mode-solo-btn').isVisible().catch(()=>false)){await page.screenshot({path:S+'/shots/landing.png'});}
- const entry=page.locator('#transcription-entry');if(!await entry.isVisible().catch(()=>false)){for(const b of ['#mode-ensemble-btn','#mode-solo-btn'])if(await page.locator(b).isVisible().catch(()=>false)){await page.locator(b).click();break;}}
- await entry.waitFor({timeout:15000});
+ const add=page.locator('#import-btn');if(!await add.isVisible().catch(()=>false)){for(const b of ['#mode-ensemble-btn','#mode-solo-btn'])if(await page.locator(b).isVisible().catch(()=>false)){await page.locator(b).click();break;}}
+ await add.waitFor({timeout:15000});
  for(const [kind,sel,file] of [['photo','input[accept="image/jpeg,image/png,image/webp"]','bleak.jpg'],['pdf','input[accept="application/pdf"]','river.pdf']]){
-  await entry.click();await page.locator(sel).setInputFiles(`${REC}/in/${file}`);await page.locator('#tx-title').fill('Test '+kind);await page.locator('.tx-start').click();say('uploaded',kind);if(kind==='photo'){await page.locator('.tx-job').first().waitFor();await page.screenshot({path:S+'/shots/running.png'});}
+  await add.click();await page.getByRole('menuitem',{name:'Aus Noten lesen',exact:true}).click();await page.locator(sel).setInputFiles(`${REC}/in/${file}`);await page.locator('#tx-title').fill('Test '+kind);await page.locator('.tx-start').click();say('uploaded',kind);if(kind==='photo'){await page.locator('.tx-job').first().waitFor();await page.screenshot({path:S+'/shots/running.png'});}
  }
  // The lines grow with what has really been read: the page is left alone, only its own events may move it.
  const reads={};let rows;for(let i=0;i<200;i++){rows=(await db.query("select id,state,failure_reason,options,(provenance->>'read')::float8 as read from transcription_jobs order by created_at")).rows;
@@ -46,8 +46,11 @@ try{
  const button=name=>page.locator('dialog').getByRole('button',{name,exact:true});
  await page.getByRole('button',{name:'Vergleichen',exact:true}).first().click();await pairs();await page.waitForTimeout(1500);await page.screenshot({path:S+'/shots/beside.png'});
  if(await page.locator('.tx-stage').getAttribute('data-view')!=='beside')throw Error('beside each other first');
+ // A file of one's own that looks closer at the comparison (default export, given the page).
+ if(process.env.SCAN_E2E_LOOK)await (await import(process.env.SCAN_E2E_LOOK)).default({page,button,say});
  const view=async want=>{const is=await page.locator('.tx-stage').getAttribute('data-view');if(is!==want)throw Error(`the view is ${is}, not ${want}`);},left=()=>page.locator('.tx-progress > :not([data-seen])').count(),back=async()=>{await page.locator('.tx-head').getByRole('button',{name:'Zurück zur Übersicht',exact:true}).click();await view('beside');};
  const open=await left(),next=button('Stellen ansehen');if(open){await next.click();await page.waitForTimeout(800);await page.screenshot({path:S+'/shots/close-up.png'});await view('band');await back();}else say('no uncertain place');
+ const name=page.locator('.tx-voices button').first();await name.click();if(await name.getAttribute('aria-pressed')!=='true'||!await page.locator('.tx-voices [data-mute]').count())throw Error('one voice alone');await name.click();if(await page.locator('.tx-voices [data-mute]').count())throw Error('everyone again');
  await page.locator('.tx-play').click();await page.waitForFunction(()=>document.querySelector('.tx-play').getAttribute('aria-label')==='Pause');await page.locator('.tx-now[data-on]').first().waitFor({state:'attached',timeout:15000});await page.waitForTimeout(600);await page.screenshot({path:S+'/shots/listen.png'});await page.locator('.tx-play').click();say('listened');
  // One note a line higher, one place settled: kept beside the reading, and in the song that is taken over.
  const change=async()=>{const kept=page.waitForResponse(r=>r.url().endsWith('/edits'));await page.locator('.tx-stage').focus();await page.keyboard.press('Enter');await page.locator('.tx-picked').first().waitFor({state:'attached'});await page.keyboard.press('ArrowUp');const r=await kept;if(!r.ok())throw Error('not kept '+r.status());return r.json();};
@@ -57,7 +60,7 @@ try{
  await page.locator('.tx-changed').getByRole('button',{name:'So übernehmen',exact:true}).click();await page.waitForTimeout(300);if(await page.locator('.tx-changed').count())throw Error('accepted, and still asking');if(await page.locator('.tx-stage').getAttribute('data-view')==='band')await back();
  const song=async v=>{const p=(await db.query('select id,ensemble_id from music_pieces')).rows[0];return (await ctx.request.get(`${base}/api/ensembles/${p.ensemble_id}/pieces/${p.id}/versions/${v}`)).text();},plainNotes=x=>x.replace(/id="[^"]*"/g,'');
  const jobOf=async()=>(await db.query("select result_xml,provenance->'edits' as edits from transcription_jobs where imported_piece_id is not null")).rows[0];
- const add=button('Übernehmen'),imp=page.waitForResponse(r=>r.url().endsWith('/import'));await add.click();say('import',(await imp).status());await page.waitForTimeout(2500);await page.screenshot({path:S+'/shots/imported.png'});
+ const take=button('Übernehmen'),imp=page.waitForResponse(r=>r.url().endsWith('/import'));await take.click();say('import',(await imp).status());await page.waitForTimeout(2500);await page.screenshot({path:S+'/shots/imported.png'});
  // Later, from the song: the same comparison, only without the button that takes it over.
  await page.locator('#library-back-btn').click();await page.locator('.song-more').first().click();await page.getByRole('menuitem',{name:'Mit dem Original vergleichen',exact:true}).click();await pairs();await page.screenshot({path:S+'/shots/from-the-song.png'});if(await button('Übernehmen').count())throw Error('already taken over');say('back from the song');
  const j=await jobOf(),first=await song(1);if(!j.edits.cells.length||plainNotes(first)===plainNotes(j.result_xml))throw Error('the change is not in the song');say('changed cells',j.edits.cells.length,'settled',j.edits.settled.length);

@@ -140,12 +140,16 @@ export function scanFixRecipe() {
 /** Listening while a scan is checked: one bar below the notes. */
 export function scanPlayerRecipe() {
   return {
-    root: "tx-player tw:flex tw:flex-wrap tw:items-center tw:gap-content tw:pt-control tw:max-panel:gap-inline tw:max-panel:flex-nowrap tw:max-panel:frame-top-reading-review-top-rule",
-    place: "tw:text-body-small tw:tabular-nums tw:text-ink-secondary tw:min-w-stage tw:[&:empty]:hidden",
-    who: "tw:min-w-flush tw:max-panel:flex-1",
-    hint: "tw:m-flush tw:text-body-small tw:text-ink-secondary",
+    root: "tx-player tw:flex tw:items-center tw:gap-content tw:pt-control tw:max-panel:gap-inline tw:max-panel:flex-wrap tw:max-panel:frame-top-reading-review-top-rule",
+    place: "tw:flex-none tw:text-body-small tw:tabular-nums tw:whitespace-nowrap tw:text-ink-secondary tw:min-w-stage tw:max-panel:hidden",
+    /* One voice large plays from the measure one looks at: a place in the piece has nothing to say there. The room stays, so that what stands right of it keeps its place. */
+    timeline: "tx-timeline tw:flex tw:flex-1 tw:items-center tw:min-w-flush tw:[[data-view=band]_&]:invisible",
+    who: "tw:flex-none tw:min-w-flush tw:[&:empty]:hidden tw:max-panel:[[data-view=over]_&]:hidden",
+    slider: "tx-tempo tw:flex tw:flex-none tw:items-center tw:gap-small tw:panel:w-(--ds-scan-tempo-width) tw:max-panel:w-full tw:max-panel:order-last tw:max-panel:not-data-open:hidden",
+    label: "tw:text-body-small tw:text-ink-secondary",
+    value: "tw:text-body-small tw:tabular-nums tw:text-right tw:text-ink tw:min-w-stage tw:whitespace-nowrap",
+    unfold: "tw:panel:hidden tw:tabular-nums tw:w-(--ds-scan-tempo-button)",
     choice: "tx-choice tw:flex tw:gap-compact tw:p-compact tw:rounded-card tw:bg-surface-sunken",
-    slow: "tw:ml-auto",
   } as const;
 }
 export function scanListenRecipe() {

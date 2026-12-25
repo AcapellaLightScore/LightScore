@@ -138,7 +138,7 @@
   height: var(--ds-space-action);
   color: var(--tx-voice);
 }
-.tx-voices [aria-pressed=false] .ic {
+.tx-voices [data-mute] .ic {
   color: var(--ds-ink-secondary);
 }
 .tx-voices button {

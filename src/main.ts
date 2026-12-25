@@ -942,7 +942,6 @@ function lightOffsetLabel(ms: number): string {
 
 function wantSung(on: boolean) {
   wantsSung = on;
-  notSung = false;
   localStorage.setItem(SOUND_KEY, on ? 'sung' : 'piano');
   updateSinging();
 }
@@ -965,7 +964,9 @@ function setSingingLanguage(language: 'de' | 'en' | undefined) {
   if (language) all[currentSong.id] = language;
   else delete all[currentSong.id];
   localStorage.setItem(SINGING_LANGUAGE_KEY, JSON.stringify(all));
+  const sung = playbackSound === 'sung';
   updateSinging();
+  if (sung) void chooseSung(); // the language is about the singing itself: sung anew in it
 }
 function currentSinging(): { timeline: Timeline; key: string } | null {
   if (!playedScore) return null;
@@ -976,52 +977,46 @@ function currentSinging(): { timeline: Timeline; key: string } | null {
   return singingMemo;
 }
 
-// The singing last looked at, and whether its tempo or key went to one not sung yet (the hint says so).
+// The singing last looked at: another tempo or key of the same piece is a change made by hand.
 let singingAt: { song?: string; key: string } | null = null;
-let notSung = false;
 let singingLookup = 0;
-const LOOKUP_AFTER_MS = 600; // tempo and key are clicked through: only where they come to rest counts
+const LOOKUP_AFTER_MS = 600; // a piece's tempo and key are set one after the other: only where they come to rest counts
 
 /**
- * Piano or singing for the tempo and key now: the sung voices if there are any (or they are being made),
- * else the piano. A change never starts a rendering, and ends the one it makes useless; what the service
- * has sung before is picked up again by itself, as that costs nothing.
+ * Piano or singing for what is open now. Any change of tempo or key goes back to the piano, ends the
+ * rendering it makes useless, and stays there until "Gesang" is chosen again. A piece opened (or the
+ * page reloaded) while singing is chosen sings by itself only if the service has sung it before.
  */
 function updateSinging() {
   if (!audioEngine) return;
   window.clearTimeout(singingLookup);
   singingLookup = 0;
-  const now = wantsSung && !syncEnabled() ? currentSinging() : null;
+  let now = wantsSung && !syncEnabled() ? currentSinging() : null;
+  if (now && singingAt && singingAt.song === currentSong?.id && singingAt.key !== now.key) {
+    singing.cancel(singingAt.key);
+    wantsSung = false;
+    localStorage.setItem(SOUND_KEY, 'piano');
+    now = null;
+  }
+  singingAt = now && { song: currentSong?.id, key: now.key };
   const entry = now ? singing.entry(now.key) : undefined;
   const there = entry?.status === 'ready' || entry?.status === 'rendering';
-  if (now && now.key !== singingAt?.key) {
-    const before = singingAt;
-    singingAt = { song: currentSong?.id, key: now.key };
-    if (before?.song === singingAt.song) {
-      singing.cancel(before!.key);
-      notSung ||= playbackSound === 'sung';
-    } else notSung = false;
-  }
-  if (there) notSung = false;
   audioEngine.setStems(now ? entry?.stems ?? null : null);
   playbackSound = there ? 'sung' : 'piano';
   audioEngine.setSound(playbackSound);
-  // Made before (another visit, or this tempo and key earlier): loaded from the service; still being
-  // made (asked for before the page reloaded): followed again, so it can be cancelled.
-  if (now && !entry)
+  // Made on an earlier visit: loaded from the service; still being made (asked for before the page
+  // reloaded): followed again, so it can be cancelled.
+  const timeline = now?.timeline;
+  if (timeline && !entry)
     singingLookup = window.setTimeout(() => {
-      const engine = audioEngine, lookup = singingLookup;
+      const engine = audioEngine;
       if (engine && playedScore)
-        void singing.restore(now.timeline, transpose, engine.context, currentSong?.title, tempoMapOf(playedScore).steadyBeat(engine.getCurrentBeat())).then(() => {
-          if (lookup !== singingLookup) return;
-          singingLookup = 0;
-          renderSoundSwitch();
-        });
+        void singing.restore(timeline, transpose, engine.context, currentSong?.title, tempoMapOf(playedScore).steadyBeat(engine.getCurrentBeat()));
     }, LOOKUP_AFTER_MS);
   renderSoundSwitch();
 }
 
-/** The switches by the voices, and the line over the music: being sung (with a way to stop), or not sung like this. */
+/** The switches by the voices, and the line over the music: being sung (with a way to stop). */
 function renderSoundSwitch() {
   for (const group of document.querySelectorAll<HTMLElement>('[data-sound-switch]')) {
     group.hidden = syncEnabled(); // rehearsals across devices play the piano
@@ -1030,15 +1025,11 @@ function renderSoundSwitch() {
   const now = wantsSung && !syncEnabled() ? currentSinging() : null, entry = now ? singing.entry(now.key) : undefined;
   const rendering = entry?.status === 'rendering' && !entry.quiet;
   const hint = document.querySelector<HTMLElement>('#sound-hint')!;
-  const kind = rendering ? 'rendering' : now && notSung && !singingLookup ? 'not-sung' : '';
-  hint.hidden = !kind;
-  if (hint.dataset.kind !== kind) {
-    hint.dataset.kind = kind;
-    const text = document.createElement('span');
-    const act = createButton({ variant: 'library-action', intent: rendering ? 'secondary' : 'primary', text: t(rendering ? 'cancel' : 'singingAgain'), attrs: { 'data-action': rendering ? 'sing-stop' : 'sing' } });
-    hint.replaceChildren(text, act);
-  }
-  if (kind) hint.querySelector('span')!.textContent = rendering ? t('singingProgress', { pct: Math.round(entry.progress * 100) }) : t('singingNotYet');
+  hint.hidden = !rendering;
+  if (!rendering) return;
+  if (!hint.childElementCount)
+    hint.append(document.createElement('span'), createButton({ variant: 'library-action', intent: 'secondary', text: t('cancel'), attrs: { 'data-action': 'sing-stop' } }));
+  hint.querySelector('span')!.textContent = t('singingProgress', { pct: Math.round(entry.progress * 100) });
 }
 
 singing.onChange((key, entry) => {
@@ -1047,7 +1038,7 @@ singing.onChange((key, entry) => {
   if (entry.status === 'failed') toast(t('singingFailed', { msg: entry.error ?? '' }), 'error');
 });
 
-/** "Gesang": played if it is there for this tempo and key; else, after asking, generated. */
+/** "Gesang": played if it is there for this tempo and key; else generated, at once. */
 async function chooseSung() {
   const now = currentSinging();
   if (!now || !audioEngine) return;
@@ -1061,27 +1052,15 @@ async function chooseSung() {
     return;
   }
   try {
-    const { estimateSec, cached, active } = await singing.estimate(now.timeline, transpose);
-    // Still being rendered (asked for before a reload): followed again without asking.
-    if (!cached && !active) {
-      // Other pieces still to finish first: this page's wait their turn; those left from before a
-      // reload (nobody follows them any more) are cancelled for this one, as the prompt says.
-      const others = (await singing.pending().catch(() => [])).filter((j) => j.key !== now.key);
-      const notes = others.map((j) =>
-        t(j.mine ? 'singingWaits' : 'singingStops', { title: j.title || t('singingUntitled'), pct: Math.round(j.progress * 100) }),
-      );
-      const ok = await libraryPrompt({
-        title: t('singingTitle'),
-        body: [t('singingBody', { min: Math.max(1, Math.round(estimateSec / 60)) }), ...notes].join(' '),
-        confirmLabel: t('singingGenerate'),
-      });
-      if (!ok) return;
-      await Promise.all(others.filter((j) => !j.mine).map((j) => singing.stop(j.id)));
-    }
+    const { cached, active } = await singing.estimate(now.timeline, transpose);
+    // Other pieces still being sung make way, so this one starts now; what they have sung is kept.
+    if (!cached && !active) await Promise.all((await singing.pending().catch(() => [])).map((j) => singing.stop(j.id)));
   } catch (err) {
     toast(t('singingFailed', { msg: errorText(err) }), 'error');
     return;
   }
+  // Changed meanwhile: not asked for any more.
+  if (currentSinging()?.key !== now.key || !audioEngine) return;
   singing.start(now.timeline, transpose, audioEngine.context, currentSong?.title, tempoMapOf(playedScore!).steadyBeat(audioEngine.getCurrentBeat()));
   wantSung(true);
 }
@@ -2036,6 +2015,7 @@ async function applyPlaybackStateNow(state: PlaybackState) {
     }
     pendingSongId = null;
     await loadSongLocally(song);
+    singingAt = null; // its own tempo and key come now: no change made by hand
   }
 
   bpm = state.bpm;
@@ -3132,9 +3112,6 @@ document.addEventListener('click', (e) => {
     case 'sound':
       if (el.dataset.sound === 'sung') void chooseSung();
       else wantSung(false);
-      break;
-    case 'sing':
-      void chooseSung();
       break;
     case 'sing-stop': {
       const now = currentSinging();

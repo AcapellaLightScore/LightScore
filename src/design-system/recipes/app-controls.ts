@@ -31,6 +31,7 @@ const composed = /* @__PURE__ */ createControlRecipes({
     return {root:"ds-panel-part ds-panel-field-group tw:font-inherit tw:font-family-inherit tw:text-inherit tw:font-smoothing-inherit tw:locale-inherit tw:tap-highlight-inherit tw:select-text tw:grid",label:panelPartRecipe("label"),control:"ds-panel-input " + panelInputStyles[variant as keyof typeof panelInputStyles],hint:"tw:sr-only",error:"tw:sr-only"};
   }
   if (variant === "player-volume") return {root:playerControlRecipe("volume-root"),label:playerControlRecipe("volume-label"),control:playerControlRecipe("volume-input"),hint:"tw:sr-only",error:"tw:sr-only"};
+  if (variant === "player-range") return {root:playerControlRecipe("volume-root"),label:playerControlRecipe("volume-label"),control:playerControlRecipe("range-input"),hint:"tw:sr-only",error:"tw:sr-only"};
   if (variant === "account-password") {
     const slots = baseFieldRecipe({variant:"ruled",invalid,density},kind);
     return {...slots,root:"ds-account-password " + slots.root,label:"ds-account-label " + slots.label,control:"ds-account-input " + slots.control,error:"ds-account-error " + slots.error};

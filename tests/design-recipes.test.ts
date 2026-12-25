@@ -137,7 +137,7 @@ describe("pure recipes", () => {
       if (["search", "numeric", "repeated-name", "scan-word"].includes(variant)) {
         expect(slots.control).toContain("tw:rounded-card");
         expect(slots.control).not.toContain("tw:border-0");
-      } else if (!["player-volume", "library-search"].includes(variant) && !variant.startsWith("panel-")) {
+      } else if (!["player-volume", "player-range", "library-search"].includes(variant) && !variant.startsWith("panel-")) {
         expect(slots.control).toContain("tw:rounded-field");
         expect(slots.control).toContain("tw:border-0");
       }

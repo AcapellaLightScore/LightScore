@@ -214,6 +214,13 @@ voices and the music, and the notes disappear beneath it: one always sees which 
 and sounds at once, and sliding on plays the next one. That the keys also go down with the music is on trial (`?tasten=1`), because
 the owner expects it to be restless; without it nothing moves there by itself.
 
+**D71 (owner, 25 Dec, amends D66).** Listening while a scan is compared. A press on a voice's name gives that voice alone, another name
+changes over, the same name again (or "All") brings everyone back; no choosing of several ("Machen wir es da nicht zu kompliziert").
+The sentence that explained this is gone. The bar below is one row in which nothing moves its place: play and pause, the
+measure, a line through the whole piece to go to a measure, the metronome, and the tempo as a slider (40 to 120 percent) in place
+of "Slowly". Pausing leaves a mark where it stopped and goes on from there. One voice large has no line through the piece: it plays from
+the measure one looks at. On a phone the tempo unfolds from its value. All of it is made of what the app's player already has.
+
 **D72 (owner, 25 Dec, replaces how D68 looked, not what it says).** The first booklet that opened was a flat board on a hinge: "very
 2D, early 2000s, flimsy". It is a thing in space now. Paper has a thickness, the cover and three leaves bend as they turn, each in its
 own time; one lamp from the upper left lights them, shines warm through a leaf that stands before it, and lets them throw soft shadow

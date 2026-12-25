@@ -1,7 +1,7 @@
 /**
- * Piano | singing by the voices, on a phone and a desktop, with the render service stubbed: singing is
- * made only when confirmed; clicking through keys starts nothing, falls back to the piano and says so;
- * a key sung before sings again by itself; a change ends the rendering it makes useless.
+ * Piano | singing by the voices, on a phone and a desktop, with the render service stubbed: choosing
+ * singing starts it at once, without a prompt; any change of tempo or key goes back to the piano and
+ * stays there, starting nothing; it ends the rendering it makes useless.
  *
  *   node scripts/browser-sound-switch.mjs        (screenshots: SOUND_EVIDENCE=/path)
  */
@@ -69,35 +69,16 @@ async function run(name, width, height, phone) {
     assert.equal(await on('[data-sound][aria-pressed="true"]').getAttribute('data-sound'), sound, `${name}: the switch shows what plays`);
   };
   const key = async (by, times = 1) => { for (let i = 0; i < times; i++) { await page.evaluate((d) => window.soundHooks.key(d), by); await page.waitForTimeout(80); } };
-  const hint = page.locator('#sound-hint'), generate = page.getByRole('button', { name: 'Generate' });
+  const hint = page.locator('#sound-hint'), sing = () => on('[data-sound="sung"]').click();
 
   await sounds('piano');
-  await on('[data-sound="sung"]').click();
-  await generate.waitFor();
-  assert.deepEqual(sung, [], `${name}: nothing is sung before it is confirmed`);
-  await page.keyboard.press('Escape');
-  await generate.waitFor({ state: 'hidden' });
-  await sounds('piano');
-  await on('[data-sound="sung"]').click();
-  await generate.click();
+  await sing();
   await sounds('sung');
+  assert.equal(await page.getByRole('dialog').filter({ visible: true }).count(), 0, `${name}: nothing is asked`);
   await page.evaluate(() => window.soundHooks.toggle());
   await hint.getByText('40 %').waitFor();
   await page.screenshot({ path: path.join(out, `${name}-singing.png`) });
   finish = true;
-  await hint.waitFor({ state: 'hidden' });
-
-  // Clicked through the keys: one look where it comes to rest, no singing, the piano plays on.
-  const before = looks;
-  await key(1, 4);
-  await sounds('piano');
-  await hint.getByText('Not sung like this yet').waitFor();
-  await page.screenshot({ path: path.join(out, `${name}-not-sung.png`) });
-  assert.equal(looks - before, 1, `${name}: one look for four changes`);
-  assert.deepEqual(sung, [0], `${name}: a change starts no singing`);
-  assert.equal((await state()).playing, true, `${name}: the music plays on`);
-  await key(-1, 4);
-  await sounds('sung');
   await hint.waitFor({ state: 'hidden' });
 
   // Together across devices the piano plays, without the switch; alone again, it sings again.
@@ -107,19 +88,31 @@ async function run(name, width, height, phone) {
   await page.evaluate(() => window.soundHooks.mode('solo'));
   await sounds('sung');
 
-  // Asked for from the hint, then changed away from: that rendering is stopped.
+  // Another key: the piano plays on, silently for the service, and stays, back in the first key too.
+  const before = looks;
+  await key(1, 4);
+  await sounds('piano');
+  await key(-1, 4);
+  await page.waitForTimeout(900);
+  await sounds('piano');
+  assert.equal(await hint.isVisible(), false, `${name}: no line over the music`);
+  assert.deepEqual([sung, looks - before], [[0], 0], `${name}: a change asks the service for nothing`);
+  assert.equal((await state()).playing, true, `${name}: the music plays on`);
+  await sing();
+  await sounds('sung');
+  assert.deepEqual(sung, [0], `${name}: sung before, not made again`);
+
+  // Changed while it is being sung: that rendering is stopped.
   finish = false;
   await key(2);
-  await hint.getByRole('button').click();
-  await generate.click();
-  await sounds('sung');
+  await sounds('piano');
+  await sing();
   await hint.getByText('40 %').waitFor();
   await key(1);
   await sounds('piano');
   await page.waitForTimeout(200);
   assert.deepEqual([sung, stopped], [[0, 2], [2]], `${name}: what is no longer wanted is stopped`);
-  await on('[data-sound="piano"]').click();
-  await hint.waitFor({ state: 'hidden' });
+  assert.equal(await hint.isVisible(), false);
   assert.deepEqual(errors, [], `${name}: page errors`);
   await page.close();
   console.log(`${name}: ok`);
