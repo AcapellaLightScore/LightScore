@@ -3,7 +3,7 @@
 Only the scan chat writes here. Rules for all: `docs/agents/parallel-chats.md`. Log: `docs/PLAN.md`; the engine: `eval/scan/LIGHTSCORE.md`.
 
 ## Working on
-- Nothing under way. Last: the player of the comparison (D70), on `gesang` since 25 Dec 2026.
+- Nothing under way. Last: the player of the comparison (D71), on `gesang` since 25 Dec 2026.
 
 ## Next, on the owner's word
 - Corrections in free text, always as a suggestion first.

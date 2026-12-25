@@ -3,7 +3,7 @@ import { assignVoiceNumbers, voiceColor } from './voiceIdentity';
 import { themeRegistry } from './design-system/theme';
 import { appShellRecipe, landingRecipe } from "./design-system/recipes/shell";
 import { libraryPartRecipe } from './design-system/recipes/library';
-import { createMainScreen, createPanelPart, createSectionMark, createOffsetControl, createCheckbox, createPlayerPart, createVoiceRow, createVoiceChip, createSoundSwitch, createMixerVolume, createPlayerGlyph, createButton, updateButton, updateField, createLoading, createEmptyState, createSwitch, updateSwitch, createStatus, createAccountPart, createIconButton, createInput, createSelect, createField, createCard, createBadge, createLibraryPart, updateLibraryBanner, createDialog, createSheet, createMenu, createMenuOverlay, toast } from './design-system/dom';
+import { createMainScreen, createPanelPart, createSectionMark, createOffsetControl, createCheckbox, createPlayerPart, createVoiceRow, createVoiceChip, createSoundSwitch, createMixerVolume, createPlayerGlyph, createButton, updateButton, updateField, createLoading, createEmptyState, createSwitch, updateSwitch, createStatus, createAccountPart, createIconButton, createInput, createField, createCard, createBadge, createLibraryPart, updateLibraryBanner, createDialog, createSheet, createMenu, createMenuOverlay, toast } from './design-system/dom';
 import { matchBreakpoint, hasExperimentalAppearance, setAppearanceRehearsing } from './design-system/theme';
 import { localLibrary } from './local-library';
 import { appendAdminAccountLink } from './admin-account';
@@ -656,6 +656,7 @@ function chooseMode(mode: 'solo' | 'ensemble') {
   else localStorage.setItem(MODE_STORAGE_KEY, mode);
   sessionMode = mode;
   renderModeControls();
+  updateSinging();
   setViewMode('library');
   if(mode==='ensemble'){arriveDirectly=true;app.classList.add(..."arriving".split(" "));setTimeout(endArrival,8000);}
   void runBootstrap();
@@ -1029,7 +1030,7 @@ function renderSoundSwitch() {
   const now = wantsSung && !syncEnabled() ? currentSinging() : null, entry = now ? singing.entry(now.key) : undefined;
   const rendering = entry?.status === 'rendering' && !entry.quiet;
   const hint = document.querySelector<HTMLElement>('#sound-hint')!;
-  const kind = rendering ? 'rendering' : notSung && !singingLookup ? 'not-sung' : '';
+  const kind = rendering ? 'rendering' : now && notSung && !singingLookup ? 'not-sung' : '';
   hint.hidden = !kind;
   if (hint.dataset.kind !== kind) {
     hint.dataset.kind = kind;
@@ -1886,6 +1887,7 @@ async function loadSongLocally(song: SongEntry, replaceAt?:number) {
   setViewMode('player');
   pianoRoll = new PianoRoll(canvas, played, partColor);
   pianoRoll.setVoiceLight(voiceLight);
+  pianoRoll.setKeysFollow(keysFollow);
   pianoRoll.setLoopRegion(null);
   pianoRoll.setAutoFit(followActive());
   staffView = new StaffView(staffCanvas, score, partColor);
@@ -3419,6 +3421,20 @@ function clientXToBeat(clientX: number): number {
 
 const rollPinch = new PinchZoomTracker();
 
+/** On trial (D70): with ?tasten=1 in the address the keys go down with the music, too. */
+const keysFollow = new URLSearchParams(location.search).get('tasten') === '1';
+
+/** The finger on the keyboard at the roll's edge, and the key it holds down. */
+let keysPointerId: number | null = null;
+let keyHeld: number | null = null;
+function holdKey(midi: number | null) {
+  if (midi === keyHeld) return;
+  keyHeld = midi;
+  pianoRoll?.pressKey(midi);
+  if (midi != null) audioEngine?.previewNote(midi);
+  scheduleRender();
+}
+
 canvas.addEventListener('pointerdown', (e) => {
   if (!pianoRoll || !currentScore) return;
   rollPinch.onPointerDown(e);
@@ -3426,11 +3442,21 @@ canvas.addEventListener('pointerdown', (e) => {
     // A second finger just came down mid-drag -- abandon whatever single-pointer gesture (pan,
     // scroll, or a ruler loop-selection) was in progress and hand off to the pinch instead.
     dragPointerId = null;
+    keysPointerId = null;
+    holdKey(null);
     loopSelectStartBeat = null;
     canvas.classList.remove('dragging');
     return;
   }
   updateCanvasRect();
+  // The keyboard is played, as one would: at once, and sliding on to the next key.
+  const key = pianoRoll.keyAt(e.clientX - canvasLeft, e.clientY - canvasTop);
+  if (key != null) {
+    keysPointerId = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
+    holdKey(key);
+    return;
+  }
   dragPointerId = e.pointerId;
   dragStartX = e.clientX;
   dragStartY = e.clientY;
@@ -3455,6 +3481,10 @@ canvas.addEventListener('pointermove', (e) => {
     // Fingers one above the other set the rows' height; side by side, the time scale.
     if (rollPinch.axis === 'y') zoomRowsByHand(pinchRatio, rollPinch.midY - canvasTop);
     else applyZoom(pinchRatio);
+    return;
+  }
+  if (keysPointerId === e.pointerId && pianoRoll) {
+    holdKey(pianoRoll.keyAt(e.clientX - canvasLeft, e.clientY - canvasTop));
     return;
   }
   if (dragPointerId !== e.pointerId || !pianoRoll) return;
@@ -3482,6 +3512,10 @@ canvas.addEventListener('pointermove', (e) => {
 });
 function endDrag(e: PointerEvent) {
   rollPinch.onPointerUp(e);
+  if (keysPointerId === e.pointerId) {
+    keysPointerId = null;
+    holdKey(null);
+  }
   if (dragPointerId !== e.pointerId) return;
   dragPointerId = null;
   canvas.classList.remove('dragging');
@@ -3515,10 +3549,6 @@ function endDrag(e: PointerEvent) {
         renderNow();
       }, PREVIEW_NOTE_LABEL_MS);
     } else {
-      const keyboardMidi = pianoRoll.hitTestKeyboard(e.clientX - canvasLeft, e.clientY - canvasTop, displayBeat());
-      // The keyboard strip near beat 0 (see pianoRoll.ts) isn't a real NoteEvent -- just plays the
-      // tone, no preview label.
-      if (keyboardMidi != null) audioEngine?.previewNote(keyboardMidi);
       pianoRoll.setPreviewNote(null);
     }
     // Nothing else forces a redraw while paused -- without this the label would never appear.
@@ -3529,6 +3559,8 @@ canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', (e) => {
   rollPinch.onPointerUp(e);
   dragPointerId = null;
+  keysPointerId = null;
+  holdKey(null);
   loopSelectStartBeat = null;
   canvas.classList.remove('dragging');
 });
@@ -4540,11 +4572,11 @@ const transcriptionUi=installTranscription({
  // Listening while checking a scan happens on this device alone: only a rehearsal that is sounding has to be left first.
  beforeListen:()=>{
   if(!audioEngine?.isPlaying())return true;
-  if(syncEnabled()&&playerSession){if(!confirm(tr('leaveRehearsal')))return false;leavePlaybackSession();sessionMode='solo';renderModeControls();}
+  if(syncEnabled()&&playerSession){if(!confirm(tr('leaveRehearsal')))return false;leavePlaybackSession();sessionMode='solo';renderModeControls();updateSinging();}
   audioEngine.stop();return true;
  },
  socket:accountEvents,ensemble:()=>currentEnsemble,entry:document.querySelector('#transcription-entry')!,jobs:document.querySelector('#transcription-jobs')!,open:async(xml,title,id)=>{
- leavePlaybackSession();audioEngine?.stop();sessionMode='solo';renderModeControls();
+ leavePlaybackSession();audioEngine?.stop();sessionMode='solo';renderModeControls();updateSinging();
  await scoreBody(id);const known=allSongs().find(s=>s.id===id);if(known){await selectSong(known);return;}
  const song:SongEntry={id,title,xml,format:'musicxml',imported:true};privateSongs.push(song);await selectSong(song);
 }});

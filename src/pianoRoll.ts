@@ -12,7 +12,7 @@ import { drawRulerSignature, signatureChanges, transposeFifths, type SignatureCh
 import { reliefPicture } from './relief';
 import { placeWords, type WordPlace } from './rollWords';
 import { blendStrands, sharedHoles, type Pane, type SharedHole, type Strand } from './sharedHoles';
-import { KEYS_PAD, pianoKeys } from './pianoKeys';
+import { isBlackKey, midiName, RollKeys } from './pianoKeys';
 import { drawPlayheadMarker, printInPlace, printsMusic, RULER_WEAR } from './printMaterial';
 import type { VoiceLight } from './voice/voiceLight';
 import { drawHitNote, drawVoiceLight } from './voice/voiceLightRender';
@@ -123,15 +123,6 @@ const SLICE_PILL_REACH_PX = 4; // a slice's notes: those within this of its edge
 const BUFFER_BEHIND = 0.25; // a buffer reaches this many viewport-widths behind the view (the rest is ahead)
 const NEXT_SLICE_DEVICE_PX = 256; // a buffer is painted in slices about this wide (device px)...
 const NEXT_SLICE_BUDGET_MS = 2.5; // ...one per frame, more while a frame has spent less than this on them
-const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-// A simplified "keyboard-style gutter" (alternating light/dark bands per semitone row, matching
-// real piano key coloring -- not literal interlocking key polygons, out of scope for the visual
-// gain) drawn once immediately before beat 0, as part of the scrollable content itself rather
-// than a persistent left-edge sidebar (the old, already-removed design) -- it scrolls out of view
-// naturally once the user scrolls past the piece's start, same as any other content.
-const KEYBOARD_WIDTH_PX = 44;
-const KEYBOARD_GAP_PX = 8; // space between the keyboard and the first beat
-const BLACK_KEY_PITCH_CLASSES = new Set([1, 3, 6, 8, 10]); // C#, D#, F#, G#, A#
 // "Follow the music" (setAutoFit): the rows zoom to the pitch range being sung around the playhead,
 // gliding to each new range. Never fewer rows than FIT_MIN_ROWS (so one sustained note doesn't
 // blow up to fill the screen) and never taller than FIT_MAX_ROW_PX; a new range is only chosen when
@@ -147,6 +138,8 @@ const MANUAL_MAX_ROW_PX = 64;
 // lines instead (short notes would otherwise swell into round blobs).
 const PILL_MAX_PX = 22;
 
+const NO_KEYS: ReadonlySet<number> = new Set();
+
 function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
 }
@@ -155,12 +148,6 @@ export type PartMixState = 'normal' | 'muted' | 'solo';
 export interface LoopRegion {
   start: number;
   end: number;
-}
-
-function midiName(midi: number): string {
-  const name = NOTE_NAMES[((midi % 12) + 12) % 12];
-  const octave = Math.floor(midi / 12) - 1;
-  return `${name}${octave}`;
 }
 
 export class PianoRoll {
@@ -238,6 +225,8 @@ export class PianoRoll {
   // How brightly the voices and the whole surface shine, by the printed dynamics (null: none printed).
   private readonly loudness: LoudnessLight | null;
   private breath: HTMLElement | null = null; // the surface's own veil, beside the canvas
+  private readonly keys: RollKeys; // the keyboard at the left edge, beneath which the music disappears (D70)
+  private keysFollow = false;
   private breathing = NaN; // (not yet set: another piece may have left the veil as it was)
 
   // Ruler measure-number labels, pre-rendered alongside the content buffer (same origin/span, same
@@ -261,6 +250,7 @@ export class PianoRoll {
     this.loudness = loudnessLight(score);
     this.breath = canvas.parentElement?.querySelector<HTMLElement>('#roll-breath') ?? null;
     this.breathe(0);
+    this.keys = new RollKeys(canvas.parentElement!.querySelector<HTMLCanvasElement>('#roll-keys')!);
     this.signatureAt = new Map(signatureChanges(score.measures).map((c) => [c.beat, c]));
 
     this.notesByPart = new Map();
@@ -429,7 +419,7 @@ export class PianoRoll {
    * the first frames of the next Play).
    */
   isAnimating(): boolean {
-    return this.fitGlide !== null || (this.bufferUnpainted > 0 && !this.contentBufferDirty && this.cssWidth > 0);
+    return this.fitGlide !== null || this.keys.moving || (this.bufferUnpainted > 0 && !this.contentBufferDirty && this.cssWidth > 0);
   }
 
   /** Ends a glide where it is and freezes the fitted zoom, so hand scrolling works from there. */
@@ -709,21 +699,19 @@ export class PianoRoll {
     return null;
   }
 
-  /**
-   * Whether a canvas-local point hits the piano-keyboard strip near beat 0 (see
-   * KEYBOARD_WIDTH_PX), and if so, which pitch's key -- for click-to-preview. yToMidi is an
-   * unclamped linear extrapolation, so a click within the keyboard's x-range but above/below the
-   * actual drawn rows (e.g. when the content is shorter than the viewport) is rejected rather
-   * than returning a midi with no visible key.
-   */
-  hitTestKeyboard(x: number, y: number, displayBeat: number): number | null {
-    const keyboardWidthBeats = KEYBOARD_WIDTH_PX / this.pixelsPerBeat;
-    const gapBeats = KEYBOARD_GAP_PX / this.pixelsPerBeat;
-    const beat = this.xToBeat(x, displayBeat);
-    if (beat < -keyboardWidthBeats - gapBeats || beat >= -gapBeats) return null;
-    const midi = this.yToMidi(y);
-    if (midi < this.minMidi || midi > this.maxMidi) return null;
-    return midi;
+  /** The key of the keyboard at a canvas-local point, if there is one: what stands at the edge is played, not the roll beneath. */
+  keyAt(x: number, y: number): number | null {
+    return this.keys.keyAt(x, y - RULER_HEIGHT_PX);
+  }
+
+  /** Holds a key down (null: lets go). */
+  pressKey(midi: number | null) {
+    this.keys.press(midi);
+  }
+
+  /** Whether the keys go down with the music, too. */
+  setKeysFollow(on: boolean) {
+    this.keysFollow = on;
   }
 
   /**
@@ -909,6 +897,9 @@ export class PianoRoll {
 
     ctx.restore();
 
+    this.keys.play(this.keysFollow && playing ? this.keysPlayed(playheadBeat) : NO_KEYS);
+    this.keys.draw({ lo: this.minMidi, hi: this.maxMidi, rowHeight, scale, top: (this.rowY(this.maxMidi) - rowHeight - this.scrollY) * scale, height: contentAreaHeight, dpr: this.dpr });
+
     // Playhead: always the actual current-or-paused position (playheadBeat), not necessarily
     // displayBeat -- panning the view away from it (e.g. browsing while paused) is allowed, and
     // this keeps tracking where the piece is/will resume from. Drawn last, full height.
@@ -1021,6 +1012,25 @@ export class PianoRoll {
       out.splice(first, out.length - first, ...out.slice(first).reverse());
     }
     return out;
+  }
+
+  /** The keys the voices one hears hold down at a beat; before the same key is struck again it comes up. */
+  private keysPlayed(beat: number): ReadonlySet<number> {
+    const keys = new Set<number>();
+    for (const { notes } of this.openParts()) {
+      let lo = 0;
+      let hi = notes.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (notes[mid].startBeat <= beat) lo = mid + 1;
+        else hi = mid;
+      }
+      for (let i = lo - 1; i >= Math.max(0, lo - 10); i--) {
+        const note = notes[i];
+        if (beat < note.startBeat + note.durationBeats - Math.min(0.12, note.durationBeats * 0.3)) keys.add(note.midi + this.transpose);
+      }
+    }
+    return keys;
   }
 
   /** The pane a note shines through at a beat, if it shares its hole. */
@@ -1391,11 +1401,11 @@ export class PianoRoll {
     paintPaper(ctx, 0, 0, widthCss, heightCss, this.paperFrame(-originBeat * this.pixelsPerBeat, 0, rowHeight), 'surface', LANTERN_PAPER);
 
     // Rows shaded like piano keys: black-key rows a touch darker, and a hairline under every C, so
-    // intervals and octaves can be read at a glance without a persistent keyboard.
+    // intervals and octaves can be read at a glance, as the keyboard at the edge goes on into them.
     for (let midi = this.minMidi; midi <= this.maxMidi; midi++) {
       const pc = ((midi % 12) + 12) % 12;
       const y = this.rowY(midi) - rowHeight;
-      if (BLACK_KEY_PITCH_CLASSES.has(pc)) {
+      if (isBlackKey(midi)) {
         ctx.fillStyle = this.theme.color('score-row-shadow').rgba(Number(this.theme.roles['score-row-shadow-lantern-alpha']));
         ctx.fillRect(0, y, widthCss, rowHeight);
       }
@@ -1418,8 +1428,6 @@ export class PianoRoll {
       ctx.fillRect(endX, 0, 1, heightCss);
       ctx.fillRect(endX + 3, 0, 3, heightCss);
     }
-
-    this.paintKeyboard(ctx, localBeatToX(0) - KEYBOARD_GAP_PX - KEYBOARD_WIDTH_PX, lo, hi, rowHeight);
 
     // Notes: dimmed (ducked) parts first, then normal/soloed parts on top, so a soloed voice is
     // never partly covered by a dimmed pill at the same pitch/time. One fill() per part.
@@ -1698,52 +1706,6 @@ export class PianoRoll {
     ctx.fillStyle = towardPaper(color, Number(readTheme().roles['score-key-tint-mix']));
     throughClips(ctx, clear && clipsAround(clear, around), Number(readTheme().roles['score-articulation-alpha']) * (dimmed ? DIMMED_ALPHA : 1), () => ctx.fill(shape));
     ctx.restore();
-  }
-
-  /**
-   * A small piano keyboard just before beat 0 (part of the scrolling content, so it scrolls away
-   * with the piece's start): white keys with hairline joins, shorter black keys on top, C labels.
-   * Uses the note rows' own geometry, so every key lines up with its pitch row.
-   */
-  private paintKeyboard(ctx: CanvasRenderingContext2D, x0: number, lo: number, hi: number, rowHeight: number) {
-    // (Its black keys start 3 px before it, its shadow falls 10 px after it.)
-    if (x0 + KEYBOARD_WIDTH_PX + KEYS_PAD < lo || x0 - 3 > hi) return;
-    const rowTop = (midi: number) => this.rowY(midi) - rowHeight;
-    const yTop = rowTop(this.maxMidi);
-    if (Number(this.theme.roles['score-key-depth'])) {
-      const keys = pianoKeys({ lo: this.minMidi, hi: this.maxMidi, rowHeight, width: KEYBOARD_WIDTH_PX, dpr: this.dpr, label: midiName });
-      ctx.drawImage(keys, x0 - KEYS_PAD, yTop - KEYS_PAD, keys.width / this.dpr, keys.height / this.dpr);
-      return;
-    }
-    const yBottom = rowTop(this.minMidi) + rowHeight;
-    ctx.fillStyle = this.theme.color('score-key-light').css;
-    ctx.fillRect(x0, yTop, KEYBOARD_WIDTH_PX, yBottom - yTop);
-    ctx.fillStyle = this.theme.color('score-key-separator').rgba(Number(readTheme().roles['score-key-separator-alpha']));
-    for (let midi = this.minMidi; midi <= this.maxMidi; midi++) {
-      const pc = ((midi % 12) + 12) % 12;
-      if (BLACK_KEY_PITCH_CLASSES.has(pc)) continue;
-      // Between two white keys with a black key in between, the join sits mid-way through the
-      // black key's row; E-F and B-C have no black key, so their join is the row boundary.
-      if (BLACK_KEY_PITCH_CLASSES.has((pc + 1) % 12)) ctx.fillRect(x0, Math.round(rowTop(midi + 1) + rowHeight / 2), KEYBOARD_WIDTH_PX, 1);
-      else ctx.fillRect(x0, Math.round(rowTop(midi)), KEYBOARD_WIDTH_PX, 1);
-    }
-    ctx.fillStyle = this.theme.color('score-key-dark').css;
-    for (let midi = this.minMidi; midi <= this.maxMidi; midi++) {
-      if (!BLACK_KEY_PITCH_CLASSES.has(((midi % 12) + 12) % 12)) continue;
-      roundedRect(ctx, x0 - 3, rowTop(midi) + 1.5, KEYBOARD_WIDTH_PX * 0.62 + 3, rowHeight - 3, 3);
-      ctx.fill();
-    }
-    ctx.font = `600 9px ${this.theme.fonts['canvas-mono']}`;
-    ctx.fillStyle = this.theme.color('score-key-light-ink').css;
-    ctx.textBaseline = 'middle';
-    for (let midi = this.minMidi; midi <= this.maxMidi; midi++) {
-      if (((midi % 12) + 12) % 12 === 0) ctx.fillText(midiName(midi), x0 + KEYBOARD_WIDTH_PX - 19, rowTop(midi) + rowHeight / 2);
-    }
-    const shadow = ctx.createLinearGradient(x0 + KEYBOARD_WIDTH_PX, 0, x0 + KEYBOARD_WIDTH_PX + 10, 0);
-    shadow.addColorStop(0, this.theme.color('score-key-shadow').rgba(Number(readTheme().roles['score-key-shadow-alpha'])));
-    shadow.addColorStop(1, this.theme.color('score-key-shadow').rgba(0));
-    ctx.fillStyle = shadow;
-    ctx.fillRect(x0 + KEYBOARD_WIDTH_PX, yTop, 10, yBottom - yTop);
   }
 
   /** A syllable rendered once and cached, in the given colour, size and weight. */

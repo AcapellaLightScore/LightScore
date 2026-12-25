@@ -3604,7 +3604,7 @@ Each step ends with a number from the evaluation. "Paid" steps are started by th
    every change; progress up to "Take over". Checked with 5,640 random corrections on 47 stored readings: no broken measure, tie or slur,
    and no measure that does not add up left without a suggestion. Not tried yet: a real phone, and the sound by ear.
    Still open: free text (always as a suggestion first), and the wavering lines on the card.
-   **Listening while comparing, rebuilt 2026-12-25 (owner, D70):** one voice alone or all, a line through the piece, metronome, tempo as a
+   **Listening while comparing, rebuilt 2026-12-25 (owner, D71):** one voice alone or all, a line through the piece, metronome, tempo as a
    slider. Found on the way: the tempo slider of the older view also set how loud the other voices are beside a solo voice in the app
    (it carried the class `duck-range`); sliders that are not that now use the field variant `player-range`. A copy of the app without the
    sandbox (the app run directly on a Mac) now says that it cannot show the original and that the scan is saved.

@@ -111,6 +111,7 @@ try {
     await run(["scripts/browser-player-regressions.mjs"], env);
     await run(["scripts/browser-owner-decisions.mjs"], env);
     await run(["scripts/browser-opening.mjs"], env);
+    await run(["scripts/browser-keys.mjs"], env);
     await run(["scripts/browser-review-routes.mjs"], env);
     await run(["scripts/browser-power-hint.mjs"], env);
   }

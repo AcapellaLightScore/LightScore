@@ -585,21 +585,14 @@ construction. Both bounds shift by the same amount, so the range's *size* — an
 pitches the existing scroll position shows changes, so this needed no `scrollY` adjustment of its
 own and doesn't disturb the untransposed case at all.
 
-**Piano-key gutter, reintroduced in a non-persistent form.** An earlier version kept a full
-keyboard permanently down the left edge (removed in favor of click-to-preview, see the feature descriptions above); a
-simplified version is back — a light/dark band per semitone row (matching real piano key
-coloring, not literal interlocking key shapes) drawn once immediately before beat 0, painted
-directly into `contentBuffer`/`paintContent` like gridlines or notes rather than as a separate
-pinned overlay. Because it lives in the same beat-space-positioned buffer as everything else, it
-scrolls out of view naturally once playback moves past the piece's start, with no extra pinning
-logic needed, and it redraws for free on every existing buffer-rebuild trigger (zoom, resize,
-etc.) without a new one. Its pixel width is converted to an equivalent beat-width at the buffer's
-current `pixelsPerBeat` (`KEYBOARD_WIDTH_PX / pixelsPerBeat`), so it renders as a consistent
-physical size regardless of zoom level. `hitTestKeyboard()` (used by the same click handler
-`hitTestNote()` already wires up, as a fallback when no actual note is hit) maps a click back to
-a MIDI pitch the same way `hitTestNote()` does, previewing the tone through the same
-`audioEngine.previewNote()` path — just without a note-name label, since a keyboard key isn't a
-real `NoteEvent` with its own beat position to anchor one to.
+**The keyboard at the left edge (`pianoKeys.ts`, D70).** One key to each row of the roll, standing
+still while the music disappears beneath it. It has a canvas of its own (`#roll-keys`) above the
+roll's, so the scrolling content never repaints it: the keys at rest are painted once per row height
+and drawn again only when the rows move or a key does. The keyboard goes on beyond the piece's range
+where the view does. `RollKeys.keyAt()` knows the keys' real shapes (beside a black key lies the
+white one); `press()` holds one down, and the pointer handlers in `main.ts` play it through
+`audioEngine.previewNote()` at once, and the next one when the finger slides on. With `?tasten=1` in
+the address the keys also go down with the voices one hears (on trial).
 
 **Self-correcting buffer bounds.** Before blitting, `render()` verifies the content buffer
 actually covers the full visible width and forces an immediate rebuild if it doesn't — a

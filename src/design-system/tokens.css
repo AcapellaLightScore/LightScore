@@ -43,8 +43,6 @@
   --pigment-score-lantern-cavity-night: #08060c;
   --pigment-score-row-shadow-night: rgb(0,0,0);
   --pigment-score-hole-edge-night: rgb(6,4,10);
-  --pigment-score-key-separator: rgb(13,12,22);
-  --pigment-score-key-shadow: rgb(0,0,0);
   --pigment-material-lantern-occlusion-night: rgb(6,4,12);
   --pigment-material-lantern-glow-night: rgb(255,208,156);
   --pigment-material-paper-strand-shadow-night: rgb(4,2,8);
@@ -79,7 +77,6 @@
   --pigment-feedback-note: #a9d38a;
   --pigment-feedback-survey: #c891ee;
   --pigment-shadow-menu: #0003;
-  --pigment-score-key-light: #e8e0d2;
   --pigment-material-wordmark-gold-mid: rgb(196,158,84);
   --pigment-material-wordmark-ink: rgb(239,230,216);
   --pigment-material-wordmark-gold-light: rgb(246,222,160);
@@ -295,7 +292,6 @@
   --ds-score-hole-edge-alpha: .35;
   /* D56: the card has a thickness. A slot shows its cut wall (bare paper) and the shadow it throws. */
   --ds-score-hole-depth: 1;
-  --ds-score-key-depth: 1;
   --ds-score-key-ivory: #ece2ce;
   --ds-score-key-ivory-worn: #cfc3ad;
   --ds-score-key-gloss: #fffdf4;
@@ -499,8 +495,6 @@
   --ds-ribbon-flare-edge: var(--pigment-ribbon-flare-edge);
   --ds-ribbon-spark: var(--pigment-ribbon-spark);
   --ds-material-wordmark-rim: var(--pigment-material-wordmark-rim);
-  --ds-score-key-separator: var(--pigment-score-key-separator);
-  --ds-score-key-shadow: var(--pigment-score-key-shadow);
   --ds-material-paper-strand-light: var(--pigment-material-paper-strand-light);
   --ds-material-paper-warm-fleck: var(--pigment-material-paper-warm-fleck);
   --ds-brand-mark-tile: var(--ds-surface);
@@ -510,10 +504,6 @@
   --ds-backdrop: var(--pigment-backdrop);
   --ds-shadow-menu: 0 var(--ds-space-small) var(--ds-space-section) var(--pigment-shadow-menu);
   --ds-shadow-focus: 0 var(--ds-space-hairline) var(--ds-focus);
-  --ds-score-key-light: var(--pigment-score-key-light);
-  --ds-score-key-dark: var(--pigment-key-dark);
-  --ds-score-key-light-ink: var(--pigment-key-label);
-  --ds-score-key-dark-ink: var(--pigment-key-label);
   --ds-material-wordmark-ink: var(--pigment-material-wordmark-ink);
   --ds-material-wordmark-gold-deep: var(--ds-gold-ink-deep);
   --ds-material-wordmark-gold-mid: var(--ds-gold-ink);
@@ -623,8 +613,6 @@
   --ds-title-name-flare-core-alpha: 0.8;
   --ds-title-name-flare-edge-alpha: 0.25;
   --ds-artwork-cover-voice-alpha: .95;
-  --ds-score-key-separator-alpha: .3;
-  --ds-score-key-shadow-alpha: .45;
   --ds-score-lyric-tint-mix: .62;
   --ds-score-lyric-paper-alpha: .8;
   --ds-score-key-tint-mix: .18;
@@ -826,8 +814,6 @@
 /* Additional renderer pigments retained separately from UI ink (P2 inputs). */
 :root {
   --pigment-lamp-hot-night: rgb(255,249,240);
-  --pigment-key-dark: #17151f;
-  --pigment-key-label: rgba(13,12,22,.62);
   --pigment-fibre-night: rgb(255,244,228);
   --pigment-paper-lamp-night: rgb(255,204,150);
 }
