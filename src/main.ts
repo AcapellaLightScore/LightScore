@@ -40,7 +40,7 @@ import { clearLibrary, scoreBody, deleteImportedSong, readScoreFile, saveSongOrd
 const serverLibraryEnabled = true;
 import { animateRibbons, drawMark, prepareCanvas } from './artwork';
 import { RepertoirePictures } from './booklet';
-import { closeBooklet, openBooklet, type Booklet, type Opening } from './opening';
+import { closeBooklet, openBooklet, type Opening } from './opening';
 import { layLinen } from './linen';
 import { composerName, composerOrder, voicing } from './pieceFacts';
 import { strandsFromScore, type Strands } from './strands';
@@ -435,14 +435,13 @@ document.querySelector<HTMLButtonElement>('#library-back-btn')!.addEventListener
   // silently still playing for the rest of the group. Safe no-op if nothing is loaded/playing
   // (stopPlayback's own guard).
   stopPlayback();
-  void leavePlayer();
+  leavePlayer();
 });
 /** Back to the repertoire: the piece closes, and lies there as its booklet. */
-async function leavePlayer() {
+function leavePlayer() {
   setViewMode('library');
-  const booklet = await bookletOf(loadedSongId);
-  if (!booklet) return;
-  closeBooklet(booklet, playerScreen);
+  const booklet = bookletOf(loadedSongId);
+  if (booklet) closeBooklet(booklet, playerScreen);
 }
 
 // Bumped (v2) to force every device that already has a stored choice from earlier testing back
@@ -1333,7 +1332,8 @@ const OFFLINE_MARK = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none
 /** Thicker the longer the piece is. */
 const leavesOf = (bars: number) => (bars < 54 ? 'thin' : bars < 90 ? 'slim' : bars < 126 ? 'full' : 'thick');
 
-function songCard(song: SongEntry, row = libraryView === 'list', known?: SongMeta): HTMLLIElement {
+function songCard(song: SongEntry): HTMLLIElement {
+  const row = libraryView === 'list';
   // Built with DOM APIs and textContent throughout -- song titles come from the shared library,
   // where anyone with the PIN can set them, so they must never be parsed as HTML.
   const li = createCard({ as: 'li', variant: row ? 'library-row' : 'library' }) as HTMLLIElement;
@@ -1398,8 +1398,7 @@ function songCard(song: SongEntry, row = libraryView === 'list', known?: SongMet
     more.innerHTML = icon('more');
     li.appendChild(more);
   }
-  if (known) filled(known);
-  else if (!unavailable) void songMeta(song).then((m) => {
+  if (!unavailable) void songMeta(song).then((m) => {
     if (!m || !li.isConnected) return;
     filled(m);
     pictures.show(li, cover, m.strands);
@@ -1582,22 +1581,17 @@ songGridEl.addEventListener('click', (e) => {
   if (target.closest('.song-open')) void openPiece(song);
 });
 
-/** The piece as the booklet it lies there as, if that is in sight and may move. */
-async function bookletOf(id: string | null): Promise<Booklet | null> {
-  const place = cardOf(id);
-  const strands = place && pictures.strandsOf(place);
-  if (!strands || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+/** The piece's booklet, if it lies there in sight and may move. (The index is a list: nothing opens in it.) */
+function bookletOf(id: string | null): HTMLElement | null {
+  const place = libraryView === 'list' ? null : cardOf(id);
+  if (!place || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   const { top, bottom } = place.getBoundingClientRect();
-  if (bottom <= 0 || top >= libraryScreen.clientHeight) return null;
-  if (libraryView !== 'list') return { place, strands };
-  const song = allSongs().find((s) => s.id === id);
-  const meta = song && (await songMeta(song));
-  return meta ? { place, strands, cover: songCard(song, false, meta) } : null;
+  return bottom > 0 && top < libraryScreen.clientHeight ? place : null;
 }
 /** Opens a piece from the repertoire: its booklet opens, and only once it moves is the piece read. */
 async function openPiece(song: SongEntry) {
   if (opening && !opening.over) return;
-  const booklet = syncEnabled() && !sharedReady ? null : await bookletOf(song.id);
+  const booklet = syncEnabled() && !sharedReady ? null : bookletOf(song.id);
   if (booklet) {
     opening = openBooklet(booklet, playerScreen);
     await opening.moving;

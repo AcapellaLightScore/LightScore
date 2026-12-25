@@ -48,7 +48,7 @@ const HALOES = [ // CSS px
 ] as const;
 
 /** The voices as light: each line white-hot inside, its own colour around it. */
-export function lightStrands(ctx: CanvasRenderingContext2D, strands: Strands, box: Box, nib: number) {
+function lightStrands(ctx: CanvasRenderingContext2D, strands: Strands, box: Box, nib: number) {
   const theme = readTheme();
   const role = (name: string) => Number(theme.roles[name]);
   const { a: scale } = ctx.getTransform();
@@ -86,15 +86,6 @@ function linesOn(card: HTMLElement, canvas: HTMLCanvasElement): { box: Box; nib:
   // (In the booklet's own measures: it may be lifted, or just opening.)
   const title = card.querySelector<HTMLElement>('.song-title')!;
   return { box: coverBox(w, h, title.offsetTop + title.offsetHeight), nib: coverNib(w) };
-}
-
-/** Paints a cover at once, its lines alight. */
-export function paintCover(card: HTMLElement, strands: Strands) {
-  const canvas = card.querySelector('canvas')!;
-  const ready = prepareCanvas(canvas);
-  if (!ready) return;
-  const { box, nib } = linesOn(card, canvas);
-  lightStrands(ready.ctx, strands, box, nib);
 }
 
 interface Picture {
@@ -155,10 +146,6 @@ export class RepertoirePictures {
   /** Paints again what is on screen (another theme, the fonts are in). */
   repaint() {
     for (const card of this.near) this.paint(card as HTMLElement);
-  }
-
-  strandsOf(card: HTMLElement): Strands | null {
-    return this.pictures.get(card)?.strands ?? null;
   }
 
   /** This card's lines shine, no others. */

@@ -204,6 +204,7 @@ buttons for adding became one that asks. Covers in ivory were tried and dropped:
 player itself. The cover keeps the lines; the first version ran them on across empty pages and faded into the player, which the owner
 found "sketchy": two different pictures of one piece at once. So nothing fades here. The booklet is taken in hand, waits there until the
 piece is read, and only then opens: on a wide screen the player is a double page, on an upright one a single page, and it grows until
-it is the screen. In the index a booklet stands up out of its row first. "Repertoire" closes it again, wherever in the piece one is and
-in either view. It is to say where one is going and to fill the wait with something true, not to be watched: about a second, on the
-device that opened it only. Someone who asked for less motion gets a plain change.
+it is the screen. "Repertoire" closes it again, wherever in the piece one is and in either view. The movement is to say where one is
+going and to fill the wait with something true, not to be watched: about a second, on the device that opened it only. The index is a
+list, and nobody expects a list to open like a book (owner): from there a piece simply comes. So it does for someone who asked for
+less motion.

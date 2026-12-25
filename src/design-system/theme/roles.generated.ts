@@ -483,7 +483,6 @@ export const themeRoleNames = [
   "opacity-hidden",
   "opacity-loading",
   "opacity-visible",
-  "opening-cover-width",
   "opening-dusk",
   "opening-dusk-layer",
   "opening-fold-left",

@@ -1267,7 +1267,6 @@
   --ds-opening-page-layer: calc(var(--ds-layer-toolbar) + 2);
   --ds-opening-layer: calc(var(--ds-layer-toolbar) + 3);
   --ds-opening-perspective: 190vmax;
-  --ds-opening-cover-width: 170px;
   --ds-intro-spot-transition: transform 0.55s var(--ds-ease-standard),
     width 0.55s var(--ds-ease-standard),
     height 0.55s var(--ds-ease-standard),
