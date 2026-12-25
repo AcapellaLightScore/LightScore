@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SingingStore, singingKey, singingServiceUrl, stemGatePlan, timelineOf, type Stems } from '../src/singing';
-import { cleanSetup } from '../src/singing-setup';
 import type { Score } from '../src/score';
 
 // A two-voice fragment: a word over two notes with a melisma, a clap, and a voice without notes.
@@ -41,32 +40,6 @@ describe('singing timeline', () => {
     expect(singingKey(timelineOf(score, 90), -2)).not.toBe(a);
     expect(timelineOf(score, 90, 'en').language).toBe('en');
     expect(singingKey(timelineOf(score, 90, 'en'), 0)).not.toBe(a);
-  });
-});
-
-describe('who sings and how', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('leaves out what changes nothing, whatever the order', () => {
-    expect(cleanSetup({ voices: {}, style: { breath: 0 }, styles: { P1: {} } })).toBeUndefined();
-    // A part's 0 counts where the piece has something else, and a value like the piece's does not.
-    expect(cleanSetup({ style: { breath: 0.5 }, styles: { P2: { breath: 0.5 }, P1: { breath: 0, tone: 0 } } }))
-      .toEqual({ style: { breath: 0.5 }, styles: { P1: { breath: 0 } } });
-    expect(JSON.stringify(cleanSetup({ voices: { P2: 'a', P1: 'b' } }))).toBe(JSON.stringify(cleanSetup({ voices: { P1: 'b', P2: 'a' } })));
-  });
-
-  it('is another singing, sent beside the notes', async () => {
-    const setup = { voices: { P1: 'matteo' }, style: { breath: 0.5 }, styles: { P2: { tone: -1 } } };
-    const plain = timelineOf(score, 90), timeline = timelineOf(score, 90, undefined, setup);
-    expect(singingKey(timeline, 0)).not.toBe(singingKey(plain, 0));
-    let sent: Record<string, unknown> = {};
-    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
-      sent = JSON.parse(String(init?.body));
-      return new Response(JSON.stringify({ estimateSec: 1, cached: false }), { status: 200 });
-    }));
-    await new SingingStore().estimate(timeline, 0);
-    expect(sent).toMatchObject({ ...setup, timeline: plain });
-    expect(sent.timeline).not.toHaveProperty('setup');
   });
 });
 

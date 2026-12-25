@@ -27,7 +27,6 @@ const SCENARIOS = {
   'roll-demo': { piece: 'demo', view: 'roll' },
   'roll-dense': { piece: 'dense', view: 'roll', fromBar: 40 },
   'roll-dense-dynamics': { piece: 'dynamics', view: 'roll', fromBar: 40 },
-  'roll-dense-voice': { piece: 'dense', view: 'roll', fromBar: 40, sound: 'voice' },
   'roll-dense-mixer': { piece: 'dense', view: 'roll', fromBar: 40, mixer: true },
   // The voice light (D54) on: a sung recording stands in for the microphone, one voice on Solo.
   'roll-dense-voicelight': { piece: 'dense', view: 'roll', fromBar: 40, voiceLight: true },

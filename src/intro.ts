@@ -182,12 +182,12 @@ const TOURS: Record<TourId, Step[]> = {
       at: [".voices-panel", "#voice-chips"],
       title: { de: "Deine Stimme hören", en: "Hear your voice" },
       text: {
-        de: "Klick auf deine Stimme, um nur sie zu hören. Mit S bleiben die anderen leise dabei.",
-        en: "Click your voice to hear only it. With S, the others stay in, quietly.",
+        de: "Klick auf deine Stimme, um nur sie zu hören. Mit S bleiben die anderen leise dabei. Darüber wechselst du zwischen Klavier und Gesang.",
+        en: "Click your voice to hear only it. With S, the others stay in, quietly. Above, switch between piano and singing.",
       },
       phone: {
-        de: "Tippe deine Stimme an, um nur sie zu hören. Halte sie gedrückt für mehr.",
-        en: "Tap your voice to hear only it. Hold it for more.",
+        de: "Tippe deine Stimme an, um nur sie zu hören. Halte sie gedrückt für mehr. Links daneben wechselst du zwischen Klavier und Gesang.",
+        en: "Tap your voice to hear only it. Hold it for more. To the left, switch between piano and singing.",
       },
     },
     {
@@ -237,8 +237,8 @@ const TOURS: Record<TourId, Step[]> = {
       at: ["#player-menu-btn"],
       title: { de: "Noch mehr", en: "More" },
       text: {
-        de: "Klang, Swing und Sprache – und diese Einführung, falls du sie nochmal brauchst.",
-        en: "Sound, swing and language – and this introduction, should you need it again.",
+        de: "PDF, Swing und Sprache – und in den Einstellungen diese Einführung, falls du sie nochmal brauchst.",
+        en: "PDF, swing and language – and, under settings, this introduction, should you need it again.",
       },
     },
   ],

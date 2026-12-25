@@ -1005,6 +1005,7 @@
     --ds-player-chip-is-muted-i-opacity: 0.25;
     --ds-player-chips-mixer-padding: var(--ds-space-none) var(--ds-space-row) var(--ds-space-none) var(--ds-space-heading);
     --ds-player-mixer-chip-padding: var(--ds-space-none) var(--ds-size-caption);
+    --ds-player-sound-hint-width: 440px;
     --ds-player-zoom-font: 600 var(--ds-size-label)/1 var(--ds-font-mono);
     --ds-player-info-row-padding: var(--ds-space-none) var(--ds-space-content) var(--ds-space-none) var(--ds-space-action);
     --ds-player-info-metro-opacity: 0.35;

@@ -2,6 +2,7 @@ import { appShellRecipe, brandRecipe, landingRecipe, libraryHeaderRecipe, transc
 import {
   createPlayerPart,
   createMixerVolume,
+  createSoundSwitch,
   createButton,
   createIconButton,
   createInput,
@@ -43,6 +44,9 @@ interface MainCopy {
       | "searchTitles"
       | "sheetMusic"
       | "slower"
+      | "sound"
+      | "soundPiano"
+      | "soundSung"
       | "startTones"
       | "startTonesHint"
       | "stop"
@@ -76,6 +80,7 @@ interface MainCopy {
       | "mixer"
       | "more"
       | "next"
+      | "piano"
       | "play"
       | "plus"
       | "prev"
@@ -85,6 +90,7 @@ interface MainCopy {
       | "search"
       | "list"
       | "sheet"
+      | "sing"
       | "stop"
       | "upload"
       | "user"
@@ -139,6 +145,15 @@ function viewChoice(copy: MainCopy, view: "booklets" | "list", label: "viewBookl
   return button;
 }
 export function createMainScreen(copy: MainCopy) {
+  const soundSwitch = (place: "panel" | "chips") =>
+    createSoundSwitch({
+      label: copy.t("sound"),
+      place,
+      choices: [
+        { sound: "piano", label: copy.t("soundPiano"), icon: copy.icon("piano") },
+        { sound: "sung", label: copy.t("soundSung"), icon: copy.icon("sing") },
+      ],
+    });
   const fragment = document.createDocumentFragment();
   fragment.append(
     append(
@@ -464,6 +479,7 @@ export function createMainScreen(copy: MainCopy) {
             copy.t("reset"),
           ),
         ),
+        soundSwitch("panel"),
         append(
           createPlayerPart("ul", "voice-list", { attrs: { id: "voice-list" } }),
         ),
@@ -480,6 +496,7 @@ export function createMainScreen(copy: MainCopy) {
             "aria-label": `${copy.t("voices")}`,
           },
         }),
+        soundSwitch("chips"),
       ),
       append(
         createPlayerPart("div", "chips-mixer", { attrs: {} }),
@@ -502,6 +519,9 @@ export function createMainScreen(copy: MainCopy) {
         append(shell("div", { id: "roll-breath", class: "roll-breath", "aria-hidden": "true" })),
         append(shell("canvas", { id: "roll-keys", class: "roll-keys", "aria-hidden": "true" })),
         append(shell("canvas", { id: "staff", hidden: true })),
+        createPlayerPart("div", "sound-hint", {
+          attrs: { id: "sound-hint", role: "status", hidden: true },
+        }),
         append(
           createPlayerPart("div", "zoom", {
             attrs: { role: "group", "aria-label": "Zoom" },
