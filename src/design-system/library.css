@@ -1,16 +1,19 @@
-/* D78: what lies over a booklet's tone and its fold: a little of the desk lamp's light (deskLamp.ts), and under
-   the lamp itself the grain of its paper. Each booklet is another piece of the sheet. */
+/* D78, D79: what lies over a booklet's tone and its fold: the grain of its paper, quiet at rest and clear under the
+   desk lamp (deskLamp.ts), and a little of that lamp's light. Each booklet is another piece of the sheet. */
 .ds-library-booklet::before {
   content: var(--ds-content-empty);
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--ds-booklet-lamp);
-  opacity: calc(var(--ds-booklet-near, 0) * var(--ds-booklet-near-strength));
+  background: var(--ds-material-fibre);
+  opacity: var(--ds-booklet-grain-rest);
+}
+.ds-library-booklet[data-near]::before {
+  background-color: color-mix(in srgb, var(--ds-booklet-lamp) calc(var(--ds-booklet-near) * var(--ds-booklet-near-strength) / var(--ds-booklet-grain-rest) * 100%), transparent);
 }
 .ds-library-booklet.is-under-lamp::before {
-  background: var(--ds-material-fibre);
+  background-color: transparent;
   opacity: var(--ds-booklet-grain-opacity);
 }
 .ds-library-booklet:nth-child(3n + 1)::before { background-position: var(--ds-booklet-grain-second); }

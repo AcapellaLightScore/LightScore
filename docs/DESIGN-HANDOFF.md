@@ -94,6 +94,8 @@ see a change, otherwise one command per block. Design questions with pictures, n
 - D78 (light as in a concert hall: notes, one light from above, desk lamp, house light): built on 26 Dec after the owner agreed to the
   concept and its three questions (dark while playing, "Add" without ivory, M and S flat while off). The owner has not yet seen it in the app;
   not tried on Safari or a real phone. Decided (owner, 26 Dec): the house light comes back 4.5 s after a pause (`REST` in `src/houseLight.ts`).
+- D79 (light and fibre fade together, the fibre never ends): built on 26 Dec because the owner found the edge of the light in the menus
+  too hard and the faces too plain; the owner's look is pending. How quiet the rest is: `--ds-house-veil` and the veils beside it.
 - D76 (minus and plus of key and tempo stand still; checking a scan on a phone held sideways): built on 25 Dec, tried here at 667x375,
   844x390 and 932x430 only; the room beside the notch is computed, not seen on a device.
 - Decided, not open (owner, 24 Dec): the list of running scans in the library ("In Arbeit") stays wider than the song cards.

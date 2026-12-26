@@ -301,3 +301,14 @@ What one does answers at once and never waits for light; a slow moment can alway
   painted anew: each level and each control has a shade over its paper and beneath its words, and only its opacity changes. Measured
   while playing: the same work a picture as before, a little more compositing during the change itself. Reduced motion: no transition.
 - *Nobody has to wait.* A tap or a key hurries a booklet that opens, and one opened before on the same day opens faster (`opening.ts`).
+
+## D79: Light and fibre fade together, and the fibre never ends
+
+The owner found D78 too hard where the light stops (26 Dec): in every window the fibre ended on one straight line, below it the sheet was
+quite plain, and so it read as two materials. This changes what D78 says under "Smooth where one works":
+- *One material.* Header, voices, transport, cards, index, slips, windows and resting booklets keep their fibre everywhere, at about a
+  fifth of its strength (`--ds-house-veil` and the veils in the surface tokens; `--ds-booklet-grain-rest`). Toward a light it comes out.
+- *No edge.* Where a light falls, its brightness and the veil over the fibre run out together and in several steps, over the whole height of
+  a window and over a wider circle in the player and on the linen; the linen, too, keeps a little of its weave in the dark.
+- What one presses, writes in or switches stays smooth: buttons, trays, fields. Small grey words keep 4.5:1 on the lit part of a window.
+- The dark of the house light stays plain: there the stage alone has a surface.

@@ -140,11 +140,11 @@ function paintCoverPaper(ctx: CanvasRenderingContext2D, w: number, h: number, un
   ctx.fillRect(0, 0, 13, h);
   ctx.fillStyle = lamp.rgba(0.16);
   ctx.fillRect(0, 0, w, 0.8);
-  if (underLamp) {
-    ctx.globalAlpha = Number(theme.roles['booklet-grain-opacity']);
-    paintPaper(ctx, 0, 0, w, h, STILL);
-    ctx.globalAlpha = 1;
-  } else if (near) {
+  // (Away from the lamp the fibre is only quieter: one paper, D79.)
+  ctx.globalAlpha = Number(theme.roles[underLamp ? 'booklet-grain-opacity' : 'booklet-grain-rest']);
+  paintPaper(ctx, 0, 0, w, h, STILL);
+  ctx.globalAlpha = 1;
+  if (!underLamp && near) {
     ctx.fillStyle = lamp.rgba(near * Number(theme.roles['booklet-near-strength']));
     ctx.fillRect(0, 0, w, h);
   }
