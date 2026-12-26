@@ -289,3 +289,8 @@ What one does answers at once and never waits for light; a slow moment can alway
 - *Quiet until it says something.* Mute and solo lie flat while they are off and rise under the hand; muted is a dark pit with a bright
   letter, solo a light in the voice's colour. The keyboard and the overview stand in the house light (`--ds-score-keys-light`,
   `--ds-overview-light`): they tell where one is, the music is brighter.
+- *The desk lamp.* In the repertoire it hangs over the piece opened last, or over the first (`deskLamp.ts`, `.is-under-lamp`): only there
+  the linen shows its weave, the paper its fibres, and the shadow is long; its neighbours catch a little of the light, the rest is smooth.
+  It stays there while the hand is on other booklets: whose lines shine is told by the hand (D67), where one left off by the lamp. In the
+  index the light lies in the row. In the player it hangs over the title, on the header and what is beneath it at the side.
+- *Ivory.* "Add" is a raised handle now: in the repertoire the most important thing is a piece, not a button. In the player ivory is Play.

@@ -16,7 +16,7 @@ export const colorRoles = [
   'material-wordmark-rim', 'score-lantern-cavity', 'score-row-shadow', 'print-stage-shadow', 'score-voice-light-core',
   'score-hole-edge', 'score-hole-wall', 'print-relief-light', 'print-relief-dark', 'print-card-cut', 'print-card-sheet',
   'score-key-ivory', 'score-key-ivory-worn', 'score-key-gloss', 'score-key-grain', 'score-key-nose', 'score-key-ebony', 'score-key-ebony-lit',
-  'booklet-paper-lit', 'booklet-paper-shade', 'booklet-lamp', 'booklet-hollow', 'booklet-dusk', 'booklet-leaf', 'booklet-leaf-inner', 'booklet-leaf-gap',
+  'booklet-paper-lit', 'booklet-paper-shade', 'booklet-lamp-paper-top', 'booklet-lamp-paper-middle', 'booklet-lamp-paper-foot', 'booklet-lamp', 'booklet-hollow', 'booklet-dusk', 'booklet-leaf', 'booklet-leaf-inner', 'booklet-leaf-gap',
   'material-lantern-occlusion',
   'material-lantern-glow', 'material-paper-strand-shadow', 'material-paper-strand-light', 'material-paper-warm-fleck',
   'page-background', 'surface',

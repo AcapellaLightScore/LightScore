@@ -283,7 +283,7 @@ export function createMainScreen(copy: MainCopy) {
             append(
               createButton({
                 variant: "library-action",
-                intent: "primary",
+                intent: "secondary",
                 text: "",
                 attrs: { id: "import-btn", "aria-label": copy.t("addArrangement") },
               }),

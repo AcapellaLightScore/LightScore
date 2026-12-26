@@ -27,6 +27,8 @@ export const printStyles = {
    * relief is worked out in relief.ts and laid on as a nine-slice border image (D56).
    */
   raised: "tw:material-paper:[:root:root_&]:relief-raised tw:material-paper:[:root:root_&]:[&:not([aria-pressed='true']):not(.is-solo)]:bg-transparent tw:material-paper:[:root:root_&]:[&:not([aria-pressed='true']):not(.is-solo)]:[background-image:var(--ds-print-raised-surface)] tw:material-paper:[:root:root_&]:[&:not([aria-pressed='true']):not(.is-solo):hover]:[background-image:var(--ds-print-raised-hover-surface)] tw:material-paper:[:root:root_&]:[&:active]:relief-pressed tw:material-paper:[:root:root_&]:[&:not(.is-solo):active]:[background-image:var(--ds-print-sunk-surface)] tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:relief-pressed tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:[background-image:var(--ds-print-sunk-surface)] tw:material-paper:[:root:root_&]:[&.is-solo]:relief-tray",
+  /** A handle that stands on the dark ground beside the paper (the repertoire's "Add"): the slide's lighter card, raised. */
+  handle: "tw:material-paper:[:root:root_&]:relief-raised tw:material-paper:[:root:root_&]:[background:var(--ds-print-slide-surface)] tw:material-paper:[:root:root_&]:[&:hover]:[background:var(--ds-print-handle-hover-surface)] tw:material-paper:[:root:root_&]:[&:active]:relief-pressed",
   /** The same for a control with round ends. */
   raisedPill: "tw:material-paper:[:root:root_&]:relief-pill tw:material-paper:[:root:root_&]:[&:hover]:[background-image:var(--ds-print-raised-hover-surface)] tw:material-paper:[:root:root_&]:[&:active]:relief-pill-pressed",
   /** The chosen half of a switch: a slide standing in its tray, moved over what is on. */

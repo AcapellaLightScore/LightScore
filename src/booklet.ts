@@ -109,15 +109,30 @@ function setType(ctx: CanvasRenderingContext2D, el: Element, at: DOMRect) {
   }
 }
 
-/** The bare paper of a booklet, w x h, with its fold on the left. */
-function paintCoverPaper(ctx: CanvasRenderingContext2D, w: number, h: number) {
+/** The bare paper of a booklet, w x h, with its fold on the left. `underLamp`: the desk lamp hangs over it (D78); `near`: how much of its light reaches it. */
+function paintCoverPaper(ctx: CanvasRenderingContext2D, w: number, h: number, underLamp: boolean, near: number) {
   const theme = readTheme();
-  const paper = ctx.createLinearGradient(w * 0.18, -h * 0.02, w * 0.82, h * 1.02);
-  paper.addColorStop(0, theme.color('booklet-paper-lit').css);
-  paper.addColorStop(1, theme.color('booklet-paper-shade').css);
-  ctx.fillStyle = paper;
-  ctx.fillRect(0, 0, w, h);
   const lamp = theme.color('booklet-lamp');
+  ctx.save();
+  let paper: CanvasGradient;
+  if (underLamp) {
+    // (An ellipse, as in --ds-booklet-lamp-surface.)
+    ctx.translate(w * 0.5, h * 0.04);
+    ctx.scale(w * 1.3, h * 0.85);
+    paper = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    paper.addColorStop(0, theme.color('booklet-lamp-paper-top').css);
+    paper.addColorStop(0.52, theme.color('booklet-lamp-paper-middle').css);
+    paper.addColorStop(1, theme.color('booklet-lamp-paper-foot').css);
+    ctx.fillStyle = paper;
+    ctx.fillRect(-1, -1, 2, 3);
+  } else {
+    paper = ctx.createLinearGradient(0, 0, 0, h);
+    paper.addColorStop(0, theme.color('booklet-paper-lit').css);
+    paper.addColorStop(1, theme.color('booklet-paper-shade').css);
+    ctx.fillStyle = paper;
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.restore();
   const hollow = theme.color('booklet-hollow');
   const fold = ctx.createLinearGradient(0, 0, 13, 0); // CSS px, as in --ds-booklet-fold
   for (const [x, c] of [[0, lamp.rgba(0.09)], [3.6, lamp.rgba(0.02)], [6.5, hollow.rgba(0.26)], [8, hollow.rgba(0.05)], [10, lamp.rgba(0.055)], [13, lamp.rgba(0)]] as const) fold.addColorStop(x / 13, c);
@@ -125,9 +140,14 @@ function paintCoverPaper(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillRect(0, 0, 13, h);
   ctx.fillStyle = lamp.rgba(0.16);
   ctx.fillRect(0, 0, w, 0.8);
-  ctx.globalAlpha = 0.5;
-  paintPaper(ctx, 0, 0, w, h, STILL);
-  ctx.globalAlpha = 1;
+  if (underLamp) {
+    ctx.globalAlpha = Number(theme.roles['booklet-grain-opacity']);
+    paintPaper(ctx, 0, 0, w, h, STILL);
+    ctx.globalAlpha = 1;
+  } else if (near) {
+    ctx.fillStyle = lamp.rgba(near * Number(theme.roles['booklet-near-strength']));
+    ctx.fillRect(0, 0, w, h);
+  }
 }
 
 interface Picture {
@@ -208,7 +228,7 @@ export class RepertoirePictures {
     sheet.height = Math.round(h * scale);
     const ctx = sheet.getContext('2d')!;
     ctx.scale(scale, scale);
-    paintCoverPaper(ctx, w, h);
+    paintCoverPaper(ctx, w, h, card.classList.contains('is-under-lamp'), Number(card.dataset.near ?? 0));
     const picture = this.pictures.get(card);
     if (picture) {
       const { box, nib } = linesOn(card, picture.canvas);

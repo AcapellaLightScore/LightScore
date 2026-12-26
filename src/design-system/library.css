@@ -1,12 +1,15 @@
-/* D67: the grain of a booklet's paper (and of the index sheet) lies over its tone and its fold, half as
-   strong as on a page; it has no element of its own. Each booklet is another piece of the sheet. */
-.ds-library-booklet::before,
-.ds-library-song-index::before {
+/* D78: what lies over a booklet's tone and its fold: a little of the desk lamp's light (deskLamp.ts), and under
+   the lamp itself the grain of its paper. Each booklet is another piece of the sheet. */
+.ds-library-booklet::before {
   content: var(--ds-content-empty);
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
+  background: var(--ds-booklet-lamp);
+  opacity: calc(var(--ds-booklet-near, 0) * var(--ds-booklet-near-strength));
+}
+.ds-library-booklet.is-under-lamp::before {
   background: var(--ds-material-fibre);
   opacity: var(--ds-booklet-grain-opacity);
 }

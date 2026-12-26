@@ -42,6 +42,7 @@ import { animateRibbons, drawMark, prepareCanvas } from './artwork';
 import { RepertoirePictures } from './booklet';
 import { closeBooklet, openBooklet, prepareBooklets, type Opening } from './opening';
 import { layLinen } from './linen';
+import { DeskLamp } from './deskLamp';
 import { facesReady } from './faces';
 import { composerName, composerOrder, voicing } from './pieceFacts';
 import { strandsFromScore, type Strands } from './strands';
@@ -1493,7 +1494,9 @@ document.querySelectorAll<HTMLButtonElement>('#lib-view [data-library-view]').fo
 });
 
 // Light lies on one piece only: the one in the hand (pointed at, or reached by keyboard), else the
-// one last opened.
+// one last opened, else the first. The desk lamp stays over the latter (D78).
+const deskLamp = new DeskLamp(document.querySelector<HTMLElement>('.lib-scroll')!, songGridEl);
+const lampCard = () => cardOf(lastOpened()) ?? songGridEl.querySelector<HTMLElement>('.song-card');
 function markLastOpened() {
   const last = cardOf(lastOpened());
   songGridEl.querySelector('.song-note[data-last]')?.remove();
@@ -1502,7 +1505,8 @@ function markLastOpened() {
     note.dataset.last = '';
     last.querySelector('.song-title')!.after(note);
   }
-  pictures.light(last);
+  pictures.light(lampCard());
+  deskLamp.over(lampCard());
 }
 /** The repertoire comes into sight. */
 function showRepertoire() {
@@ -1511,12 +1515,12 @@ function showRepertoire() {
   if (libraryView !== 'list') setTimeout(prepareBooklets, 400);
 }
 const cardUnder = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('.song-card');
-songGridEl.addEventListener('pointerover', (e) => pictures.light(cardUnder(e) ?? cardOf(lastOpened())));
-songGridEl.addEventListener('pointerleave', () => pictures.light(cardOf(lastOpened())));
+songGridEl.addEventListener('pointerover', (e) => pictures.light(cardUnder(e) ?? lampCard()));
+songGridEl.addEventListener('pointerleave', () => pictures.light(lampCard()));
 songGridEl.addEventListener('focusin', (e) => {
-  if ((e.target as HTMLElement).matches(':focus-visible')) pictures.light(cardUnder(e) ?? cardOf(lastOpened()));
+  if ((e.target as HTMLElement).matches(':focus-visible')) pictures.light(cardUnder(e) ?? lampCard());
 });
-songGridEl.addEventListener('focusout', () => pictures.light(cardOf(lastOpened())));
+songGridEl.addEventListener('focusout', () => pictures.light(lampCard()));
 
 songGridEl.addEventListener('click', (e) => {
   const target = e.target as HTMLElement;
@@ -1691,6 +1695,7 @@ const reorder = attachReorder(songGridEl, document.querySelector<HTMLElement>('.
     saveSongOrder(places).catch(()=>location.reload());
   },
   onEnd: () => {
+    deskLamp.fall();
     // (In the index the numbers are the order.)
     if (songListStale || libraryView === 'list') {
       songListStale = false;

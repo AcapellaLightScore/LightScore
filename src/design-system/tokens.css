@@ -409,17 +409,36 @@
   --ds-component-toast-shadow: 0 var(--ds-space-content) var(--ds-space-toolbar) rgba(0, 0, 0, 0.5);
   /* D67: the repertoire lies on linen (linen.ts), and only there: the far ground. A piece is a booklet
      of night paper, its fold at the left, as many leaves as it is long; the index is one sheet of it. */
-  --ds-library-linen: #17131b;
-  --ds-library-linen-weave: .037;
-  --ds-library-ground: radial-gradient(110% 90% at 32% 0, rgb(255 236 212 / 0.05), transparent 60%), radial-gradient(130% 120% at 50% 40%, transparent 50%, rgb(0 0 0 / 0.35)), var(--ds-library-linen);
-  --ds-library-cloth: var(--ds-library-linen-live, none) 0 0 / 256px 256px local;
-  --ds-booklet-paper-lit: #2b2430;
-  --ds-booklet-paper-shade: #231d29;
+  /* D78: the desk lamp of the player hangs over the piece's title. Its light lies on the header and on what is
+     beside the stage beneath it (one light over both: the second is the first, moved up by the header's height). */
+  --ds-player-lamp-light: rgb(255 226 188 / 0.19), rgb(255 226 188 / 0.1) 42%, rgb(255 226 188 / 0.03) 75%, rgb(255 226 188 / 0);
+  --ds-player-lamp-edge: transparent, color-mix(in srgb, var(--ds-house-ground) 30%, transparent) 45%, var(--ds-house-ground) 95%;
+  --ds-player-head-surface: radial-gradient(max(46vw, 320px) max(40vh, 240px) at 34vw -4vh, var(--ds-player-lamp-light)), radial-gradient(max(46vw, 320px) max(40vh, 240px) at 34vw -4vh, var(--ds-player-lamp-edge)), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), var(--ds-house-ground);
+  --ds-player-side-surface: radial-gradient(max(46vw, 320px) max(40vh, 240px) at 34vw calc(-4vh - 60px), var(--ds-player-lamp-light)), radial-gradient(max(46vw, 320px) max(40vh, 240px) at 34vw calc(-4vh - 60px), var(--ds-player-lamp-edge)), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), var(--ds-house-ground);
+  --ds-library-dusk: #1e1924;
+  --ds-library-linen: #2a2430;
+  --ds-library-linen-weave: .085;
+  --ds-library-ground: var(--ds-library-dusk);
+  --ds-library-cloth: radial-gradient(min(470px, 62vw) min(430px, 58vw) at var(--ds-desk-lamp-x, 50%) var(--ds-desk-lamp-y, var(--ds-space-none)), rgb(255 224 184 / 0.24), rgb(255 224 184 / 0.15) 38%, rgb(255 224 184 / 0.04) 74%, rgb(255 224 184 / 0)) local, radial-gradient(min(520px, 68vw) min(480px, 64vw) at var(--ds-desk-lamp-x, 50%) var(--ds-desk-lamp-y, var(--ds-space-none)), transparent 0, color-mix(in srgb, var(--ds-library-dusk) 30%, transparent) 45%, color-mix(in srgb, var(--ds-library-dusk) 97%, transparent) 92%, var(--ds-library-dusk)) local, var(--ds-library-linen-live, none) 0 0 / 256px 256px local, var(--ds-library-linen);
+  --ds-booklet-paper-lit: #352e3d;
+  --ds-booklet-paper-shade: #2f2836;
   --ds-booklet-paper: linear-gradient(180deg, var(--ds-booklet-paper-lit), var(--ds-booklet-paper-shade));
   --ds-booklet-rim: linear-gradient(rgb(255 238 214 / 0.16), rgb(255 238 214 / 0.16)) 0 0 / 100% 0.8px no-repeat, linear-gradient(rgb(255 238 214 / 0.09), rgb(255 238 214 / 0.09)) 0 0 / 0.8px 100% no-repeat;
   --ds-booklet-fold: linear-gradient(90deg, rgb(255 238 214 / 0.09), rgb(255 238 214 / 0.02) 3.6px, rgb(3 2 6 / 0.26) 6.5px, rgb(3 2 6 / 0.05) var(--ds-space-small), rgb(255 238 214 / 0.055) var(--ds-space-segment-dense), transparent calc(var(--ds-space-control) + var(--ds-space-hairline)));
   --ds-booklet-surface: var(--ds-booklet-rim), var(--ds-booklet-fold), var(--ds-booklet-paper);
-  --ds-booklet-sheet-surface: var(--ds-booklet-rim), var(--ds-booklet-paper);
+  /* D78: the booklet under the desk lamp. What little of its light reaches the others lies on their paper alone. */
+  --ds-booklet-lamp-paper-top: #66595d;
+  --ds-booklet-lamp-paper-middle: #4b414b;
+  --ds-booklet-lamp-paper-foot: #342c38;
+  --ds-booklet-lamp-surface: var(--ds-booklet-rim), var(--ds-booklet-fold), radial-gradient(130% 85% at 50% 4%, var(--ds-booklet-lamp-paper-top), var(--ds-booklet-lamp-paper-middle) 52%, var(--ds-booklet-lamp-paper-foot));
+  --ds-booklet-lamp-shadow: 0 var(--ds-space-hairline) var(--ds-space-micro) rgb(2 1 5 / 0.6), 0 var(--ds-space-compact) var(--ds-space-inline) rgb(2 1 5 / 0.38), 0 var(--ds-space-heading) var(--ds-space-touch) rgb(2 1 5 / 0.5);
+  --ds-booklet-lamp-title: #fff6e6;
+  --ds-booklet-lamp-note: #e2d9df;
+  --ds-booklet-lamp-row: radial-gradient(70% 220% at 32% -20%, rgb(255 224 184 / 0.17), rgb(255 224 184 / 0.07) 55%, rgb(255 224 184 / 0)), radial-gradient(76% 240% at 32% -20%, transparent, color-mix(in srgb, var(--ds-booklet-index-paper) 40%, transparent) 50%, var(--ds-booklet-index-paper)), var(--ds-material-fibre);
+  --ds-booklet-index-paper: #322b39;
+  --ds-booklet-near-strength: .06;
+  --ds-booklet-lines-rest: .82;
+  --ds-booklet-sheet-surface: var(--ds-booklet-rim), var(--ds-booklet-index-paper);
   --ds-booklet-lamp: rgb(255 238 214);
   --ds-booklet-hollow: rgb(3 2 6);
   --ds-booklet-dusk: rgb(8 6 11);
@@ -435,7 +454,7 @@
   --ds-booklet-row-rule: rgb(239 231 218 / 0.075);
   --ds-booklet-head-rule: rgb(239 231 218 / 0.2);
   --ds-booklet-row-hover: rgb(255 238 214 / 0.035);
-  --ds-booklet-grain-opacity: .5;
+  --ds-booklet-grain-opacity: .95;
   --ds-booklet-grain-second: 30% 70%;
   --ds-booklet-grain-third: 80% 20%;
   --ds-booklet-grain-fourth: 50% 45%;
@@ -696,6 +715,7 @@
   --ds-print-engraved-shadow: 0 0.8px 0 rgb(255 255 255 / 0.6);
   --ds-print-engraved-filter: drop-shadow(0 0.8px 0 rgb(255 255 255 / 0.7));
   --ds-print-slide-surface: linear-gradient(180deg, #4a4153, #403849);
+  --ds-print-handle-hover-surface: linear-gradient(180deg, #554b5f, #494153);
   --ds-print-raised-hover-surface: linear-gradient(rgb(255 238 214 / 0.05), rgb(255 238 214 / 0.05));
   --ds-print-foil-band: linear-gradient(105deg, rgb(255 238 196 / 0) 40%, rgb(255 246 218 / 0.9) 50%, rgb(255 238 196 / 0) 60%);
   /* D51 print: a solid of opaque ink lies in a bed pressed into the card; pressed, it sinks deeper. */
