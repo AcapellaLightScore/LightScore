@@ -1,6 +1,6 @@
 /**
  * D51 Druck & Papier: on the paper families the type, the solids, the fields and the cards are
- * printed material, seen by one lamp from the upper left. Every value is a theme token
+ * printed material, seen by one lamp from above (D78). Every value is a theme token
  * (--ds-print-*, tokens.css), so a theme prints its own way. The live inputs (the ink's wear, the pinholes of a solid,
  * the crinkle of the foil, the reliefs) are generated per theme by printMaterial.ts.
  */
@@ -15,15 +15,15 @@ export const printStyles = {
   solid: "tw:material-paper:[:root:root_&]:relief-ivory tw:material-paper:[:root:root_&]:[background:var(--ds-print-ivory-surface)] tw:material-paper:[:root:root_&]:[color:var(--ds-print-engraved-ink)] tw:material-paper:[:root:root_&]:[text-shadow:var(--ds-print-engraved-shadow)] tw:material-paper:[:root:root_&]:[&:hover]:[filter:var(--ds-print-ivory-hover)] tw:material-paper:[:root:root_&]:[&_.ic]:[filter:var(--ds-print-engraved-filter)] tw:material-paper:[:root:root_&]:[&_.ic]:[mask-image:none]",
   /** A field is a hollow in the paper: its upper wall in shade, its lower lip catching the lamp. */
   field: "tw:material-paper:[:root:root_&]:surface-print-field-surface tw:material-paper:[:root:root_&]:border-print-field-edge tw:material-paper:[:root:root_&]:shadow-print-field-bed tw:material-paper:[:root:root_&]:[backdrop-filter:var(--ds-print-field-filter)] tw:material-paper:[:root:root_&]:[-webkit-backdrop-filter:var(--ds-print-field-filter)] tw:material-paper:[:root:root_&]:[&:focus-within]:border-print-field-focus-edge tw:material-paper:[:root:root_&]:[&:focus-within]:shadow-print-field-focus",
-  /** Mute and solo at rest: small tabs embossed out of the card. */
-  mix: "tw:material-paper:[:root:root_&]:relief-raised tw:material-paper:[:root:root_&]:[&:not([aria-pressed='true'])]:surface-print-mix-surface tw:material-paper:[:root:root_&]:[&:not([aria-pressed='true']):hover]:[background:var(--ds-print-raised-hover-surface)]",
-  /** Muted, the tab lies pressed in, in its own shade, the letter gone dim. */
-  muteOn: "tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:surface-print-mute-on-surface tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:relief-pressed tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:[color:var(--ds-ink-muted)]",
+  /** Mute and solo while they are off: flat, only a breath lighter than the ground; the hand over them raises them (D78). */
+  mix: "tw:material-paper:[:root:root_&]:border-transparent tw:material-paper:[:root:root_&]:[&:not([aria-pressed='true'])]:surface-print-mix-surface tw:material-paper:[:root:root_&]:[&:not([aria-pressed='true']):hover]:relief-raised tw:material-paper:[:root:root_&]:[&:not([aria-pressed='true']):hover]:[background:var(--ds-print-raised-hover-surface)]",
+  /** Muted, the tab lies pressed in, in its own shade, its letter bright: a shadow alone never says what is on (D78). */
+  muteOn: "tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:surface-print-mute-on-surface tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:relief-pressed tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:[color:var(--ds-ink)]",
   /** Soloed, a lamp in the voice's colour burns in the pit; its letter stands dark before it. */
   soloOn: "tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:rounded-card tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:[background:radial-gradient(circle_at_var(--ds-print-solo-at),_color-mix(in_oklab,_var(--c)_var(--ds-print-solo-core),_var(--ds-print-dab-light))_0,_color-mix(in_oklab,_var(--c)_var(--ds-print-solo-body),_var(--ds-print-dab-dark))_var(--ds-print-solo-body),_color-mix(in_oklab,_var(--c)_var(--ds-print-solo-edge),_var(--ds-print-dab-dark))_100%)] tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:relief-tray tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:[color:var(--ds-print-engraved-ink)] tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:[text-shadow:var(--ds-print-engraved-shadow)]",
   /**
    * Controls lying on the card are embossed out of it (Hochpraegung): the same paper, no frame, lit
-   * from the upper left with their shadow below right. Pressed or switched on, they sink in. The
+   * from above with a short shadow beneath. Pressed or switched on, they sink in. The
    * relief is worked out in relief.ts and laid on as a nine-slice border image (D56).
    */
   raised: "tw:material-paper:[:root:root_&]:relief-raised tw:material-paper:[:root:root_&]:[&:not([aria-pressed='true']):not(.is-solo)]:bg-transparent tw:material-paper:[:root:root_&]:[&:not([aria-pressed='true']):not(.is-solo)]:[background-image:var(--ds-print-raised-surface)] tw:material-paper:[:root:root_&]:[&:not([aria-pressed='true']):not(.is-solo):hover]:[background-image:var(--ds-print-raised-hover-surface)] tw:material-paper:[:root:root_&]:[&:active]:relief-pressed tw:material-paper:[:root:root_&]:[&:not(.is-solo):active]:[background-image:var(--ds-print-sunk-surface)] tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:relief-pressed tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:[background-image:var(--ds-print-sunk-surface)] tw:material-paper:[:root:root_&]:[&.is-solo]:relief-tray",
@@ -35,7 +35,7 @@ export const printStyles = {
   part: "tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:[background:var(--ds-print-slide-surface)] tw:material-paper:[:root:root_&]:[&[aria-pressed='true']]:relief-slide",
   /** One of several larger things (a reading of a measure): the chosen one lies in the paper, ringed in gold. */
   chosen: "tw:material-paper:[:root:root_&]:[&[aria-pressed='true']:not(:active)]:shadow-print-chosen",
-  /** A sheet held above the page is thin paper: what glows beneath it shimmers through (D53). */
+  /** A sheet held above the page: its upper edge in the light, smooth where one reads (D78). */
   float: "tw:material-paper:[:root:root_&]:[background:var(--ds-print-float-surface)] tw:material-paper:[:root:root_&]:[backdrop-filter:var(--ds-print-float-filter)] tw:material-paper:[:root:root_&]:[-webkit-backdrop-filter:var(--ds-print-float-filter)] tw:material-paper:reduced-transparency:[:root:root_&]:surface-surface-raised tw:material-paper:reduced-transparency:[:root:root_&]:[backdrop-filter:none] tw:material-paper:reduced-transparency:[:root:root_&]:[-webkit-backdrop-filter:none]",
   /**
    * The levels around the stage are one thick card (D56): where two of them meet it is scored (a

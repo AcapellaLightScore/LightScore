@@ -42,13 +42,15 @@
     display: none
 }
 /* The keyboard at the roll's left edge (D70): it stands above the music and its shadows, in the same
-   recess. The roll itself takes the touches meant for it. */
+   recess. The roll itself takes the touches meant for it. It stands in the house light, never as bright
+   as the music (D78): it only says how high a row lies. */
 .roll-keys {
     position: absolute;
     inset: var(--ds-print-ruler-height) auto 0 0;
     height: calc(100% - var(--ds-print-ruler-height));
     pointer-events: none;
-    will-change: transform
+    will-change: transform;
+    filter: var(--ds-score-keys-light)
 }
 #roll[hidden] ~ .roll-keys {
     display: none
@@ -129,7 +131,8 @@
     width: 100%;
     height: 100%;
     cursor: pointer;
-    touch-action: none
+    touch-action: none;
+    opacity: var(--ds-overview-light)
 }
 /* At tablet landscape widths, use the compact footer before desktop commands collide. */
 @media (width >= theme(--breakpoint-panel)) and (width < theme(--breakpoint-transport)) {

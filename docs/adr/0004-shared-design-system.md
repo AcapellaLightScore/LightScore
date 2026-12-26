@@ -280,3 +280,12 @@ down while music plays and comes back slowly after some seconds of rest. Ivory i
 What one does answers at once and never waits for light; a slow moment can always be cut short.
 - *The notes.* The wall and shadow of a slot lie inside the note; at the depth D56 gave them they took nearly half of a small note, and
   what was left looked thin and restless. They are shallow now, the notes have their height back, and the light is nearly white again.
+- *One light, from above.* Every relief, shadow, bevel and highlight had its lamp at the upper left; it stands straight above now, as the
+  eye expects it. Only the turning booklet keeps a side component, because a bending page needs one. A control has one edge and one short
+  shadow downward, half as deep as before.
+- *Smooth where one works.* The header, the voices, the transport, the cards and the index are an even ground (`--ds-house-ground`)
+  without fibre. A sheet laid over the page shows its fibre along its upper edge, where the light grazes it, and is smooth where one
+  reads and sets things; floating menus are the same card and opaque (before: thin paper, D53).
+- *Quiet until it says something.* Mute and solo lie flat while they are off and rise under the hand; muted is a dark pit with a bright
+  letter, solo a light in the voice's colour. The keyboard and the overview stand in the house light (`--ds-score-keys-light`,
+  `--ds-overview-light`): they tell where one is, the music is brighter.

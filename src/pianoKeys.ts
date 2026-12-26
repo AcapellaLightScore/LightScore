@@ -276,7 +276,7 @@ function painter(lo: number, hi: number, rowHeight: number, dpr: number): Painte
       ctx.beginPath();
       ctx.rect(0, 0, width, height);
       ctx.clip(); // its shadow falls on the keys, not on the paper beside them
-      cast(ctx, 0.85, 5 * small * up, 3 * small * up, 4 * small * up);
+      cast(ctx, 0.7, 5 * small * up, 1.5 * small * up, 4.5 * small * up);
       ctx.fillStyle = ebony.css;
       ctx.fill(key);
       ctx.restore();

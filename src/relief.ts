@@ -43,9 +43,10 @@ export interface Relief {
 }
 export interface ReliefPaints { light: Color; dark: Color; wall?: Color; sheet?: Color }
 
-// Toward the lamp: up, to the left, and out of the page.
+// Toward the lamp: straight up, and out of the page. The eye takes light to come from above, and from one
+// place only (D78; until then it came from the upper left).
 const LAMP = (() => {
-  const v = [-0.5, -0.72, 0.62];
+  const v = [0, -0.88, 0.62];
   const n = Math.hypot(...v);
   return v.map((a) => a / n);
 })();
@@ -126,13 +127,13 @@ export function reliefPicture(shape: Relief, scale: number, paints: ReliefPaints
       if (mask) mask.data[(j * W + i) * 4 + 3] = 255 * inside;
       if (sunk) {
         // The wall toward the lamp throws its shadow onto the floor.
-        const shadow = cast && !deep ? smooth(-cast, 0.5, edge(x - cast * 0.5, y - cast * 0.72)) * inside * castAlpha : 0;
+        const shadow = cast && !deep ? smooth(-cast, 0.5, edge(x, y - cast * 0.8)) * inside * castAlpha : 0;
         dim = 1 - (1 - dim) * (1 - shadow) * (1 - inside * face);
       } else {
         // It stands on the card: a close, dark shadow where it touches, a wide faint one beyond.
         const beyond = 1 - inside;
-        const close = smooth(cast * 0.55, -cast * 0.35, edge(x - cast * 0.2, y - cast * 0.3)) * castAlpha;
-        const wide = smooth(cast * 1.8, -cast, edge(x - cast * 0.55, y - cast * 0.9)) * castAlpha * 0.8;
+        const close = smooth(cast * 0.55, -cast * 0.35, edge(x, y - cast * 0.35)) * castAlpha;
+        const wide = smooth(cast * 1.8, -cast, edge(x, y - cast)) * castAlpha * 0.8;
         dim = 1 - (1 - dim) * (1 - beyond * close) * (1 - beyond * wide);
         lit = 1 - (1 - lit) * (1 - inside * face);
       }

@@ -1,4 +1,4 @@
-// Print and paper: the paper themes are printed matter, seen by one warm lamp from the upper left.
+// Print and paper: the paper themes are printed matter, seen by one warm lamp from above.
 //
 // - The ink is not set in clean pixels: it takes unevenly (a worn grain with the odd void where a
 //   fibre of the paper didn't take it). The type also spreads a touch at its edges (a text-shadow
@@ -229,7 +229,7 @@ export function paintsGouache(theme: ThemeSnapshot = readTheme()) {
 
 /**
  * Paints what `draw` draws (in `onto`'s current coordinates) as gouache: worn where the brush ran
- * thin, its edges toward the lamp (upper left) lit, those away from it in shade, and a small
+ * thin, its upper edges, toward the lamp, lit, those away from it in shade, and a small
  * shadow of its body on the paper. For pictures painted once (the covers), not per frame.
  */
 export function gouache(onto: CanvasRenderingContext2D, draw: (ctx: CanvasRenderingContext2D) => void, theme: ThemeSnapshot = readTheme()) {
@@ -273,17 +273,17 @@ export function gouache(onto: CanvasRenderingContext2D, draw: (ctx: CanvasRender
   const shade = theme.color('score-row-shadow').css;
   onto.save();
   onto.setTransform(1, 0, 0, 1, 0, 0);
-  // Its shadow on the paper, a little below and to the right.
+  // Its shadow on the paper, a little below.
   rim(shade, 0, 0);
   onto.globalAlpha = role(theme, 'print-gouache-shadow');
-  onto.drawImage(edge, 0.45 * px, 0.9 * px);
+  onto.drawImage(edge, 0, px);
   onto.globalAlpha = 1;
   onto.drawImage(paint, 0, 0);
   // The edges facing the lamp, lit; those facing away, in shade.
-  rim(lit, 0.6, 0.9);
+  rim(lit, 0, 1);
   onto.globalAlpha = role(theme, 'print-gouache-rim');
   onto.drawImage(edge, 0, 0);
-  rim(shade, -0.5, -0.8);
+  rim(shade, 0, -0.9);
   onto.globalAlpha = role(theme, 'print-gouache-shade');
   onto.drawImage(edge, 0, 0);
   onto.restore();
@@ -298,14 +298,15 @@ export function gouache(onto: CanvasRenderingContext2D, draw: (ctx: CanvasRender
  */
 const PAD = 14; // room around a control for the shadow it casts
 const control = (r: number, more: Omit<Relief, 'w' | 'h' | 'r' | 'pad'>): Relief => ({ w: 2 * (r + 4) + 20, h: 2 * (r + 4) + 20, r, pad: PAD, ...more });
-const raised = { height: 2.6, shoulder: 3.6, light: 0.5, dark: 1.15, cast: 5, castAlpha: 0.62, face: 0.018 };
-const pit = { sunk: true, height: 2.4, shoulder: 2.6, light: 0.4, dark: 1.1, cast: 6, castAlpha: 0.66 };
-const ivory = { height: 2.2, shoulder: 4.6, light: 0.7, dark: 0.8, cast: 5, castAlpha: 0.66 };
+// (D78: one edge and one short shadow each. What a control is, is told by its place and its brightness.)
+const raised = { height: 1.7, shoulder: 3.2, light: 0.42, dark: 0.6, cast: 4.5, castAlpha: 0.3, face: 0.045 };
+const pit = { sunk: true, height: 1.6, shoulder: 2.6, light: 0.34, dark: 0.6, cast: 6, castAlpha: 0.34 };
+const ivory = { height: 2, shoulder: 4.6, light: 0.7, dark: 0.5, cast: 5, castAlpha: 0.42 };
 export const RELIEFS: Record<string, Relief> = {
   raised: control(11, raised),
   pressed: control(11, { ...pit, face: 0.24 }),
-  tray: control(12, { ...pit, height: 2.6, shoulder: 2.4, cast: 7 }),
-  slide: control(9, { ...raised, height: 2.4, shoulder: 3, castAlpha: 0.75, face: 0 }),
+  tray: control(12, { ...pit, height: 1.7, shoulder: 2.4, cast: 7 }),
+  slide: control(9, { ...raised, height: 1.6, shoulder: 3, castAlpha: 0.4, face: 0 }),
   'pill-raised': { w: 60, h: 44, r: 22, pad: PAD, ...raised },
   'pill-pressed': { w: 60, h: 44, r: 22, pad: PAD, ...pit, face: 0.24 },
   ivory: control(12, { ...ivory, shoulder: 4 }),
@@ -370,9 +371,9 @@ function deboss(theme: ThemeSnapshot) {
     svg.innerHTML = `<defs><filter id="ds-print-deboss" x="-10%" y="-25%" width="120%" height="150%" color-interpolation-filters="sRGB">
   <feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="linear" slope="3" intercept="-1"/></feComponentTransfer>
   <feComponentTransfer in="solid" result="hole"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>
-  <feOffset in="hole" dx="0.35" dy="0.9" result="fromAbove"/><feGaussianBlur in="fromAbove" stdDeviation="0.45" result="fromAboveSoft"/>
+  <feOffset in="hole" dy="0.95" result="fromAbove"/><feGaussianBlur in="fromAbove" stdDeviation="0.45" result="fromAboveSoft"/>
   <feFlood class="deboss-shade"/><feComposite operator="in" in2="fromAboveSoft"/><feComposite operator="in" in2="solid" result="wall"/>
-  <feOffset in="hole" dx="-0.2" dy="-0.7" result="fromBelow"/><feGaussianBlur in="fromBelow" stdDeviation="0.4" result="fromBelowSoft"/>
+  <feOffset in="hole" dy="-0.7" result="fromBelow"/><feGaussianBlur in="fromBelow" stdDeviation="0.4" result="fromBelowSoft"/>
   <feFlood class="deboss-light"/><feComposite operator="in" in2="fromBelowSoft"/><feComposite operator="in" in2="solid" result="floor"/>
   <feOffset in="solid" dy="0.6" result="below"/><feComposite in="below" in2="solid" operator="out" result="lipShape"/>
   <feFlood class="deboss-lip"/><feComposite operator="in" in2="lipShape" result="lip"/>
