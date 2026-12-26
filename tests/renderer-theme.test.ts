@@ -105,7 +105,7 @@ it('preserves renderer materials while D02 unifies cover and brand paper layers'
     'score-row-shadow': 'rgb(0,0,0)',
     'score-hole-edge': 'rgb(6,4,10)',
     'material-lantern-occlusion': 'rgb(6,4,12)',
-    'material-lantern-glow': 'rgb(255,208,156)',
+    'material-lantern-glow': 'rgb(255,234,212)',
     'material-paper-strand-shadow': 'rgb(4,2,8)',
     'material-paper-strand-light': 'rgb(255,244,228)',
     'material-paper-warm-fleck': 'rgb(70,40,20)',
@@ -233,10 +233,10 @@ it('preserves the historical per-theme intensity inputs and separates screen/pri
     'title-name-glow-layers': [[.45,.22],[.18,.3],[.06,.45]],
     'ribbon-highlight-alpha': [[.55]],
   };
-  // D56, the owner's choice: on night paper the light through the slots a touch less white.
+  // D78, the owner's choice (instead of D56): on night paper the light through the slots nearly white again, the paper round it calmer.
   const chosen: Record<string, Record<string, number[][]>> = { 'night-paper': {
-    'material-lantern-hot-stops': [[.26,.74,.34]],
-    'material-lantern-hole-boost': [[1.12]],
+    'material-lantern-hot-stops': [[.32,.86,.44]],
+    'material-lantern-paper-glow-alpha': [[.08]],
   } };
   for (const theme of ['night-paper']) {
     const roles = new Map<string,string>();

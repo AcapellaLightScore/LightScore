@@ -34,7 +34,7 @@ const ROW_PADDING_SEMITONES = 2;
 // (common in close choral harmony) reads as broken/misaligned, and it's less readable than text
 // sitting clearly below its note.
 const MIN_ROW_HEIGHT_PX = 32;
-const BAR_PAD_PX = 3; // gap from the top of the row to the note pill
+const BAR_PAD_PX = 2; // gap from the top of the row to the note pill
 // Lyrics always sit in a lane under their note (never inside it), sized with the row: 10.5 px
 // text on the smallest rows up to 15 px when follow-the-music zooms in on a phone.
 const LYRIC_MIN_PX = 10.5;
@@ -51,7 +51,7 @@ subscribeTheme(theme => {
   LANTERN_VOID = theme.color('score-lantern-cavity').css;
 }, { immediate: true });
 // How strongly the lamp shows the paper's inside around the reading line (paper.ts backlight).
-const PAPER_BACKLIGHT = 0.3;
+const PAPER_BACKLIGHT = 0.2;
 // The voices' colour filters behind the holes are soft anyway -- painted at reduced resolution.
 const GLASS_SCALE = 0.75;
 const GLASS_SPILL_PX = 1.5; // a shared hole's light reaches this far past it, under the paper
@@ -136,7 +136,7 @@ const FIT_GLIDE_MS = 420;
 const MANUAL_MAX_ROW_PX = 64;
 // Notes never get taller than this -- beyond it, a larger row height becomes space between the
 // lines instead (short notes would otherwise swell into round blobs).
-const PILL_MAX_PX = 22;
+const PILL_MAX_PX = 24;
 
 
 function clamp(v: number, min: number, max: number): number {
@@ -1810,6 +1810,8 @@ function cutHoles(ctx: CanvasRenderingContext2D, pills: [number, number, number]
 // worked out once (relief.ts) and stamped, the round ends as they are and the straight part between
 // them drawn out. The wall is bare paper -- the voice's colour lies behind it and only reaches it
 // where the lamp shines through (the lantern's glow, laid over the roll near the reading line).
+// The wall and its shadow lie inside the note, so they stay thin (D78): twice as deep, they took
+// nearly half of a small note's height, and what was left of the light looked thin and restless.
 const SLOT_PAD = 2; // CSS px of the stamp around the slot
 const SLOT_MIDDLE = 6; // CSS px of straight slot between its ends in the stamp
 type SlotKind = 'cut' | 'pressed';
@@ -1828,7 +1830,7 @@ function slotStamp(kind: SlotKind, w: number, h: number, dpr: number): HTMLCanva
     const k = Math.min(1, h / 13); // a low row's slots have thinner walls
     stamp = reliefPicture(
       kind === 'cut'
-        ? { w, h, r, pad: SLOT_PAD, sunk: true, height: 0, shoulder: 1, cast: 3.4 * k * depth, castAlpha: 0.92, face: 0.03, wall: 1.7 * k * depth }
+        ? { w, h, r, pad: SLOT_PAD, sunk: true, height: 0, shoulder: 1, cast: 2.2 * k * depth, castAlpha: 0.6, face: 0, wall: 0.8 * k * depth }
         : { w, h, r, pad: SLOT_PAD, sunk: true, height: 1.1 * k * depth, shoulder: 2 * k, cast: 2 * k, castAlpha: 0.3, light: 0.55 },
       dpr, paints);
     stamps.set(key, stamp);
@@ -1859,7 +1861,7 @@ function stampSlots(ctx: CanvasRenderingContext2D, pills: [number, number, numbe
 
 /** What the shadow of a hole's upper wall covers of a hole of height h (px): the voices sharing it divide the rest. */
 function wallShade(h: number): number {
-  return Math.min(1, h / 13) * 2.2 * Number(readTheme().roles['score-hole-depth']);
+  return Math.min(1, h / 13) * 1.2 * Number(readTheme().roles['score-hole-depth']);
 }
 
 /** Where a pane's edge (0 the hole's upper one, 1 its lower one) lies in a hole of height h. */

@@ -44,7 +44,7 @@
   --pigment-score-row-shadow-night: rgb(0,0,0);
   --pigment-score-hole-edge-night: rgb(6,4,10);
   --pigment-material-lantern-occlusion-night: rgb(6,4,12);
-  --pigment-material-lantern-glow-night: rgb(255,208,156);
+  --pigment-material-lantern-glow-night: rgb(255,234,212);
   --pigment-material-paper-strand-shadow-night: rgb(4,2,8);
   --pigment-material-paper-strand-light: rgb(255,244,228);
   --pigment-material-paper-warm-fleck: rgb(70,40,20);
@@ -278,9 +278,9 @@
   --ds-library-overlay-backdrop: rgb(8 6 14 / 0.45);
   /* Renderer intensity inputs; retain the historical light/dark appearance exactly. */
   --ds-material-lantern-through-stops: 0 0, .2 0, .5 .22, .8 .38, 1 .46;
-  --ds-material-lantern-hot-stops: .26 .74 .34;
-  --ds-material-lantern-paper-glow-alpha: .11;
-  --ds-material-lantern-hole-boost: 1.12;
+  --ds-material-lantern-hot-stops: .32 .86 .44;
+  --ds-material-lantern-paper-glow-alpha: .08;
+  --ds-material-lantern-hole-boost: 1.3;
   --ds-material-lantern-hot-soft: .55;
   --ds-material-lantern-hot-loud: .45;
   --ds-material-lantern-halo-soft: .3;

@@ -267,3 +267,16 @@ Shift, or by asking for the other end (the way for a finger), and go up, down, b
 together, as one change. The card has one order in every state: which place this is and the arrows to the one before and after it, also
 back to one already looked at; what is asked or what one can do; and at the foot, always in view, the one thing to press when one is
 through ("Fertig", "So übernehmen", "Ja, stimmt so"). With a note in hand only the arrows from note to note are shown.
+
+**D78 (owner, 26 Dec, amends D51, D53, D56, D58, D67 and D70).** Structure only shows in the light. The owner found the app beautiful
+but restless: no clear source of light, everything about equally bright, the grain and the edges speaking everywhere at once. The law
+that came out of it: paper, edges and shadows may be as real as they like, but they are seen only where light falls, and light falls only
+where attention belongs. It is the owner's own rule turned into light: "Reibung an den Stellen, wo Bewusstsein sein soll, und
+Reibungslosigkeit dort, wo Handlung ermöglicht werden soll."
+There are three lights, as in a concert hall. *The music* shines from behind the paper; it alone has colour, and its lamp is always the
+same. *The desk lamp* is one warm light a screen, from above, on what comes next: there one sees fibres, edges and long shadows. *The
+house light* is even and quiet, for everything one works with: smooth faces, clear type, one edge, one short shadow downward. It goes
+down while music plays and comes back slowly after some seconds of rest. Ivory is kept for the one most important thing on a screen.
+What one does answers at once and never waits for light; a slow moment can always be cut short.
+- *The notes.* The wall and shadow of a slot lie inside the note; at the depth D56 gave them they took nearly half of a small note, and
+  what was left looked thin and restless. They are shallow now, the notes have their height back, and the light is nearly white again.
