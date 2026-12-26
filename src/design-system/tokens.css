@@ -417,7 +417,7 @@
   --ds-player-side-surface: radial-gradient(max(46vw, 320px) max(40vh, 240px) at 34vw calc(-4vh - 60px), var(--ds-player-lamp-light)), radial-gradient(max(46vw, 320px) max(40vh, 240px) at 34vw calc(-4vh - 60px), var(--ds-player-lamp-edge)), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), var(--ds-house-ground);
   /* D78: the house light of the player is down (house-light.css). */
   --ds-house-dark: #16121b;
-  --ds-house-dark-aside: linear-gradient(90deg, transparent, var(--ds-house-dark) 45%);
+  --ds-house-dark-aside: linear-gradient(90deg, transparent, var(--ds-house-dark) 12%);
   --ds-house-chosen: rgb(255 240 220 / 0.07);
   --ds-house-title: .74;
   --ds-house-aside: .72;
