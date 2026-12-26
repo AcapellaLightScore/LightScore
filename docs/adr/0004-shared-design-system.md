@@ -294,3 +294,10 @@ What one does answers at once and never waits for light; a slow moment can alway
   It stays there while the hand is on other booklets: whose lines shine is told by the hand (D67), where one left off by the lamp. In the
   index the light lies in the row. In the player it hangs over the title, on the header and what is beneath it at the side.
 - *Ivory.* "Add" is a raised handle now: in the repertoire the most important thing is a piece, not a button. In the player ivory is Play.
+- *The house light goes down* (`houseLight.ts`, `house-light.css`, `data-house="down"` on `#player`). When music begins, faces and reliefs
+  around the stage sink into the dark in 1.6 s; words and signs stay (5:1 at least), what is chosen or on keeps a pale tile, keyboard and
+  overview grow dimmer, the zoom control is gone until the mouse moves. After 4.5 s of rest the light comes back, after a stop to the
+  start sooner; stopping and starting again in rehearsal does not touch it. What the hand is on lies in the light at once. Nothing is
+  painted anew: each level and each control has a shade over its paper and beneath its words, and only its opacity changes. Measured
+  while playing: the same work a picture as before, a little more compositing during the change itself. Reduced motion: no transition.
+- *Nobody has to wait.* A tap or a key hurries a booklet that opens, and one opened before on the same day opens faster (`opening.ts`).

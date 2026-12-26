@@ -1,0 +1,97 @@
+/* D78: the house light of the player (houseLight.ts says when). It goes down while music plays: faces and
+   reliefs sink into the dark, words and signs stay. Nothing is painted anew for it. Each level around the
+   stage, and each control on it, has a shade lying over its paper and beneath its words; only how much of
+   it one sees changes, which the compositor does alone. What the hand is on lies in the light at once. */
+#player {
+    --ds-house-pace: var(--ds-house-up);
+    &[data-house="down"] { --ds-house-pace: var(--ds-house-down); }
+}
+.p-top,
+.voices-panel,
+.overview,
+.chips,
+.chips-mixer,
+.info-row,
+.transport,
+#player :is(.t-btn, .badge, .seg, .seg-item, .stepper, .chip) {
+    isolation: isolate;
+}
+.chips-mixer {
+    overflow: clip;
+}
+#player :is(.t-btn, .badge, .seg, .seg-item, .stepper, .chip, .play-btn),
+.info-row,
+.transport,
+.chips,
+.chips-mixer {
+    position: relative;
+}
+:is(.p-top, .voices-panel, .overview, .chips, .chips-mixer, .info-row, .transport)::before,
+#player :is(.t-btn, .badge, .seg, .seg-item, .stepper, .chip)::before {
+    content: var(--ds-content-empty);
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--ds-house-dark);
+    opacity: 0;
+    transition: opacity var(--ds-house-pace);
+}
+#player[data-house="down"] :is(.p-top, .voices-panel, .overview, .chips, .chips-mixer, .info-row, .transport)::before,
+#player[data-house="down"] :is(.t-btn, .badge, .seg, .seg-item, .stepper, .chip)::before {
+    opacity: 1;
+}
+.chips-mixer::before {
+    background: var(--ds-house-dark-aside);
+}
+/* A control's shade reaches as far as its relief casts a shadow; what is chosen or on keeps a pale tile. */
+#player :is(.t-btn, .badge, .seg, .seg-item, .stepper, .chip)::before {
+    border-radius: inherit;
+    box-shadow: 0 0 0 var(--ds-space-tight) var(--ds-house-dark), 0 var(--ds-space-control-dense) 0 var(--ds-space-control-dense) var(--ds-house-dark);
+}
+/* (A tray's shade lies beneath all that stands in it, so it may reach further all around.) */
+#player :is(.seg, .stepper)::before {
+    box-shadow: 0 0 0 var(--ds-space-segment) var(--ds-house-dark);
+}
+#player :is(.t-btn, .seg-item)[aria-pressed="true"],
+#player .play-btn {
+    z-index: 1; /* (over its neighbours' shades) */
+}
+#player :is(.t-btn, .seg-item)[aria-pressed="true"]::before {
+    background: linear-gradient(var(--ds-house-chosen), var(--ds-house-chosen)), var(--ds-house-dark);
+}
+#player[data-house="down"] :is(.t-btn, .badge, .seg-item, .chip):is(:hover, :active, :focus-visible)::before {
+    opacity: 0;
+    transition: var(--ds-house-hand);
+}
+/* What is only good to know steps back, words included. */
+.p-title,
+.p-top-r,
+.duck,
+.voice-list,
+.zoom,
+#overview,
+#player .stage::after {
+    transition: opacity var(--ds-house-pace);
+}
+.roll-keys {
+    transition: filter var(--ds-house-pace);
+}
+#player[data-house="down"] {
+    .p-title { opacity: var(--ds-house-title); }
+    .p-top-r { opacity: var(--ds-house-aside); }
+    .duck { opacity: var(--ds-house-aside); }
+    #overview { opacity: var(--ds-house-overview); }
+    .stage::after { opacity: var(--ds-house-edge); }
+    .roll-keys { filter: var(--ds-house-keys); }
+    &:not([data-hand]) .zoom:not(:focus-within) { opacity: 0; }
+    :is(.p-top-r, .duck):is(:hover, :focus-within),
+    #overview:hover { opacity: 1; transition: var(--ds-house-hand); }
+    .zoom { transition: var(--ds-house-hand); }
+}
+@media (prefers-reduced-motion: reduce) {
+    #player { --ds-house-up: 0s; --ds-house-down: 0s; --ds-house-hand: none; }
+}
+@media (forced-colors: active) {
+    #player ::before { display: none; }
+}

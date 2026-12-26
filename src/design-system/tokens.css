@@ -415,6 +415,15 @@
   --ds-player-lamp-edge: transparent, color-mix(in srgb, var(--ds-house-ground) 30%, transparent) 45%, var(--ds-house-ground) 95%;
   --ds-player-head-surface: radial-gradient(max(46vw, 320px) max(40vh, 240px) at 34vw -4vh, var(--ds-player-lamp-light)), radial-gradient(max(46vw, 320px) max(40vh, 240px) at 34vw -4vh, var(--ds-player-lamp-edge)), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), var(--ds-house-ground);
   --ds-player-side-surface: radial-gradient(max(46vw, 320px) max(40vh, 240px) at 34vw calc(-4vh - 60px), var(--ds-player-lamp-light)), radial-gradient(max(46vw, 320px) max(40vh, 240px) at 34vw calc(-4vh - 60px), var(--ds-player-lamp-edge)), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), var(--ds-house-ground);
+  /* D78: the house light of the player is down (house-light.css). */
+  --ds-house-dark: #16121b;
+  --ds-house-dark-aside: linear-gradient(90deg, transparent, var(--ds-house-dark) 45%);
+  --ds-house-chosen: rgb(255 240 220 / 0.07);
+  --ds-house-title: .74;
+  --ds-house-aside: .72;
+  --ds-house-overview: .4;
+  --ds-house-edge: .3;
+  --ds-house-keys: brightness(0.32) sepia(0.14) saturate(1.1);
   --ds-library-dusk: #1e1924;
   --ds-library-linen: #2a2430;
   --ds-library-linen-weave: .085;
@@ -1119,6 +1128,9 @@
 /* P6a library/account utility dimensions; theme-independent parity values. */
 :root {
   --ds-library-search-width: 210px;
+  --ds-house-down: 1.6s ease-in-out;
+  --ds-house-up: 2.2s ease-in-out;
+  --ds-house-hand: opacity 0.12s ease-out;
   --ds-booklet-shape: 5 / 7;
   --ds-booklet-corners: var(--ds-space-hairline) 2.4px 2.4px var(--ds-space-hairline);
   --ds-booklet-sheet-corners: var(--ds-space-tight);

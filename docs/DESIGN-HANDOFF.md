@@ -91,6 +91,9 @@ see a change, otherwise one command per block. Design questions with pictures, n
   owner's look is pending. This settles the scan note's request about `scan-key`, `scan-quiet` and the arrows; new buttons there: pick
   `segment` inside a tray for "one of a few", `scan-key` for everything one presses. The voices sheet (menu "Stimmen und Klang") was
   left as it is, the owner wants to rework it. A phone that has the app on its home screen shows the new symbol only once it is added again.
+- D78 (light as in a concert hall: notes, one light from above, desk lamp, house light): built on 26 Dec after the owner agreed to the
+  concept and its three questions (dark while playing, "Add" without ivory, M and S flat while off). The owner has not yet seen it in the app;
+  not tried on Safari or a real phone.
 - D76 (minus and plus of key and tempo stand still; checking a scan on a phone held sideways): built on 25 Dec, tried here at 667x375,
   844x390 and 932x430 only; the room beside the notch is computed, not seen on a device.
 - Decided, not open (owner, 24 Dec): the list of running scans in the library ("In Arbeit") stays wider than the song cards.

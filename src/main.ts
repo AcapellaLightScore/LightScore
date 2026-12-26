@@ -43,6 +43,7 @@ import { RepertoirePictures } from './booklet';
 import { closeBooklet, openBooklet, prepareBooklets, type Opening } from './opening';
 import { layLinen } from './linen';
 import { DeskLamp } from './deskLamp';
+import { HouseLight } from './houseLight';
 import { facesReady } from './faces';
 import { composerName, composerOrder, voicing } from './pieceFacts';
 import { strandsFromScore, type Strands } from './strands';
@@ -378,6 +379,7 @@ function noOpening() {
 }
 const libraryScreen = document.querySelector<HTMLElement>('#library')!;
 const playerScreen = document.querySelector<HTMLElement>('#player')!;
+const houseLight = new HouseLight(playerScreen);
 function setViewMode(mode: 'landing' | 'library' | 'player') {
   if(mode === 'landing') renderLanding();
   app.classList.toggle('mode-landing', mode === 'landing');
@@ -415,6 +417,7 @@ function setViewMode(mode: 'landing' | 'library' | 'player') {
   }
   stopIntro();
   if (mode === 'library') {
+    houseLight.up();
     offerIntro('library');
     showRepertoire();
     // The header's mark had no size while the title screen was showing.
@@ -2151,6 +2154,7 @@ function refreshBindings() {
 }
 
 function syncPlayButtons(playing: boolean) {
+  houseLight.playing(playing, (audioEngine?.getPausedBeat() ?? 0) <= (loopRegion?.start ?? 0));
   document.querySelectorAll<HTMLButtonElement>('[data-action=play]').forEach((b) => {
     b.innerHTML = icon(playing ? 'pause' : 'play');
     b.setAttribute('aria-label', playing ? t('pause') : t('play'));

@@ -16,6 +16,9 @@ import { NIGHT_PAPER, paintPaper, paperRepeatPx, STILL } from './paper';
 const LIFT_MS = 260;
 const OPEN_MS = 900;
 const CLOSE_MS = 720;
+/** One may marvel, but never has to wait (D78): so much faster it goes for a booklet already opened today, and once one taps or presses a key. */
+const KNOWN = 1.7;
+const HURRIED = 3.5;
 /** A single frame that took longer than this moves on as if it had not: rather later than with a jump. */
 const FRAME_MS = 40;
 /** Frames this slow on the way into the hand are no movement: a device without a graphics card. The piece simply comes, then. */
@@ -190,6 +193,9 @@ function frames(step: (ms: number) => boolean): Promise<void> {
   });
 }
 
+/** The booklets opened today, on this visit. */
+const known = new Set<string>();
+
 /** Null where it cannot be drawn: the piece simply comes, then. */
 export function openBooklet(place: HTMLElement, player: HTMLElement, cover: (scale: number) => HTMLCanvasElement): Opening | null {
   const tools = prepareBooklets();
@@ -212,6 +218,12 @@ export function openBooklet(place: HTMLElement, player: HTMLElement, cover: (sca
     clearTimeout(patience);
   };
   const patience = setTimeout(cancel, PATIENCE_MS);
+  const today = `${place.dataset.id}|${new Date().toDateString()}`;
+  let haste = known.has(today) ? KNOWN : 1;
+  known.add(today);
+  const hurry = () => (haste = HURRIED);
+  addEventListener('pointerdown', hurry, true);
+  addEventListener('keydown', hurry, true);
   draw(0, 0, 0);
   void frames((ms) => {
     if (state === 'lies down') up = Math.max(0, up - ms / LIFT_MS);
@@ -220,7 +232,7 @@ export function openBooklet(place: HTMLElement, player: HTMLElement, cover: (sca
       if (up < 1) pace.push(ms);
       else held += ms / 1000;
       if (up > 0.9) taken();
-      if (state === 'opens' && up > 0.8) open = Math.min(1, open + ms / OPEN_MS);
+      if (state === 'opens' && up > 0.8) open = Math.min(1, open + (ms * haste) / OPEN_MS);
     }
     if (state === 'too slow') return true;
     draw(up, open, held);
@@ -228,6 +240,8 @@ export function openBooklet(place: HTMLElement, player: HTMLElement, cover: (sca
   })
     .catch(() => {})
     .finally(() => {
+      removeEventListener('pointerdown', hurry, true);
+      removeEventListener('keydown', hurry, true);
       taken();
       arrived();
       away();
