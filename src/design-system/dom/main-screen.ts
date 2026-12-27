@@ -487,6 +487,7 @@ export function createMainScreen(copy: MainCopy) {
         append(shell("div", { id: "roll-breath", class: "roll-breath", "aria-hidden": "true" })),
         append(shell("canvas", { id: "roll-keys", class: "roll-keys", "aria-hidden": "true" })),
         append(shell("canvas", { id: "staff", hidden: true })),
+        append(shell("canvas", { id: "view-change", class: "view-change", hidden: true, "aria-hidden": "true" })),
         append(
           createPlayerPart("div", "zoom", {
             attrs: { role: "group", "aria-label": "Zoom" },

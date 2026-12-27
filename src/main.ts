@@ -44,6 +44,7 @@ import { closeBooklet, openBooklet, prepareBooklets, type Opening } from './open
 import { layLinen } from './linen';
 import { DeskLamp } from './deskLamp';
 import { HouseLight } from './houseLight';
+import { ViewChange } from './viewChange';
 import { facesReady } from './faces';
 import { composerName, composerOrder, voicing } from './pieceFacts';
 import { strandsFromScore, type Strands } from './strands';
@@ -380,6 +381,7 @@ function noOpening() {
 const libraryScreen = document.querySelector<HTMLElement>('#library')!;
 const playerScreen = document.querySelector<HTMLElement>('#player')!;
 const houseLight = new HouseLight(playerScreen);
+const viewChange = new ViewChange(canvas.parentElement!, canvas, staffCanvas);
 function setViewMode(mode: 'landing' | 'library' | 'player') {
   if(mode === 'landing') renderLanding();
   app.classList.toggle('mode-landing', mode === 'landing');
@@ -3103,7 +3105,7 @@ document.addEventListener('click', (e) => {
       applyZoom(1 / ZOOM_STEP);
       break;
     case 'view':
-      setActiveView(el.dataset.view === 'staff' ? 'staff' : 'roll');
+      setActiveView(el.dataset.view === 'staff' ? 'staff' : 'roll', true);
       break;
     case 'sound':
       if (el.dataset.sound === 'sung') void chooseSung();
@@ -3647,7 +3649,9 @@ function updateVoiceLights(beat: number) {
 /** Renders only whichever view is currently visible -- the hidden one costs nothing per frame. */
 function renderActiveView(displayBeatValue: number, playheadBeatValue: number, moving = false, playing = false) {
   if (voiceLight?.active) updateVoiceTarget();
-  if (activeView === 'staff') staffView?.render(displayBeatValue, playheadBeatValue, moving, playing);
+  if (viewChange.active && viewChange.frame(displayBeatValue, playheadBeatValue, moving, playing, currentPartColor!)) {
+    if (rafId == null) scheduleRender();
+  } else if (activeView === 'staff') staffView?.render(displayBeatValue, playheadBeatValue, moving, playing);
   else {
     pianoRoll?.render(displayBeatValue, playheadBeatValue, moving, playing);
     // A follow-the-music glide keeps going while paused (e.g. after switching a voice off).
@@ -3971,12 +3975,16 @@ const canvasResizeObserver = new ResizeObserver((entries) => {
 });
 for (const c of [canvas, staffCanvas, overviewCanvas]) observePixelSize(canvasResizeObserver, c);
 
-function setActiveView(view: 'roll' | 'staff') {
+/** `going`: from the view shown now, before one's eyes (viewChange.ts); pressed again meanwhile, it is there at once. */
+function setActiveView(view: 'roll' | 'staff', going = false) {
+  const change = going && view !== activeView && !viewChange.active && !reducedMotion.matches && !!pianoRoll && !!staffView;
+  viewChange.stop();
   activeView = view;
   zoomValueEl.textContent = `${Math.round(zoomOf[view] * 100)}%`;
   canvas.hidden = activeView !== 'roll';
   staffCanvas.hidden = activeView !== 'staff';
   document.querySelectorAll<HTMLButtonElement>('#view-seg [data-view]').forEach((b) => updateButton(b,{pressed:b.dataset.view===view}));
+  if (change) viewChange.start(view, pianoRoll!, staffView!);
   // The just-shown canvas may not have had a correct backing-store size while hidden (hidden
   // elements report a zero layout box), so resize before rendering into it.
   resizeCanvases();

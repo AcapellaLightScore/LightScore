@@ -9,6 +9,7 @@ import { SliceRing } from './sliceRing';
 
 import { drawRulerSignature, signatureChanges, type SignatureChange } from './signatures';
 import { drawInkMark, layoutMarks, MARKS_ON, type MarkLayout } from './goldInk';
+import type { NotePlace, Showing } from './viewChange';
 import { drawPlayheadMarker, InkLayer, printInPlace, printsMusic, RULER_WEAR } from './printMaterial';
 
 // Wider than the piano roll's (70): noteheads, stems, accidentals and syllables need the room.
@@ -23,6 +24,8 @@ const PLAYHEAD_X_RATIO = 0.2;
 // so the bar just played stays readable.
 const mobileBreakpointPx = memoizeByTheme(() => parseFloat(breakpoint('score')));
 const MOBILE_PLAYHEAD_X_RATIO = 0.24;
+// ...and elsewhere the reading line keeps at least this far from the clefs and the key.
+const APPROACH_PX = 64;
 const MAX_DPR = 2;
 const LINE_SPACING_PX = 9; // one staff space: distance between two adjacent staff lines
 const SP = LINE_SPACING_PX;
@@ -299,6 +302,14 @@ interface ChordPlace {
 type Segment = { startBeat: number; durationBeats: number };
 
 /** One note as engraved (see layStaff): whether it shows an accidental, its heads, its chord places. */
+/** A laid-out note with its staff and its place on it (see StaffView.headLists). */
+export interface Head {
+  layout: PartLayout;
+  laid: LaidNote;
+  pos: number;
+  hollow: boolean;
+}
+
 interface LaidNote {
   startBeat: number;
   note: NoteEvent;
@@ -686,6 +697,8 @@ export class StaffView {
   private paperCache: HTMLCanvasElement | null = null;
   private paperStamp = '';
   private light = new Afterglow();
+  private narrow = false; // a phone's width
+  private leaning: number | null = null; // see leanTo
   private stats = { slices: 0, sync: 0, ahead: 0, laidMs: 0 };
 
   constructor(canvas: HTMLCanvasElement, score: Score, partColor: (partId: string) => string) {
@@ -744,10 +757,16 @@ export class StaffView {
 
   resize() {
     const rect = this.canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    const size = backingSize(this.canvas, rect.width, rect.height, dpr);
+    // Out of sight it has no size: what is painted waits for it to come back. And nothing changed
+    // (as in PianoRoll.resize): the canvas and the pre-painted music stand.
+    if (!rect.width || !rect.height) return;
+    if (rect.width === this.cssWidth && rect.height === this.cssHeight && dpr === this.dpr && this.canvas.width === size.w && this.canvas.height === size.h) return;
     this.cssWidth = rect.width;
     this.cssHeight = rect.height;
-    this.dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-    const size = backingSize(this.canvas, rect.width, rect.height, this.dpr);
+    this.dpr = dpr;
+    this.narrow = rect.width < mobileBreakpointPx();
     this.canvas.width = size.w;
     this.canvas.height = size.h;
     this.ctx2d.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -916,8 +935,66 @@ export class StaffView {
   }
 
   private playheadX(): number {
-    const ratio = this.cssWidth < mobileBreakpointPx() ? MOBILE_PLAYHEAD_X_RATIO : PLAYHEAD_X_RATIO;
-    return this.gutterPx + (this.cssWidth - this.gutterPx) * ratio;
+    return this.leaning === null ? this.restingX() : this.leaning / this.fill;
+  }
+
+  /**
+   * The reading line at rest: where the roll has it (D80), so that the light stands still when one
+   * goes from one to the other -- unless the clefs and the key need the room (a phone).
+   */
+  private restingX(): number {
+    if (this.narrow) return this.gutterPx + (this.cssWidth - this.gutterPx) * MOBILE_PLAYHEAD_X_RATIO;
+    return Math.max(this.cssWidth * PLAYHEAD_X_RATIO, this.gutterPx + APPROACH_PX);
+  }
+
+  /** Where the reading line stands when the view is at rest, in CSS px. */
+  readingX(): number {
+    return this.inLogicalUnits(() => this.restingX()) * this.fill;
+  }
+
+  /** On the way to the other view (viewChange.ts) the reading line may stand elsewhere; null: at its place again. */
+  leanTo(x: number | null) {
+    this.leaning = x;
+  }
+
+  /** Each staff's notes, laid out; for placeOf. */
+  headLists(): { partId: string; heads: Head[] }[] {
+    return this.visibleLayouts().map((layout) => ({ partId: layout.partId, heads: this.laidStaff(layout).notes.map((laid) => ({ layout, laid, pos: this.staffPosition(laid.note, layout), hollow: !classifyDuration(laid.segments[0]?.durationBeats ?? 1).filled })) }));
+  }
+
+  /** Where a note's (first) head lies on the canvas now, in CSS px. */
+  placeOf({ layout, laid, pos, hollow }: Head, displayBeat: number): NotePlace {
+    const k = this.fill;
+    const x = (this.leaning ?? this.readingX()) + (laid.startBeat - displayBeat) * this.getPixelsPerBeat() + (NOTE_X_OFFSET_PX + (laid.chords?.[0]?.dx ?? 0)) * k;
+    const y = (STAFF_RULER_HEIGHT_PX - this.scrollY + layout.topY + STAFF_HEIGHT_PX - pos * HALF_SPACE_PX) * k;
+    const w = HEAD_W * k;
+    const h = SP * 0.86 * k;
+    return { x: x - w / 2, y: y - h / 2, w, h, hollow, faint: this.dimmedParts.has(layout.partId) };
+  }
+
+  /** Lays out and paints what comes into view at displayBeat a slice at a time, while it is not shown yet; false: all there. */
+  warm(displayBeat: number): boolean {
+    return this.inLogicalUnits(() => {
+      const layouts = this.visibleLayouts();
+      this.ensureLaid(layouts);
+      const ring = this.cssWidth > 0 ? this.ensureRing(this.cssWidth, this.cssHeight) : null;
+      if (!ring) return false;
+      const k = this.dpr * this.fill;
+      const shift = Math.round((this.playheadX() - displayBeat * this.pixelsPerBeat) * k);
+      const [first, last] = ring.span(Math.round(this.musicLeft() * k) - shift, Math.round(this.cssWidth * k) - shift);
+      for (let i = first; i <= last; i++) {
+        if (ring.holds(i)) continue;
+        this.paintSlice(layouts, i);
+        return true;
+      }
+      return false;
+    });
+  }
+
+  /** A note's place on its staff: 0 is the bottom line, one step up a half space. */
+  private staffPosition(note: NoteEvent, layout: PartLayout): number {
+    const sp = this.effectiveSpelling(note);
+    return diatonicIndex(sp.step, sp.octave) - (CLEF_BOTTOM_LINE[layout.clef] - layout.octaveShift * 7);
   }
 
   /**
@@ -954,17 +1031,17 @@ export class StaffView {
   }
 
   /** `moving`: the music is scrolling by itself, so it is shown between device pixels too (see renderLogical). */
-  render(displayBeat: number, playheadBeat: number, moving = false, playing = false) {
+  render(displayBeat: number, playheadBeat: number, moving = false, playing = false, showing: Showing = {}) {
     this.theme = readTheme();
-    const ctx = this.ctx2d;
+    const ctx = showing.onto ?? this.ctx2d;
     if (this.fill === 1) {
-      this.renderLogical(displayBeat, playheadBeat, moving, playing);
+      this.renderLogical(ctx, displayBeat, playheadBeat, moving, playing, showing.bare);
       return;
     }
     ctx.save();
     ctx.scale(this.fill, this.fill);
     try {
-      this.inLogicalUnits(() => this.renderLogical(displayBeat, playheadBeat, moving, playing));
+      this.inLogicalUnits(() => this.renderLogical(ctx, displayBeat, playheadBeat, moving, playing, showing.bare));
     } finally {
       ctx.restore();
     }
@@ -977,8 +1054,8 @@ export class StaffView {
     return { ...this.stats, slots: this.ring.slots, ringW: this.ringMusic?.width ?? 0, ringH: this.ringMusic?.height ?? 0, paperW: this.paperCache?.width ?? 0, paperH: this.paperCache?.height ?? 0, marginW: this.marginCache?.width ?? 0, marginH: this.marginCache?.height ?? 0, mb: Math.round(mb * 10) / 10 };
   }
 
-  private renderLogical(displayBeat: number, playheadBeat: number, moving: boolean, playing: boolean) {
-    const ctx = this.ctx2d;
+  /** `bare`: the paper with its staves and clefs only, those this strong (0..1); see viewChange.ts. */
+  private renderLogical(ctx: CanvasRenderingContext2D, displayBeat: number, playheadBeat: number, moving: boolean, playing: boolean, bare?: number) {
     const width = this.cssWidth;
     const height = this.cssHeight;
     if (width <= 0 || height <= 0) return;
@@ -986,9 +1063,9 @@ export class StaffView {
     const L = this.musicLeft();
     const k = this.dpr * this.fill; // device px per drawing unit
 
-    const startBeat = displayBeat - (this.playheadX() - G) / this.pixelsPerBeat;
+    const startBeat = displayBeat - (this.restingX() - G) / this.pixelsPerBeat;
     const layouts = this.visibleLayouts();
-    const playheadPx = Math.round(this.beatToX(playheadBeat, displayBeat));
+    const playheadPx = this.snapX(this.beatToX(playheadBeat, displayBeat));
     this.ensureLaid(layouts);
     // The pre-painted music lies on a grid of whole device pixels (see paintSlice), so it is shown
     // at whole device pixels: as if at `gridBeat`, within half a device pixel of displayBeat. While
@@ -1009,7 +1086,9 @@ export class StaffView {
     this.paintPaperArea(ctx, L, width, height, frame, part > 0);
     if (playheadPx > G - 60 && playheadPx < width + 160) backlight(ctx, playheadPx, STAFF_RULER_HEIGHT_PX, height - STAFF_RULER_HEIGHT_PX, frame, PAPER_BACKLIGHT);
 
-    if (ring) this.showMusic(ctx, layouts, shift, part, gridBeat, playheadBeat, playing, width, height);
+    if (bare !== undefined) {
+      if (bare > 0) this.drawBareStaves(ctx, layouts, gridBeat, part / k, width, height, bare);
+    } else if (ring) this.showMusic(ctx, layouts, shift, part, gridBeat, playheadBeat, playing, width, height);
     else {
       ctx.save();
       ctx.beginPath();
@@ -1025,13 +1104,15 @@ export class StaffView {
     ctx.beginPath();
     ctx.rect(L, STAFF_RULER_HEIGHT_PX, width - L, height - STAFF_RULER_HEIGHT_PX);
     ctx.clip();
-    ctx.translate(part / k, ring ? Math.round((STAFF_RULER_HEIGHT_PX - this.scrollY + this.ringTop) * k) / k - this.ringTop : STAFF_RULER_HEIGHT_PX - this.scrollY);
-    this.drawTempoMarks(ctx, gridBeat, gridBeat - (this.playheadX() - G) / this.pixelsPerBeat, gridBeat + (width - this.playheadX()) / this.pixelsPerBeat);
+    if (bare === undefined) ctx.translate(part / k, ring ? Math.round((STAFF_RULER_HEIGHT_PX - this.scrollY + this.ringTop) * k) / k - this.ringTop : STAFF_RULER_HEIGHT_PX - this.scrollY);
+    if (bare === undefined) this.drawTempoMarks(ctx, gridBeat, gridBeat - (this.playheadX() - G) / this.pixelsPerBeat, gridBeat + (width - this.playheadX()) / this.pixelsPerBeat);
     ctx.restore();
 
     // Played music steps back, as in the piano roll: it fades into the stage's shadow (stage.css).
-    this.showMargin(ctx, layouts, startBeat, height);
-    if (ring) {
+    ctx.globalAlpha = bare ?? 1;
+    if (bare !== 0) this.showMargin(ctx, layouts, startBeat, height);
+    ctx.globalAlpha = 1;
+    if (ring && bare === undefined) {
       this.drawRulerGround(ctx);
       this.showRing(ctx, this.ringRuler!, shift, part, 0, 0, Math.round(STAFF_RULER_HEIGHT_PX * k), width);
     } else {
@@ -1051,6 +1132,22 @@ export class StaffView {
       ctx.fillRect(playheadPx - 0.5, STAFF_RULER_HEIGHT_PX, 1, height - STAFF_RULER_HEIGHT_PX);
       drawPlayheadMarker(ctx, playheadPx, STAFF_RULER_HEIGHT_PX, height, this.theme);
     }
+  }
+
+  /** The staves without their music, `strength` strong: lines and barlines where the pre-painted ones lie. */
+  private drawBareStaves(ctx: CanvasRenderingContext2D, layouts: PartLayout[], displayBeat: number, dx: number, width: number, height: number, strength: number) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(this.musicLeft(), STAFF_RULER_HEIGHT_PX, width - this.musicLeft(), height - STAFF_RULER_HEIGHT_PX);
+    ctx.clip();
+    ctx.translate(dx, STAFF_RULER_HEIGHT_PX - this.scrollY);
+    ctx.globalAlpha = strength;
+    this.drawFrom = this.musicLeft() - RANGE_SLACK_PX;
+    this.drawTo = width + RANGE_SLACK_PX;
+    const beatAt = (x: number) => displayBeat + (x - this.playheadX()) / this.pixelsPerBeat;
+    this.drawBarlines(ctx, layouts, displayBeat, beatAt(this.drawFrom), beatAt(this.drawTo));
+    for (const layout of layouts) this.drawStaffLines(ctx, layout);
+    ctx.restore();
   }
 
   /**
@@ -1385,7 +1482,7 @@ export class StaffView {
 
   /** Where the box's shadow over the left of the stage has fully lifted (paper): just before the line. */
   private marginFadeEnd(): number {
-    return Math.max(this.gutterPx + 28, this.playheadX() - 6);
+    return Math.max(this.gutterPx + 28, this.restingX() - 6);
   }
 
   /** The pinned left margin: voice name above each staff, then clef and key signature on it. */
@@ -1546,6 +1643,12 @@ export class StaffView {
     }
   }
 
+  /** Staff lines: neutral paper, the same for every voice -- the voice's colour lives in its notes. */
+  private drawStaffLines(ctx: CanvasRenderingContext2D, layout: PartLayout) {
+    ctx.fillStyle = paper(this.dimmedParts.has(layout.partId) ? 0.12 : 0.22);
+    for (let i = 0; i < 5; i++) ctx.fillRect(this.drawFrom, Math.round(layout.topY + i * SP), this.drawTo - this.drawFrom, 1);
+  }
+
   private drawStaff(ctx: CanvasRenderingContext2D, layout: PartLayout, displayBeat: number, startBeat: number, endBeat: number) {
     const color = this.partColor(layout.partId);
     const dimmed = this.dimmedParts.has(layout.partId);
@@ -1554,9 +1657,7 @@ export class StaffView {
     const bottomLineIndex = CLEF_BOTTOM_LINE[layout.clef] - layout.octaveShift * 7;
     const bottomLineY = layout.topY + STAFF_HEIGHT_PX;
 
-    // Staff lines: neutral paper, the same for every voice -- the voice's colour lives in its notes.
-    ctx.fillStyle = paper(dimmed ? 0.12 : 0.22);
-    for (let i = 0; i < 5; i++) ctx.fillRect(this.drawFrom, Math.round(layout.topY + i * SP), this.drawTo - this.drawFrom, 1);
+    this.drawStaffLines(ctx, layout);
     ctx.globalAlpha = dimmed ? DIMMED_ALPHA : 1;
 
     // The notes laid out once (layStaff); those near the stretch drawn are found by binary search
@@ -1614,10 +1715,7 @@ export class StaffView {
     // for. Two voices at once on one staff: the upper one's stems go up, the lower one's down, as
     // engraved -- rather than two stems over each other. Stems joined by a beam in the file are drawn
     // with it (drawBeams), all pointing one way.
-    const placeOf = (n: NoteEvent) => {
-      const sp = this.effectiveSpelling(n);
-      return diatonicIndex(sp.step, sp.octave) - (CLEF_BOTTOM_LINE[layout.clef] - layout.octaveShift * 7);
-    };
+    const placeOf = (n: NoteEvent) => this.staffPosition(n, layout);
     const chords = new Map<NoteEvent, (ChordPlace | undefined)[]>();
     const segmentsOf = new Map<NoteEvent, { startBeat: number; durationBeats: number }[]>();
     const heads = new Map<number, { n: NoteEvent; k: number; dur: number; pos: number }[]>();

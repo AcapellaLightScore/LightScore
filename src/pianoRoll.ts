@@ -14,6 +14,7 @@ import { placeWords, type WordPlace } from './rollWords';
 import { blendStrands, sharedHoles, type Pane, type SharedHole, type Strand } from './sharedHoles';
 import { isBlackKey, midiName, RollKeys } from './pianoKeys';
 import { drawPlayheadMarker, printInPlace, printsMusic, RULER_WEAR } from './printMaterial';
+import type { NotePlace, Showing } from './viewChange';
 import type { VoiceLight } from './voice/voiceLight';
 import { drawHitNote, drawVoiceLight } from './voice/voiceLightRender';
 
@@ -178,6 +179,8 @@ export class PianoRoll {
   private previewNote: { startBeat: number; midi: number } | null = null;
   /** The singer's own light (D54), drawn while the microphone listens; set from main.ts. */
   private voiceLight: VoiceLight | null = null;
+  private leaning: number | null = null; // see leanTo
+  private arriving = false;
   private themeRevision = -1;
   private lyricBitmaps = new Map<string, { canvas: HTMLCanvasElement; cssWidth: number; cssHeight: number }>();
   private lyricMeasureCtx: CanvasRenderingContext2D | null = null;
@@ -529,6 +532,11 @@ export class PianoRoll {
         this.fitGlide = null;
       }
     }
+    if (this.arriving && this.fitGlide) {
+      this.fitView = { ...this.fitGlide.to };
+      this.fitGlide = null;
+    }
+    this.arriving = false;
     const view = this.fitView!;
     this.viewScale = view.row / this.rowHeightPx;
     this.scrollY = (this.maxMidi - view.top) * this.rowHeightPx;
@@ -594,6 +602,11 @@ export class PianoRoll {
     const rect = this.canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     const size = backingSize(this.canvas, rect.width, rect.height, dpr);
+    // Out of sight it has no size: what is painted waits for it to come back, framed afresh then.
+    if (!rect.width || !rect.height) {
+      this.arrive();
+      return;
+    }
     // Nothing changed (a resize is also asked for when only something around the roll did): the
     // canvas, its buffers and the syllables' bitmaps all stand.
     if (rect.width === this.cssWidth && rect.height === this.cssHeight && dpr === this.dpr && this.canvas.width === size.w && this.canvas.height === size.h && this.cssWidth > 0) return;
@@ -639,7 +652,37 @@ export class PianoRoll {
   }
 
   private playheadX(width: number): number {
-    return width * PLAYHEAD_X_RATIO;
+    return this.leaning ?? width * PLAYHEAD_X_RATIO;
+  }
+
+  /** Where the reading line stands when the view is at rest, in CSS px. */
+  readingX(): number {
+    return this.cssWidth * PLAYHEAD_X_RATIO;
+  }
+
+  /** On the way to the other view (viewChange.ts) the reading line may stand elsewhere; null: at its place again. */
+  leanTo(x: number | null) {
+    this.leaning = x;
+  }
+
+  /** Each voice's notes, as laid out: `id` as in the score. */
+  noteLists(): Map<string, NoteEvent[]> {
+    return this.notesByPart;
+  }
+
+  /** Where a note's bar lies on the canvas now, in CSS px; null while its voice is switched off. */
+  placeOf(note: NoteEvent, displayBeat: number): NotePlace | null {
+    if (this.hiddenParts.has(note.partId)) return null;
+    const scale = this.viewScale;
+    const h = this.pillHeight(this.rowHeightPx) * scale;
+    const y = (this.rowY(note.midi + this.transpose) - this.rowHeightPx - this.scrollY + BAR_PAD_PX) * scale;
+    const x = this.playheadX(this.cssWidth) + (note.startBeat - displayBeat) * this.pixelsPerBeat + 1;
+    return { x, y: RULER_HEIGHT_PX + y, w: Math.max(note.durationBeats * this.pixelsPerBeat - 3, 7), h, hollow: false, faint: this.dimmedParts.has(note.partId) };
+  }
+
+  /** Shown after a while out of sight: it frames the music there is now at once, without gliding to it. */
+  arrive() {
+    this.arriving = true;
   }
 
   /**
@@ -711,7 +754,7 @@ export class PianoRoll {
    * `moving`: the music is scrolling by itself (playing, gliding), so it is shown exactly where it is,
    * between device pixels too (see musicX).
    */
-  render(displayBeat: number, playheadBeat: number, moving = false, playing = false) {
+  render(displayBeat: number, playheadBeat: number, moving = false, playing = false, showing: Showing = {}) {
     this.theme = readTheme();
     if (this.themeRevision !== this.theme.revision) {
       this.themeRevision = this.theme.revision;
@@ -724,7 +767,8 @@ export class PianoRoll {
     const width = this.cssWidth;
     const height = this.cssHeight;
     const contentAreaHeight = this.contentAreaHeight();
-    const ctx = this.ctx2d;
+    const ctx = showing.onto ?? this.ctx2d;
+    const bare = showing.bare !== undefined;
     const anchorX = this.playheadX(width);
     this.updateAutoFit(displayBeat);
     ctx.imageSmoothingEnabled = moving;
@@ -811,10 +855,22 @@ export class PianoRoll {
     const bufferBeatToX = (beat: number) => blitX + (beat - this.contentBufferOriginBeat) * this.pixelsPerBeat;
     this.light.frame(playheadBeat, playing, Number(this.theme.roles['score-note-release']));
     this.breathe(this.loudness?.surface(playheadBeat) ?? 0);
-    const sounding = this.soundingNotes(playheadBeat, bufferBeatToX, rowHeight, contentAreaHeight, scale);
+    const sounding = bare ? [] : this.soundingNotes(playheadBeat, bufferBeatToX, rowHeight, contentAreaHeight, scale);
     let lit = false;
     let lampPaper: { frame: PaperFrame; destX: number; destTop: number; srcStartCss: number; srcTop: number; srcHeightCss: number; scale: number } | null = null;
-    if (this.contentBuffer) {
+    if (bare) {
+      const frame = this.paperFrame(blitX - this.contentBufferOriginBeat * this.pixelsPerBeat, -this.scrollY * scale, rowHeight * scale);
+      // The lamp stands behind the bare paper as behind the music: always the same.
+      this.lantern.under(ctx, width, contentAreaHeight, beatToX(playheadBeat), () => {}, []);
+      lit = true;
+      paintPaper(ctx, 0, 0, width, contentAreaHeight, frame, 'surface', LANTERN_PAPER);
+      ctx.save();
+      ctx.scale(1, scale);
+      ctx.translate(0, -this.scrollY);
+      this.paintGround(ctx, bufferBeatToX, width, contentH, rowHeight, 0, width);
+      ctx.restore();
+      backlight(ctx, this.snapToDevicePx(beatToX(playheadBeat)), 0, contentAreaHeight, frame, PAPER_BACKLIGHT);
+    } else if (this.contentBuffer) {
       const destX = blitX;
       // During a follow-the-music glide the buffer is scaled vertically (scale != 1); at rest it
       // is a pixel-aligned 1:1 copy, as before.
@@ -868,7 +924,7 @@ export class PianoRoll {
     // In front of the paper: the lamp's glow and the light spilling from its holes.
     if (lit) this.lantern.over(ctx);
     this.drawSoundingNotes(ctx, sounding, rowHeight, scale);
-    if (this.voiceLight?.active) this.drawVoice(ctx, beatToX, bufferBeatToX, playheadXPos, playheadBeat, rowHeight, scale, width, contentAreaHeight);
+    if (!bare && this.voiceLight?.active) this.drawVoice(ctx, beatToX, bufferBeatToX, playheadXPos, playheadBeat, rowHeight, scale, width, contentAreaHeight);
 
     // Preview note label: set by a click on a note (see hitTestNote); shows its pitch name at the
     // start of that note. Drawn fresh each frame since it's transient UI state, not score content.
@@ -890,7 +946,7 @@ export class PianoRoll {
 
     ctx.restore();
 
-    this.keys.draw({ lo: this.minMidi, hi: this.maxMidi, rowHeight, scale, top: (this.rowY(this.maxMidi) - rowHeight - this.scrollY) * scale, height: contentAreaHeight, dpr: this.dpr });
+    if (!bare) this.keys.draw({ lo: this.minMidi, hi: this.maxMidi, rowHeight, scale, top: (this.rowY(this.maxMidi) - rowHeight - this.scrollY) * scale, height: contentAreaHeight, dpr: this.dpr });
 
     // Playhead: always the actual current-or-paused position (playheadBeat), not necessarily
     // displayBeat -- panning the view away from it (e.g. browsing while paused) is allowed, and
@@ -1357,22 +1413,8 @@ export class PianoRoll {
 
   }
 
-  /** Paints gridlines, notes, and slurs into a buffer strip spanning the full pitch range, using buffer-local (not screen) coordinates. */
-  private paintContent(ctx: CanvasRenderingContext2D, originBeat: number, widthCss: number, heightCss: number, rowHeight: number, slice?: { x0: number; x1: number }) {
-    const localBeatToX = (beat: number) => (beat - originBeat) * this.pixelsPerBeat;
-    // Painting one slice, only what reaches into it is drawn at all (the caller clips to it): as it
-    // was, every slice drew the whole buffer's rows, notes and slurs into its clip -- five times the
-    // work, and the slurs' fade toward the words (throughClips) clipped each of them six times over.
-    // (The plain fills below stay as wide as the buffer: the clip keeps them to the slice at no
-    // cost, and the paper's grain then falls on exactly the same pixels however it is sliced.)
-    const lo = slice ? slice.x0 : 0;
-    const hi = slice ? slice.x1 : widthCss;
-    ctx.clearRect(0, 0, widthCss, heightCss);
-    // Anchored to the music (beat 0, the top row), not to where this buffer starts, and
-    // stretched with it: the holes keep their place in the paper when the roll scrolls, the next
-    // buffer is swapped in, the roll is zoomed or its rows grow.
-    paintPaper(ctx, 0, 0, widthCss, heightCss, this.paperFrame(-originBeat * this.pixelsPerBeat, 0, rowHeight), 'surface', LANTERN_PAPER);
-
+  /** What lies on the paper beneath the notes: the rows and the gridlines, over [lo, hi] of the drawing's x. */
+  private paintGround(ctx: CanvasRenderingContext2D, beatToX: (beat: number) => number, widthCss: number, heightCss: number, rowHeight: number, lo: number, hi: number) {
     // Rows shaded like piano keys: black-key rows a touch darker, and a hairline under every C, so
     // intervals and octaves can be read at a glance, as the keyboard at the edge goes on into them.
     for (let midi = this.minMidi; midi <= this.maxMidi; midi++) {
@@ -1390,17 +1432,35 @@ export class PianoRoll {
 
     // Beat / bar gridlines as plain 1px rects (see render()'s note on fillRect vs stroke).
     for (const marker of this.beatMarkers) {
-      const x = Math.round(localBeatToX(marker.beat));
+      const x = Math.round(beatToX(marker.beat));
       if (x < lo - 20 || x > hi + 20) continue;
       ctx.fillStyle = paper(marker.isDownbeat ? Number(readTheme().roles['score-grid-downbeat-alpha']) : Number(readTheme().roles['score-grid-beat-alpha']));
       ctx.fillRect(x, 0, 1, heightCss);
     }
-    const endX = Math.round(localBeatToX(this.score.totalBeats));
+    const endX = Math.round(beatToX(this.score.totalBeats));
     if (endX > lo - 20 && endX < hi + 20) {
       ctx.fillStyle = paper(Number(readTheme().roles['score-end-bar-alpha']));
       ctx.fillRect(endX, 0, 1, heightCss);
       ctx.fillRect(endX + 3, 0, 3, heightCss);
     }
+  }
+
+  /** Paints gridlines, notes, and slurs into a buffer strip spanning the full pitch range, using buffer-local (not screen) coordinates. */
+  private paintContent(ctx: CanvasRenderingContext2D, originBeat: number, widthCss: number, heightCss: number, rowHeight: number, slice?: { x0: number; x1: number }) {
+    const localBeatToX = (beat: number) => (beat - originBeat) * this.pixelsPerBeat;
+    // Painting one slice, only what reaches into it is drawn at all (the caller clips to it): as it
+    // was, every slice drew the whole buffer's rows, notes and slurs into its clip -- five times the
+    // work, and the slurs' fade toward the words (throughClips) clipped each of them six times over.
+    // (The plain fills below stay as wide as the buffer: the clip keeps them to the slice at no
+    // cost, and the paper's grain then falls on exactly the same pixels however it is sliced.)
+    const lo = slice ? slice.x0 : 0;
+    const hi = slice ? slice.x1 : widthCss;
+    ctx.clearRect(0, 0, widthCss, heightCss);
+    // Anchored to the music (beat 0, the top row), not to where this buffer starts, and
+    // stretched with it: the holes keep their place in the paper when the roll scrolls, the next
+    // buffer is swapped in, the roll is zoomed or its rows grow.
+    paintPaper(ctx, 0, 0, widthCss, heightCss, this.paperFrame(-originBeat * this.pixelsPerBeat, 0, rowHeight), 'surface', LANTERN_PAPER);
+    this.paintGround(ctx, localBeatToX, widthCss, heightCss, rowHeight, lo, hi);
 
     // Notes: dimmed (ducked) parts first, then normal/soloed parts on top, so a soloed voice is
     // never partly covered by a dimmed pill at the same pitch/time. One fill() per part.
