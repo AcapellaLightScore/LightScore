@@ -867,6 +867,7 @@ export class PianoRoll {
       ctx.save();
       ctx.scale(1, scale);
       ctx.translate(0, -this.scrollY);
+      ctx.globalAlpha = showing.bare!;
       this.paintGround(ctx, bufferBeatToX, width, contentH, rowHeight, 0, width);
       ctx.restore();
       backlight(ctx, this.snapToDevicePx(beatToX(playheadBeat)), 0, contentAreaHeight, frame, PAPER_BACKLIGHT);

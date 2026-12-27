@@ -57,7 +57,7 @@
 }
 /* From the roll to the staves and back (D80, viewChange.ts): both views are shown, the one that comes
    beneath the one that goes, and above them the notes on their way, in the roll's light. The keyboard
-   goes out where it stands, before the clefs come, and comes up again once they have gone. */
+   goes and comes with its sheet (viewChange.ts). */
 .view-change {
     position: absolute;
     inset: 0;
@@ -77,11 +77,8 @@
 .stage[data-change="roll"] #staff {
     pointer-events: none
 }
-.stage[data-change="staff"] :is(.roll-keys, .roll-breath) {
+.stage[data-change="staff"] .roll-breath {
     animation: ds-view-goes var(--ds-duration-normal) ease-out both
-}
-.stage[data-change="roll"] .roll-keys {
-    animation: ds-view-comes var(--ds-duration-note-in) ease-out var(--ds-duration-note-out) both
 }
 /* (Where pictures come too slowly for a movement.) */
 .stage[data-change="appear"] :is(#roll, #staff, .roll-keys) {
