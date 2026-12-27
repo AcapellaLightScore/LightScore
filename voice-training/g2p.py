@@ -3,7 +3,7 @@ dictionary (CC BY 4.0; uvular R, vocalised R as ɐ), compounds split into dictio
 espeak-ng as the last resort for both. Each word reports where its phones came from, so unknown
 words can be checked.
 """
-import os, re, subprocess, unicodedata
+import os, re, subprocess, sys, unicodedata
 import cmudict
 from phones import ARPA, GERMAN, GERMAN_VOWELS, arpa_tokens, german_tokens, is_vowel
 
@@ -44,7 +44,13 @@ ASPIRATED = {'pʰ': 'p', 'tʰ': 't', 'kʰ': 'k', 'cʰ': 'k', 'c': 'k', 'ɟ': 'ɡ
 SYLLABIC = {'n̩': ['ə', 'n'], 'm̩': ['ə', 'm'], 'l̩': ['ə', 'l']}
 
 # espeak-ng's German and English IPA, as the phones used here.
-ESPEAK_DE = {'ɑː': ['aː'], 'ɾ': ['ʁ'], 'r': ['ʁ'], 'ɜ': ['ɐ'], 'ɔø': ['ɔʏ'], 'aɪ': ['aj'], 'aʊ': ['aw'], 'ɑ': ['a'], 'ɐ': ['ɐ'], 'ʔ': []}
+ESPEAK_DE = {'ɑː': ['aː'], 'ɾ': ['ʁ'], 'r': ['ʁ'], 'ɜ': ['ɐ'], 'ɔø': ['ɔʏ'], 'aɪ': ['aj'], 'aʊ': ['aw'], 'ɑ': ['a'], 'ɐ': ['ɐ'], 'ʔ': [],
+             # espeak-ng writes its phoneme UR (durch, kurz, wurde) as two question marks: the syllable was lost.
+             '??': ['ʊ', 'ʁ'],
+             # English words in German text, read by its English voice.
+             'ɹ': ['ʁ'], 'ɛɪ': ['ɛ', 'j'], 'eɪ': ['ɛ', 'j'], 'ɒ': ['ɔ'], 'ʌ': ['a'], 'əʊ': ['oː'], 'oʊ': ['oː'], 'eə': ['ɛː'], 'ɔː': ['ɔ'],
+             'ɜː': ['œ'], 'əl': ['ə', 'l'], 'ɑ̃': ['a', 'ŋ'], 'aɪə': ['aj', 'ə'], 'ɔɪ': ['ɔʏ'], 'θ': ['s'], 'ð': ['z'], 'iə': ['iː', 'ə'],
+             'ʊə': ['uː', 'ə'], 'æ': ['ɛ']}
 ESPEAK_EN = {
     'ɑː': ['aa1'], 'ɑ': ['aa1'], 'æ': ['ae1'], 'ʌ': ['ah1'], 'ə': ['ah0'], 'ɐ': ['ah0'], 'ɔː': ['ao1'], 'ɔ': ['ao1'], 'aʊ': ['aw1'],
     'aɪ': ['ay1'], 'ɛ': ['eh1'], 'ɜː': ['er1'], 'ɚ': ['er0'], 'eɪ': ['ey1'], 'ɪ': ['ih1'], 'ᵻ': ['ih0'], 'i': ['iy0'], 'iː': ['iy1'],
@@ -52,13 +58,29 @@ ESPEAK_EN = {
     'ɔːɹ': ['ao1', 'r'], 'oːɹ': ['ao1', 'r'], 'ɛɹ': ['eh1', 'r'], 'ɪɹ': ['ih1', 'r'], 'ʊɹ': ['uh1', 'r'], 'aɪɚ': ['ay1', 'er0'],
     'aɪə': ['ay1', 'ah0'], 'b': ['b'], 'd': ['d'], 'f': ['f'], 'ɡ': ['g'], 'h': ['hh'], 'dʒ': ['jh'], 'k': ['k'], 'l': ['l'], 'm': ['m'],
     'n': ['n'], 'ŋ': ['ng'], 'p': ['p'], 'ɹ': ['r'], 's': ['s'], 'ʃ': ['sh'], 't': ['t'], 'tʃ': ['ch'], 'θ': ['th'], 'ð': ['dh'],
-    'v': ['v'], 'w': ['w'], 'j': ['y'], 'z': ['z'], 'ʒ': ['zh'], 'ʔ': ['q'], 'n̩': ['ah0', 'n'],
+    'v': ['v'], 'w': ['w'], 'j': ['y'], 'z': ['z'], 'ʒ': ['zh'], 'ʔ': ['q'], 'n̩': ['ah0', 'n'], 'iə': ['iy0', 'ah0'], 'oː': ['ao1'], 'x': ['k'], 'r': ['r'], 'ɬ': ['l'],
 }
 
 
 def espeak(word: str, voice: str) -> list[str]:
     out = subprocess.run(['espeak-ng', '-v', voice, '-q', '--ipa', '--sep=_', word], capture_output=True, text=True).stdout
+    out = re.sub(r'\([a-z-]+\)', '_', out)            # "(en)": another language's voice reads what follows
     return [p.strip('ˈˌ') for p in out.replace('\n', '_').replace(' ', '_').split('_') if p.strip('ˈˌ')]
+
+
+def from_espeak(phones: list[str], names: dict[str, list[str]], known=()) -> list[str]:
+    """espeak's phones by our names. One we have no name for is taken apart sign by sign, and what is left over
+    is reported: dropped in silence, it took a syllable with it (durchzudreh'n)."""
+    out = []
+    for p in phones:
+        if p in names or p in known:
+            out += names.get(p, [p])
+            continue
+        parts = [q for c in p for q in names.get(c, [c] if c in known else [])]
+        if not parts:
+            print(f'espeak: no name for {p!r} in {phones}', file=sys.stderr)
+        out += parts
+    return out
 
 
 class G2P:
@@ -107,7 +129,7 @@ class G2P:
             variants = [self._german_clean(v) for v in self.de[word]]
             # Several pronunciations (some casual, "wir" as "mɐ"): the one closest to espeak's careful
             # reading. Far from it even so, the word is marked for a look (the dictionary has slips).
-            ref = self._german_clean([q for p in espeak(word, 'de') for q in ESPEAK_DE.get(p, [p])])
+            ref = self._german_clean(from_espeak(espeak(word, 'de'), ESPEAK_DE, set(GERMAN) | set(SYLLABIC) | set(ASPIRATED)))
             pick = min(variants, key=lambda v: edit(v, ref))
             # Spelt ä, read ɛː by espeak, but eː in the dictionary (später): sung open, as written.
             if 'ä' in word and 'ɛː' in ref and 'ɛː' not in pick and 'eː' in pick:
@@ -118,9 +140,7 @@ class G2P:
         parts = self._compound(word)
         if parts:
             return [p for part in parts for p in self.german(part)[0]], 'compound ' + '+'.join(parts)
-        phones = []
-        for p in espeak(word, 'de'):
-            phones += ESPEAK_DE.get(p, [p] if p in GERMAN else [])
+        phones = from_espeak(espeak(word, 'de'), ESPEAK_DE, set(GERMAN) | set(SYLLABIC) | set(ASPIRATED))
         return self._german_clean(phones), 'espeak'
 
     def _german_clean(self, phones: list[str]) -> list[str]:
@@ -179,10 +199,7 @@ class G2P:
                 if fits:
                     return fits[0], 'dictionary'
             return variants[0], 'dictionary'
-        phones = []
-        for p in espeak(word, 'en-us'):
-            phones += ESPEAK_EN.get(p, [])
-        return phones, 'espeak'
+        return from_espeak(espeak(word, 'en-us'), ESPEAK_EN), 'espeak'
 
     def word(self, word: str, lang: str, syllables: int | None = None) -> tuple[list[str], list[list[str]], str]:
         """(phones, recogniser tokens per phone, source) for one word; syllables: the notes it is written

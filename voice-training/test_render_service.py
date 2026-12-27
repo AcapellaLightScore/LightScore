@@ -206,6 +206,14 @@ class LyricsWithoutLetters(unittest.TestCase):
             self.assertEqual(self.lines(odd, 'du')[0][0], 'du', odd)      # at the start: the first real one
             self.assertEqual(self.lines(odd)[0][0], 'a', odd)
 
+    def test_no_syllable_is_lost_in_espeaks_reading(self):
+        """espeak writes the ur of durch as "??": "durchzudreh'n" was sung "dchzudrehn" (owner, 2026-12-27)."""
+        import g2p, os
+        g = g2p.G2P(g2p.fetch_german_dict(os.path.expanduser('~/.cache/lightscore-voice')))
+        self.assertEqual(''.join(g.word("durchzudreh'n", 'de')[0]), 'dʊʁçtsuːdʁeːn')
+        self.assertIn('ʁ', g.word('durch', 'de')[0][1:])
+        self.assertEqual(g2p.from_espeak(['a', 'aʊ', 'ɑb'], g2p.ESPEAK_DE, {'a', 'b'}), ['a', 'aw', 'a', 'b'])
+
     def test_every_phone_of_the_readings_has_a_sung_one(self):
         import render
         sung = {f'de/{p}' for p in 'a aː b d eː f h iː j k l m n oː p s t uː v øː ŋ ɡ ʁ ʃ tʃ'.split()} | {'en/zh', 'en/jh', 'en/w'}
