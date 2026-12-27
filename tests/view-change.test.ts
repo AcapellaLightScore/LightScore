@@ -32,27 +32,13 @@ describe('from the roll to the staves', () => {
     const at: NotePlace = { x: 500, y: 100, w: 10, h: 8, hollow: false, faint: false };
     for (const w of [7, 40, 1600]) {
       const bar: NotePlace = { x: 100, y: 300, w, h: 14, hollow: false, faint: false };
-      expect(between(bar, at, 0, 0)).toMatchObject({ x: 100, y: 300, w, h: 14 });
-      const end = between(bar, at, 1, 1);
+      expect(between(bar, at, 0)).toMatchObject({ x: 100, y: 300, w, h: 14 });
+      const end = between(bar, at, 1);
       expect([end.x, end.y, end.w, end.h].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([500, 100, 10, 8]);
-      // First time, then pitch: its length has become a point where it begins, still on its row.
-      const point = between(bar, at, 1, 0);
-      expect([point.x, point.w, point.y + point.h / 2, point.tilt]).toEqual([500, 10, 307, -0]);
+      // On the way it only ever gets nearer to the size it will have.
+      const widths = Array.from({ length: 21 }, (_, i) => between(bar, at, i / 20).w);
+      for (let i = 1; i < widths.length; i++) expect(Math.sign(widths[i] - widths[i - 1]) * Math.sign(10 - w)).toBeGreaterThanOrEqual(0);
     }
-  });
-
-  it('hangs the tones of a voice on one thread, as far as it sings on', () => {
-    const notes = [note('S', 0, 60), note('S', 1, 62), note('S', 1, 55), note('S', 2, 64), note('S', 4, 65), note('A', 1, 50)];
-    const pairs = pairUp(
-      new Map([['S', notes.filter((n) => n.partId === 'S')], ['A', notes.filter((n) => n.partId === 'A')]]),
-      ['S', 'A'].map((partId) => ({ partId, heads: notes.filter((n) => n.partId === partId).map(head) })),
-    );
-    const next = (n: NoteEvent) => pairs.find((p) => p.bar === n)!.next?.bar ?? null;
-    expect(next(notes[0])).toBe(notes[1]); // of a chord to the highest
-    expect(next(notes[1])).toBe(notes[3]);
-    expect(next(notes[2])).toBeNull();
-    expect(next(notes[3])).toBeNull(); // a rest: there the voice breathes
-    expect(next(notes[5])).toBeNull(); // another voice has a thread of its own
   });
 
   it('takes along only what both views show, or nearly', () => {

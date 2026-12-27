@@ -97,13 +97,15 @@ see a change, otherwise one command per block. Design questions with pictures, n
 - D79 (light and fibre fade together, the fibre never ends): built on 26 Dec because the owner found the edge of the light in the menus
   too hard and the faces too plain; made a touch quieter on 27 Dec as asked. How quiet the rest is: `--ds-house-veil` and the veils beside it.
 - D80 (roll to staves: the notes themselves move): built on 27 Dec, chosen by the owner from three moving drafts; answers their question
-  about zoom (25 % to 300 % in both views). Too fast for the owner, so D81: slower (2.7 s) and in four readable steps, with the voices'
-  threads. Not seen on Safari or a real phone yet; the owner's impression of D81 is pending.
+  about zoom (25 % to 300 % in both views). A slower one (D81) was taken back for now after
+  feedback from people: function before magic. Not seen on Safari or a real phone yet.
 - D76 (minus and plus of key and tempo stand still; checking a scan on a phone held sideways): built on 25 Dec, tried here at 667x375,
   844x390 and 932x430 only; the room beside the notch is computed, not seen on a device.
 - Decided, not open (owner, 24 Dec): the list of running scans in the library ("In Arbeit") stays wider than the song cards.
 
 ## Kept for later
+- **The slow change between roll and staves** (owner, 27 Dec: "wirklich schön", but function first for now): each length becomes a thread,
+  the voices part, 2.7 s. Commit acc57ab, described in D81. Perhaps for a place where nobody waits: the website, the tour, a first visit.
 - **In memory of Mary Hallock-Greenewalt** (owner, 24 Dec: leave it out of the app for now, but remember it, also for the
   website). It stood at the foot of the library for a day (commit 1170abd) and was taken out again. Wording:
   - DE: „Im Andenken an Mary Hallock-Greenewalt, die 1919 zur Mondscheinsonate eine „Light Score“ schrieb.“

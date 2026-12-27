@@ -317,7 +317,7 @@ quite plain, and so it read as two materials. This changes what D78 says under "
 
 The owner asked for a transition between roll and staves and chose, of three moving drafts, the one in which the notes go
 over ("1 ist großartig", 27 Dec). No cross-fade: each bar draws together into its notehead and moves to its voice's staff, each head
-opens into its bar again (`src/viewChange.ts`). How it goes and how long it takes: D81.
+opens into its bar again (`src/viewChange.ts`). 0.9 s, a little faster while music plays. (A slower one was tried and taken back: D81.)
 - *The light stands still.* The reading line is in the same place in both views at a desk, so the staves' one moved to where the roll has
   it; on a phone clef and key need the room, there it glides over. The lamp shines all the while. Everything starts at the light and
   spreads outward: one never loses one's place.
@@ -329,17 +329,11 @@ opens into its bar again (`src/viewChange.ts`). How it goes and how long it take
 - What is hidden keeps what it has painted, so changing back and forth paints less than before; at rest and while playing nothing costs more.
 Checked by `scripts/browser-view-change.mjs` (five corners of zoom, desk and phone, both ways) and `tests/view-change.test.ts`.
 
-## D81: A moment to marvel at: how the one picture of music becomes the other
+## D81: Function before magic: the change between roll and staves stays quick
 
-The owner found D80 too fast (27 Dec): it lost its magic. This is a moment for friction, for wonder, for "so that is how music works
-when it is projected this way, or that way". So it is not only slower; it now happens one thing after the other, and can be read:
-1. *All that is not a tone goes.* Words, rows, keys (or stems, staves, clefs). For a moment there is neither roll nor staves, only music.
-2. *Time.* Each bar draws together into the point where its tone begins. What was its length stays as a fine thread in the voice's
-   colour, on which the tones of a voice hang: the line that voice has on its booklet. A rest breaks it; there the voice breathes.
-3. *Pitch.* The voices, woven into one another in the roll, come apart, each to its own staff. The staves are drawn out from the light.
-4. *Writing.* Threads go; stems, beams and words come.
-
-Back: the voices weave together, then each tone opens into its length.
-- 2.7 s standing still, 1.5 s while music plays: there one is at work. A second tap is there at once, as before (D80).
-- Nothing ends in a cut: the lines being drawn run out softly; no tone grows dim where one sheet hands it to the other.
-- When what happens stands in one table (`PLANS` in `src/viewChange.ts`), in ms.
+The owner found D80 a little fast and asked for more of a moment of wonder. A slower one was built the same day (27 Dec): 2.7 s in four
+readable steps (only tones; each length becomes a thread; the voices part; then the writing). They found it beautiful, but after feedback
+from people decided for now: function before magic. D80 stands as it was, at 0.9 s.
+For what comes: what one uses again and again while working stays quick; wonder belongs where nobody is waiting to go on.
+The slow version is kept in the history: commit acc57ab (`PLANS` in `src/viewChange.ts`), taken back by the commit after 1676c0e. It had
+passed every check, at every zoom; `git revert` of the taking back brings it again.

@@ -67,7 +67,6 @@ const MAX_CACHE_DEVICE_PIXELS = 12e6; // the paper's cache, above this (a huge s
 // its edges: the furthest a note's accidental, dot or displaced head reaches past its own place
 // beyond drawNote's 20 px of culling slack, and a syllable's half width (which can be wider).
 const RANGE_SLACK_PX = 8;
-const BARE_FADE_PX = 300; // over so much the staves fade out while they are being drawn (drawBareStaves)
 const LYRIC_REACH_PX = 80;
 // A syllable's half width, at most (12 px type: no letter wider than its size).
 const lyricReach = (lyric: string) => lyric.length * 6 + 4;
@@ -1055,7 +1054,7 @@ export class StaffView {
     return { ...this.stats, slots: this.ring.slots, ringW: this.ringMusic?.width ?? 0, ringH: this.ringMusic?.height ?? 0, paperW: this.paperCache?.width ?? 0, paperH: this.paperCache?.height ?? 0, marginW: this.marginCache?.width ?? 0, marginH: this.marginCache?.height ?? 0, mb: Math.round(mb * 10) / 10 };
   }
 
-  /** `bare`: the paper with its staves and clefs only, those drawn so far (0..1); see viewChange.ts. */
+  /** `bare`: the paper with its staves and clefs only, those this strong (0..1); see viewChange.ts. */
   private renderLogical(ctx: CanvasRenderingContext2D, displayBeat: number, playheadBeat: number, moving: boolean, playing: boolean, bare?: number) {
     const width = this.cssWidth;
     const height = this.cssHeight;
@@ -1088,7 +1087,7 @@ export class StaffView {
     if (playheadPx > G - 60 && playheadPx < width + 160) backlight(ctx, playheadPx, STAFF_RULER_HEIGHT_PX, height - STAFF_RULER_HEIGHT_PX, frame, PAPER_BACKLIGHT);
 
     if (bare !== undefined) {
-      if (bare > 0) this.drawBareStaves(ctx, layouts, gridBeat, part / k, width, height, playheadPx, bare);
+      if (bare > 0) this.drawBareStaves(ctx, layouts, gridBeat, part / k, width, height, bare);
     } else if (ring) this.showMusic(ctx, layouts, shift, part, gridBeat, playheadBeat, playing, width, height);
     else {
       ctx.save();
@@ -1110,8 +1109,8 @@ export class StaffView {
     ctx.restore();
 
     // Played music steps back, as in the piano roll: it fades into the stage's shadow (stage.css).
-    ctx.globalAlpha = bare === undefined ? 1 : clamp((bare - 0.1) / 0.5, 0, 1); // (the clefs when the lines have come to them)
-    if (ctx.globalAlpha > 0) this.showMargin(ctx, layouts, startBeat, height);
+    ctx.globalAlpha = bare ?? 1;
+    if (bare !== 0) this.showMargin(ctx, layouts, startBeat, height);
     ctx.globalAlpha = 1;
     if (ring && bare === undefined) {
       this.drawRulerGround(ctx);
@@ -1135,38 +1134,20 @@ export class StaffView {
     }
   }
 
-  /** The staves without their music, `drawn` so far (0..1) from the light outward: lines and barlines where the pre-painted ones lie. */
-  private drawBareStaves(ctx: CanvasRenderingContext2D, layouts: PartLayout[], displayBeat: number, dx: number, width: number, height: number, light: number, drawn: number) {
-    const L = this.musicLeft();
-    const reach = drawn * (Math.max(light - L, width - light) + BARE_FADE_PX);
+  /** The staves without their music, `strength` strong: lines and barlines where the pre-painted ones lie. */
+  private drawBareStaves(ctx: CanvasRenderingContext2D, layouts: PartLayout[], displayBeat: number, dx: number, width: number, height: number, strength: number) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(this.musicLeft(), STAFF_RULER_HEIGHT_PX, width - this.musicLeft(), height - STAFF_RULER_HEIGHT_PX);
+    ctx.clip();
+    ctx.translate(dx, STAFF_RULER_HEIGHT_PX - this.scrollY);
+    ctx.globalAlpha = strength;
+    this.drawFrom = this.musicLeft() - RANGE_SLACK_PX;
+    this.drawTo = width + RANGE_SLACK_PX;
     const beatAt = (x: number) => displayBeat + (x - this.playheadX()) / this.pixelsPerBeat;
-    // Full as far as `reach` less the fade, then strip by strip fainter: no line ends in a cut.
-    const paint = (x0: number, x1: number, alpha: number) => {
-      const from = Math.max(L, x0);
-      const to = Math.min(width, x1);
-      if (to <= from) return;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(from, STAFF_RULER_HEIGHT_PX, to - from, height - STAFF_RULER_HEIGHT_PX);
-      ctx.clip();
-      ctx.translate(dx, STAFF_RULER_HEIGHT_PX - this.scrollY);
-      ctx.globalAlpha = alpha;
-      this.drawFrom = from - RANGE_SLACK_PX;
-      this.drawTo = to + RANGE_SLACK_PX;
-      this.drawBarlines(ctx, layouts, displayBeat, beatAt(this.drawFrom), beatAt(this.drawTo));
-      for (const layout of layouts) this.drawStaffLines(ctx, layout);
-      ctx.restore();
-    };
-    const steps = drawn < 1 ? 12 : 0;
-    const strip = BARE_FADE_PX / 12;
-    const full = Math.max(0, reach - BARE_FADE_PX);
-    if (full > 0) paint(this.snapX(light - full), this.snapX(light + full), 1);
-    for (let i = 0; i < steps; i++) {
-      const alpha = Math.min(1, drawn * 5) * (1 - (i + 0.5) / steps);
-      const [a, b] = [this.snapX(light + full + i * strip), this.snapX(light + full + (i + 1) * strip)];
-      paint(a, b, alpha);
-      paint(this.snapX(light - full - (i + 1) * strip), this.snapX(light - full - i * strip), alpha);
-    }
+    this.drawBarlines(ctx, layouts, displayBeat, beatAt(this.drawFrom), beatAt(this.drawTo));
+    for (const layout of layouts) this.drawStaffLines(ctx, layout);
+    ctx.restore();
   }
 
   /**
