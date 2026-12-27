@@ -312,3 +312,19 @@ quite plain, and so it read as two materials. This changes what D78 says under "
   a window and over a wider circle in the player and on the linen; the linen, too, keeps a little of its weave in the dark.
 - What one presses, writes in or switches stays smooth: buttons, trays, fields. Small grey words keep 4.5:1 on the lit part of a window.
 - The dark of the house light stays plain: there the stage alone has a surface.
+
+## D80: From the roll to the staves, the notes themselves move
+
+The owner asked for a transition between roll and staves and chose, of three moving drafts, the one in which the notes go
+over ("1 ist großartig", 27 Dec). No cross-fade: each bar draws together into its notehead and moves to its voice's staff, each head
+opens into its bar again. 0.9 s, a little faster while music plays (`src/viewChange.ts`).
+- *The light stands still.* The reading line is in the same place in both views at a desk, so the staves' one moved to where the roll has
+  it; on a phone clef and key need the room, there it glides over. The lamp shines all the while. Everything starts at the light and
+  spreads outward: one never loses one's place.
+- *Any zoom.* Both views are drawn live, and a note's place is asked anew in both for every picture (`placeOf`): no zoom, row height,
+  scrolling, transposition or tempo has to be known. A note far out of sight in one of the views does not fly in: it fades with its sheet.
+- *No jump at either end.* The first picture is the old view, the last the new one, on the same pixels.
+- *Nobody has to wait.* A second tap is there at once. Reduced motion: no movement. Where pictures come slower than 90 ms apart, the new
+  view appears softly instead, from then on. Only the tap on the switch moves; code that sets a view sets it at once.
+- What is hidden keeps what it has painted, so changing back and forth paints less than before; at rest and while playing nothing costs more.
+Checked by `scripts/browser-view-change.mjs` (five corners of zoom, desk and phone, both ways) and `tests/view-change.test.ts`.
