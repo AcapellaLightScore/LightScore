@@ -7,7 +7,7 @@ piece of work: what changed, what the owner decided, what is open.
 ## Read first
 1. `AGENTS.md` (guardrails, binding), then `docs/agents/design-system.md`, `design-primitives.md`,
    `renderer-themes.md`, `playback-performance.md`.
-2. `docs/adr/0004-shared-design-system.md`, D50 to D59, D61, D63, D64, D66 to D68, D70, D72, **D78** and D80: the owner's latest design decisions.
+2. `docs/adr/0004-shared-design-system.md`, D50 to D59, D61, D63, D64, D66 to D68, D70, D72, **D78**, D80 and D81: the owner's latest design decisions.
 3. The design section of `docs/CHANGES-2026-12.md`: what changed and why, and what was tried and dropped.
    It is on another branch: `git show origin/design-scan:docs/CHANGES-2026-12.md`.
 4. `docs/PLAN.md` is a long log: search it, do not read it whole.
@@ -97,7 +97,8 @@ see a change, otherwise one command per block. Design questions with pictures, n
 - D79 (light and fibre fade together, the fibre never ends): built on 26 Dec because the owner found the edge of the light in the menus
   too hard and the faces too plain; made a touch quieter on 27 Dec as asked. How quiet the rest is: `--ds-house-veil` and the veils beside it.
 - D80 (roll to staves: the notes themselves move): built on 27 Dec, chosen by the owner from three moving drafts; answers their question
-  about zoom (25 % to 300 % in both views). Not seen on Safari or a real phone yet; the owner's impression of it in the app is pending.
+  about zoom (25 % to 300 % in both views). Too fast for the owner, so D81: slower (2.7 s) and in four readable steps, with the voices'
+  threads. Not seen on Safari or a real phone yet; the owner's impression of D81 is pending.
 - D76 (minus and plus of key and tempo stand still; checking a scan on a phone held sideways): built on 25 Dec, tried here at 667x375,
   844x390 and 932x430 only; the room beside the notch is computed, not seen on a device.
 - Decided, not open (owner, 24 Dec): the list of running scans in the library ("In Arbeit") stays wider than the song cards.
