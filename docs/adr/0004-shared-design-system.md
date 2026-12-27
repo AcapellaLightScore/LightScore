@@ -307,7 +307,7 @@ What one does answers at once and never waits for light; a slow moment can alway
 The owner found D78 too hard where the light stops (26 Dec): in every window the fibre ended on one straight line, below it the sheet was
 quite plain, and so it read as two materials. This changes what D78 says under "Smooth where one works":
 - *One material.* Header, voices, transport, cards, index, slips, windows and resting booklets keep their fibre everywhere, at about a
-  fifth of its strength (`--ds-house-veil` and the veils in the surface tokens; `--ds-booklet-grain-rest`). Toward a light it comes out.
+  sixth of its strength (a fifth was a touch too loud to the owner, 27 Dec; `--ds-house-veil` and the veils in the surface tokens; `--ds-booklet-grain-rest`). Toward a light it comes out.
 - *No edge.* Where a light falls, its brightness and the veil over the fibre run out together and in several steps, over the whole height of
   a window and over a wider circle in the player and on the linen; the linen, too, keeps a little of its weave in the dark.
 - What one presses, writes in or switches stays smooth: buttons, trays, fields. Small grey words keep 4.5:1 on the lit part of a window.

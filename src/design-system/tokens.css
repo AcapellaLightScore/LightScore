@@ -335,7 +335,7 @@
      ground a touch darker toward its foot, no fibre. The fibre is kept for where a lamp grazes it. */
   --ds-house-ground: var(--pigment-house-ground-night);
   /* The sheet's fibre never ends: away from the light it is as quiet as this veil leaves it, and toward the light it comes out over a long way. */
-  --ds-house-veil: linear-gradient(color-mix(in srgb, var(--ds-house-ground) 79%, transparent), color-mix(in srgb, var(--ds-house-ground) 79%, transparent));
+  --ds-house-veil: linear-gradient(color-mix(in srgb, var(--ds-house-ground) 84%, transparent), color-mix(in srgb, var(--ds-house-ground) 84%, transparent));
   --ds-house-fall: linear-gradient(180deg, rgb(255 238 214 / 0.02), rgb(12 9 16 / 0.1));
   --ds-material-vellum: var(--ds-house-fall), var(--ds-house-veil), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), var(--ds-house-ground);
   --ds-material-vellum-strong: rgb(30 25 35 / 0.92);
@@ -381,7 +381,7 @@
   --ds-material-paper-fibre-ink: var(--pigment-material-paper-fibre-ink);
   --ds-material-paper-lamp: var(--pigment-paper-lamp-night);
   --ds-material-fibre: var(--ds-material-fibre-live, none);
-  --ds-material-sheet: linear-gradient(180deg, rgb(70 61 79 / 0.74), rgb(59 51 68 / 0.8)), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), #40384a;
+  --ds-material-sheet: linear-gradient(180deg, rgb(70 61 79 / 0.8), rgb(59 51 68 / 0.845)), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), #40384a;
   /* Entwurf Praegung: controls embossed out of the card, lit from the upper left (stronger relief). */
   --ds-shadow-emboss-raised: inset 0 var(--ds-space-hairline) var(--ds-space-micro) rgb(255 238 214 / 0.18), inset 0 calc(-1 * var(--ds-space-micro)) var(--ds-space-compact) rgb(3 2 6 / 0.34);
   --ds-shadow-emboss-pressed: inset 0 var(--ds-space-micro) var(--ds-space-compact) rgb(3 2 6 / 0.6), 0 var(--ds-space-hairline) 0 rgb(255 238 214 / 0.1);
@@ -414,7 +414,7 @@
   /* D78: the desk lamp of the player hangs over the piece's title. Its light lies on the header and on what is
      beside the stage beneath it (one light over both: the second is the first, moved up by the header's height). */
   --ds-player-lamp-light: rgb(255 226 188 / 0.17), rgb(255 226 188 / 0.12) 25%, rgb(255 226 188 / 0.065) 50%, rgb(255 226 188 / 0.02) 77%, rgb(255 226 188 / 0);
-  --ds-player-lamp-edge: transparent, color-mix(in srgb, var(--ds-house-ground) 22%, transparent) 25%, color-mix(in srgb, var(--ds-house-ground) 48%, transparent) 50%, color-mix(in srgb, var(--ds-house-ground) 70%, transparent) 77%, color-mix(in srgb, var(--ds-house-ground) 79%, transparent);
+  --ds-player-lamp-edge: transparent, color-mix(in srgb, var(--ds-house-ground) 22%, transparent) 25%, color-mix(in srgb, var(--ds-house-ground) 51%, transparent) 50%, color-mix(in srgb, var(--ds-house-ground) 75%, transparent) 77%, color-mix(in srgb, var(--ds-house-ground) 84%, transparent);
   --ds-player-head-surface: radial-gradient(max(62vw, 420px) max(64vh, 380px) at 34vw -4vh, var(--ds-player-lamp-light)), radial-gradient(max(62vw, 420px) max(64vh, 380px) at 34vw -4vh, var(--ds-player-lamp-edge)), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), var(--ds-house-ground);
   --ds-player-side-surface: radial-gradient(max(62vw, 420px) max(64vh, 380px) at 34vw calc(-4vh - 60px), var(--ds-player-lamp-light)), radial-gradient(max(62vw, 420px) max(64vh, 380px) at 34vw calc(-4vh - 60px), var(--ds-player-lamp-edge)), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), var(--ds-house-ground);
   /* D78: the house light of the player is down (house-light.css). */
@@ -430,7 +430,7 @@
   --ds-library-linen: #2a2430;
   --ds-library-linen-weave: .085;
   --ds-library-ground: var(--ds-library-dusk);
-  --ds-library-cloth: radial-gradient(min(620px, 80vw) min(560px, 74vw) at var(--ds-desk-lamp-x, 50%) var(--ds-desk-lamp-y, var(--ds-space-none)), rgb(255 224 184 / 0.22), rgb(255 224 184 / 0.145) 25%, rgb(255 224 184 / 0.07) 52%, rgb(255 224 184 / 0.02) 78%, rgb(255 224 184 / 0)) local, radial-gradient(min(680px, 88vw) min(620px, 82vw) at var(--ds-desk-lamp-x, 50%) var(--ds-desk-lamp-y, var(--ds-space-none)), transparent 0, color-mix(in srgb, var(--ds-library-dusk) 22%, transparent) 25%, color-mix(in srgb, var(--ds-library-dusk) 50%, transparent) 52%, color-mix(in srgb, var(--ds-library-dusk) 72%, transparent) 78%, color-mix(in srgb, var(--ds-library-dusk) 82%, transparent)) local, var(--ds-library-linen-live, none) 0 0 / 256px 256px local, var(--ds-library-linen);
+  --ds-library-cloth: radial-gradient(min(620px, 80vw) min(560px, 74vw) at var(--ds-desk-lamp-x, 50%) var(--ds-desk-lamp-y, var(--ds-space-none)), rgb(255 224 184 / 0.22), rgb(255 224 184 / 0.145) 25%, rgb(255 224 184 / 0.07) 52%, rgb(255 224 184 / 0.02) 78%, rgb(255 224 184 / 0)) local, radial-gradient(min(680px, 88vw) min(620px, 82vw) at var(--ds-desk-lamp-x, 50%) var(--ds-desk-lamp-y, var(--ds-space-none)), transparent 0, color-mix(in srgb, var(--ds-library-dusk) 22%, transparent) 25%, color-mix(in srgb, var(--ds-library-dusk) 52%, transparent) 52%, color-mix(in srgb, var(--ds-library-dusk) 76%, transparent) 78%, color-mix(in srgb, var(--ds-library-dusk) 86%, transparent)) local, var(--ds-library-linen-live, none) 0 0 / 256px 256px local, var(--ds-library-linen);
   --ds-booklet-paper-lit: #352e3d;
   --ds-booklet-paper-shade: #2f2836;
   --ds-booklet-paper: linear-gradient(180deg, var(--ds-booklet-paper-lit), var(--ds-booklet-paper-shade));
@@ -445,11 +445,11 @@
   --ds-booklet-lamp-shadow: 0 var(--ds-space-hairline) var(--ds-space-micro) rgb(2 1 5 / 0.6), 0 var(--ds-space-compact) var(--ds-space-inline) rgb(2 1 5 / 0.38), 0 var(--ds-space-heading) var(--ds-space-touch) rgb(2 1 5 / 0.5);
   --ds-booklet-lamp-title: #fff6e6;
   --ds-booklet-lamp-note: #e2d9df;
-  --ds-booklet-lamp-row: radial-gradient(90% 260% at 32% -20%, rgb(255 224 184 / 0.16), rgb(255 224 184 / 0.1) 25%, rgb(255 224 184 / 0.05) 52%, rgb(255 224 184 / 0.015) 78%, rgb(255 224 184 / 0)), radial-gradient(90% 260% at 32% -20%, transparent, color-mix(in srgb, var(--ds-booklet-index-paper) 20%, transparent) 25%, color-mix(in srgb, var(--ds-booklet-index-paper) 45%, transparent) 52%, color-mix(in srgb, var(--ds-booklet-index-paper) 70%, transparent) 78%, color-mix(in srgb, var(--ds-booklet-index-paper) 80%, transparent)), var(--ds-material-fibre);
+  --ds-booklet-lamp-row: radial-gradient(90% 260% at 32% -20%, rgb(255 224 184 / 0.16), rgb(255 224 184 / 0.1) 25%, rgb(255 224 184 / 0.05) 52%, rgb(255 224 184 / 0.015) 78%, rgb(255 224 184 / 0)), radial-gradient(90% 260% at 32% -20%, transparent, color-mix(in srgb, var(--ds-booklet-index-paper) 20%, transparent) 25%, color-mix(in srgb, var(--ds-booklet-index-paper) 48%, transparent) 52%, color-mix(in srgb, var(--ds-booklet-index-paper) 75%, transparent) 78%, color-mix(in srgb, var(--ds-booklet-index-paper) 85%, transparent)), var(--ds-material-fibre);
   --ds-booklet-index-paper: #322b39;
   --ds-booklet-near-strength: .06;
   --ds-booklet-lines-rest: .82;
-  --ds-booklet-sheet-surface: var(--ds-booklet-rim), linear-gradient(color-mix(in srgb, var(--ds-booklet-index-paper) 80%, transparent), color-mix(in srgb, var(--ds-booklet-index-paper) 80%, transparent)), var(--ds-material-fibre), var(--ds-booklet-index-paper);
+  --ds-booklet-sheet-surface: var(--ds-booklet-rim), linear-gradient(color-mix(in srgb, var(--ds-booklet-index-paper) 85%, transparent), color-mix(in srgb, var(--ds-booklet-index-paper) 85%, transparent)), var(--ds-material-fibre), var(--ds-booklet-index-paper);
   --ds-booklet-lamp: rgb(255 238 214);
   --ds-booklet-hollow: rgb(3 2 6);
   --ds-booklet-dusk: rgb(8 6 11);
@@ -466,7 +466,7 @@
   --ds-booklet-head-rule: rgb(239 231 218 / 0.2);
   --ds-booklet-row-hover: rgb(255 238 214 / 0.035);
   --ds-booklet-grain-opacity: .95;
-  --ds-booklet-grain-rest: .34;
+  --ds-booklet-grain-rest: .27;
   --ds-booklet-grain-second: 30% 70%;
   --ds-booklet-grain-third: 80% 20%;
   --ds-booklet-grain-fourth: 50% 45%;
@@ -719,9 +719,9 @@
   /* The song cards: rough, a little darker than the levels, worn round at the edges. */
   /* A sheet laid over the page is held into the light with its upper edge: there one sees what it is
      made of. Toward its foot light and fibre fade together, over its whole height; the things one presses are smooth. */
-  --ds-print-sheet-surface: radial-gradient(130% 105% at 50% -8%, rgb(255 226 188 / 0.19), rgb(255 226 188 / 0.125) 9%, rgb(255 226 188 / 0.08) 18%, rgb(255 226 188 / 0.055) 30%, rgb(255 226 188 / 0.028) 52%, rgb(255 226 188 / 0.008) 78%, rgb(255 226 188 / 0)), linear-gradient(180deg, rgb(58 50 66 / 0.12), rgb(58 50 66 / 0.32) 18%, rgb(58 50 66 / 0.54) 40%, rgb(58 50 66 / 0.7) 68%, rgb(58 50 66 / 0.78)), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), #3a3242;
+  --ds-print-sheet-surface: radial-gradient(130% 105% at 50% -8%, rgb(255 226 188 / 0.19), rgb(255 226 188 / 0.125) 9%, rgb(255 226 188 / 0.08) 18%, rgb(255 226 188 / 0.055) 30%, rgb(255 226 188 / 0.028) 52%, rgb(255 226 188 / 0.008) 78%, rgb(255 226 188 / 0)), linear-gradient(180deg, rgb(58 50 66 / 0.12), rgb(58 50 66 / 0.35) 18%, rgb(58 50 66 / 0.6) 40%, rgb(58 50 66 / 0.76) 68%, rgb(58 50 66 / 0.835)), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), #3a3242;
   --ds-print-sheet-shadow: var(--ds-print-card-bevel), 0 var(--ds-space-micro) var(--ds-space-compact) rgb(3 2 6 / 0.35), 0 var(--ds-space-heading) 60px rgb(3 2 6 / 0.5);
-  --ds-print-card-surface: linear-gradient(180deg, rgb(255 238 214 / 0.03), rgb(12 9 16 / 0.08)), linear-gradient(rgb(53 46 61 / 0.79), rgb(53 46 61 / 0.79)), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), #352e3d;
+  --ds-print-card-surface: linear-gradient(180deg, rgb(255 238 214 / 0.03), rgb(12 9 16 / 0.08)), linear-gradient(rgb(53 46 61 / 0.84), rgb(53 46 61 / 0.84)), var(--ds-material-fibre-rough-live, var(--ds-material-fibre)), #352e3d;
   --ds-print-card-bevel: inset 0 var(--ds-space-hairline) 1.6px rgb(255 238 214 / 0.1), inset 0 -1.6px var(--ds-space-tight) rgb(3 2 6 / 0.22);
   --ds-print-engraved-ink: #2a2027;
   --ds-print-engraved-shadow: 0 0.8px 0 rgb(255 255 255 / 0.6);
