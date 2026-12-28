@@ -80,6 +80,17 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   prepared/. Not trained yet: training costs GPU money, start only on the owner's word.
 - g2p: a doubled vowel collapses to one (de: d eː eː, duub); VERSION 2026.12.25.
 
+## Alto 1 session (2026-12-28, speaker `alt1`)
+- The owner's upload: a mastered session (EQ, de-reverb, takes levelled, joined with 0.6 s of room tone), 59:21, 44.1 kHz /
+  24 bit mono, with take lists and a Gemini transcript (instructions given on 2026-12-27). Onsets after pauses: median
+  0 ms off, half within 10 ms; repair_takes.py found 2 moves (bass: 25), both applied by hand.
+- Session files: voice-training/sessions/2026-12-28-alt1/ (one line per continuous take). prepare.py --voice alt1: 504
+  segments, 52.2 min (en 22.6), F3-C5 well covered (D3-E5 in all), 20 notes over 2 s (goal 50), 14.8 min at 4+ syllables/s (goal 10).
+  28 most unsure segments (mostly vowel exercises and fast repeated syllables) sent to the owner to check.
+- Data only in this container (.local/alt1/prepared): NOT uploaded. The singer's consent is not confirmed here; ask first.
+- prepare.py in parts: OMP_NUM_THREADS=1, four processes on a quarter of the files each, then join the CSVs (8 min
+  instead of over 30: two processes with four threads each slowed each other down).
+
 ## Bass session again with Gemini (2026-12-21)
 - Gemini transcript of Sing.wav (songs-gemini.tsv, fixes-gemini.tsv, vocalises-gemini.tsv), split with
   --keep-breaths. Owner's review of the 34 worst segments showed text shifted by a phrase at take cuts

@@ -372,7 +372,7 @@ def main():
     ap.add_argument('--only')
     a = ap.parse_args()
     g2p = G2P(fetch_german_dict(a.cache))
-    al = Aligner(threads=os.cpu_count())
+    al = Aligner(threads=int(os.environ.get('OMP_NUM_THREADS') or os.cpu_count()))     # several at once: give each its share
     files = sorted(os.path.join(r, f) for r, _, fs in os.walk(a.recordings) for f in fs if f.lower().endswith(AUDIO))
     stats = {'phones': Counter(), 'notes': Counter(), 'seconds': 0.0}
     all_rows, all_review, missing = [], [], []
