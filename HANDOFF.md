@@ -94,12 +94,12 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   Emanorick93/Alt1 (session/, prepared/).
 - prepare.py in parts: OMP_NUM_THREADS=1, four processes on a quarter of the files each, then join the CSVs (8 min
   instead of over 30: two processes with four threads each slowed each other down).
-- **voices-v3 READY, NOT STARTED** (costs money, owner's go only): continues from voices-v2 with alt1 as the third voice
+- **voices-v3 STARTED 2026-12-28 10:58 UTC on the owner's word** (job 6b3240ca16600d2fc6ecc4a7): continues from voices-v2 with alt1 as the third voice
   (build_job.py --from-acoustic/--from-variance --like 1: her embedding starts as a copy of matteo's; same phone table,
   same data for bass and matteo; rate 1.5e-4, 30k + 20k steps). Job folder: jobs-artifacts/job-voices-v3 (uploaded).
   Tried on the CPU with a few segments: loads, trains, exports three voices. voices-v2 took 0.42 s and 0.24 s a step, so
   about 5.3 h, about $8 (a10g-large, $1.50/h); the 8 h timeout caps it at $12.
-  Start: `python launch_job.py <job dir> voices-v3 --timeout 8h --go`
+  Started with: `python launch_job.py <job dir> voices-v3 --timeout 8h --go`
 - After it: listen to alt1, and compare bass and matteo with voices-v2 before replacing it. Also check the vocoder on
   her high notes.
 
