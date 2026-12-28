@@ -109,7 +109,14 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   is not stable: expression -0.3. Held notes over 0.4 s, wobble (median std): alt1 recorded 37 cents, model 34, with
   expr 0.6 (= expression -0.5) 25; matteo 29, frederick 41. Level wobble and roughness as recorded. Four voices sung
   together through the service: levels within 3 dB, 2-4 kHz within 2 dB, so no `sound` for her.
-- Still open: the vocoder on her high notes, by ear (stock measures slightly closer).
+- Owner's listening at the edges (2026-12-28, "Amazing Grace" F4-F5 and C3-C4, styles at the ends): low she sounds very
+  much like Matteo (her embedding started as his copy, hardly any recordings below F3), except with full breath; high with
+  full breath or full tension is not good, with overdrive-like artefacts on the top notes; the middle is good, but a mezzo,
+  not a true alto. Stock and fine-tuned vocoder measure the same there and nothing clips, so it is not the vocoder: the
+  extreme styles ask for what she never sang. The app does not use them. Do not offer the full range of breath/tension high.
+- PLAN (owner): two more voices will be recorded, one a true low alto; then decide whether alt1 becomes soprano 2. Add both
+  in one run; start a new woman's voice from alt1 (--like 2), not from matteo. For soprano 2 alt1 needs more above D#5
+  (only 1 % of her singing time is there).
 
 ## Bass session again with Gemini (2026-12-21)
 - Gemini transcript of Sing.wav (songs-gemini.tsv, fixes-gemini.tsv, vocalises-gemini.tsv), split with
