@@ -100,6 +100,10 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   Tried on the CPU with a few segments: loads, trains, exports three voices. voices-v2 took 0.42 s and 0.24 s a step, so
   about 5.3 h, about $8 (a10g-large, $1.50/h); the 8 h timeout caps it at $12.
   Started with: `python launch_job.py <job dir> voices-v3 --timeout 8h --go`
+- voices-v3 DONE 2026-12-28. ONNX: lightscore-stimme/voices-v3/onnx (here: .local/models-v3/onnx). Held-out takes sung by
+  v2 and v3: bass and matteo measure the same (spectrum, level, pitch). Listening samples sent to the owner; the Mac stays
+  on voices-v2 until the owner has said yes. The stock vocoder is about 7 % closer than vocoder-v1 for alt1 and 4 % for
+  matteo (mel error); not decided by ear.
 - After it: listen to alt1, and compare bass and matteo with voices-v2 before replacing it. Also check the vocoder on
   her high notes.
 
