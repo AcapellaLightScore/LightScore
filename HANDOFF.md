@@ -117,6 +117,11 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 - PLAN (owner): two more voices will be recorded, one a true low alto; then decide whether alt1 becomes soprano 2. Add both
   in one run; start a new woman's voice from alt1 (--like 2), not from matteo. For soprano 2 alt1 needs more above D#5
   (only 1 % of her singing time is there).
+- Which section a voice suits (measured on the recordings per semitone, vowels only: time sung, H1-H2, harmonicity,
+  share of 2.3-3.5 kHz, formants 3 and 4): `bass` core F2-D4, brightest E3-D4, lighter register from about F#4-G4,
+  below D2 soft, below C2 fry: baritone / bass 1. `matteo` core D3-D4, softer and less bright, lighter from about F4:
+  tenor 2. `alt1` core A3-G4, fades below G3, clean but hardly recorded above C#5: soprano 2 / alto 1, not alto 2.
+  Recordings show what was sung, not what a singer can do; microphones and mastering differ.
 
 ## Bass session again with Gemini (2026-12-21)
 - Gemini transcript of Sing.wav (songs-gemini.tsv, fixes-gemini.tsv, vocalises-gemini.tsv), split with
