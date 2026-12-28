@@ -101,11 +101,15 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
   about 5.3 h, about $8 (a10g-large, $1.50/h); the 8 h timeout caps it at $12.
   Started with: `python launch_job.py <job dir> voices-v3 --timeout 8h --go`
 - voices-v3 DONE 2026-12-28. ONNX: lightscore-stimme/voices-v3/onnx (here: .local/models-v3/onnx). Held-out takes sung by
-  v2 and v3: bass and matteo measure the same (spectrum, level, pitch). Listening samples sent to the owner; the Mac stays
-  on voices-v2 until the owner has said yes. The stock vocoder is about 7 % closer than vocoder-v1 for alt1 and 4 % for
+  v2 and v3: bass and matteo measure the same (spectrum, level, pitch). Listening samples sent to the owner. The stock vocoder is about 7 % closer than vocoder-v1 for alt1 and 4 % for
   matteo (mel error); not decided by ear.
-- After it: listen to alt1, and compare bass and matteo with voices-v2 before replacing it. Also check the vocoder on
-  her high notes.
+- Owner (2026-12-28): on the Mac. model.sh fetches voices-v3 (falls back to voices-v2). Casting: soprano and alto Alt 1,
+  tenor Matteo, bass and baritone Frederick; other parts by range (high melodies now go to Alt 1).
+- `style` per voice in VOICES: how a voice always sings, under what the app asks for. The owner wants alt1 steadier if she
+  is not stable: expression -0.3. Held notes over 0.4 s, wobble (median std): alt1 recorded 37 cents, model 34, with
+  expr 0.6 (= expression -0.5) 25; matteo 29, frederick 41. Level wobble and roughness as recorded. Four voices sung
+  together through the service: levels within 3 dB, 2-4 kHz within 2 dB, so no `sound` for her.
+- Still open: the vocoder on her high notes, by ear (stock measures slightly closer).
 
 ## Bass session again with Gemini (2026-12-21)
 - Gemini transcript of Sing.wav (songs-gemini.tsv, fixes-gemini.tsv, vocalises-gemini.tsv), split with

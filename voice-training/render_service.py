@@ -17,7 +17,7 @@ while it is still being rendered (the app reloaded) gives the job already runnin
                                            title?, from?, dryRun?} (from: as /listen's at) -> 202 {id, key, estimateSec}
                                            (dryRun: 200 {key, estimateSec, cached, active: id of the job rendering it, or null, voices})
     voices: {partId: voice id}, who sings which part; voice: one for all others. A part without either
-    gets the one its name is cast with (CAST: tenors Matteo ...), else the voice its notes suit best. Each part is cached by itself: another voice (or another note)
+    gets the one its name is cast with (CAST: tenors Matteo, altos Alt 1 ...), else the voice its notes suit best. Each part is cached by itself: another voice (or another note)
     in one part renders only that part again.
     style: how all parts are coloured, styles: {partId: style} on top of it, value by value. A style has
     any of breath, power, tension, tone, consonants, expression, each -1..1 (render.py's STYLES; a voice's
@@ -53,7 +53,8 @@ OFFSET_SEC = 0.4          # render.py starts every voice with this much silence 
 MAX_BODY = 20 * 1024 * 1024
 # speaker: the singer's name in the model. sung: what the training recordings cover (1st and 99th
 # percentile of the sung time) and its middle (median), MIDI: who suits a part (suits()). sound: a fixed
-# treatment after the singing (sound.py); part of the cache key, so a change renders this voice again.
+# treatment after the singing (sound.py). style: how this voice always sings (render.py's STYLES); what the
+# app asks for a piece or part comes on top. Both are in the cache key: a change renders this voice again.
 VOICES = [{
     'id': 'frederick', 'name': 'Frederick', 'lowMidi': 31, 'highMidi': 80, 'languages': ['de', 'en'],
     'licence': 'Voice: Frederick (private). Vocoder: OpenVPI PC-NSF-HiFiGAN, CC BY-NC-SA 4.0.',
@@ -65,6 +66,12 @@ VOICES = [{
     # Owner (2026-12-22, "leicht"): on the same notes he has about 9 dB less than Frederick at 2-4 kHz and got lost.
     # The gain makes up for the compressor and adds 1 dB (measured on three Evening Rise voices).
     'sound': {'bells': [[2900, 4, 0.9], [220, -1.5, 0.8]], 'threshold': -24, 'ratio': 2, 'gain': 6.5},
+}, {
+    'id': 'alt1', 'name': 'Alt 1', 'lowMidi': 48, 'highMidi': 85, 'languages': ['de', 'en'],
+    'licence': 'Voice: Alt 1 (private). Vocoder: OpenVPI PC-NSF-HiFiGAN, CC BY-NC-SA 4.0.',
+    'speaker': 'alt1', 'sung': (53, 62, 75),
+    # Owner (2026-12-28): steadier. Held notes move by 34 cents by themselves (Matteo 29, Frederick 41); towards -1 straighter.
+    'style': {'expression': -0.3},
 }]
 
 
@@ -77,16 +84,27 @@ def voices_in(model: str) -> list[dict]:
     return [v for v in VOICES if v['speaker'] in there]
 
 
-# The ensemble's casting (owner, 2026-12-22), by the part's name: basses, baritones and sopranos Frederick,
-# tenors and altos Matteo. Everyone else (melody, "Voice 3") goes by the notes.
-CAST = [(re.compile(r'(s|sop\w*|sopr\w*|b|bs|bass\w*|bar|barit\w*|baryton\w*)', re.I), 'frederick'),
-        (re.compile(r'(t|ten|tenor\w*|ténor\w*|a|alt|alto|altos|alti|altus|contralto\w*)', re.I), 'matteo')]
+# The ensemble's casting (owner, 2026-12-28), by the part's name: basses and baritones Frederick, tenors Matteo,
+# sopranos and altos Alt 1. A model without the first one named sings with the next. Everyone else (melody,
+# "Voice 3") goes by the notes.
+CAST = [(re.compile(r'(s|sop\w*|sopr\w*)', re.I), ('alt1', 'frederick')),
+        (re.compile(r'(a|alt|alto|altos|alti|altus|contralto\w*)', re.I), ('alt1', 'matteo')),
+        (re.compile(r'(t|ten|tenor\w*|ténor\w*)', re.I), ('matteo',)),
+        (re.compile(r'(b|bs|bass\w*|bar|barit\w*|baryton\w*)', re.I), ('frederick',))]
 
 
 def cast(name: str, voices: list[dict]) -> dict | None:
     """Who sings a part of this name, if the casting says so: read from its first word (T2, Tenor II, B. 1)."""
     word = re.match(r'[^\W\d_]+', name.strip())
-    return next((v for rx, who in CAST if word and rx.fullmatch(word.group()) for v in voices if v['id'] == who), None)
+    who = next((who for rx, who in CAST if word and rx.fullmatch(word.group())), ())
+    return next((v for w in who for v in voices if v['id'] == w), None)
+
+
+def with_own_style(voice: dict, style: dict[str, float]) -> dict[str, float]:
+    """What a part asks for, on top of how its voice always sings."""
+    own = voice.get('style') or {}
+    out = {k: round(max(-1.0, min(1.0, own.get(k, 0) + style.get(k, 0))), 3) for k in sorted({*own, *style})}
+    return {k: v for k, v in out.items() if v}
 
 
 def suits(notes: list[tuple[float, float]], voices: list[dict]) -> dict:
@@ -441,7 +459,7 @@ class Service:
             # Over the piece's style the part's own values, a 0 included (this voice as it is).
             styles[pid] = check_style({**base, **(own.get(pid) or {})})
             sound = voices[pid].get('sound')
-            part_keys[pid] = hashlib.sha256(json.dumps([sources[pid], settings, voices[pid]['id'], styles[pid], VERSION, self.model]
+            part_keys[pid] = hashlib.sha256(json.dumps([sources[pid], settings, voices[pid]['id'], with_own_style(voices[pid], styles[pid]), VERSION, self.model]
                                                        + ([sound] if sound else []), sort_keys=True).encode()).hexdigest()[:20]
         key = hashlib.sha256(json.dumps(sorted(part_keys.items())).encode()).hexdigest()[:20]
         title = req.get('title') or ''
@@ -621,7 +639,7 @@ class Service:
                     job.current[(pid, k)] = (start, sec * self.speed, sec)
                     try:
                         worker.sing(score, out, r['transpose'], job.voices[pid]['speaker'],
-                                    job.styles[pid])
+                                    with_own_style(job.voices[pid], job.styles[pid]))
                     except RuntimeError as e:
                         if job.cancelled or job.halted:
                             raise
@@ -784,7 +802,7 @@ def handler(service: Service, origins: list[str]):
             if path == '/v1/health':
                 return self.send_json(200, {'ok': True, 'version': VERSION, 'model': service.model})
             if path == '/v1/voices':
-                return self.send_json(200, [{k: x for k, x in v.items() if k not in ('speaker', 'sung', 'sound')} | {'styles': service.styles} for v in service.voices])
+                return self.send_json(200, [{k: x for k, x in v.items() if k not in ('speaker', 'sung', 'sound', 'style')} | {'styles': service.styles} for v in service.voices])
             if path == '/v1/glossary':
                 # word: also a real word (du, I): respelt in a piece only among other syllables.
                 return self.send_json(200, {lang: [e | {'word': service.g2p.known(e['text'].replace('-', ''), lang)}

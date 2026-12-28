@@ -370,7 +370,7 @@ print(json.dumps({'ready': True}), flush=True)
 for line in sys.stdin:
     req = json.loads(line)
     name = req['score'].rsplit('/', 1)[-1][:-4]
-    log.write(f'{name} {time.time()} {req["speaker"]}\\n')
+    log.write(f'{name} {time.time()} {req["speaker"]} {json.dumps(req.get("style"))}\\n')
     if name.startswith('bad'):
         time.sleep(0.2)
         print(json.dumps({'error': 'boom: ' + name}), flush=True)
@@ -479,11 +479,11 @@ class Phrases(unittest.TestCase):
             part['notes'] = [{**n, 'midi': midi} for n in part['notes']]
         job = self.svc.submit({'timeline': tl})
         self.assertEqual(self.until(job, ('done', 'failed')), 'done', job.error)
-        # By range: the bass line, the tenor line, and a high line beyond what Matteo recorded.
+        # By range: the bass line, the tenor line, and a high line.
         self.assertEqual({p: s['voice'] for p, s in self.svc.status(job)['parts'].items()},
-                         {'low': 'frederick', 'mid': 'matteo', 'high': 'frederick'})
+                         {'low': 'frederick', 'mid': 'matteo', 'high': 'alt1'})
         with open(os.path.join(self.fake, 'render.py.log')) as f:
-            self.assertEqual({line.split()[0]: line.split()[2] for line in f}, {'low-0': 'bass', 'mid-0': 'matteo', 'high-0': 'bass'})
+            self.assertEqual({line.split()[0]: line.split()[2] for line in f}, {'low-0': 'bass', 'mid-0': 'matteo', 'high-0': 'alt1'})
         # Another voice for one part: only that part is sung again.
         other = self.svc.submit({'timeline': tl, 'voices': {'low': 'matteo'}})
         self.assertNotEqual(other.key, job.key)
@@ -511,6 +511,23 @@ class Phrases(unittest.TestCase):
         self.svc.styles = list(self.rs.Service.styles) + ['breath']
         self.assertEqual(self.svc.submit({'timeline': tl, 'style': {'breath': 0.5}, 'dryRun': True}).styles['a'], {'breath': 0.5})
 
+    def test_a_voice_with_its_own_style(self):
+        self.svc.voices = self.rs.VOICES
+        own = next(v for v in self.rs.VOICES if v['id'] == 'alt1')
+        self.assertEqual(self.rs.with_own_style(own, {}), {'expression': -0.3})
+        self.assertEqual(self.rs.with_own_style(own, {'expression': -1, 'tone': 0.5}), {'expression': -1.0, 'tone': 0.5})
+        self.assertEqual(self.rs.with_own_style(self.rs.VOICES[0], {'tone': 0.5}), {'tone': 0.5})
+        tl = self.piece('x', phrases=1)
+        self.assertEqual(self.until(self.svc.submit({'timeline': tl, 'voice': 'alt1'}), ('done', 'failed')), 'done')
+        with open(os.path.join(self.fake, 'render.py.log')) as f:
+            self.assertEqual(json.loads(f.read().split(' ', 3)[3]), {'expression': -0.3})
+        # Changed: only this voice is sung anew.
+        keys = lambda who: self.svc.submit({'timeline': tl, 'voice': who, 'dryRun': True}).part_keys['x']
+        before = {w: keys(w) for w in ('frederick', 'alt1')}
+        self.svc.voices = [v | {'style': {'expression': -0.6}} if v['id'] == 'alt1' else v for v in self.rs.VOICES]
+        self.assertEqual(keys('frederick'), before['frederick'])
+        self.assertNotEqual(keys('alt1'), before['alt1'])
+
     def test_a_voice_with_its_own_sound(self):
         import numpy as np
         from sound import treat
@@ -533,17 +550,21 @@ class Phrases(unittest.TestCase):
         self.assertNotEqual(keys('matteo'), before['matteo'])
 
     def test_the_casting_by_part_name(self):
-        both = self.rs.VOICES
-        who = lambda name: (self.rs.cast(name, both) or {}).get('id')
-        for name in ('B', 'B1', 'Bass 2', 'Bass II', 'Bar.', 'Bariton', 'Baritone', 'S', 'S 1', 'Sopran', 'Soprano IV', ' Bassus'):
-            self.assertEqual(who(name), 'frederick', name)
-        for name in ('T', 'T2', 'T 1', 'Tenor', 'Tenor II', 'Ten. 2', 'TENOR 1', 'A', 'A 1', 'A2', 'Alt', 'Alt 2', 'Alto', 'Alto IV'):
-            self.assertEqual(who(name), 'matteo', name)
+        all3 = self.rs.VOICES
+        who = lambda name, voices=all3: (self.rs.cast(name, voices) or {}).get('id')
+        basses = ('B', 'B1', 'Bass 2', 'Bass II', 'Bar.', 'Bariton', 'Baritone', ' Bassus')
+        sopranos = ('S', 'S 1', 'Sopran', 'Soprano IV')
+        tenors = ('T', 'T2', 'T 1', 'Tenor', 'Tenor II', 'Ten. 2', 'TENOR 1')
+        altos = ('A', 'A 1', 'A2', 'Alt', 'Alt 2', 'Alto', 'Alto IV')
+        for names, now, before in ((basses, 'frederick', 'frederick'), (sopranos, 'alt1', 'frederick'), (tenors, 'matteo', 'matteo'), (altos, 'alt1', 'matteo')):
+            for name in names:
+                self.assertEqual(who(name), now, name)
+                self.assertEqual(who(name, all3[:2]), before, name)    # the model before: no woman's voice
         for name in ('', 'Altsaxophon', 'Mel.', 'Voice 3', 'Stimme 1', 'Solo', 'Trumpet', 'Beatbox', '1'):
             self.assertIsNone(who(name), name)
-        self.assertIsNone(self.rs.cast('Tenor', both[:1]))             # the older model: no Matteo
+        self.assertIsNone(self.rs.cast('Tenor', all3[:1]))             # the older model: no Matteo
         # The name decides before the notes: a low tenor part is still Matteo's; a voice chosen wins.
-        self.svc.voices = both
+        self.svc.voices = all3
         tl = self.piece('x', phrases=1)
         tl['parts'][0].update(name='Tenor 2')
         self.assertEqual(self.svc.submit({'timeline': tl, 'dryRun': True}).voices['x']['id'], 'matteo')
@@ -553,10 +574,10 @@ class Phrases(unittest.TestCase):
         aco = os.path.join(self.cache, 'm', 'acoustic')
         os.makedirs(aco)
         self.assertEqual([(v['id'], v['speaker']) for v in self.rs.voices_in(os.path.join(self.cache, 'm'))], [('frederick', None)])
-        for name in ('bass', 'matteo'):
+        for name in ('bass', 'matteo', 'alt1'):
             open(os.path.join(aco, f'voices_acoustic.{name}.emb'), 'w').close()
         self.assertEqual([(v['id'], v['speaker']) for v in self.rs.voices_in(os.path.join(self.cache, 'm'))],
-                         [('frederick', 'bass'), ('matteo', 'matteo')])
+                         [('frederick', 'bass'), ('matteo', 'matteo'), ('alt1', 'alt1')])
 
     def test_from_where_the_listener_is(self):
         # Phrase k of each voice is at 4k s; the listener jumped to 9 s (inside phrase 2).
