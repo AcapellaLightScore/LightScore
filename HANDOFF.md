@@ -81,18 +81,20 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 - g2p: a doubled vowel collapses to one (de: d eː eː, duub); VERSION 2026.12.25.
 
 ## Alto 1 session (2026-12-28, speaker `alt1`)
-- The owner's upload: a mastered session (EQ, de-reverb, takes levelled, joined with 0.6 s of room tone), 59:21, 44.1 kHz /
-  24 bit mono, with take lists and a Gemini transcript (instructions given on 2026-12-27). Onsets after pauses: median
-  0 ms off, half within 10 ms; repair_takes.py found 2 moves (bass: 25), both applied by hand.
-- Session files: voice-training/sessions/2026-12-28-alt1/ (one line per continuous take). prepare.py --voice alt1: 504
-  segments, 52.2 min (en 22.6), F3-C5 well covered (D3-E5 in all), 20 notes over 2 s (goal 50), 14.8 min at 4+ syllables/s (goal 10).
-  28 most unsure segments (mostly vowel exercises and fast repeated syllables) sent to the owner to check.
-- WAIT before training: about half of the master's takes end while the voice still sounds ("bist" without st, "yet"
-  without t). The owner was asked for a new export with 0.3 s before and 0.6 s after each take; then run it all again
-  with the corrections in checked.txt and fixes.tsv (slips of the tongue stay as sung).
+- The owner's upload: a mastered session (EQ, de-reverb, takes levelled, joined with 0.6 s of room tone), 44.1 kHz / 24 bit
+  mono, with take lists and a Gemini transcript. The first master (59:21) cut more than half of its takes while the voice
+  still sounded; the second (62:12, 219 takes) has whole endings: takes above -45 dBFS just before their end 205 -> 17,
+  partly words the singer broke off. For every new voice ask for 0.3 s before and 0.6 s after each take.
+- Files: voice-training/sessions/2026-12-28-alt1/ (cut list, fixes, checked.txt with the owner's listening and the few
+  steps by hand). Slips of the tongue stay as sung: never correct a transcript to the known lyrics without the audio.
+- prepare.py --voice alt1: 501 segments, 53.9 min (en 23.3), F3-C5 well covered, 320 breaths, 20 notes over 2 s (goal 50),
+  15.4 min at 4+ syllables/s (goal 10). The most unsure segments are vowels and fast repeated syllables; the owner checked
+  28 of them: 23 were right.
 - Data only in this container (.local/alt1/prepared): NOT uploaded. The singer's consent is not confirmed here; ask first.
 - prepare.py in parts: OMP_NUM_THREADS=1, four processes on a quarter of the files each, then join the CSVs (8 min
   instead of over 30: two processes with four threads each slowed each other down).
+- Next: add alt1 to voices-v2 by fine-tuning (three speakers, old data replayed; estimate $5-10, owner's go only), then
+  listen whether alt1 is good and bass and matteo unchanged.
 
 ## Bass session again with Gemini (2026-12-21)
 - Gemini transcript of Sing.wav (songs-gemini.tsv, fixes-gemini.tsv, vocalises-gemini.tsv), split with
