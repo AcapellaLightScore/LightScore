@@ -1,0 +1,6 @@
+# The owner's listening, 2026-12-28 (28 most unsure segments): 23 right as they were. Changes:
+# T072  "di del du" is "didlu", as many as before (in fixes.tsv).
+# T109  ends in "bi(st)", T206 in "ye(t)": cut off in the master.
+# T114  second phrase (du du ..., 1852.5-1855.9 s) about 25 dB too quiet: raise it. No other phrase of 911 is like it.
+# Master: 123 of 232 takes are still louder than -30 dBFS 35-100 ms before their end (voice about -17): cut while sounding.
+# A new export with more room at both ends was asked for; the cut list needs its new times.

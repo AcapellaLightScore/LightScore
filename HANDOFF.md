@@ -87,6 +87,9 @@ Side finding: Solo / only-this-voice already doubles roll draw time in dense pie
 - Session files: voice-training/sessions/2026-12-28-alt1/ (one line per continuous take). prepare.py --voice alt1: 504
   segments, 52.2 min (en 22.6), F3-C5 well covered (D3-E5 in all), 20 notes over 2 s (goal 50), 14.8 min at 4+ syllables/s (goal 10).
   28 most unsure segments (mostly vowel exercises and fast repeated syllables) sent to the owner to check.
+- WAIT before training: about half of the master's takes end while the voice still sounds ("bist" without st, "yet"
+  without t). The owner was asked for a new export with 0.3 s before and 0.6 s after each take; then run it all again
+  with the corrections in checked.txt and fixes.tsv (slips of the tongue stay as sung).
 - Data only in this container (.local/alt1/prepared): NOT uploaded. The singer's consent is not confirmed here; ask first.
 - prepare.py in parts: OMP_NUM_THREADS=1, four processes on a quarter of the files each, then join the CSVs (8 min
   instead of over 30: two processes with four threads each slowed each other down).
