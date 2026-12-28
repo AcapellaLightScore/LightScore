@@ -152,6 +152,8 @@ pip install -q onnxsim==0.6.5
 mkdir -p checkpoints
 # Splits breath from tone in the recordings (breathiness, voicing, tension are measured on it).
 [ -d "$JOB/vr" ] && cp -r "$JOB/vr" checkpoints/
+# The trained model this one continues from, if any.
+[ -d "$JOB/finetune" ] && cp -r "$JOB/finetune" checkpoints/
 # Earlier checkpoints come back from $OUT, so training resumes where it stopped.
 [ -d "$OUT/checkpoints" ] && cp -rn "$OUT"/checkpoints/* checkpoints/ 2>/dev/null || true
 run() {  # kind
@@ -161,7 +163,10 @@ run() {  # kind
   python scripts/train.py --config "configs/${kind}_job.yaml" --exp_name "$exp" &
   local pid=$!
   # Copy checkpoints out every 20 minutes while training (a stopped run loses at most that).
-  while kill -0 $pid 2>/dev/null; do sleep 1200; mkdir -p "$OUT/checkpoints"; cp -r "checkpoints/$exp" "$OUT/checkpoints/" 2>/dev/null || true; done
+  while kill -0 $pid 2>/dev/null; do
+    for _ in $(seq 120); do kill -0 $pid 2>/dev/null || break; sleep 10; done
+    mkdir -p "$OUT/checkpoints"; cp -r "checkpoints/$exp" "$OUT/checkpoints/" 2>/dev/null || true
+  done
   wait $pid
   mkdir -p "$OUT/checkpoints"; cp -r "checkpoints/$exp" "$OUT/checkpoints/"
   touch "$OUT/done-$kind"
@@ -177,6 +182,34 @@ echo "== $(date -u) done"
 """
 
 
+FINETUNE = """
+# Continues from a trained model instead of starting at zero: all voices' data again, at a lower rate.
+finetune_enabled: true
+finetune_ckpt_path: checkpoints/finetune/{kind}.ckpt
+finetune_ignored_params: []
+finetune_strict_shapes: true
+optimizer_args:
+  lr: 0.00015
+lr_scheduler_args:
+  step_size: {step}
+  gamma: 0.8
+"""
+
+
+def start_from(ckpt, out, num_spk, like):
+    """The weights of a trained model with room for more voices: each new one starts as a copy of voice `like`."""
+    import torch
+    c = torch.load(ckpt, map_location='cpu', weights_only=False)
+    sd = c['state_dict']
+    key = next(k for k in sd if k.endswith('spk_embed.weight'))
+    old = sd[key]
+    if len(old) >= num_spk:
+        raise SystemExit(f'{ckpt} already has {len(old)} voices')
+    sd[key] = torch.cat([old] + [old[like:like + 1]] * (num_spk - len(old)))
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    torch.save({'state_dict': sd, 'category': c['category']}, out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('job')
@@ -185,7 +218,12 @@ def main():
     ap.add_argument('--variance-updates', type=int, default=80000)
     ap.add_argument('--vr', help='folder with model.pt and config.yaml of the harmonic-noise separator (yxlllc/vocal-remover, '
                     'release hnsep_240512): the voice also learns breathiness, voicing and tension, to be turned up or down when it sings')
+    ap.add_argument('--from-acoustic', help='checkpoint of a trained model to add the last voices to (the first ones in its order)')
+    ap.add_argument('--from-variance', help='the same for the variance model')
+    ap.add_argument('--like', type=int, default=0, help='number of the trained voice a new one starts from')
     a = ap.parse_args()
+    if bool(a.from_acoustic) != bool(a.from_variance):
+        raise SystemExit('--from-acoustic and --from-variance go together')
     job = a.job
     os.makedirs(os.path.join(job, 'configs'), exist_ok=True)
     os.makedirs(os.path.join(job, 'dictionaries'), exist_ok=True)
@@ -241,6 +279,11 @@ def main():
     with open(os.path.join(job, 'configs', 'variance_job.yaml'), 'w', encoding='utf-8') as f:
         f.write(VARIANCE.format(style=style, common=common.replace('{kind}', 'variance'), updates=a.variance_updates,
                                 val_variance=min(2000, max(50, a.variance_updates // 3))))
+    if a.from_acoustic:
+        for kind, ckpt, updates in (('acoustic', a.from_acoustic, a.updates), ('variance', a.from_variance, a.variance_updates)):
+            start_from(ckpt, os.path.join(job, 'finetune', f'{kind}.ckpt'), len(voices), a.like)
+            with open(os.path.join(job, 'configs', f'{kind}_job.yaml'), 'a', encoding='utf-8') as f:
+                f.write(FINETUNE.format(kind=kind, step=max(1, updates // 10)))
     with open(os.path.join(job, 'train.sh'), 'w') as f:
         f.write(TRAIN_SH.replace('__COMMIT__', DIFFSINGER_COMMIT).replace('__VOICE__', voices[0][0] if len(voices) == 1 else 'voices'))
     os.chmod(os.path.join(job, 'train.sh'), 0o755)
