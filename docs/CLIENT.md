@@ -635,6 +635,10 @@ Two playback sounds, chosen per device in the player ⋯ menu (`ai-capella-sound
 - **Voice (oo)**: a sustained sung tone for long notes, where a piano dies away — two slightly
   detuned sawtooth sources through the "u" vowel formants of the starting-tone "du" (darker for low
   voices), vibrato fading in on longer notes.
+- **Singing with expression** (D85, `src/interpreter.ts`): each note of the timeline carries `sing` (`lead`, `weight`, `loud`, `ends`), read by the
+  pianist's rules; the render service colours the voice by it and brings all voices to one level (job status `interpreted`). The engine then
+  sets the melody apart (`standingOut`: up to 5 dB, the bass 1 dB; a voice on Solo leads) with a gentler bus compressor. Setting "Sing with
+  expression" (per device, on); off sends the notes without `sing`, which is the singing from before. A service that doesn't know `sing` ignores it.
 - **Mix** (`ROOMS`): voices stand across the stereo field like a choir seen from the front (first voice left,
   last right; closer together with the piano, whose recordings are in stereo themselves); a generated room (convolution with a
   noise impulse that darkens as it decays: small, 1.6 s, for the voices; larger, 2 s with early reflections, for the piano) on
@@ -669,7 +673,7 @@ Two playback sounds, chosen per device in the player ⋯ menu (`ai-capella-sound
   set from its part's dynamic at its start, relative to mf — pp 0.6 (about −4 dB), p 0.75,
   mp 0.88, f 1.12, ff 1.24 (about +2 dB) — and hairpins ramp from the level where they start to
   the dynamic printed at their end (or ×1.2 / ×0.83 when none is). Before a part's first
-  dynamic it plays at mf; a part with no dynamics of its own follows the others'. Enough to hear
+  dynamic it plays at mf; a part with no dynamics of its own (or none but accents like sfp, `ownDynamics`) follows the others'. Enough to hear
   the shape of a phrase without losing a quiet voice in the mix.
 - **`pause()` clears every scheduled-but-not-yet-fired oscillator**, and the context keeps
   running (it rests -- is suspended -- only after a 90 s pause, so the next Play, here or on

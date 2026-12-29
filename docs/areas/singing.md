@@ -4,7 +4,9 @@ Only the singing chat writes here. Rules for all: `docs/agents/parallel-chats.md
 the training of the voices: branch `stimme-training`.
 
 ## Working on
-- Nothing under way. Last: the full grand piano played by rules, printed swing (D83), 29 Dec 2026; the owner is trying it out. The rules were
+- The owner is trying out singing with expression in the app (D85, 29 Dec 2026): does the melody stand out right, is the colour heard at all? If not:
+  a comparison of one and the same take, plain, as now and exaggerated, one voice alone first.
+- Before that: the full grand piano played by rules, printed swing (D83), 29 Dec 2026; the owner is trying it out. The rules were
   tuned on nine of the owner's own arrangements, which are not in the repository (not ours to publish).
 
 - 29 Dec: the space bar is play and pause after any click in the player (D82). On `stimme-training`: held vowels no longer fall silent.

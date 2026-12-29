@@ -369,3 +369,16 @@ new choice (280 ms) instead of appearing there, and it can be taken by the hand 
   review draws anew at every step (`scanFix.ts`, `scanPlayer.ts`) still jump.
 - *Numbers do not roll*: not needed.
 Checked by `scripts/browser-sound-switch.mjs` and `tests/stems.test.ts`.
+
+## D85: Singing with expression, and one setting to leave it
+
+After the piano (D83) the owner asked whether such a player could go over the singing too. They heard three versions of 35 seconds (as it was,
+balance only, balance and colour), found the difference hard to tell in a first listening, and decided to judge it in the app: "build in
+balance and colour for now; if it bothers me I take it out again" (29 Dec 2026).
+- *Two halves.* The app reads the score (`src/interpreter.ts`: who has the melody, how a note is leant on, printed dynamics, ends of phrases) and
+  tells the singing service per note; the service makes colour and level of it (`interpret.py`). How far the melody stands out is set at
+  playback, so a voice on Solo leads at once, without being sung anew.
+- *Careful.* Little breath, power and tension, less for the voice that doesn't bear it up high; the timing is never touched.
+- *One switch*, in the settings once singing is chosen: "Gesang mit Ausdruck", on, per device. Off is exactly what was sung before, kept by the
+  service. It is there to compare and to leave it; no regulators (as decided on 25 Dec).
+- Where all voices sing the same words and nothing is printed, the melody is a guess: it comes forward only a little over half as far.
