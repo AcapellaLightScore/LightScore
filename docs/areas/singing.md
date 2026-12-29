@@ -4,8 +4,9 @@ Only the singing chat writes here. Rules for all: `docs/agents/parallel-chats.md
 the training of the voices: branch `stimme-training`.
 
 ## Working on
-- The owner is trying out singing with expression in the app (D85, 29 Dec 2026): does the melody stand out right, is the colour heard at all? If not:
-  a comparison of one and the same take, plain, as now and exaggerated, one voice alone first.
+- Last (29 Dec 2026): the balance stays, the colour is out (D85, revised after listening); voices that divide are sung by two (D87). To be heard by the owner:
+  the second singers (most of them in the hymn among their pieces).
+- Offered, not wanted for now: repeated phrases sung once (6 % less on average, up to 21 % in single pieces, if they have the same balance).
 - Before that: the full grand piano played by rules, printed swing (D83), 29 Dec 2026; the owner is trying it out. The rules were
   tuned on nine of the owner's own arrangements, which are not in the repository (not ours to publish).
 

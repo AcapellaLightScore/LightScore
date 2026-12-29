@@ -635,10 +635,12 @@ Two playback sounds, chosen per device in the player ⋯ menu (`ai-capella-sound
 - **Voice (oo)**: a sustained sung tone for long notes, where a piano dies away — two slightly
   detuned sawtooth sources through the "u" vowel formants of the starting-tone "du" (darker for low
   voices), vibrato fading in on longer notes.
-- **Singing with expression** (D85, `src/interpreter.ts`): each note of the timeline carries `sing` (`lead`, `weight`, `loud`, `ends`), read by the
-  pianist's rules; the render service colours the voice by it and brings all voices to one level (job status `interpreted`). The engine then
-  sets the melody apart (`standingOut`: up to 5 dB, the bass 1 dB; a voice on Solo leads) with a gentler bus compressor. Setting "Sing with
-  expression" (per device, on); off sends the notes without `sing`, which is the singing from before. A service that doesn't know `sing` ignores it.
+- **Balance of the sung voices** (D85, `src/balance.ts`): each note of the timeline carries `sing` (`weight`, `ends`), read by the pianist's rules; the
+  render service brings all voices near one level with it, over the finished singing (job status `balanced`; nothing is sung anew). The engine then
+  sets the melody apart (`standingOut`: up to 5 dB, the bass 1 dB; a voice on Solo leads) with a gentler bus compressor. Setting "Balance the
+  voices" (per device, on); off sends the notes without `sing`: the singing as the voices sing it.
+- **A voice that divides** (D87, `src/singers.ts`): goes to the service as one part per singer (`P3`, and `P3~2` with `of: 'P3'`), each with one note at a
+  time. `singing.ts` puts their phrases together under the part (`under`: a further singer, laid at 0.8), so everything else knows one voice.
 - **Mix** (`ROOMS`): voices stand across the stereo field like a choir seen from the front (first voice left,
   last right; closer together with the piano, whose recordings are in stereo themselves); a generated room (convolution with a
   noise impulse that darkens as it decays: small, 1.6 s, for the voices; larger, 2 s with early reflections, for the piano) on

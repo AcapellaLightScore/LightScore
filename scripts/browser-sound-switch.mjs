@@ -34,7 +34,7 @@ const wav = (() => {
 const browser = await chromium.launch({ args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'], ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) });
 async function run(name, width, height, phone) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: phone, isMobile: phone });
-  const errors = [], sung = [], expressive = [], stopped = [], jobs = new Map();
+  const errors = [], sung = [], balanced = [], stopped = [], jobs = new Map();
   let looks = 0, finish = false;
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('http://127.0.0.1:8765/**', async (route) => {
@@ -49,7 +49,7 @@ async function run(name, width, height, phone) {
       const { transpose, dryRun, timeline } = JSON.parse(request.postData());
       if (dryRun) { looks++; return json({ estimateSec: 170, cached: !!jobs.get(transpose)?.done, active: null }); }
       sung.push(transpose);
-      expressive.push(timeline.parts.every((p) => p.notes.every((n) => 'sing' in n)));
+      balanced.push(timeline.parts.every((p) => p.notes.every((n) => 'sing' in n)));
       const job = jobs.get(transpose) ?? { id: (jobs.size + 10).toString(16), transpose };
       jobs.set(transpose, job);
       return json({ id: job.id });
@@ -119,19 +119,19 @@ async function run(name, width, height, phone) {
   await page.evaluate(() => window.soundHooks.mode('solo'));
   await sounds('sung');
 
-  // Without expression, and with it again: another singing, at once (the settings say which); the switch stays where it is.
-  const expression = async () => {
+  // Without the balance, and with it again: asked for anew, at once (the settings say which); the switch stays where it is.
+  const balance = async () => {
     await page.evaluate(() => window.soundHooks.settings());
-    await page.getByText('Sing with expression').filter({ visible: true }).first().click();
+    await page.getByText('Balance the voices').filter({ visible: true }).first().click();
   };
-  assert.deepEqual(expressive, [true], `${name}: sung with expression`);
-  await expression();
+  assert.deepEqual(balanced, [true], `${name}: balanced`);
+  await balance();
   await sounds('sung');
   await page.waitForTimeout(300);
-  assert.deepEqual(expressive, [true, false], `${name}: and without, once chosen`);
-  await expression();
+  assert.deepEqual(balanced, [true, false], `${name}: and without, once chosen`);
+  await balance();
   await sounds('sung');
-  assert.deepEqual(expressive, [true, false], `${name}: what is there is not sung again`);
+  assert.deepEqual(balanced, [true, false], `${name}: what is there is not sung again`);
   sung.length = 1;
 
   // Another key: the piano plays on, silently for the service, and stays, back in the first key too.

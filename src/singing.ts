@@ -1,5 +1,6 @@
-import { interpretationOf, type Singing } from './interpreter';
+import { balanceOf, type Singing } from './balance';
 import type { Score } from './score';
+import { singersOf } from './singers';
 import { tempoMapOf } from './tempoMap';
 
 /**
@@ -28,38 +29,53 @@ export function singingServiceUrl(): string {
 }
 
 export interface TimelineNote { start: number; dur: number; midi: number; lyric?: string; join?: boolean; sing?: Singing }
-export interface Timeline { bpm: number; language?: 'de' | 'en'; parts: { id: string; name: string; notes: TimelineNote[] }[] }
+export interface Timeline { bpm: number; language?: 'de' | 'en'; parts: TimelinePart[] }
+/** What one singer sings. `of`: a further singer of that part, where it divides (singers.ts). */
+export interface TimelinePart { id: string; name: string; notes: TimelineNote[]; of?: string }
 
 const round = (x: number) => Math.round(x * 1e6) / 1e6;
 
 /**
  * The played score's sung notes, per voice, in quarter-note beats, at `bpm`. The service knows one tempo
  * per piece: where the score changes it, the notes are written as long as they sound (steadyBeat).
- * `expressive`: with how each note is to be sung (interpreter.ts).
+ * A part that divides comes as several, one per singer.
+ * `balanced`: with how each note is to be sung (balance.ts).
  */
-export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en', expressive = false): Timeline {
-  const how = expressive ? interpretationOf(score) : null;
+export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en', balanced = false): Timeline {
+  const how = balanced ? balanceOf(score) : null;
   const map = tempoMapOf(score);
-  const parts = score.parts.map((p) => ({
-    id: p.id,
+  const parts = score.parts.flatMap((p) => singersOf(score.notes
+    .filter((n) => n.partId === p.id && !n.unpitched && Number.isFinite(n.startBeat) && Number.isFinite(n.durationBeats) && n.durationBeats > 0),
+  ).map((line, i): TimelinePart => ({
+    id: i ? `${p.id}~${i + 1}` : p.id,
     name: p.name,
-    notes: score.notes
-      .filter((n) => n.partId === p.id && !n.unpitched && Number.isFinite(n.startBeat) && Number.isFinite(n.durationBeats) && n.durationBeats > 0)
-      .map((n): TimelineNote => ({
-        start: round(map.steadyBeat(n.startBeat)),
-        dur: round(map.steady ? n.durationBeats : map.steadyBeat(n.startBeat + n.durationBeats) - map.steadyBeat(n.startBeat)),
-        midi: n.midi,
-        ...(n.lyric ? { lyric: n.lyric, join: !!n.lyricJoin } : {}),
-        ...(how ? { sing: how.get(n) ?? {} } : {}),
-      })),
-  }));
+    ...(i ? { of: p.id } : {}),
+    notes: line.map(({ note: n, lyric, join }): TimelineNote => ({
+      start: round(map.steadyBeat(n.startBeat)),
+      dur: round(map.steady ? n.durationBeats : map.steadyBeat(n.startBeat + n.durationBeats) - map.steadyBeat(n.startBeat)),
+      midi: n.midi,
+      ...(lyric ? { lyric, join } : {}),
+      ...(how ? { sing: how.get(n) ?? {} } : {}),
+    })),
+  })));
   return { bpm, ...(language ? { language } : {}), parts: parts.filter((p) => p.notes.length) };
+}
+
+/** All singers' phrases by the part they sing in. */
+function byPart(segments: ReadonlyMap<string, StemSegment[]>, of: ReadonlyMap<string, string>) {
+  const parts = new Map<string, StemSegment[]>();
+  for (const [id, list] of segments) {
+    const part = of.get(id) ?? id;
+    parts.set(part, [...(parts.get(part) ?? []), ...list]);
+  }
+  return parts;
 }
 
 /** When a sung voice is heard, in seconds from beat 0 (`seconds`: when a beat comes): `open` the stretches
  *  around its notes (a little before a syllable starting with a consonant, a little after), and
  *  `dips` the onsets of new syllables inside them, where the renderer slurs ("oh oh oh" sung as
- *  one) -- a short break is put there, before syllables starting with a vowel only. Rests stay silent. */
+ *  one) -- a short break is put there, before syllables starting with a vowel only. Rests stay silent.
+ *  Where the part divides, each singer by themselves; no break into a note another one holds. */
 export function stemGatePlan(score: Score, partId: string, seconds: (beat: number) => number) {
   const PRE_CONSONANT = 0.15, PRE_VOWEL = 0.04, POST = 0.07, JOIN = 0.12;
   const notes = score.notes
@@ -69,26 +85,39 @@ export function stemGatePlan(score: Score, partId: string, seconds: (beat: numbe
   // Ends on a sung vowel (oh, ah, la, the h of "oh" silent): what a new vowel syllable needs a break
   // after. After a consonant (fürs | er) the consonant parts them; a break there cut it off.
   const endsOpen = (text?: string) => !!text && /[aeiouyäöüàáâèéêìíîòóôùúû]h?$/i.test(text.replace(/[^\p{L}]+$/u, ''));
-  const open: [number, number][] = [];
-  const dips: { at: number; vowel: boolean }[] = [];
-  let joined = false;
-  let before: string | undefined;
-  for (const n of notes) {
-    const start = seconds(n.startBeat), end = seconds(n.startBeat + n.durationBeats);
-    const newSyllable = !!n.lyric && !joined;
-    const afterOpen = endsOpen(before);
-    if (n.lyric) {
-      joined = !!n.lyricJoin;
-      before = n.lyric;
+  const plans = singersOf(notes).map((line) => {
+    const open: [number, number][] = [];
+    const dips: { at: number; vowel: boolean }[] = [];
+    let joined = false;
+    let before: string | undefined;
+    for (const { note: n, lyric, join } of line) {
+      const start = seconds(n.startBeat), end = seconds(n.startBeat + n.durationBeats);
+      const newSyllable = !!lyric && !joined;
+      const afterOpen = endsOpen(before);
+      if (lyric) {
+        joined = join;
+        before = lyric;
+      }
+      const on = start - (lyric && !vowel(lyric) ? PRE_CONSONANT : PRE_VOWEL);
+      const last = open[open.length - 1];
+      if (last && on - last[1] < JOIN) {
+        // Only before vowels: before a consonant the break made fast "dm dm" sound like "deh ehm".
+        if (newSyllable && vowel(lyric) && afterOpen && start >= last[1] - POST - 1e-6) dips.push({ at: start, vowel: true });
+        last[1] = Math.max(last[1], end + POST);
+      } else open.push([on, end + POST]);
     }
-    const on = start - (n.lyric && !vowel(n.lyric) ? PRE_CONSONANT : PRE_VOWEL);
+    return { open, dips, held: line.map(({ note: n }) => [seconds(n.startBeat), seconds(n.startBeat + n.durationBeats)]) };
+  });
+  if (plans.length === 1) return { open: plans[0].open, dips: plans[0].dips };
+  const open: [number, number][] = [];
+  for (const [from, to] of plans.flatMap((p) => p.open).sort((a, b) => a[0] - b[0])) {
     const last = open[open.length - 1];
-    if (last && on - last[1] < JOIN) {
-      // Only before vowels: before a consonant the break made fast "dm dm" sound like "deh ehm".
-      if (newSyllable && vowel(n.lyric) && afterOpen && start >= last[1] - POST - 1e-6) dips.push({ at: start, vowel: true });
-      last[1] = Math.max(last[1], end + POST);
-    } else open.push([on, end + POST]);
+    if (last && from - last[1] < JOIN) last[1] = Math.max(last[1], to);
+    else open.push([from, to]);
   }
+  const dips = plans.flatMap((p) => p.dips.filter((d) => plans.every((o) => o === p || !o.held.some(([from, to]) => from < d.at - 0.02 && to > d.at + 0.02))))
+    .sort((a, b) => a.at - b.at)
+    .filter((d, i, all) => !i || d.at - all[i - 1].at > 1e-6);
   return { open, dips };
 }
 
@@ -107,6 +136,8 @@ export function singingKey(timeline: Timeline, transpose: number): string {
 export interface StemSegment {
   start: number;
   buffer: AudioBuffer;
+  /** Another singer of a part that divides (singers.ts), a little under the first. */
+  under?: boolean;
 }
 
 /** The voices of one rendering sung so far: what audioEngine.ts plays. */
@@ -116,8 +147,8 @@ export interface Stems {
   /** The tempo and key it was sung at: played only at exactly these. */
   bpm: number;
   transpose: number;
-  /** Sung with expression: the voices at one level, where the engine sets the melody apart (interpreter.ts). */
-  interpreted?: boolean;
+  /** Balanced: the voices at one level, where the engine sets the melody apart (balance.ts). */
+  balanced?: boolean;
   /**
    * Per part, its phrases as the service sings them, in the order of the music (a part the service
    * had finished before: one segment, the whole part, at 0). A phrase keeps its object as more arrive.
@@ -144,7 +175,7 @@ interface JobStatus {
   state: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   progress: number;
   offsetSec: number;
-  interpreted?: boolean; // absent: a service from before the interpreter, which sings as it always did
+  balanced?: boolean; // absent: a service from before the interpreter, which sings as it always did
   parts: Record<string, { name: string; state: string; url?: string; segments?: { start: number; url: string }[] }>;
   error?: string;
 }
@@ -302,10 +333,11 @@ export class SingingStore {
     const hand = this.hands.get(key) ?? { segments: new Map<string, StemSegment[]>(), fetched: new Set<string>() };
     this.hands.set(key, hand);
     const { segments, fetched } = hand;
-    const load = async (s: { start: number; url: string }): Promise<StemSegment> => {
+    const of = new Map(timeline.parts.flatMap((p) => (p.of ? [[p.id, p.of] as const] : [])));
+    const load = async (s: { start: number; url: string }, under: boolean): Promise<StemSegment> => {
       const res = await fetch(singingServiceUrl() + s.url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return { start: s.start, buffer: await ctx.decodeAudioData(await res.arrayBuffer()) };
+      return { start: s.start, buffer: await ctx.decodeAudioData(await res.arrayBuffer()), ...(under ? { under } : {}) };
     };
     try {
       const { id } = await call<{ id: string }>('/v1/jobs', {
@@ -331,7 +363,7 @@ export class SingingStore {
           const whole = part.state === 'done' && part.url && (!have.length || (!part.segments?.length && !fetched.has(partId)));
           const wanted = whole ? [{ start: 0, url: part.url! }] : fetched.has(partId) ? [] : (part.segments ?? []).filter((s) => !fetched.has(name(s)));
           if (!wanted.length) return;
-          const came = await Promise.all(wanted.map(load));
+          const came = await Promise.all(wanted.map((s) => load(s, of.has(partId))));
           if (run.stopped) return;
           have = whole ? came : [...have, ...came];
           for (const s of wanted) fetched.add(whole ? partId : name(s));
@@ -340,7 +372,7 @@ export class SingingStore {
         }));
         if (run.stopped) return;
         const stems = segments.size
-          ? { offsetSec: job.offsetSec, bpm: timeline.bpm, transpose, interpreted: !!job.interpreted, segments: new Map([...segments].map(([id, list]) => [id, [...list]])) }
+          ? { offsetSec: job.offsetSec, bpm: timeline.bpm, transpose, balanced: !!job.balanced, segments: byPart(segments, of) }
           : null;
         // Cancelled elsewhere (another tab, or for a new piece): as if cancelled here.
         if (job.state === 'cancelled') return this.set(key, { status: 'cancelled', progress: 0, stems: null });

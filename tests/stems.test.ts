@@ -21,7 +21,7 @@ function engine() {
   Object.assign(e, {
     ctx, score: { parts: [], notes: [] }, sound: 'sung', canonical: null, playing: true, waiting: false, secPerBeat: 0.5, lastTranspose: 0,
     playStartCtxTime: 10, playStartBeat: 0, partGains: new Map([['a', {}], ['b', {}]]), stems: null,
-    stemGains: new Map(), stemInputs: new Map(), laidSegments: new Set(), alongGains: new Map(), scheduledVoices: [],
+    stemGains: new Map(), stemInputs: new Map(), laidSegments: new Set(), alongGains: new Map(), underGains: new WeakMap(), scheduledVoices: [],
     dynamicLevel: () => 1, stemGate: (_id: string, gain: unknown) => gain, isCountingIn: () => false,
     scheduledBeat: () => 0, play,
   });
@@ -54,6 +54,20 @@ describe('sung phrases', () => {
     expect(play).not.toHaveBeenCalled();
   });
 
+  it('of a further singer sound in the same voice, a little under the first', () => {
+    const { e, ctx } = engine();
+    const into: unknown[] = [], gains: { gain: { value: number } }[] = [];
+    const gain = ctx.createGain, source = ctx.createBufferSource;
+    ctx.createGain = () => { const g = gain(); gains.push(g); return g; };
+    ctx.createBufferSource = () => Object.assign(source(), { connect(to: unknown) { into.push(to); return this; } }) as ReturnType<typeof source>;
+    e.setStems(stems({ a: [seg(0), { ...seg(0), under: true }, { ...seg(4), under: true }] }));
+    expect(into).toHaveLength(3);
+    expect(into[1]).not.toBe(into[0]);
+    expect(into[2]).toBe(into[1]);                                                // one way in for all of them
+    expect((into[1] as typeof gains[0]).gain.value).toBeLessThan(1);
+    expect(gains).toContain(into[1]);
+  });
+
   it('are joined by the piano only with both at once, through a way of its own', () => {
     const played = (sound: 'sung' | 'both') => {
       const { e, starts } = engine();
@@ -75,11 +89,11 @@ describe('sung phrases', () => {
     expect(both.along[0]).not.toBe(both.channel);
   });
 
-  it('sung with expression: the melody ahead, and a voice on Solo at once', () => {
-    const at = (interpreted: boolean, chosen: string[] = []) => {
+  it('balanced: the melody ahead, and a voice on Solo at once', () => {
+    const at = (balanced: boolean, chosen: string[] = []) => {
       const { e } = engine();
       const note = (partId: string) => ({ partId, midi: 60, startBeat: 0, durationBeats: 1 });
-      Object.assign(e, { stems: { ...stems({ a: [seg(0)] }), interpreted }, chosen: new Set(chosen), dynamicLevel: () => 0.8, touchOf: (n: { partId: string }) => ({ leads: n.partId === 'a' ? 1 : 0, bass: false }) });
+      Object.assign(e, { stems: { ...stems({ a: [seg(0)] }), balanced }, chosen: new Set(chosen), dynamicLevel: () => 0.8, touchOf: (n: { partId: string }) => ({ leads: n.partId === 'a' ? 1 : 0, bass: false }) });
       const level = (e as unknown as { stemLevel(n: unknown): number }).stemLevel.bind(e);
       return [level(note('a')), level(note('b'))];
     };

@@ -382,6 +382,10 @@ balance and colour for now; if it bothers me I take it out again" (29 Dec 2026).
 - *One switch*, in the settings once singing is chosen: "Gesang mit Ausdruck", on, per device. Off is exactly what was sung before, kept by the
   service. It is there to compare and to leave it; no regulators (as decided on 25 Dec).
 - Where all voices sing the same words and nothing is printed, the melody is a guess: it comes forward only a little over half as far.
+- *Revised the same day*: the owner listened in the app. The balance stays; the colour is out, it gets strange on some voices,
+  Alt 1 most of all, and will on others too. The setting is now "Stimmen ausbalancieren" ("Balance the voices"), on. Without colour
+  the singing itself is the same with and without it: the service lays the balance over what is kept, and nothing is sung anew
+  (`src/balance.ts`, `balance.py`).
 
 ## D86: Choosing the singing only switches
 
@@ -399,3 +403,12 @@ nothing beautiful is friction of the wrong kind.
 - *Back to the piano* still stops the rendering, but what is in hand is kept for next time.
 - *Both at once*: the piano louder, the voices softer (`ALONG`, `SUNG_ALONG`), after the owner's ear.
 `src/singing.ts`, `src/audioEngine.ts`, `updateSinging` in `src/main.ts`; `scripts/browser-sound-switch.mjs`, `tests/stems.test.ts`.
+
+## D87: A voice that divides is sung by two
+
+The owner (29 Dec 2026): where two sing from one staff, or a staff divides for a while, only the upper note was sung; "can two singers be put into
+one there?" Five of nine of their pieces have such places, up to a fifth of the notes.
+- *In the same channel*: one voice to see, solo and mute, as printed. Nothing is to be split by hand, and nothing shows it.
+- *Who sings what* is told by the score (`src/singers.ts`): stems up and down, else a chord from the top. The first singer sings the voice all the way
+  through; the others only where it divides, with whole words, on the words printed for them or else on the first singer's.
+- *The same person twice*: both sing with the voice of the part. The second is a little softer.

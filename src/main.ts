@@ -993,7 +993,7 @@ function wantSung(on: boolean, both = false) {
 // The singing (singing.ts) for what is open now: the played score at the chosen tempo, in the
 // chosen key. The key is kept until one of those changes (it hashes the whole timeline).
 let playedScore: Score | null = null;
-let singingMemo: { score: Score; bpm: number; transpose: number; language?: 'de' | 'en'; expressive: boolean; timeline: Timeline; key: string } | null = null;
+let singingMemo: { score: Score; bpm: number; transpose: number; language?: 'de' | 'en'; balanced: boolean; timeline: Timeline; key: string } | null = null;
 // The lyrics' language per piece, chosen on this device (unset: the render service guesses).
 const SINGING_LANGUAGE_KEY = 'ai-capella-singing-language';
 function singingLanguages(): Record<string, 'de' | 'en'> {
@@ -1012,22 +1012,22 @@ function setSingingLanguage(language: 'de' | 'en' | undefined) {
   updateSinging();
   if (sung) void chooseSung(both); // the language is about the singing itself: sung anew in it
 }
-// Sung with expression (interpreter.ts), or every phrase just as the voices sing it: a setting of this device.
-const EXPRESSION_KEY = 'ai-capella-singing-expression';
-let singingExpression = localStorage.getItem(EXPRESSION_KEY) !== 'off';
-function setSingingExpression(on: boolean) {
-  singingExpression = on;
-  localStorage.setItem(EXPRESSION_KEY, on ? 'on' : 'off');
+// Balanced (balance.ts), or every phrase just as the voices sing it: a setting of this device.
+const BALANCE_KEY = 'ai-capella-singing-balance';
+let singingBalance = localStorage.getItem(BALANCE_KEY) !== 'off';
+function setSingingBalance(on: boolean) {
+  singingBalance = on;
+  localStorage.setItem(BALANCE_KEY, on ? 'on' : 'off');
   const sung = playbackSound !== 'piano', both = wantsBoth;
   updateSinging();
-  if (sung) void chooseSung(both); // like the language: sung anew, or there from before
+  if (sung) void chooseSung(both); // nothing is sung anew, but it comes from the service another way
 }
 function currentSinging(): { timeline: Timeline; key: string } | null {
   if (!playedScore) return null;
   const m = singingMemo, language = singingLanguage();
-  if (m && m.score === playedScore && m.bpm === bpm && m.transpose === transpose && m.language === language && m.expressive === singingExpression) return m;
-  const timeline = timelineOf(playedScore, bpm, language, singingExpression);
-  singingMemo = { score: playedScore, bpm, transpose, language, expressive: singingExpression, timeline, key: singingKey(timeline, transpose) };
+  if (m && m.score === playedScore && m.bpm === bpm && m.transpose === transpose && m.language === language && m.balanced === singingBalance) return m;
+  const timeline = timelineOf(playedScore, bpm, language, singingBalance);
+  singingMemo = { score: playedScore, bpm, transpose, language, balanced: singingBalance, timeline, key: singingKey(timeline, transpose) };
   return singingMemo;
 }
 
@@ -1136,7 +1136,7 @@ async function chooseSung(both = false) {
   wantSung(true, both);
 }
 
-/** With expression or without, and the lyrics' language, where the service guesses wrong: in the settings, once singing is chosen. */
+/** Balanced or not, and the lyrics' language, where the service guesses wrong: in the settings, once singing is chosen. */
 function singingItems(): MenuItem[] {
   if (!wantsSung || !currentSong) return [];
   const language = singingLanguage();
@@ -1145,7 +1145,7 @@ function singingItems(): MenuItem[] {
     { label: t('singingLanguageDe'), checked: language === 'de', onSelect: () => setSingingLanguage('de') },
     { label: t('singingLanguageEn'), checked: language === 'en', onSelect: () => setSingingLanguage('en') },
   ];
-  return [{ label: t('singingExpression'), icon: 'sing', checked: singingExpression, onSelect: () => setSingingExpression(!singingExpression) }, { label: t('singingLanguage'), icon: 'sing', value: options.find((o) => o.checked)?.label ?? '', options, onSelect: () => {} }];
+  return [{ label: t('singingBalance'), icon: 'sing', checked: singingBalance, onSelect: () => setSingingBalance(!singingBalance) }, { label: t('singingLanguage'), icon: 'sing', value: options.find((o) => o.checked)?.label ?? '', options, onSelect: () => {} }];
 }
 
 /**

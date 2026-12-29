@@ -147,6 +147,25 @@ describe('a rendering sung phrase by phrase', () => {
     expect(final.segments.get('P2')!.map((s) => s.start)).toEqual([0]);
   });
 
+  it('puts the phrases of a further singer under the part that divides', async () => {
+    const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+    const part = (id: string, start: number) => ({ name: 'Tenor', state: 'done', url: `/w/${id}`, segments: [{ start, url: `/s/${id}/0` }] });
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url).pathname;
+      if (path === '/v1/jobs' && init?.method === 'POST') return json({ id: 'jd' });
+      if (path === '/v1/jobs/jd') return json({ state: 'done', progress: 1, offsetSec: 0.4, balanced: true, parts: { P1: part('P1', 0), 'P1~2': part('P1~2', 0) } });
+      return new Response(new ArrayBuffer(8));
+    }));
+    const note = { start: 0, dur: 1, midi: 60, lyric: 'la' };
+    const store = new SingingStore();
+    const key = store.start({ bpm: 91, parts: [{ id: 'P1', name: 'Tenor', notes: [note] }, { id: 'P1~2', of: 'P1', name: 'Tenor', notes: [{ ...note, midi: 55 }] }] }, 0, { decodeAudioData: async () => ({ duration: 1 }) } as unknown as BaseAudioContext, 'Test');
+    for (let i = 0; i < 80 && store.entry(key)?.status !== 'ready'; i++) await new Promise((r) => setTimeout(r, 50));
+    const stems = store.entry(key)!.stems!;
+    expect([...stems.segments.keys()]).toEqual(['P1']);
+    expect(stems.segments.get('P1')!.map((s) => !!s.under).sort()).toEqual([false, true]);
+    expect(stems.balanced).toBe(true);
+  });
+
   it('stopped and taken up again, goes on from the phrases in hand', async () => {
     const fetched: string[] = [];
     let job = 0;
