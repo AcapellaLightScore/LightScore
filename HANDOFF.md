@@ -494,3 +494,11 @@ gap: mostly en/iy, en/uw, de/aw, de/iː, de/uː; alt1 least.
    syllables slurred, 't' unaspirated ("dime"), 'welcome' breaks, weak R. App: colour fill of the word,
    tempo changes in local playback, breath marks in the app's parser, singing in rehearsals across
    devices, attribution "Vocoder: OpenVPI, CC BY-NC-SA 4.0". Later: cloud render service.
+
+## The interpreter (2026-12-29)
+- `voice-training/interpret.py`: the app (setting "Gesang mit Ausdruck", on) tells per note how it is to be sung (`sing`: lead, weight, loud, ends; its
+  `src/interpreter.ts` reads it from the score). Made of it: curves of breath, power, tension, consonants and pitch expression for the worker, and a level
+  (all voices brought near -20.5 dB by what they really sing, high notes being loud by themselves; plus phrase shape). The app sets the melody apart at playback.
+- Notes without `sing` are sung and cached as before. `INTERPRETER` in render_service.py: bump when interpret.py changes the result. `bears` per voice (Alt 1: 0.6).
+- Tuned by measurement on one pop piece; the owner could hardly tell the versions apart in a first listening and judges it in the app. Colour is deliberately slight.
+- Open: a comparison with everything else equal (same timing, pitch and noise) would show the colour alone.

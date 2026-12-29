@@ -2,7 +2,7 @@
 (repeats played out, swing applied), so the singing lines up with the app's cursor and voice light.
 
 A part: {"id", "name", "notes": [{"start": beat, "dur": beats, "midi": n, "lyric"?: text,
-"join"?: bool (the word goes on at the next syllable), "extend"?: bool}]}, beats in quarter notes;
+"join"?: bool (the word goes on at the next syllable), "extend"?: bool, "sing"?: how (interpret.py)}]}, beats in quarter notes;
 the timeline's "bpm" turns them into seconds (one tempo, as the app plays a piece today).
 
   python timeline_score.py TIMELINE.json PART_ID OUT.txt [--lang de]
@@ -11,6 +11,7 @@ import argparse, json, math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from g2p import words_of  # noqa: E402
+from interpret import check as check_sing  # noqa: E402
 from musicxml_score import score_lines  # noqa: E402
 
 NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -73,6 +74,8 @@ def check(timeline: dict) -> None:
                     raise ValueError(f'timeline note: {k} must be a number >= 0')
             if n['midi'] > 127:
                 raise ValueError('timeline note: midi up to 127')
+            if 'sing' in n:
+                check_sing(n['sing'])
         total += len(p['notes'])
     if total > 50_000:
         raise ValueError('timeline: at most 50,000 notes')
