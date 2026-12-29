@@ -1,6 +1,7 @@
 import { metronomeBpm, perMinuteOf } from './score';
 import { temposFromScore } from './rehearsal/timeline';
-import type { MeasureInfo, NoteEvent, PartInfo, RehearsalMark, Score, ScoreMark, SlurArc } from './score';
+import type { Figure, MeasureInfo, NoteEvent, PartInfo, RehearsalMark, Score, ScoreMark, SlurArc } from './score';
+import { groupTuplets, tupletFor, type Written } from './tuplets';
 import { t } from './i18n';
 import { composerName } from './pieceFacts';
 
@@ -104,6 +105,34 @@ function unpitchedPlace(unpitched: Element, note: Element): { step: string; octa
   return { step: 'B', octave: 4 };
 }
 
+/** A note or rest as written, for groupTuplets: `beats` as it lies in its bar, `length` as the file has it. */
+function readWritten(note: Element, start: number, beats: number, length: number): Written {
+  // (A tremolo between two notes is written as "2 in the time of 1" and is no tuplet.)
+  const ratio = note.querySelector(':scope > notations > ornaments > tremolo:not([type="single"])[type]') ? null : note.querySelector(':scope > time-modification');
+  const of = (tag: string) => Number(ratio?.querySelector(`:scope > ${tag}`)?.textContent);
+  const [actual, normal] = of('actual-notes') > 0 && of('normal-notes') > 0 ? [of('actual-notes'), of('normal-notes')] : [1, 1];
+  const dots = note.querySelectorAll(':scope > dot').length;
+  const type = TYPE_BEATS[note.querySelector(':scope > type')?.textContent?.trim() ?? ''];
+  // (Its printed type before its length: some files round a third of a beat to what they can count.)
+  const looks = actual !== normal && type ? type * (2 - Math.pow(0.5, dots)) : (length * actual) / normal;
+  // Tuplets within tuplets are numbered from 2 on: the outermost is the one drawn.
+  const marks = Array.from(note.querySelectorAll(':scope > notations > tuplet')).filter((t) => (t.getAttribute('number') ?? '1') === '1');
+  const opening = marks.find((t) => t.getAttribute('type') === 'start');
+  const count = Number(opening?.querySelector('tuplet-actual > tuplet-number')?.textContent);
+  return {
+    start,
+    beats,
+    looks,
+    unit: type ?? looks,
+    actual,
+    normal,
+    opens: !!opening,
+    closes: marks.some((t) => t.getAttribute('type') === 'stop'),
+    ...(count > 0 && { count }),
+    ...(opening?.getAttribute('show-number') === 'none' && { silent: true }),
+  };
+}
+
 /**
  * Walks one part. Without a plan (pass 1) bars follow each other at whatever length the part's own
  * content has, and only the survey is of use. With a plan (pass 2) every bar starts where the
@@ -156,6 +185,9 @@ function readPart(partEl: Element, partId: string, plan: BarPlan[] | null, surve
       for (const [voice, r] of barSurvey.voiceReach) if (r > planned.length + EPS) fit.set(voice, planned.length / r);
     }
     const place = (beat: number, voice: string) => measureStartBeat + (beat - measureStartBeat) * (fit.get(voice) ?? 1);
+    // This bar's notes and rests per voice, and how its notes look: put into tuplets at its end.
+    const written = new Map<string, Written[]>();
+    const looks: { figure: Figure; as: Written; start: number }[] = [];
 
     for (const child of Array.from(measureEl.children)) {
       switch (child.tagName) {
@@ -231,6 +263,15 @@ function readPart(partEl: Element, partId: string, plan: BarPlan[] | null, surve
           const startBeat = isGrace ? Math.max(0, place(cursor, voice) - durationBeats) : place(rawStart, voice);
           const endBeat = isGrace ? startBeat + durationBeats : place(rawStart + durationBeats, voice);
           const noteBeats = endBeat - startBeat;
+          // How it looks: in a tuplet, or fitted into its bar, not the length it sounds.
+          let figure: Figure | undefined;
+          if (plan && !isGrace) {
+            let items = written.get(voice);
+            if (!items) written.set(voice, (items = []));
+            if (!isChord) items.push(readWritten(child, startBeat, noteBeats, durationBeats));
+            const as = items.at(-1);
+            if (as && !isRest && Math.abs(as.looks - noteBeats) > EPS) looks.push({ figure: (figure = { beats: as.looks }), as, start: startBeat });
+          }
 
           const onStaff = !staff || (parseInt(child.querySelector(':scope > staff')?.textContent || '1', 10) || 1) === staff;
           if (!isRest && onStaff) {
@@ -298,6 +339,10 @@ function readPart(partEl: Element, partId: string, plan: BarPlan[] | null, surve
                   open.beams ??= (open.tieSegments ?? [0]).slice(0, -1).map(() => undefined);
                   open.beams.push(beamMarks);
                 }
+                if (open.figures || figure) {
+                  open.figures ??= (open.tieSegments ?? [0]).slice(0, -1).map(() => undefined);
+                  open.figures.push(figure);
+                }
                 if (!tieTypes.has('start')) openTieNotes.delete(midi);
               } else {
                 const noteEvent: NoteEvent = {
@@ -315,6 +360,7 @@ function readPart(partEl: Element, partId: string, plan: BarPlan[] | null, surve
                   tieSegments: tieTypes.has('start') ? [noteBeats] : undefined,
                   voice,
                   beams: beamMarks ? [beamMarks] : undefined,
+                  figures: figure ? [figure] : undefined,
                   unpitched: unpitchedEl ? true : undefined,
                   notehead: notehead === 'x' || notehead === 'cross' ? 'x' : undefined,
                 };
@@ -376,6 +422,9 @@ function readPart(partEl: Element, partId: string, plan: BarPlan[] | null, surve
       }
     }
 
+    for (const items of written.values()) {
+      for (const group of groupTuplets(items)) for (const l of looks) if (group.includes(l.as)) l.figure.tuplet = tupletFor(group, l.start);
+    }
     result.bars.push({ number: measureNumber, beats, beatType, fifths, mode: keyMode, reach, voiceReach });
     if (!planned) measureStartBeat += reach ?? beats * (4 / beatType);
   });

@@ -1,6 +1,6 @@
 import { readTheme, breakpoint, memoizeByTheme } from './design-system/theme';
 import { backingSize } from './pixels';
-import type { MeasureInfo, NoteEvent, PartInfo, Score, ScoreMark } from './score';
+import type { Figure, MeasureInfo, NoteEvent, PartInfo, Score, ScoreMark, Tuplet } from './score';
 import type { PartMixState } from './audioEngine';
 import { MARK_WEIGHT, INK1, PAPER, paper, readingStrip, drawQueryMark } from './theme';
 import { backlight, NIGHT_PAPER, paintPaper, paperKind, paperRepeatPx, STILL } from './paper';
@@ -9,6 +9,7 @@ import { SliceRing } from './sliceRing';
 
 import { drawRulerSignature, signatureChanges, type SignatureChange } from './signatures';
 import { drawInkMark, layoutMarks, MARKS_ON, type MarkLayout } from './goldInk';
+import { guessTriplets, isPlain, restsInTuplets, type RestGap } from './tuplets';
 import type { NotePlace, Showing } from './viewChange';
 import { drawPlayheadMarker, InkLayer, printInPlace, printsMusic, RULER_WEAR } from './printMaterial';
 
@@ -132,6 +133,14 @@ const BEAM_STEP = 0.75 * SP;
 const MIN_BEAMED_STEM = 2.5 * SP;
 const BEAM_HOOK = 1.1 * SP;
 const LEDGER_EXTENSION = 0.3 * SP;
+// A tuplet's number (layTuplets): its height, its distance from what it stands over, and its bracket's
+// line (Eugene's own weight), hooks and gap around the number.
+const TUPLET_DIGIT = 0xe880;
+const TUPLET_H = 1.4 * SP;
+const TUPLET_GAP = 0.45 * SP;
+const TUPLET_LINE = Math.max(1, 0.11 * SP);
+const TUPLET_HOOK = 0.7 * SP;
+const TUPLET_CLEAR = 0.45 * SP;
 const CLEF_W = 2.55 * SP;
 const KEY_ACCIDENTAL_ADVANCE = 1.0 * SP;
 
@@ -299,7 +308,8 @@ interface ChordPlace {
   dx: number;
 }
 
-type Segment = { startBeat: number; durationBeats: number };
+// `looks`: its plain value where it isn't the length it sounds (a tuplet's note, see NoteEvent.figures).
+type Segment = { startBeat: number; durationBeats: number; looks?: number };
 
 /** One note as engraved (see layStaff): whether it shows an accidental, its heads, its chord places. */
 /** A laid-out note with its staff and its place on it (see StaffView.headLists). */
@@ -325,6 +335,19 @@ interface LaidStaff {
   beams: { startBeat: number; order: number; group: BeamStem[] }[]; // order: as laid out (drawBeams' order)
   maxBeamSpan: number;
   beamUp: Map<BeamStem, boolean>;
+  tuplets: LaidTuplet[]; // by start
+  maxTuplet: number; // the longest, in beats
+}
+
+/** A tuplet's number (see layTuplets), over or under its notes, with a bracket where no beam joins them. */
+interface LaidTuplet {
+  startBeat: number;
+  beats: number;
+  lastBeat: number; // where its last note or rest is
+  digits: string;
+  up: boolean;
+  rise: number; // the edge of the number toward the notes, this far above the staff's bottom line
+  bracket: boolean;
 }
 
 /** A dynamic, hairpin, word or tempo mark where drawMarks writes it, x at beat 0 = 0. */
@@ -396,6 +419,9 @@ function classifyDuration(durationBeats: number): DurationShape {
   }
   return { filled: best.filled, hasStem: best.hasStem, flags: best.flags, dotted: bestDotted, name: best.name };
 }
+
+/** The shape a written note is engraved in: by the value it looks like, else by its length. */
+const shapeOf = (seg: Segment | undefined) => classifyDuration(seg?.looks ?? seg?.durationBeats ?? 1);
 
 function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
@@ -489,6 +515,29 @@ function splitIntoNotatedSegments(startBeat: number, durationBeats: number, meas
     segments[segments.length - 1].durationBeats += remaining;
   }
   return segments;
+}
+
+/**
+ * Where a group's beam runs, below the staff's bottom line, over the stems at `xs` (at any scale: it
+ * leans by heights alone), and how many beams it has at most.
+ */
+function beamLine(group: BeamStem[], up: boolean, xs: number[]): { levels: number; at: (x: number) => number } {
+  // Each stem's beam end: from the head nearest the beam, the usual stem length on.
+  const levels = Math.max(...group.map((st) => st.marks?.length ?? 1));
+  const reach = STEM_LENGTH + Math.max(0, levels - 1) * BEAM_STEP;
+  const near = group.map((st) => -(up ? st.heads[st.heads.length - 1].pos : st.heads[0].pos) * HALF_SPACE_PX);
+  const ends = near.map((y) => (up ? y - reach : y + reach));
+  const span = xs[xs.length - 1] - xs[0] || 1;
+  const slope = clamp((ends[ends.length - 1] - ends[0]) / span, -SP / span, SP / span) * (Math.abs(ends[ends.length - 1] - ends[0]) < 2 ? 0 : 1);
+  // Moved out until no stem is shorter than the shortest a beamed note takes.
+  const shortest = MIN_BEAMED_STEM + Math.max(0, levels - 1) * BEAM_STEP;
+  let y0 = ends[0];
+  for (let i = 0; i < group.length; i++) {
+    const y = y0 + slope * (xs[i] - xs[0]);
+    if (up && y > near[i] - shortest) y0 -= y - (near[i] - shortest);
+    if (!up && y < near[i] + shortest) y0 += near[i] + shortest - y;
+  }
+  return { levels, at: (x) => y0 + slope * (x - xs[0]) };
 }
 
 /**
@@ -663,7 +712,8 @@ export class StaffView {
   private dimmedParts = new Set<string>();
   private signatureAt: Map<number, SignatureChange>; // by bar start beat
   private marks: MarkLayout | null; // dynamics, tempo and words in gold ink (goldInk.ts)
-  private restsByStaff: Map<string, { startBeat: number; durationBeats: number }[]>;
+  private restsByStaff: Map<string, RestGap[]>;
+  private guessed = new Map<NoteEvent, Figure>(); // triplets the source doesn't name (a MIDI file)
   private transpose = 0;
   private gutterPx = 80;
   private sections: { label: string; beat: number }[] = [];
@@ -683,6 +733,7 @@ export class StaffView {
   private drawTo = 0;
   private laid = new Map<string, LaidStaff>(); // by PartLayout.key, see layStaff
   private laidMarks: LaidMark[] = [];
+  private bracketGaps = new Map<LaidTuplet, [number, number][]>(); // x at beat 0 = 0, see clearOfTuplets
   private laidStamp = '';
   // The ring of pre-painted slices (see paintSlice): the music and the ruler's bar numbers, each
   // slice SLICE_DEVICE_PX wide; the music covers the content rows [ringTop, ringTop + ringHeight).
@@ -730,7 +781,16 @@ export class StaffView {
     // the life of this score, so computed once here rather than every render.
     this.restsByStaff = new Map();
     for (const [key, notes] of this.notesByStaff) {
-      this.restsByStaff.set(key, computeRestGaps(notes, score.totalBeats));
+      for (const [note, figure] of guessTriplets(notes, score.measures)) this.guessed.set(note, figure);
+      const tuplets = notes.flatMap((n) => {
+        let at = n.startBeat;
+        return (n.tieSegments ?? [n.durationBeats]).flatMap((beats, k) => {
+          const t = this.tupletOf(n, k);
+          at += beats;
+          return t ? [{ startBeat: at - beats + t.from, beats: t.beats, stretch: t.stretch }] : [];
+        });
+      });
+      this.restsByStaff.set(key, restsInTuplets(computeRestGaps(notes, score.totalBeats), tuplets));
     }
 
     // Clef per part: see resolveClef -- prefers the actually-notated MusicXML <clef> when present
@@ -959,7 +1019,7 @@ export class StaffView {
 
   /** Each staff's notes, laid out; for placeOf. */
   headLists(): { partId: string; heads: Head[] }[] {
-    return this.visibleLayouts().map((layout) => ({ partId: layout.partId, heads: this.laidStaff(layout).notes.map((laid) => ({ layout, laid, pos: this.staffPosition(laid.note, layout), hollow: !classifyDuration(laid.segments[0]?.durationBeats ?? 1).filled })) }));
+    return this.visibleLayouts().map((layout) => ({ partId: layout.partId, heads: this.laidStaff(layout).notes.map((laid) => ({ layout, laid, pos: this.staffPosition(laid.note, layout), hollow: !shapeOf(laid.segments[0]).filled })) }));
   }
 
   /** Where a note's (first) head lies on the canvas now, in CSS px. */
@@ -1675,6 +1735,9 @@ export class StaffView {
     // (In the order they are engraved in: overlapping groups of two voices lie as they always did.)
     const groups = near.sort((a, b) => a.order - b.order).map((b) => b.group);
     this.drawBeams(ctx, groups, laid.beamUp, bottomLineY, displayBeat, false, color);
+    const tuplets: LaidTuplet[] = [];
+    for (let i = firstIndexAtOrAfter(laid.tuplets, startBeat - 2 - laid.maxTuplet); i < laid.tuplets.length && laid.tuplets[i].startBeat <= endBeat; i++) tuplets.push(laid.tuplets[i]);
+    this.drawTuplets(ctx, tuplets, bottomLineY, displayBeat, color);
 
     const rests = this.restsByStaff.get(layout.key) ?? [];
     const restsStartIdx = firstIndexAtOrAfter(rests, startBeat - 2);
@@ -1717,11 +1780,11 @@ export class StaffView {
     // with it (drawBeams), all pointing one way.
     const placeOf = (n: NoteEvent) => this.staffPosition(n, layout);
     const chords = new Map<NoteEvent, (ChordPlace | undefined)[]>();
-    const segmentsOf = new Map<NoteEvent, { startBeat: number; durationBeats: number }[]>();
+    const segmentsOf = new Map<NoteEvent, Segment[]>();
     const heads = new Map<number, { n: NoteEvent; k: number; dur: number; pos: number }[]>();
     for (let i = 0; i < notes.length; i++) {
       const n = notes[i];
-      const segs = n.tieSegments ? segmentsFromTieLengths(n.startBeat, n.tieSegments) : splitIntoNotatedSegments(n.startBeat, n.durationBeats, this.score.measures);
+      const segs = this.segmentsFor(n);
       segmentsOf.set(n, segs);
       const pos = placeOf(n);
       segs.forEach((seg, k) => {
@@ -1838,7 +1901,109 @@ export class StaffView {
     }
     const beams = beamGroups.map((group, order) => ({ startBeat: group[0].beat, order, group })).sort((a, b) => a.startBeat - b.startBeat);
     const maxBeamSpan = beamGroups.reduce((m, g) => Math.max(m, g[g.length - 1].beat + g[g.length - 1].dur - g[0].beat), 0);
-    return { notes: laidNotes, maxDur, beams, maxBeamSpan, beamUp };
+    const tuplets = this.layTuplets(stems, beamGroups, beamUp, notes.some((n) => n.lyric));
+    return { notes: laidNotes, maxDur, beams, maxBeamSpan, beamUp, tuplets, maxTuplet: Math.max(0, ...tuplets.map((t) => t.beats)) };
+  }
+
+  /** The heads a note is written with: one per tie of its file, or one where one can stand for it, or a split. */
+  private segmentsFor(n: NoteEvent): Segment[] {
+    const looks = (k: number) => {
+      const beats = (n.figures?.[k] ?? this.guessed.get(n))?.beats;
+      return beats !== undefined && isPlain(beats) ? beats : undefined;
+    };
+    if (n.tieSegments) return segmentsFromTieLengths(n.startBeat, n.tieSegments).map((seg, k) => ({ ...seg, looks: looks(k) }));
+    const own = looks(0);
+    return own ? [{ startBeat: n.startBeat, durationBeats: n.durationBeats, looks: own }] : splitIntoNotatedSegments(n.startBeat, n.durationBeats, this.score.measures);
+  }
+
+  private tupletOf(n: NoteEvent, k: number): Tuplet | undefined {
+    return (n.figures?.[k] ?? this.guessed.get(n))?.tuplet;
+  }
+
+  /**
+   * The tuplets' numbers, as engraved for singers: over the staff, clear of the words -- under it only
+   * for the lower of two voices, and for stems down where nothing is sung. Alone where a beam of
+   * nothing but tuplets joins the notes beneath the number, else in a bracket, which takes in the rests.
+   */
+  private layTuplets(stems: BeamStem[], beamGroups: BeamStem[][], beamUp: Map<BeamStem, boolean>, words: boolean): LaidTuplet[] {
+    const of = (st: BeamStem) => {
+      const head = st.heads.find((h) => this.tupletOf(h.n, h.k));
+      return head && { tuplet: this.tupletOf(head.n, head.k)!, voice: head.n.voice ?? '' };
+    };
+    const groups = new Map<string, { from: number; tuplet: Tuplet; stems: BeamStem[] }>();
+    for (const st of stems) {
+      const own = of(st);
+      if (!own || own.tuplet.silent) continue;
+      const from = st.beat + own.tuplet.from;
+      const key = `${own.voice} ${Math.round(from * 1e3)} ${Math.round(own.tuplet.beats * 1e3)} ${own.tuplet.count}`;
+      const group = groups.get(key);
+      if (group) group.stems.push(st);
+      else groups.set(key, { from, tuplet: own.tuplet, stems: [st] });
+    }
+    if (!groups.size) return [];
+    const beamOf = new Map<BeamStem, BeamStem[]>();
+    for (const group of beamGroups) for (const st of group) beamOf.set(st, group);
+    const stemUp = (st: BeamStem) => beamUp.get(st) ?? st.forcedUp ?? st.heads[st.heads.length - 1].pos - 4 < 4 - st.heads[0].pos;
+    // How far above the bottom line a stem with its heads reaches, up or (negative) down.
+    const reach = (st: BeamStem, up: boolean): number => {
+      const side = up ? 1 : -1;
+      const head = st.heads[up ? st.heads.length - 1 : 0].pos * HALF_SPACE_PX;
+      // (On the heads' side their ties arch out, away from the stems.)
+      if (stemUp(st) !== up) return head + side * (HALF_SPACE_PX + (st.heads.some((h) => h.n.tieSegments) ? 0.9 * SP : 0));
+      const beam = beamOf.get(st);
+      if (beam) return -beamLine(beam, up, beam.map((b) => b.beat)).at(st.beat);
+      return head + side * (STEM_LENGTH + Math.max(0, shapeOf(this.segmentsFor(st.heads[0].n)[st.heads[0].k]).flags - 1) * 0.75 * SP);
+    };
+    const out: LaidTuplet[] = [];
+    for (const { from, tuplet, stems: own } of groups.values()) {
+      const last = own[own.length - 1];
+      const ups = own.filter(stemUp).length;
+      const beam = beamOf.get(own[0]);
+      const joined = !!beam && own.every((st) => beamOf.get(st) === beam) && beam.every(of) && Math.abs(own.reduce((sum, st) => sum + st.dur, 0) - tuplet.beats) < 1e-3;
+      // The upper of two voices over the staff, the lower one under it; one voice as its stems go.
+      const up = own[0].forcedUp ?? (words || ups * 2 >= own.length);
+      const bracket = !joined || (up ? !ups : ups > 0);
+      const side = up ? 1 : -1;
+      const rise = side * (Math.max(up ? STAFF_HEIGHT_PX : 0, ...own.map((st) => side * reach(st, up))) + TUPLET_GAP);
+      const rests = from + tuplet.beats - (last.beat + last.dur) > 1e-3; // it ends in rests
+      out.push({
+        startBeat: from,
+        beats: tuplet.beats,
+        lastBeat: rests ? last.beat + last.dur : last.beat,
+        digits: [...String(tuplet.count)].map((d) => String.fromCodePoint(TUPLET_DIGIT + Number(d))).join(''),
+        up,
+        rise,
+        bracket,
+      });
+    }
+    return out.sort((a, b) => a.startBeat - b.startBeat);
+  }
+
+  /** The tuplets' numbers and brackets where layTuplets put them. */
+  private drawTuplets(ctx: CanvasRenderingContext2D, tuplets: LaidTuplet[], bottomLineY: number, displayBeat: number, color: string) {
+    ctx.fillStyle = color;
+    ctx.textBaseline = 'alphabetic';
+    const shift = this.beatToX(0, displayBeat);
+    for (const t of tuplets) {
+      const { from, to, middle, w } = this.tupletPlace(ctx, t, displayBeat);
+      if (to < this.drawFrom - 40 || from > this.drawTo + 40) continue;
+      if (t.beats * this.pixelsPerBeat < w + 3) continue; // zoomed so far out that one number would touch the next
+      const near = bottomLineY - t.rise; // its edge toward the notes
+      ctx.fillText(t.digits, middle - w / 2, t.up ? near : near + TUPLET_H);
+      if (!t.bracket) continue;
+      const y = near + ((t.up ? -1 : 1) * TUPLET_H) / 2 - TUPLET_LINE / 2;
+      const hook = t.up ? y : y + TUPLET_LINE - TUPLET_HOOK;
+      const clear = w / 2 + TUPLET_CLEAR;
+      const gaps: [number, number][] = [[middle - clear, middle + clear], ...(this.bracketGaps.get(t) ?? []).map(([a, b]): [number, number] => [a + shift, b + shift])];
+      // Its line from hook to hook, but for the number and any mark standing in it.
+      let x = from - HEAD_W / 2;
+      const end = to + HEAD_W / 2;
+      for (const at of [x, end - TUPLET_LINE]) if (!gaps.some(([a, b]) => at + TUPLET_LINE > a && at < b)) ctx.fillRect(at, hook, TUPLET_LINE, TUPLET_HOOK);
+      for (const [a, b] of [...gaps.sort((p, q) => p[0] - q[0]), [end, end]]) {
+        if (a > x) ctx.fillRect(x, y, Math.min(a, end) - x, TUPLET_LINE);
+        x = Math.max(x, b);
+      }
+    }
   }
 
   /**
@@ -1885,6 +2050,7 @@ export class StaffView {
    */
   private layMarks(layouts: PartLayout[]): LaidMark[] {
     const out: LaidMark[] = [];
+    this.bracketGaps.clear();
     if (!this.marks || !layouts.length) return out;
     const ctx = this.ctx2d;
     const atZero = this.playheadX() / this.pixelsPerBeat; // a displayBeat that puts beat 0 at x = 0
@@ -1904,20 +2070,56 @@ export class StaffView {
       const own = [...(layout.staff === 1 ? shared : []), ...(layout === layouts[0] ? sharedWords : []), ...ofPart];
       own.sort((a, b) => a.beat - b.beat);
       let lastEnd = -Infinity; // marks at the same spot are written one after the other
+      const numbers = own.length ? this.laidStaff(layout).tuplets.filter((t) => t.up) : [];
       for (const m of own) {
         const x = Math.max(lastEnd + 9, this.beatToX(m.beat, atZero) + (m.kind === 'wedge' ? NOTE_X_OFFSET_PX : NOTE_X_OFFSET_PX - 6));
         const x2 = m.endBeat !== undefined ? Math.max(x + 12, this.beatToX(m.endBeat, atZero) + NOTE_X_OFFSET_PX) : undefined;
         const w = drawInkMark(ctx, m, { x, y: 0, x2, scale: 0.9 }, true);
         lastEnd = x + w;
-        out.push({ mark: m, layout, x, x2, w, rise: m.kind === 'wedge' ? 12 : 8, scale: 0.9, tempo: false });
+        const laid: LaidMark = { mark: m, layout, x, x2, w, rise: m.kind === 'wedge' ? 12 : 8, scale: 0.9, tempo: false };
+        this.clearOfTuplets(laid, numbers, atZero);
+        out.push(laid);
       }
     }
     return out;
   }
 
+  /**
+   * A mark and a tuplet over the same notes: a dynamic moves in front of the number, words and hairpins
+   * over it; a bracket leaves out its line where the mark stands (bracketGaps).
+   */
+  private clearOfTuplets(laid: LaidMark, numbers: LaidTuplet[], atZero: number) {
+    for (const t of numbers) {
+      const above = t.rise - STAFF_HEIGHT_PX; // over the staff's top line, as the mark's own rise
+      const { from, to, middle, w } = this.tupletPlace(this.ctx2d, t, atZero);
+      if (above > laid.rise + 17 || from > laid.x + laid.w + 60 || to < laid.x) continue;
+      const [left, right] = [middle - w / 2 - 3, middle + w / 2 + 3];
+      const onNumber = laid.x < right && laid.x + laid.w > left;
+      if (laid.mark.kind === 'dynamic') {
+        if (onNumber) laid.x = left - laid.w;
+        const gaps = this.bracketGaps.get(t) ?? [];
+        gaps.push([laid.x - 3, laid.x + laid.w + 3]);
+        this.bracketGaps.set(t, gaps);
+      } else if (laid.x < to + HEAD_W && laid.x + laid.w > from - HEAD_W) laid.rise = Math.max(laid.rise, above + TUPLET_H + (laid.mark.kind === 'wedge' ? 8 : 4));
+    }
+  }
+
+  /** Where a tuplet's number and bracket are drawn: its first and last place, the number's middle and width. */
+  private tupletPlace(ctx: CanvasRenderingContext2D, t: LaidTuplet, displayBeat: number) {
+    ctx.font = `${SP * 4}px ${this.theme.fonts.music}`;
+    const from = this.beatToX(t.startBeat, displayBeat) + NOTE_X_OFFSET_PX;
+    const to = this.beatToX(t.lastBeat, displayBeat) + NOTE_X_OFFSET_PX;
+    const middle = (from + to) / 2 + (t.bracket ? 0 : ((t.up ? 1 : -1) * (HEAD_W - STEM_THICKNESS)) / 2);
+    return { from, to, middle, w: ctx.measureText(t.digits).width };
+  }
+
   /** Splits one silent gap into notated segments and draws each as a rest glyph. */
-  private drawRestGap(ctx: CanvasRenderingContext2D, gap: { startBeat: number; durationBeats: number }, bottomLineY: number, displayBeat: number, color: string) {
-    const segments = splitIntoNotatedSegments(gap.startBeat, gap.durationBeats, this.score.measures);
+  private drawRestGap(ctx: CanvasRenderingContext2D, gap: RestGap, bottomLineY: number, displayBeat: number, color: string) {
+    // (Within a tuplet, by what its rests look like: counted from its start, each back at its place.)
+    const { startBeat, stretch } = gap;
+    const segments = stretch
+      ? splitIntoNotatedSegments(0, gap.durationBeats * stretch, []).map((seg) => ({ ...seg, startBeat: startBeat + seg.startBeat / stretch }))
+      : splitIntoNotatedSegments(startBeat, gap.durationBeats, this.score.measures);
     ctx.font = `${SP * 4}px ${this.theme.fonts.music}`;
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = color;
@@ -1960,22 +2162,8 @@ export class StaffView {
         return up ? headX + HEAD_W - STEM_THICKNESS : headX;
       });
       if (xs[xs.length - 1] < this.drawFrom - 40 || xs[0] > this.drawTo + 40) continue;
-      // Each stem's beam end: from the head nearest the beam, the usual stem length on.
-      const levels = Math.max(...group.map((st) => st.marks?.length ?? 1));
-      const reach = STEM_LENGTH + Math.max(0, levels - 1) * BEAM_STEP;
-      const near = group.map((st) => yOf(up ? st.heads[st.heads.length - 1].pos : st.heads[0].pos));
-      const ends = near.map((y) => (up ? y - reach : y + reach));
-      const span = xs[xs.length - 1] - xs[0] || 1;
-      const slope = clamp((ends[ends.length - 1] - ends[0]) / span, -SP / span, SP / span) * (Math.abs(ends[ends.length - 1] - ends[0]) < 2 ? 0 : 1);
-      // Moved out until no stem is shorter than the shortest a beamed note takes.
-      const shortest = MIN_BEAMED_STEM + Math.max(0, levels - 1) * BEAM_STEP;
-      let y0 = ends[0];
-      for (let i = 0; i < group.length; i++) {
-        const y = y0 + slope * (xs[i] - xs[0]);
-        if (up && y > near[i] - shortest) y0 -= y - (near[i] - shortest);
-        if (!up && y < near[i] + shortest) y0 += near[i] + shortest - y;
-      }
-      const beamY = (x: number) => y0 + slope * (x - xs[0]);
+      const { levels, at } = beamLine(group, up, xs);
+      const beamY = (x: number) => bottomLineY + at(x);
 
       // Stems: from the head furthest from the beam to the beam.
       group.forEach((st, i) => {
@@ -2062,7 +2250,7 @@ export class StaffView {
     color: string,
     dimmed: boolean,
     showAccidental: boolean,
-    segmentsGiven?: { startBeat: number; durationBeats: number }[],
+    segmentsGiven?: Segment[],
     chords?: (ChordPlace | undefined)[],
   ) {
     const firstX = this.beatToX(note.startBeat, displayBeat) + NOTE_X_OFFSET_PX;
@@ -2085,7 +2273,7 @@ export class StaffView {
     // A tie-merged note is split back into individually-notatable segments, each with its own
     // notehead/stem/flag, joined by ties -- preferring the original tie boundaries from the source
     // file (tieSegments) over a mathematical split.
-    const segments = segmentsGiven ?? (note.tieSegments ? segmentsFromTieLengths(note.startBeat, note.tieSegments) : splitIntoNotatedSegments(note.startBeat, note.durationBeats, this.score.measures));
+    const segments = segmentsGiven ?? this.segmentsFor(note);
     // A head is lit while it sounds -- the whole note with it: head, stem, flag, dot (and the
     // accidental, with the first head).
     const paint = (seg: { startBeat: number; durationBeats: number } | undefined, draw: () => void) => {
@@ -2110,7 +2298,7 @@ export class StaffView {
       const shift = chord?.dx ?? 0;
       const segX = this.beatToX(seg.startBeat, displayBeat) + NOTE_X_OFFSET_PX;
       const onScreen = segX >= this.drawFrom - 20 && segX <= this.drawTo + 20;
-      const shape = classifyDuration(seg.durationBeats);
+      const shape = shapeOf(seg);
 
       if (onScreen) {
         const head =

@@ -934,6 +934,19 @@ too (a dot on a line moves up into the space). Ties are slim filled crescents. E
 nudged a few pixels right of its exact beat position (`NOTE_X_OFFSET_PX`) so a note starting on a
 barline doesn't sit on the barline itself. The final barline is a classical thin+thick double bar.
 
+**Tuplets** (`src/tuplets.ts`, since 29 Dec 2026): a note of a triplet sounds shorter than it looks. The parser
+keeps both: `durationBeats` is what sounds, `NoteEvent.figures` how each written note looks and which tuplet it
+belongs to (from `<time-modification>`, `<type>` and `<tuplet>`; without start and stop marks, as many notes and
+rests as fill the plain values they stand for). Before, the sheet view had only the length to go by and engraved
+an eighth of a triplet as a sixteenth tied to a thirty-second. Triplets no file names (MIDI) are found by length
+and place (`guessTriplets`); rests, which are inferred from the gaps, are cut at a tuplet's ends
+(`restsInTuplets`). The numbers stand over the staff, all at one height, clear of the words (under it only for the
+lower of two voices, or for stems down where nothing is sung): alone where a beam of nothing but tuplets joins
+the notes beneath, else in a bracket. A dynamic over the same notes moves in front of the number and the
+bracket leaves out its line there; words and hairpins go over it (`clearOfTuplets`). `figures` also keeps the
+written values of a voice that overfills its bar and is fitted into it. The PDF engraves from the file itself and
+always had them right.
+
 The **pinned margin** on the left (`drawMargin`) holds each voice's name, clef and key signature;
 music scrolls under it and fades out at its edge. Its width is sized for the widest key signature
 anywhere in the (transposed) piece, so the playhead doesn't shift sideways past a key change. The

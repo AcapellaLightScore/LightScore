@@ -67,6 +67,25 @@ export interface NoteEvent {
   // note) -- and per beam level (index 0 = the eighths' beam): 'begin' | 'continue' | 'end' |
   // 'forward hook' | 'backward hook'. Absent where the file has none. Sheet view only.
   beams?: (string[] | undefined)[];
+  // How each written note looks where its length alone doesn't say so: in a tuplet, or in a bar the
+  // file overfills (its notes are fitted into the bar). One entry per tie segment, as `beams`. Sheet
+  // view only: the lengths above are what sounds.
+  figures?: (Figure | undefined)[];
+}
+
+/** A written note's look, see NoteEvent.figures. */
+export interface Figure {
+  beats: number; // its plain value: an eighth of a triplet sounds a third of a beat and looks like 0.5
+  tuplet?: Tuplet;
+}
+
+/** The tuplet a written note belongs to, as each of its notes carries it (src/tuplets.ts). */
+export interface Tuplet {
+  count: number; // the number printed
+  stretch: number; // how much longer its values look than they sound: 3/2 in a triplet
+  from: number; // its start, in beats from the written note's own (0, or before it)
+  beats: number; // its length
+  silent?: boolean; // printed without its number (a long run of triplets, say)
 }
 
 export interface MeasureInfo {

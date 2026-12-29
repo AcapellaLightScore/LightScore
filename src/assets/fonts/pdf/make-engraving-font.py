@@ -152,7 +152,8 @@ def app_font(source: Path, bravura_subset: TTFont) -> TTFont:
     options.notdef_outline = True
     options.layout_features = []
     subsetter = Subsetter(options)
-    subsetter.populate(unicodes=[c for c in bravura_subset.getBestCmap() if c in font.getBestCmap()])
+    # (The numbers of tuplets too, 0-9, which Eugene has and the Bravura subset doesn't.)
+    subsetter.populate(unicodes=[c for c in [*bravura_subset.getBestCmap(), *range(0xE880, 0xE88A)] if c in font.getBestCmap()])
     subsetter.subset(font)
     name = font["name"]
     for rec in list(name.names):
