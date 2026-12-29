@@ -338,7 +338,7 @@ For what comes: what one uses again and again while working stays quick; wonder 
 The slow version is kept in the history: commit acc57ab (`PLANS` in `src/viewChange.ts`), taken back by the commit after 1676c0e. It had
 passed every check, at every zoom; `git revert` of the taking back brings it again.
 
-## D-new: The space bar is always play and pause
+## D82: The space bar is always play and pause
 
 A clicked button keeps the focus, and until now the space bar pressed it once more: after a click on M it muted again instead of
 playing. The owner expects play and pause, whatever was clicked last (29 Dec 2026). So in the player the space bar no longer belongs

@@ -137,7 +137,7 @@ and popovers can't drift apart.
 - **Stop** returns to the loop region's start (if one is set), or the last point you tapped in
   the ruler, or the very beginning. Pressing Stop again while already sitting at that point
   goes the rest of the way back to beat zero.
-- **Keyboard**: Space plays/pauses, ←/→ step a bar, L toggles loop, M toggles the metronome
+- **Keyboard**: Space plays/pauses (whatever button was clicked last; Enter presses it), ←/→ step a bar, L toggles loop, M toggles the metronome
   (all ignored while typing in a field or while a dialog is open).
 - **Tempo**: presets (50/80/100/120/140), − / + in steps of 5, or any custom value (20–300).
   Opening a song never carries over the previous song's tempo: it starts at the song's saved
