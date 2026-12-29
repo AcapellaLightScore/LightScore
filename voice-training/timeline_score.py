@@ -2,7 +2,7 @@
 (repeats played out, swing applied), so the singing lines up with the app's cursor and voice light.
 
 A part: {"id", "name", "notes": [{"start": beat, "dur": beats, "midi": n, "lyric"?: text,
-"join"?: bool (the word goes on at the next syllable), "extend"?: bool, "sing"?: how (interpret.py)}]}, beats in quarter notes;
+"join"?: bool (the word goes on at the next syllable), "extend"?: bool, "sing"?: how (balance.py)}]}, beats in quarter notes;
 the timeline's "bpm" turns them into seconds (one tempo, as the app plays a piece today).
 
   python timeline_score.py TIMELINE.json PART_ID OUT.txt [--lang de]
@@ -11,7 +11,7 @@ import argparse, json, math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from g2p import words_of  # noqa: E402
-from interpret import check as check_sing  # noqa: E402
+from balance import check as check_sing  # noqa: E402
 from musicxml_score import score_lines  # noqa: E402
 
 NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -67,6 +67,8 @@ def check(timeline: dict) -> None:
     for p in parts:
         if not isinstance(p.get('id'), str) or not isinstance(p.get('notes'), list):
             raise ValueError('timeline.parts[]: id and notes')
+        if not isinstance(p.get('of', ''), str):
+            raise ValueError('timeline.parts[]: of is the id of a part')
         for n in p['notes']:
             for k in ('start', 'dur', 'midi'):
                 v = n.get(k)

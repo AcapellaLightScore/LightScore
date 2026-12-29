@@ -495,10 +495,9 @@ gap: mostly en/iy, en/uw, de/aw, de/iː, de/uː; alt1 least.
    tempo changes in local playback, breath marks in the app's parser, singing in rehearsals across
    devices, attribution "Vocoder: OpenVPI, CC BY-NC-SA 4.0". Later: cloud render service.
 
-## The interpreter (2026-12-29)
-- `voice-training/interpret.py`: the app (setting "Gesang mit Ausdruck", on) tells per note how it is to be sung (`sing`: lead, weight, loud, ends; its
-  `src/interpreter.ts` reads it from the score). Made of it: curves of breath, power, tension, consonants and pitch expression for the worker, and a level
-  (all voices brought near -20.5 dB by what they really sing, high notes being loud by themselves; plus phrase shape). The app sets the melody apart at playback.
-- Notes without `sing` are sung and cached as before. `INTERPRETER` in render_service.py: bump when interpret.py changes the result. `bears` per voice (Alt 1: 0.6).
-- Tuned by measurement on one pop piece; the owner could hardly tell the versions apart in a first listening and judges it in the app. Colour is deliberately slight.
-- Open: a comparison with everything else equal (same timing, pitch and noise) would show the colour alone.
+## The balance, and voices that divide (2026-12-29)
+- `voice-training/balance.py`: where the app sends `sing` per note (setting "Stimmen ausbalancieren", on; its `src/balance.ts`), every voice is brought near
+  -20.5 dB by what is really heard, plus the shape of its phrases. Laid over the finished files when they are fetched (`Service.audio`, 0.2 s for a voice
+  of five minutes): `sing` is not in the cache key, with and without it are the same recordings. The app sets the melody apart at playback.
+- Tried and taken out the same day: breath, power, tension, consonants and pitch expression by the score. The owner heard voices turn strange, Alt 1 most.
+- A part with `of` is a further singer of that part (the app splits staves that divide): it gets the first one's voice and style.

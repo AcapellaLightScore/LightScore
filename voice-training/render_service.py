@@ -23,11 +23,12 @@ while it is still being rendered (the app reloaded) gives the job already runnin
     any of breath, power, tension, tone, consonants, expression, each -1..1 (render.py's STYLES; a voice's
     `styles` are those the model can do; the first three it must have been trained with).
     timeline: the app's own notes (timeline_score.py): {bpm, parts: [{id, name, notes: [{start, dur,
-    midi, lyric?, join?, sing?}]}]} (sing: how the note is to be sung, interpret.py) -- preferred, it lines up exactly with the app's playback. score:
+    midi, lyric?, join?, sing?}]}]} (sing: for the balance, balance.py;
+    a part may carry of: the id of the part it is a further singer of, and is then sung with its voice) -- preferred, it lines up exactly with the app's playback. score:
     MusicXML text, converted here (tempo and swing apply to it only).
   GET    /v1/jobs                         [{id, key, title, state, progress}]: queued and running, in turn
   GET    /v1/jobs/{id}                    {state, progress, parts: {id: {name, voice, state, url?, segments}}, offsetSec, error?,
-                                           interpreted: whether the interpreter shaped it}
+                                           balanced: whether the audio comes with the balance}
                                            segments: [{start, url}] the phrases sung so far; start: seconds into
                                            the part's file (which has offsetSec before beat 0)
   GET    /v1/jobs/{id}/parts/{partId}     audio/wav (44.1 kHz mono): the whole part, once done
@@ -46,18 +47,18 @@ import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
+from balance import asked
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCAL = os.path.join(HERE, '.local')
 # Bump when the rendered audio for the same request changes (renderer or converter behaviour).
 VERSION = '2026.12.29'
-INTERPRETER = 1           # bump when interpret.py shapes the same request otherwise
 OFFSET_SEC = 0.4          # render.py starts every voice with this much silence before beat 0
 MAX_BODY = 20 * 1024 * 1024
 # speaker: the singer's name in the model. sung: what the training recordings cover (1st and 99th
 # percentile of the sung time) and its middle (median), MIDI: who suits a part (suits()). sound: a fixed
 # treatment after the singing (sound.py). style: how this voice always sings (render.py's STYLES); what the
-# app asks for a piece or part comes on top. bears: how much of the interpreter's colours it takes (interpret.py;
-# 1 if not said). All are in the cache key: a change renders this voice again.
+# app asks for a piece or part comes on top. Both are in the cache key: a change renders this voice again.
 VOICES = [{
     'id': 'frederick', 'name': 'Frederick', 'lowMidi': 31, 'highMidi': 80, 'languages': ['de', 'en'],
     'licence': 'Voice: Frederick (private). Vocoder: OpenVPI PC-NSF-HiFiGAN, CC BY-NC-SA 4.0.',
@@ -75,8 +76,6 @@ VOICES = [{
     'speaker': 'alt1', 'sung': (53, 62, 75),
     # Owner (2026-12-28): steadier. Held notes move by 34 cents by themselves (Matteo 29, Frederick 41); towards -1 straighter.
     'style': {'expression': -0.3},
-    # Owner (2026-12-28): breathy and with strong tension not good up high: the interpreter colours her voice less.
-    'bears': 0.6,
 }]
 
 
@@ -110,11 +109,6 @@ def with_own_style(voice: dict, style: dict[str, float]) -> dict[str, float]:
     own = voice.get('style') or {}
     out = {k: round(max(-1.0, min(1.0, own.get(k, 0) + style.get(k, 0))), 3) for k in sorted({*own, *style})}
     return {k: v for k, v in out.items() if v}
-
-
-def interpreted(voice: dict, source) -> list:
-    """For the cache key of a part the interpreter shapes: its version and how much the voice bears. Nothing for the others."""
-    return [INTERPRETER, voice.get('bears', 1)] if isinstance(source, list) and any('sing' in n for n in source[1]) else []
 
 
 def suits(notes: list[tuple[float, float]], voices: list[dict]) -> dict:
@@ -371,6 +365,8 @@ class Service:
     voices = VOICES[:1]
     styles = ['tone', 'consonants', 'expression']
 
+    balancing = threading.Lock()
+
     def __init__(self, a):
         self.a = a
         self.voices = voices_in(a.model)
@@ -458,20 +454,25 @@ class Service:
                                       {e['text'] for e in self.glossary.entries(language)})
         settings = {'language': language, 'tempo': tempo, 'transpose': transpose, 'swing': swing}
         if timeline is not None:
-            sources = {p['id']: [timeline['bpm'], p['notes']] for p in timeline['parts']}
+            # Without what the balance is made of: it is laid over what is sung, which stays the same.
+            sources = {p['id']: [timeline['bpm'], [{k: v for k, v in n.items() if k != 'sing'} for n in p['notes']]] for p in timeline['parts']}
             notes = {p['id']: [(n['midi'], n['dur']) for n in p['notes']] for p in timeline['parts']}
         else:
             sources, notes = {pid: score for pid, _ in parts}, score_notes(score)
         voices, styles, part_keys = {}, {}, {}
-        for pid, name in parts:
-            named = chosen.get(pid) or req.get('voice')
+        # A part that divides comes as one per singer: the further ones (`of` the part) sing with its voice and values.
+        of = {p['id']: p['of'] for p in timeline['parts'] if p.get('of')} if timeline is not None else {}
+        for pid, name in sorted(parts, key=lambda p: p[0] in of):
+            first = of.get(pid)
+            named = chosen.get(pid) or (voices[first]['id'] if first in voices else None) or req.get('voice')
             voices[pid] = by_id[named] if named else cast(name, self.voices) or suits([(m + transpose, d) for m, d in notes[pid]], self.voices)
             # Over the piece's style the part's own values, a 0 included (this voice as it is).
-            styles[pid] = check_style({**base, **(own.get(pid) or {})})
+            styles[pid] = check_style({**base, **(own.get(pid) or own.get(first) or {})})
             sound = voices[pid].get('sound')
             part_keys[pid] = hashlib.sha256(json.dumps([sources[pid], settings, voices[pid]['id'], with_own_style(voices[pid], styles[pid]), VERSION, self.model]
-                                                       + ([sound] if sound else []) + interpreted(voices[pid], sources[pid]), sort_keys=True).encode()).hexdigest()[:20]
-        key = hashlib.sha256(json.dumps(sorted(part_keys.items())).encode()).hexdigest()[:20]
+                                                       + ([sound] if sound else []), sort_keys=True).encode()).hexdigest()[:20]
+        balance = timeline is not None and any(asked(p['notes']) for p in timeline['parts'])
+        key = hashlib.sha256(json.dumps(sorted(part_keys.items()) + (['balance'] if balance else [])).encode()).hexdigest()[:20]
         title = req.get('title') or ''
         if not isinstance(title, str):
             raise ValueError('title: text')
@@ -534,7 +535,7 @@ class Service:
     def status(self, job: Job) -> dict:
         out = {'id': job.id, 'key': job.key, 'state': job.state, 'progress': 1.0 if job.state == 'done' else job.progress(),
                'language': job.language, 'offsetSec': OFFSET_SEC, 'parts': {},
-               'interpreted': any('sing' in n for p in (job.req.get('timeline') or {}).get('parts', []) for n in p['notes'])}
+               'balanced': self.balances(job)}
         for pid, p in job.parts.items():
             out['parts'][pid] = {'name': p['name'], 'voice': job.voices[pid]['id'], 'state': p['state'], 'segments': [
                 {'start': round(seg['start'], 6), 'url': f'/v1/jobs/{job.id}/parts/{pid}/segments/{seg["index"]}'}
@@ -602,7 +603,6 @@ class Service:
     def render(self, job: Job):
         """The job's voices phrase by phrase, in the order of the music, on the render workers; every
         phrase is offered as soon as it is sung, every voice is kept once all its phrases are."""
-        from interpret import between
         from phrases import OFFSET_SEC as LEAD, RATE, Voice
         r = job.req
         todo = [pid for pid, part in job.parts.items() if part['state'] != 'done']
@@ -615,7 +615,7 @@ class Service:
                     f.write(r['score'])
             voices, tasks, remaining = {}, [], {}
             for order, pid in enumerate(todo):
-                voice = voices[pid] = Voice(self.score_text(job, pid, tmp, xml), job.voices[pid].get('sound'), self.curves(job, pid))
+                voice = voices[pid] = Voice(self.score_text(job, pid, tmp, xml), job.voices[pid].get('sound'))
                 part = job.parts[pid]
                 part['segments'] = []
                 remaining[pid] = 0
@@ -651,8 +651,7 @@ class Service:
                     job.current[(pid, k)] = (start, sec * self.speed, sec)
                     try:
                         worker.sing(score, out, r['transpose'], job.voices[pid]['speaker'],
-                                    with_own_style(job.voices[pid], job.styles[pid]),
-                                    between(voice.curves, voice.phrases[k]['start'] - LEAD, sec) if voice.curves else None)
+                                    with_own_style(job.voices[pid], job.styles[pid]))
                     except RuntimeError as e:
                         if job.cancelled or job.halted:
                             raise
@@ -699,11 +698,28 @@ class Service:
             job.parts[pid]['state'] = 'done'
             job.done_parts += 1
 
-    def curves(self, job: Job, pid: str) -> dict | None:
-        """What the interpreter does with the voice, if the app asked for it."""
-        from interpret import curves
-        tl = job.req.get('timeline')
-        return tl and curves(next(p for p in tl['parts'] if p['id'] == pid)['notes'], tl['bpm'], job.voices[pid].get('bears', 1))
+    @staticmethod
+    def balances(job: Job) -> bool:
+        return any(asked(p['notes']) for p in (job.req.get('timeline') or {}).get('parts', []))
+
+    def audio(self, job: Job, pid: str, index: int | None = None) -> bytes:
+        """A voice, or one phrase of it, as WAV: as it was sung, with the balance if the app asked for it."""
+        file = self.part_path(job.part_keys[pid], pid) if index is None else self.segment_path(job.part_keys[pid], pid, index)
+        if not self.balances(job):
+            with open(file, 'rb') as f:
+                return f.read()
+        import io
+        import soundfile as sf
+        from balance import balanced, shape
+        from phrases import OFFSET_SEC
+        start = 0.0 if index is None else next(s['start'] for s in list(job.parts[pid]['segments']) if s['index'] == index)
+        tl = job.req['timeline']
+        with self.balancing:                                 # one at a time: the app asks for all voices at once
+            sung, rate = sf.read(file, dtype='float32')
+            out = io.BytesIO()
+            sf.write(out, balanced(sung, rate, start - OFFSET_SEC, shape(next(p for p in tl['parts'] if p['id'] == pid)['notes'], tl['bpm'])),
+                     rate, format='WAV', subtype='PCM_16')
+        return out.getvalue()
 
     def score_text(self, job: Job, pid: str, tmp: str, xml: str) -> str:
         """The voice as a render.py score: from the app's timeline, or converted from MusicXML."""
@@ -758,12 +774,12 @@ class Worker:
         except OSError:
             return 'no log'
 
-    def sing(self, score: str, out: str, key_shift: float, speaker: str | None = None, style=None, curves=None):
+    def sing(self, score: str, out: str, key_shift: float, speaker: str | None = None, style=None):
         with self.lock:
             self.ensure()
             try:
                 self.proc.stdin.write(json.dumps({'score': score, 'out': out, 'keyShift': key_shift, 'speaker': speaker,
-                                                  'style': style or {}, **({'curves': curves} if curves else {})}) + '\n')
+                                                  'style': style or {}}) + '\n')
                 self.proc.stdin.flush()
                 line = self.proc.stdout.readline()
             except (BrokenPipeError, OSError):
@@ -851,13 +867,11 @@ def handler(service: Service, origins: list[str]):
                 if m.group(3) is not None:
                     if not part or not any(seg['index'] == int(m.group(3)) for seg in list(part.get('segments', []))):
                         return self.send_json(404, {'error': 'phrase not ready'})
-                    file = service.segment_path(job.part_keys[m.group(2)], m.group(2), int(m.group(3)))
+                    data = service.audio(job, m.group(2), int(m.group(3)))
                 elif not part or part['state'] != 'done':
                     return self.send_json(404, {'error': 'part not ready'})
                 else:
-                    file = service.part_path(job.part_keys[m.group(2)], m.group(2))
-                with open(file, 'rb') as f:
-                    data = f.read()
+                    data = service.audio(job, m.group(2))
                 self.send_response(200)
                 self.cors()
                 self.send_header('Content-Type', 'audio/wav')

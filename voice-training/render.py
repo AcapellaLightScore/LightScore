@@ -19,7 +19,6 @@ import soundfile as sf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from g2p import G2P, VOCABLE, fetch_german_dict, words_of  # noqa: E402
-from interpret import STEP  # noqa: E402
 from phones import is_vowel  # noqa: E402
 from phrases import gain_curve  # noqa: E402
 
@@ -277,13 +276,6 @@ def check_style(style) -> dict[str, float]:
     return out
 
 
-def over_time(curves: dict | None, name: str, n: int):
-    """What the interpreter (interpret.py) adds to a style, for each of n frames; 0 where it asks for nothing."""
-    if not curves or name not in curves:
-        return 0.0
-    return np.interp(np.arange(n) * FRAME, np.arange(len(curves[name])) * STEP, curves[name])[None]
-
-
 def styles_of(model: str) -> list[str]:
     """The styles this model can sing."""
     learnt = glob.glob(os.path.join(glob.escape(os.path.join(model, 'variance')), '*.variance.onnx'))
@@ -320,7 +312,7 @@ def options(argv=None):
     ap.add_argument('--cache', default=os.path.expanduser('~/.cache/lightscore-voice'))
     ap.add_argument('--serve', action='store_true',
                     help='stay loaded and sing one score per request: JSON lines on stdin '
-                         '{"score", "out", "keyShift", "speaker", "style", "curves"}, answered on stdout {"ok", "seconds"} or {"error"}. '
+                         '{"score", "out", "keyShift", "speaker", "style"}, answered on stdout {"ok", "seconds"} or {"error"}. '
                          'OUT is the raw voice (32-bit float, not scaled); render_service.py uses this')
     a = ap.parse_args(argv)
     if not a.serve and not (a.score and a.out):
@@ -365,9 +357,9 @@ class Singer:
             raise ValueError(f'speaker {speaker}: unknown (there are {", ".join(known)})')
         return {'spk_embed': np.tile(known[speaker], (1, length, 1))}
 
-    def coloured(self, style: dict, enc, ph_dur, pitch, speaker, seq=(), curves=None) -> dict:
+    def coloured(self, style: dict, enc, ph_dur, pitch, speaker, seq=()) -> dict:
         """The acoustic model's breathiness, voicing and tension: as predicted for this voice and line, moved
-        by the style and the interpreter's curves. Empty for a model that never learnt them."""
+        by the style. Empty for a model that never learnt them."""
         if self.curves is None:
             if set(style) & set(CURVES):
                 raise ValueError(f'style: this model has {", ".join(SCALARS)} only')
@@ -380,7 +372,7 @@ class Singer:
             'retake': np.ones((1, n, len(blank)), bool), 'steps': np.array(self.a.steps, np.int64),
             **self.singer_input('variance', speaker, n)})
         predicted = held_voice(dict(zip(blank, out)), seq, ph_dur)
-        return {c: np.clip(predicted[c] + np.clip(style.get(name, 0) + over_time(curves, name, n), -1, 1) * most, low, high).astype(np.float32)
+        return {c: np.clip(predicted[c] + style.get(name, 0) * most, low, high).astype(np.float32)
                 for name, (c, most, low, high) in CURVES.items()}
 
     @property
@@ -389,11 +381,11 @@ class Singer:
             self._vocoder = Vocoder(self.a.vocoder, self.a.diffsinger, self.a.device)
         return self._vocoder
 
-    def sing(self, lang: str, items, key_shift: float = 0.0, speaker: str | None = None, style=None, curves=None):
-        """(wav with its dynamics, not yet scaled; phones; mel; f0). curves: the interpreter's, from the score's
-        first moment of silence on, a value every STEP seconds."""
+    def sing(self, lang: str, items, key_shift: float = 0.0, speaker: str | None = None, style=None):
+        """(wav with its dynamics, not yet scaled; phones; mel; f0)."""
         a, ph_map, lang_map = self.a, self.ph_map, self.lang_map
         style = check_style(style)
+        expr = a.expr * min(1.0, 1 + 0.8 * style.get('expression', 0))
         seq, word_div, word_dur, notes, heads, loudness, held, marks = build(lang, items, self.g2p, ph_map)
         missing = [p for p in seq if p not in ph_map]
         if missing:
@@ -435,7 +427,6 @@ class Singer:
         rest = np.array([[n is None for n in note_midi]], bool)
         nd = np.array([[f for _, f in notes]], np.int64)
         base = np.repeat(nm[0], nd[0])[None].astype(np.float32)
-        expr = a.expr * np.clip(1 + 0.8 * (style.get('expression', 0) + over_time(curves, 'expression', n_frames)), 0.2, 1)
         pitch = self.pitch.run(None, {
             'encoder_out': enc, 'ph_dur': ph_dur[None].astype(np.int64), 'note_midi': nm, 'note_rest': rest, 'note_dur': nd,
             'pitch': base, 'expr': np.full((1, n_frames), expr, np.float32), 'retake': np.ones((1, n_frames), bool),
@@ -455,8 +446,8 @@ class Singer:
             'tokens': tokens, 'languages': languages, 'durations': ph_dur[None].astype(np.int64), 'f0': f0,
             # gender: 1 = the formants 5 semitones up (measured: 0.4 moves them up by 2.05).
             'gender': np.full((1, n_frames), 0.4 * style.get('tone', 0), np.float32),
-            'velocity': np.full((1, n_frames), 2 ** (0.5 * np.clip(style.get('consonants', 0) + over_time(curves, 'consonants', n_frames), -1, 1)), np.float32),
-            **self.coloured(style, enc, ph_dur, pitch, speaker, seq, curves),
+            'velocity': np.full((1, n_frames), 2 ** (0.5 * style.get('consonants', 0)), np.float32),
+            **self.coloured(style, enc, ph_dur, pitch, speaker, seq),
             'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64),
             **self.singer_input('acoustic', speaker, n_frames)})[0]
         mel[0] = silence(mel[0], quiet)
@@ -489,7 +480,7 @@ def serve(a):
         try:
             req = json.loads(line)
             lang, items = read_score(req['score'])
-            wav = singer.sing(lang, items, float(req.get('keyShift', 0)), req.get('speaker'), req.get('style'), req.get('curves'))[0]
+            wav = singer.sing(lang, items, float(req.get('keyShift', 0)), req.get('speaker'), req.get('style'))[0]
             sf.write(req['out'], wav.astype(np.float32), RATE, subtype='FLOAT')
             answer = {'ok': True, 'seconds': round(len(wav) / RATE, 3)}
             print(f'{answer["seconds"]} s sung, memory at most {most_memory():.1f} GB', file=sys.stderr, flush=True)

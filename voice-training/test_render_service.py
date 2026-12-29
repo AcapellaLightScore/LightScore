@@ -528,30 +528,44 @@ class Phrases(unittest.TestCase):
         self.assertEqual(keys('frederick'), before['frederick'])
         self.assertNotEqual(keys('alt1'), before['alt1'])
 
-    def test_the_interpreter(self):
+    def test_the_balance(self):
+        import io
         import soundfile as sf
         tl = self.piece('a', phrases=2)
-        plain = self.svc.submit({'timeline': tl, 'dryRun': True})
-        self.assertFalse(self.svc.status(plain)['interpreted'])
-        sung = json.loads(json.dumps(tl))
-        for n in sung['parts'][0]['notes']:
-            n['sing'] = {'lead': 1, 'weight': 0.5, 'loud': 0}
-        job = self.svc.submit({'timeline': sung})
-        self.assertTrue(self.svc.status(job)['interpreted'])
-        self.assertNotEqual(job.part_keys['a'], plain.part_keys['a'])                 # sung anew ...
-        self.assertEqual(self.svc.submit({'timeline': tl, 'dryRun': True}).part_keys, plain.part_keys)   # ... and the plain one kept
-        self.assertEqual(self.until(job, ('done', 'failed')), 'done', job.error)
+        plain = self.svc.submit({'timeline': tl})
+        self.assertEqual(self.until(plain, ('done', 'failed')), 'done', plain.error)
+        self.assertFalse(self.svc.status(plain)['balanced'])
+        asked = json.loads(json.dumps(tl))
+        for n in asked['parts'][0]['notes']:
+            n['sing'] = {'lead': 1, 'weight': 0.5}
+        job = self.svc.submit({'timeline': asked})
+        self.assertEqual((job.state, job.part_keys), ('done', plain.part_keys))       # nothing is sung anew ...
+        self.assertNotEqual(job.key, plain.key)                                       # ... but another job
+        self.assertTrue(self.svc.status(job)['balanced'])
         # The stand-in sings 0.1 (0.2 at the file's scale, -14 dB): brought most of the way to -20.5, and leant on.
-        whole, rate = sf.read(self.svc.part_path(job.part_keys['a'], 'a'))
-        self.assertAlmostEqual(20 * np.log10(whole[int(0.9 * rate)] / 0.2), 0.8 * (-20.5 + 13.98) + 1.9 * 0.6, delta=0.7)
-        # A voice that bears less, and another interpreter, are other recordings.
-        key = lambda **v: self.rs.interpreted(v, [60, sung['parts'][0]['notes']])
-        self.assertNotEqual(key(), key(bears=0.6))
-        self.assertEqual(self.rs.interpreted({}, [60, tl['parts'][0]['notes']]), [])
-        self.assertEqual(self.rs.interpreted({}, '<score/>'), [])
-        for bad in ({'lead': 2}, {'weight': 'x'}, {'loud': float('nan')}, {'ends': 1}, 'loud'):
+        with open(self.svc.part_path(plain.part_keys['a'], 'a'), 'rb') as f:
+            self.assertEqual(self.svc.audio(plain, 'a'), f.read())
+        whole, rate = sf.read(io.BytesIO(self.svc.audio(job, 'a')))
+        self.assertAlmostEqual(20 * np.log10(whole[int(0.9 * rate)] / 0.2), 0.8 * (-20.5 + 13.98) + 2.3 * 0.5, delta=0.7)
+        # A phrase as it comes sounds as in the whole.
+        phrase = plain.parts['a']['segments'][-1]
+        job.parts['a']['segments'] = plain.parts['a']['segments']
+        one, at = sf.read(io.BytesIO(self.svc.audio(job, 'a', phrase['index'])))[0], int(phrase['start'] * rate)
+        self.assertAlmostEqual(one[rate // 2], whole[at + rate // 2], delta=0.015)
+        for bad in ({'weight': 'x'}, {'weight': 2}, {'weight': float('nan')}, {'ends': 1}, 'loud'):
             with self.assertRaises(ValueError):
                 self.svc.submit({'timeline': {'bpm': 60, 'parts': [{'id': 'a', 'notes': [{'start': 0, 'dur': 1, 'midi': 60, 'sing': bad}]}]}})
+
+    def test_a_further_singer_has_the_voice_of_the_first(self):
+        self.svc.voices = self.rs.VOICES
+        low = [{'start': k, 'dur': 1, 'midi': 45, 'lyric': 'la'} for k in range(4)]
+        high = [{**n, 'midi': 70} for n in low[:2]]                                   # by its range alone: another voice
+        ask = lambda second={}, **more: self.svc.submit({'timeline': {'bpm': 60, 'parts': [
+            {'id': 'X~2', 'name': '?', 'notes': high, **second}, {'id': 'X', 'name': '?', 'notes': low}]}, 'dryRun': True, **more})
+        who = lambda job: (job.voices['X']['id'], job.voices['X~2']['id'])
+        self.assertNotEqual(*who(ask()))
+        self.assertEqual(*who(ask({'of': 'X'})))
+        self.assertEqual(who(ask({'of': 'X'}, voices={'X': 'matteo'})), ('matteo', 'matteo'))
 
     def test_a_voice_with_its_own_sound(self):
         import numpy as np
@@ -648,58 +662,35 @@ class Phrases(unittest.TestCase):
         self.assertEqual([self.rs.listen_at(v) for v in (3, '2.5', -1, 'x', None, float('nan'))], [3, 2.5, 0, 0, 0, 0])
 
 
-class Interpreter(unittest.TestCase):
-    """interpret.py: what is made of the notes' `sing`."""
+class Balance(unittest.TestCase):
+    """balance.py: what is made of the notes' `sing` and of what is heard."""
     def line(self, **sing):
-        import interpret
-        notes = [{'start': 2.0 * k, 'dur': 2.0, 'midi': 60, 'sing': sing} for k in range(4)]
-        return interpret.curves(notes, 60)
+        import balance
+        return balance.shape([{'start': 2.0 * k, 'dur': 2.0, 'midi': 60, 'sing': sing} for k in range(4)], 60)
 
-    def test_nothing_asked_nothing_done(self):
-        import interpret, render
-        self.assertIsNone(interpret.curves([{'start': 0, 'dur': 1, 'midi': 60}], 60))
-        self.assertEqual(render.over_time(None, 'breath', 5), 0.0)
-
-    def test_melody_and_accompaniment(self):
-        lead, back = self.line(lead=1), self.line(lead=0)
-        at = 150                                      # 3 s: the middle of the second note
-        self.assertGreater(lead['tension'][at], back['tension'][at])
-        self.assertLess(lead['breath'][at], back['breath'][at])
-        self.assertGreater(lead['consonants'][at], back['consonants'][at])
-        self.assertAlmostEqual(lead['expression'][at], 0, places=5)
-        self.assertLess(back['expression'][at], -0.4)
-
-    def test_loud_and_soft_and_the_end_of_a_phrase(self):
-        loud, soft, ends = self.line(loud=1), self.line(loud=-1), self.line(ends=True)
-        self.assertGreater(loud['power'][150], soft['power'][150])
-        self.assertGreater(ends['breath'][195], ends['breath'][140] + 0.1)
-        self.assertLess(ends['level'][195], ends['level'][150] - 1)
-        for c in (loud, soft, ends):                  # careful: never far from the voice itself
-            self.assertTrue(all(np.abs(c[k]).max() <= 0.6 for k in ('breath', 'power', 'tension', 'consonants', 'expression')))
-            self.assertLess(np.abs(c['level']).max(), 5)
+    def test_phrases_grow_and_let_go(self):
+        self.assertGreater(self.line(weight=1)[150], self.line()[150] + 2)
+        self.assertLess(self.line(ends=True)[195], self.line()[195] - 1)
+        for c in (self.line(weight=1), self.line(weight=-1, ends=True)):
+            self.assertLess(np.abs(c).max(), 5)
 
     def test_voices_are_brought_near_one_level(self):
-        import interpret
+        import balance
         t = np.arange(4 * 44100) / 44100
-        flat = {'level': np.zeros(400)}
         out = []
         for a in (0.05, 0.4):
             x = (a * np.sin(2 * np.pi * 220 * t)).astype(np.float32)
             x[2 * 44100:] = 0                         # a rest does not make it louder
-            g = interpret.gain(x, 44100, 0.0, flat)
-            self.assertEqual(len(g), len(x))
-            out.append(20 * np.log10(a * g[44100]))
+            out.append(20 * np.log10(a) + balance.gain(x, 44100, 0.0, np.zeros(400))[50])
         self.assertLess(out[1] - out[0], 18 * 0.35)
-        self.assertEqual(len(interpret.gain(np.zeros(0), 44100, 0.0, flat)), 0)
-        self.assertTrue(np.isfinite(interpret.gain(np.zeros(9000), 44100, 0.0, flat)).all())
 
-    def test_a_phrase_gets_its_own_stretch(self):
-        import interpret
-        c = self.line(lead=1, loud=1)
-        part = interpret.between(c, 3.0, 1.0)
-        self.assertEqual(set(part), set(interpret.COLOURS))
-        self.assertAlmostEqual(part['power'][0], c['power'][150], places=2)
-        self.assertGreaterEqual(len(part['power']), 50)
+    def test_any_length(self):
+        import balance
+        for n in (0, 1, 9000, 25 * 44100):            # the last in several pieces
+            y = balance.balanced(np.full(n, 0.1, np.float32), 44100, -0.4, np.zeros(400))
+            self.assertEqual(len(y), n)
+            self.assertTrue(np.isfinite(y).all())
+        self.assertLess(np.abs(np.diff(y)).max(), 1e-3)
 
 
 class PhraseCuts(unittest.TestCase):

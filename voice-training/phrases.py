@@ -13,7 +13,6 @@ import re
 
 import numpy as np
 
-from interpret import gain as interpreted
 from sound import treat
 
 RATE = 44100
@@ -158,9 +157,8 @@ def level(wav: np.ndarray) -> np.ndarray:
 
 class Voice:
     """One voice's file, put together from its phrases as they arrive."""
-    def __init__(self, text: str, sound: dict | None = None, curves: dict | None = None):
+    def __init__(self, text: str, sound: dict | None = None):
         self.sound = sound            # the singer's fixed treatment (sound.py), if any
-        self.curves = curves          # what the interpreter does with it (interpret.py), if asked for
         self.header, self.phrases, loudness, total = split(text)
         self.length = int(round(total * RATE))
         self.samples = np.zeros(int(round(total * RATE)) + RATE, np.float32)   # a second's room at the end
@@ -184,8 +182,6 @@ class Voice:
         raw = raw[:max(0, len(self.samples) - at)]
         if self.sound:
             raw = treat(raw * SCALE, self.sound) / SCALE
-        if self.curves:
-            raw = raw * interpreted(raw * SCALE, RATE, at / RATE - OFFSET_SEC, self.curves)
         part = level(raw * self.gain[at:at + len(raw)])
         self.samples[at:at + len(part)] += part
         return part.astype(np.float32), at
