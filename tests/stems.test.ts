@@ -21,7 +21,7 @@ function engine() {
   Object.assign(e, {
     ctx, score: { parts: [], notes: [] }, sound: 'sung', canonical: null, playing: true, waiting: false, secPerBeat: 0.5, lastTranspose: 0,
     playStartCtxTime: 10, playStartBeat: 0, partGains: new Map([['a', {}], ['b', {}]]), stems: null,
-    stemGains: new Map(), stemInputs: new Map(), laidSegments: new Set(), scheduledVoices: [],
+    stemGains: new Map(), stemInputs: new Map(), laidSegments: new Set(), alongGains: new Map(), scheduledVoices: [],
     dynamicLevel: () => 1, stemGate: (_id: string, gain: unknown) => gain, isCountingIn: () => false,
     scheduledBeat: () => 0, play,
   });
@@ -54,7 +54,7 @@ describe('sung phrases', () => {
     expect(play).not.toHaveBeenCalled();
   });
 
-  it('are joined by the piano only with both at once, a little under them', () => {
+  it('are joined by the piano only with both at once, through a way of its own', () => {
     const played = (sound: 'sung' | 'both') => {
       const { e, starts } = engine();
       const along: unknown[] = [], note = { partId: 'a', midi: 60, startBeat: 0, durationBeats: 1 };
@@ -72,17 +72,32 @@ describe('sung phrases', () => {
     const both = played('both');
     expect(both.sung).toBe(1);
     expect(both.along).toHaveLength(1);
-    expect(both.along[0]).not.toBe(both.channel);                                 // through its own, softer way
-    expect((both.along[0] as GainNode).gain.value).toBeLessThan(1);
+    expect(both.along[0]).not.toBe(both.channel);
   });
 
-  it('of a voice that was not singing yet lay the playback anew from where the music is', () => {
-    const { e, play } = engine();
-    const first = seg(0);
-    (e as unknown as { stems: Stems }).stems = stems({ a: [first] });
-    (e as unknown as { layStems(): void }).layStems();
-    e.setStems(stems({ a: [first], b: [seg(0)] }));
+  it('of a voice that was not singing yet join without a break, and the piano standing in makes way', () => {
+    const { e, play, starts } = engine();
+    const first = seg(0), way: [number, number][] = [];
+    const inside = e as unknown as { stems: Stems; layStems(): void; alongGains: Map<string, unknown> };
+    inside.stems = stems({ a: [first] });
+    inside.layStems();
+    inside.alongGains.set('b', { gain: { setTargetAtTime: (to: number, at: number) => way.push([to, at]) } });
+    e.setStems(stems({ a: [first], b: [seg(0.4)] }));
+    expect(play).not.toHaveBeenCalled();
+    expect(starts).toHaveLength(2);
+    expect(way).toEqual([[0, 10], [1, 12]]);
+    e.setStems(stems({ b: [seg(0)] }));                                           // another singing: anew
     expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('leave the piano to play what is not sung yet', () => {
+    const { e } = engine();
+    const inside = e as unknown as { stems: Stems; isSung(n: object): boolean };
+    Object.assign(e, { secondsAt: (b: number) => b / 2 });
+    inside.stems = stems({ a: [seg(0)] });
+    expect(inside.isSung({ partId: 'a', startBeat: 1 })).toBe(true);
+    expect(inside.isSung({ partId: 'a', startBeat: 6 })).toBe(false);
+    expect(inside.isSung({ partId: 'b', startBeat: 1 })).toBe(false);
   });
 
   it('are not played at another tempo than they were sung at', () => {

@@ -75,8 +75,9 @@ const ROOMS: Record<Sound, Room> = {
   both: { send: 0.25, impulse: makeHallImpulse, width: 0.4, air: 1, drums: 1, compressor: { threshold: -18, knee: 22, ratio: 5, attack: 0.005, release: 0.2 } },
   piano: { send: 0.3, impulse: makeHallImpulse, width: 0.2, air: 2, drums: 0.45, compressor: { threshold: -16, knee: 18, ratio: 2.5, attack: 0.01, release: 0.25 } },
 };
-/** How loud the piano plays along under a sung voice ('both'): it carries, the singing leads. */
-const ALONG = 0.6;
+/** Both at once ('both'): how loud the piano plays beside a voice, and the voice beside it (alone, each is 1). */
+const ALONG = 1.15;
+const SUNG_ALONG = 0.75;
 const AIR_HZ = 2600; // high shelf
 
 const impulses = new WeakMap<BaseAudioContext, Map<Room, AudioBuffer>>();
@@ -507,7 +508,7 @@ export class AudioEngine {
   private stems: Stems | null = null;
   private stemGains = new Map<string, GainNode>();
   private stemInputs = new Map<string, AudioNode>();
-  private alongGains = new Map<string, GainNode>(); // the piano under a sung voice ('both')
+  private alongGains = new Map<string, GainNode>(); // the piano beside or in place of a sung voice (see alongGain)
   private laidSegments = new Set<StemSegment>();
 
   constructor(score: Score, sound: Sound = 'piano') {
@@ -656,12 +657,12 @@ export class AudioEngine {
     this.stems = stems;
     // Waiting for the sound to be allowed: play() lays everything once it is.
     if (this.sound === 'piano' || this.canonical || !this.playing || this.waiting) return;
-    // More phrases of voices already singing: laid where the music is, nothing else touched.
-    if (stems && before && [...stems.segments.keys()].every((id) => this.stemInputs.has(id) || !this.stemFor(id))) {
+    // More phrases, or another voice: laid where the music is (the piano standing in there makes way), nothing else touched.
+    if (stems && [...(before?.segments ?? [])].every(([id, had]) => had.every((s) => stems.segments.get(id)?.includes(s)))) {
       this.laySegments();
       return;
     }
-    // A voice joins (its stand-in notes make way), or the singing went: laid anew from here.
+    // The singing went, or is another one: laid anew from here.
     if (!this.waiting && !this.isCountingIn()) this.play(this.scheduledBeat(), 60 / this.secPerBeat, this.lastTranspose);
   }
 
@@ -679,14 +680,15 @@ export class AudioEngine {
   private layStems() {
     this.stemGains.clear();
     this.stemInputs.clear();
+    this.alongGains.clear();
     this.laidSegments.clear();
     this.laySegments();
   }
 
   /**
    * Lays the phrases not laid yet: a part's first through its own gain (the printed dynamics) and gate,
-   * which its later phrases share. A phrase arriving late joins where the music is; while a voice's
-   * next phrase is still being sung, that voice is silent there (its stand-in notes stay out).
+   * which its later phrases share. A phrase arriving late joins where the music is; until then the
+   * piano stands in for it, and makes way from there on.
    */
   private laySegments() {
     if (this.sound === 'piano' || !this.stems) return;
@@ -700,7 +702,7 @@ export class AudioEngine {
       const gain = this.stemGains.get(partId) ?? this.ctx.createGain();
       try {
         if (!input) {
-          gain.gain.value = this.dynamicLevel(partId, Math.max(0, this.playStartBeat));
+          gain.gain.value = this.sungLevel(partId, Math.max(0, this.playStartBeat, this.scheduledBeat()));
           gain.connect(destination);
           input = this.stemGate(partId, gain);
           this.stemGains.set(partId, gain);
@@ -723,6 +725,7 @@ export class AudioEngine {
           source.buffer = segment.buffer;
           source.connect(input);
           source.start(at, into);
+          if (this.sound === 'sung') this.makeWay(partId, at, due + segment.buffer.duration);
           this.scheduledVoices.push({ sources: [source], gain, until: due + segment.buffer.duration });
         } catch (err) {
           console.error('Skipping a sung phrase that could not be started:', partId, err);
@@ -731,11 +734,30 @@ export class AudioEngine {
     }
   }
 
+  private sungLevel(partId: string, beat: number): number {
+    return this.dynamicLevel(partId, beat) * (this.sound === 'both' ? SUNG_ALONG : 1);
+  }
+
+  /** Whether a phrase in hand sings this note. */
+  private isSung(note: NoteEvent): boolean {
+    const at = (this.stems?.offsetSec ?? 0) + this.secondsAt(note.startBeat) + 0.05;
+    return !!this.stemFor(note.partId)?.some((s) => s.start <= at && at < s.start + s.buffer.duration);
+  }
+
+  /** The piano already laid for what is sung after all falls silent while the phrase lasts. */
+  private makeWay(partId: string, from: number, until: number) {
+    const gain = this.alongGains.get(partId)?.gain;
+    if (!gain) return;
+    gain.setTargetAtTime(0, from, 0.02);
+    gain.setTargetAtTime(1, until, 0.02);
+  }
+
+  /** The piano's own way into a voice's channel while there is singing: softer or louder beside it, and out of its way. */
   private alongGain(partId: string, channel: AudioNode): AudioNode {
     let gain = this.alongGains.get(partId);
     if (!gain) {
       gain = this.ctx.createGain();
-      gain.gain.value = ALONG;
+      gain.gain.value = this.sound === 'both' && this.stemGains.has(partId) ? ALONG : 1;
       gain.connect(channel);
       this.alongGains.set(partId, gain);
     }
@@ -1172,15 +1194,15 @@ export class AudioEngine {
       if (stemGain) {
         // A sung voice plays its recording; its notes only carry the printed dynamics to it.
         try {
-          stemGain.gain.setTargetAtTime(this.dynamicLevel(note.partId, note.startBeat), start, 0.05);
+          stemGain.gain.setTargetAtTime(this.sungLevel(note.partId, note.startBeat), start, 0.05);
         } catch (err) {
           console.error('Skipping a dynamic that could not be scheduled:', note, err);
         }
-        if (this.sound !== 'both') continue;
+        if (this.sound === 'sung' && this.isSung(note)) continue;
       }
       try {
         if (note.unpitched) this.keep(this.playPercussion(gainNode, start, note.midi, this.percussionLevel(note)));
-        else this.keep(this.playNote(stemGain ? this.alongGain(note.partId, gainNode) : gainNode, start, dur, note.midi + this.lastTranspose, note, note.startBeat < this.playStartBeat));
+        else this.keep(this.playNote(this.sound === 'sung' || this.sound === 'both' ? this.alongGain(note.partId, gainNode) : gainNode, start, dur, note.midi + this.lastTranspose, note, note.startBeat < this.playStartBeat));
       } catch (err) {
         console.error('Skipping a note that could not be scheduled:', note, err);
       }

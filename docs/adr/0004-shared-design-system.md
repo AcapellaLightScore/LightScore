@@ -369,3 +369,20 @@ new choice (280 ms) instead of appearing there, and it can be taken by the hand 
   review draws anew at every step (`scanFix.ts`, `scanPlayer.ts`) still jump.
 - *Numbers do not roll*: not needed.
 Checked by `scripts/browser-sound-switch.mjs` and `tests/stems.test.ts`.
+
+## D85: Choosing the singing only switches
+
+The owner (29 Dec 2026): going from piano to singing should be instant where the piece has been sung before; waiting that points at
+nothing beautiful is friction of the wrong kind.
+- *Fetched ahead*: a piece opened with the piano on brings its finished singing along quietly (600 ms after it came to rest, once per
+  piece as opened, only on a device whose switch has been used). It asks the service what it has, and never makes it sing. The two
+  pieces before stay in memory, older ones are let go. A change of tempo or key still asks for nothing.
+- *The switch answers at once*, while the service is still being asked; it goes back only if there is no singing to be had.
+- *Nothing shows how far the singing has come*: a word filling with light was built and turned down by the owner. The switch is simply
+  over; what is to be improved is the time it takes.
+- *The music does not stumble*: the piano plays on unchanged until something sung is there; it stands in for each phrase not sung yet
+  and makes way for it as it arrives, without the playback being laid anew (before, a voice was silent in its gaps, and every voice
+  that joined started the music again).
+- *Back to the piano* still stops the rendering, but what is in hand is kept for next time.
+- *Both at once*: the piano louder, the voices softer (`ALONG`, `SUNG_ALONG`), after the owner's ear.
+`src/singing.ts`, `src/audioEngine.ts`, `updateSinging` in `src/main.ts`; `scripts/browser-sound-switch.mjs`, `tests/stems.test.ts`.

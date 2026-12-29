@@ -150,6 +150,24 @@ async function run(name, width, height, phone) {
   await sounds('piano');
   await page.waitForTimeout(200);
   assert.deepEqual([sung, stopped], [[0, 2, 3], [2, 3]], `${name}: the piano stops the singing being made`);
+
+  // Opened again with the piano on: what was sung before is fetched ahead, so choosing it only switches, asking nothing.
+  finish = true;
+  for (const j of jobs.values()) j.done = true;
+  await page.reload();
+  await page.waitForFunction(() => window.ownerReady, null, { timeout: 60_000 });
+  await page.evaluate((x) => window.soundHooks.load(x), xml);
+  await is('ready');
+  await sounds('piano');
+  const asked = looks + sung.length;
+  const took = await page.evaluate(() => {
+    const from = performance.now();
+    [...document.querySelectorAll('[data-sound="sung"]')].find((b) => b.offsetWidth).click();
+    return window.soundHooks.state().sound === 'sung' ? performance.now() - from : -1;
+  });
+  assert.ok(took >= 0 && took < 100, `${name}: singing made before is there at once (${took} ms)`);
+  assert.equal(looks + sung.length, asked, `${name}: without asking`);
+  console.log(`${name}: switched in ${took.toFixed(1)} ms`);
   assert.deepEqual(errors, [], `${name}: page errors`);
   await page.close();
   console.log(`${name}: ok`);

@@ -983,6 +983,7 @@ function lightOffsetLabel(ms: number): string {
 function wantSung(on: boolean, both = false) {
   // Back to the piano also stops the singing still being made; what is sung is kept, so it goes on from there.
   if (!on && singingAt) singing.cancel(singingAt.key);
+  choosing = null;
   wantsSung = on;
   wantsBoth = on && both;
   localStorage.setItem(SOUND_KEY, !on ? 'piano' : both ? 'both' : 'sung');
@@ -1023,6 +1024,9 @@ function currentSinging(): { timeline: Timeline; key: string } | null {
 // The singing last looked at: another tempo or key of the same piece is a change made by hand.
 let singingAt: { song?: string; key: string } | null = null;
 let singingLookup = 0;
+/** Chosen a moment ago, and the service still being asked: the switch is there already, the piano plays on. */
+let choosing: 'sung' | 'both' | null = null;
+let fetchedAhead: string | undefined; // the piece whose finished singing was looked for with the piano on
 const LOOKUP_AFTER_MS = 600; // a piece's tempo and key are set one after the other: only where they come to rest counts
 
 /**
@@ -1044,9 +1048,12 @@ function updateSinging() {
   singingAt = now && { song: currentSong?.id, key: now.key };
   const entry = now ? singing.entry(now.key) : undefined;
   const there = entry?.status === 'ready' || entry?.status === 'rendering';
-  audioEngine.setStems(now ? entry?.stems ?? null : null);
+  const stems = now && there ? entry?.stems ?? null : null;
+  if (!stems) audioEngine.setSound('piano'); // (first, or the singing's going would lay the music anew once more)
+  audioEngine.setStems(stems);
   playbackSound = !there ? 'piano' : wantsBoth ? 'both' : 'sung';
-  audioEngine.setSound(playbackSound);
+  // Until there is something sung, the piano plays on as it was: one change, once there is something to hear.
+  if (stems) audioEngine.setSound(playbackSound);
   // Made on an earlier visit: loaded from the service; still being made (asked for before the page
   // reloaded): followed again, so it can be cancelled.
   const timeline = now?.timeline;
@@ -1056,14 +1063,25 @@ function updateSinging() {
       if (engine && playedScore)
         void singing.restore(timeline, transpose, engine.context, currentSong?.title, tempoMapOf(playedScore).steadyBeat(engine.getCurrentBeat()));
     }, LOOKUP_AFTER_MS);
+  // With the piano on: what was sung before for this piece is fetched ahead, so that the switch only switches.
+  // Only on a device whose switch has been used (elsewhere no service is asked for), and once per piece as opened.
+  else if (!wantsSung && !syncEnabled() && currentSong && fetchedAhead !== currentSong.id && localStorage.getItem(SOUND_KEY) !== null)
+    singingLookup = window.setTimeout(() => {
+      const engine = audioEngine, next = currentSinging();
+      if (!engine || !next || !currentSong) return;
+      fetchedAhead = currentSong.id;
+      singing.forget(next.key);
+      void singing.restore(next.timeline, transpose, engine.context, currentSong.title, 0, true);
+    }, LOOKUP_AFTER_MS);
   renderSoundSwitch();
 }
 
 /** The switches by the voices. */
 function renderSoundSwitch() {
+  const shown = choosing ?? playbackSound;
   for (const group of document.querySelectorAll<HTMLElement>('[data-sound-switch]')) {
     group.hidden = syncEnabled(); // rehearsals across devices play the piano
-    for (const b of group.querySelectorAll<HTMLButtonElement>('[data-sound]')) updateButton(b, { pressed: playbackSound === 'both' || b.dataset.sound === playbackSound });
+    for (const b of group.querySelectorAll<HTMLButtonElement>('[data-sound]')) updateButton(b, { pressed: shown === 'both' || b.dataset.sound === shown });
   }
 }
 
@@ -1082,21 +1100,29 @@ async function chooseSung(both = false) {
     wantSung(true, both);
     return;
   }
-  if (!(await singing.available())) {
-    toast(t('singingUnavailable'), 'error');
-    return;
-  }
+  // The switch answers at once; it goes back only if there is no singing to be had.
+  const asked = (choosing = both ? 'both' : 'sung');
+  const current = () => choosing === asked && currentSinging()?.key === now.key && !!audioEngine;
+  const giveUp = (message?: string) => {
+    if (message && current()) toast(message, 'error');
+    if (choosing === asked) choosing = null;
+    renderSoundSwitch();
+  };
+  renderSoundSwitch();
+  if (!(await singing.available())) return giveUp(t('singingUnavailable'));
+  if (!current()) return giveUp();
+  let made = false;
   try {
     const { cached, active } = await singing.estimate(now.timeline, transpose);
     // Other pieces still being sung make way, so this one starts now; what they have sung is kept.
+    made = cached;
     if (!cached && !active) await Promise.all((await singing.pending().catch(() => [])).map((j) => singing.stop(j.id)));
   } catch (err) {
-    toast(t('singingFailed', { msg: errorText(err) }), 'error');
-    return;
+    return giveUp(t('singingFailed', { msg: errorText(err) }));
   }
   // Changed meanwhile: not asked for any more.
-  if (currentSinging()?.key !== now.key || !audioEngine) return;
-  singing.start(now.timeline, transpose, audioEngine.context, currentSong?.title, tempoMapOf(playedScore!).steadyBeat(audioEngine.getCurrentBeat()));
+  if (!current() || !audioEngine) return giveUp();
+  singing.start(now.timeline, transpose, audioEngine.context, currentSong?.title, tempoMapOf(playedScore!).steadyBeat(audioEngine.getCurrentBeat()), made);
   wantSung(true, both);
 }
 

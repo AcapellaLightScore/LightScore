@@ -164,6 +164,8 @@ export class SingingStore {
   private listeners = new Set<(key: string, entry: SingingEntry) => void>();
   private quiet = new Set<string>();
   private looked = new Set<string>();
+  /** The phrases in hand, by rendering: kept when it is stopped, so taking it up again goes on from them. */
+  private hands = new Map<string, { segments: Map<string, StemSegment[]>; fetched: Set<string> }>();
   /** The service's job behind each rendering this page follows; stopped once cancelled or replaced. */
   private runs = new Map<string, { id?: string; stopped?: boolean; at?: number }>();
 
@@ -198,15 +200,16 @@ export class SingingStore {
    * Starts rendering (unless it runs or is done); the voices are fetched as they finish. A piece the
    * service is rendering already (asked for before a reload) is followed, not started again.
    */
-  start(timeline: Timeline, transpose: number, ctx: BaseAudioContext, title = '', fromBeat = 0): string {
+  start(timeline: Timeline, transpose: number, ctx: BaseAudioContext, title = '', fromBeat = 0, quiet = false): string {
     const key = singingKey(timeline, transpose);
     const known = this.entries.get(key);
     if (known && (known.status === 'rendering' || known.status === 'ready')) {
       this.listen(key, timeline, fromBeat);
       return key;
     }
-    if (known) this.quiet.delete(key);
-    this.set(key, { status: 'rendering', progress: 0, stems: null });
+    if (quiet) this.quiet.add(key);
+    else if (known) this.quiet.delete(key);
+    this.set(key, { status: 'rendering', progress: known?.progress ?? 0, stems: known?.stems ?? null });
     void this.follow(key, timeline, transpose, ctx, title, fromBeat);
     return key;
   }
@@ -227,20 +230,31 @@ export class SingingStore {
 
   /**
    * Picks up, without asking, what the service has for this piece: a singing it has made (kept on
-   * disk), quietly; or one it is still rendering, asked for before the page reloaded, followed again.
+   * disk), quietly; or one it is still rendering, asked for before the page reloaded, followed again (not with `madeOnly`).
    */
-  async restore(timeline: Timeline, transpose: number, ctx: BaseAudioContext, title = '', fromBeat = 0) {
+  async restore(timeline: Timeline, transpose: number, ctx: BaseAudioContext, title = '', fromBeat = 0, madeOnly = false) {
     const key = singingKey(timeline, transpose);
     if (this.entries.has(key) || this.looked.has(key)) return;
     this.looked.add(key);
     try {
       if (!(await this.available())) return;
       const { cached, active } = await this.estimate(timeline, transpose);
-      if (this.entries.has(key) || !(cached || active)) return;
+      if (this.entries.has(key) || !(cached || (active && !madeOnly))) return;
       if (cached) this.quiet.add(key);
       this.start(timeline, transpose, ctx, title, fromBeat);
     } catch {
       // Nothing there: "Gesang" offers to generate it as before.
+    }
+  }
+
+  /** Lets go of finished singing beyond the last `keep` pieces, never of `key`: it is large, and the service still has it. */
+  forget(key: string, keep = 2) {
+    const done = [...this.entries].filter(([k, e]) => k !== key && e.status === 'ready').map(([k]) => k);
+    for (const k of done.slice(0, Math.max(0, done.length - keep))) {
+      this.entries.delete(k);
+      this.hands.delete(k);
+      this.looked.delete(k);
+      this.quiet.delete(k);
     }
   }
 
@@ -251,7 +265,8 @@ export class SingingStore {
     run.stopped = true;
     if (run.id) void this.stop(run.id);
     this.quiet.delete(key);
-    this.set(key, { status: 'cancelled', progress: 0, stems: null });
+    const { progress, stems } = this.entries.get(key)!;
+    this.set(key, { status: 'cancelled', progress, stems });
   }
 
   /** The jobs the service still has to finish, the one rendering first. */
@@ -277,8 +292,14 @@ export class SingingStore {
     const previousRun = this.runs.get(key);
     if (previousRun) previousRun.stopped = true;
     this.runs.set(key, run);
-    const segments = new Map<string, StemSegment[]>();
-    const fetched = new Set<string>();
+    const hand = this.hands.get(key) ?? { segments: new Map<string, StemSegment[]>(), fetched: new Set<string>() };
+    this.hands.set(key, hand);
+    const { segments, fetched } = hand;
+    const load = async (s: { start: number; url: string }): Promise<StemSegment> => {
+      const res = await fetch(singingServiceUrl() + s.url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return { start: s.start, buffer: await ctx.decodeAudioData(await res.arrayBuffer()) };
+    };
     try {
       const { id } = await call<{ id: string }>('/v1/jobs', {
         method: 'POST',
@@ -294,21 +315,22 @@ export class SingingStore {
       for (;;) {
         const job = await call<JobStatus>(`/v1/jobs/${id}`);
         let arrived = false;
-        for (const [partId, part] of Object.entries(job.parts)) {
-          const have = segments.get(partId) ?? [];
+        // All voices at once: one after the other, a finished piece took several times as long to be there.
+        await Promise.all(Object.entries(job.parts).map(async ([partId, part]) => {
+          let have = segments.get(partId) ?? [];
           // A part finished before this page followed it comes whole; else its phrases as they come.
-          const wanted = !have.length && part.state === 'done' && part.url
-            ? [{ start: 0, url: part.url }]
-            : (part.segments ?? []).filter((s) => !fetched.has(s.url));
-          for (const s of wanted) {
-            const res = await fetch(singingServiceUrl() + s.url);
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            have.push({ start: s.start, buffer: await ctx.decodeAudioData(await res.arrayBuffer()) });
-            fetched.add(s.url);
-            arrived = true;
-          }
-          if (have.length) segments.set(partId, have);
-        }
+          // (Taken up again, it may have been finished meanwhile and come without phrases: whole, in place of those in hand.)
+          const name = (s: { start: number }) => `${partId}@${s.start.toFixed(3)}`;
+          const whole = part.state === 'done' && part.url && (!have.length || (!part.segments?.length && !fetched.has(partId)));
+          const wanted = whole ? [{ start: 0, url: part.url! }] : fetched.has(partId) ? [] : (part.segments ?? []).filter((s) => !fetched.has(name(s)));
+          if (!wanted.length) return;
+          const came = await Promise.all(wanted.map(load));
+          if (run.stopped) return;
+          have = whole ? came : [...have, ...came];
+          for (const s of wanted) fetched.add(whole ? partId : name(s));
+          arrived = true;
+          segments.set(partId, have);
+        }));
         if (run.stopped) return;
         const stems = segments.size
           ? { offsetSec: job.offsetSec, bpm: timeline.bpm, transpose, segments: new Map([...segments].map(([id, list]) => [id, [...list]])) }

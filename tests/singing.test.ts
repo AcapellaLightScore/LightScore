@@ -146,6 +146,35 @@ describe('a rendering sung phrase by phrase', () => {
     expect(final.segments.get('P1')![0]).toBe(firstWithP1.segments.get('P1')![0]);   // the same phrase object
     expect(final.segments.get('P2')!.map((s) => s.start)).toEqual([0]);
   });
+
+  it('stopped and taken up again, goes on from the phrases in hand', async () => {
+    const fetched: string[] = [];
+    let job = 0;
+    const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url).pathname;
+      if (path === '/v1/jobs' && init?.method === 'POST') return json({ id: `r${++job}` });
+      if (init?.method === 'DELETE') return json({});
+      if (path.startsWith('/v1/jobs/r')) {
+        const n = path.slice(-1), segments = [{ start: 0, url: `/s/${n}/0` }, { start: 4, url: `/s/${n}/1` }];
+        return json({ state: n === '1' ? 'running' : 'done', progress: n === '1' ? 0.5 : 1, offsetSec: 0.4, parts: { P1: { name: 'Tenor', state: 'running', segments: n === '1' ? segments.slice(0, 1) : segments } } });
+      }
+      if (path.startsWith('/s/')) fetched.push(path);
+      return new Response(new ArrayBuffer(8));
+    }));
+    const ctx = { decodeAudioData: async () => ({ duration: 1 }) } as unknown as BaseAudioContext;
+    const store = new SingingStore(), timeline = timelineOf(score, 90);
+    const key = store.start(timeline, 0, ctx);
+    const until = async (is: () => boolean) => { for (let i = 0; i < 80 && !is(); i++) await new Promise((r) => setTimeout(r, 50)); };
+    await until(() => !!store.entry(key)?.stems);
+    const first = store.entry(key)!.stems!.segments.get('P1')![0];
+    store.cancel(key);
+    store.start(timeline, 0, ctx);
+    expect(store.entry(key)?.stems?.segments.get('P1')).toEqual([first]);             // there at once
+    await until(() => store.entry(key)?.status === 'ready');
+    expect(store.entry(key)!.stems!.segments.get('P1')![0]).toBe(first);
+    expect(fetched).toEqual(['/s/1/0', '/s/2/1']);                                    // nothing fetched twice
+  });
 });
 
 describe('where the listener is', () => {
