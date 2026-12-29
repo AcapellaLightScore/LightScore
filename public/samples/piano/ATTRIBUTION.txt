@@ -1,8 +1,10 @@
 Piano samples: Salamander Grand Piano V3 by Alexander Holm (Yamaha C5 grand piano),
 licensed under Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/).
-Source: https://archive.org/details/SalamanderGrandPianoV3 (via the @audio-samples/piano-mp3-velocity8
-package, velocity layer 8 of 16).
+Source: https://archive.org/details/SalamanderGrandPianoV3 (via the @audio-samples/piano-mp3-velocity6,
+-velocity8, -velocity10, -velocity12, -velocity14, -release and -harmonics packages).
 
-Changes made for AI-Capella: 22 notes from A1 to C7 (every third semitone), leading silence
-removed, shortened to 5-8 seconds with a fade-out, mixed down to mono, re-encoded as 96 kbit/s MP3.
-Files are named by MIDI note number (p60.mp3 = C4).
+Changes made for LightScore (scripts/piano-samples.mjs): 22 notes from A1 to C7 (every third semitone)
+in five of the 16 velocity layers (folders v6 to v14), leading silence removed, shortened to 3.5-6.5
+seconds with a fade-out, all layers of a note brought to the loudness of layer 8, re-encoded as
+112 kbit/s MP3. Folder off: the key release and the ringing strings ("harmonics") of each note
+mixed into one mono recording, 64 kbit/s MP3. Files are named by MIDI note number (60.mp3 = C4).

@@ -79,7 +79,7 @@ describe('tempo map', () => {
     const engine = Object.create(AudioEngine.prototype) as AudioEngine;
     const played = vi.fn((..._a: unknown[]) => ({ sources: [], gain: {}, until: 1e9 }));
     const ctx = { currentTime: 10, state: 'running', baseLatency: 0, outputLatency: 0 };
-    Object.assign(engine, { ctx, score: s, partGains: new Map([['P1', {}]]), stemGains: new Map(), stemInputs: new Map(), laidSegments: new Set(), scheduledVoices: [], beatMarkers: [], idleTimer: null, lightOffsetSec: 0, playNote: played, dynamicLevel: () => 1, metronomeEnabled: false, layToken: 0, stems: null });
+    Object.assign(engine, { ctx, score: s, partGains: new Map([['P1', {}]]), stemGains: new Map(), stemInputs: new Map(), laidSegments: new Set(), scheduledVoices: [], beatMarkers: [], idleTimer: null, lightOffsetSec: 0, playNote: played, loadPiano: () => {}, dynamicLevel: () => 1, metronomeEnabled: false, layToken: 0, stems: null });
     engine.play(0, 60, 0);
     const at = 10.06;
     expect(engine.secondsPerBeatAt(2)).toBeCloseTo(1);

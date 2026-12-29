@@ -42,9 +42,9 @@ describe('offline privacy boundary', () => {
    expect(withinOfflineWindow(10,20,5)).toBe(false);
  });
  it('allows only exact public manifest GETs without queries', () => {
-   const code=readFileSync('public/sw.js','utf8').replace('/* PUBLIC_ASSETS */ []',JSON.stringify(['/assets/main-hash.js','/samples/piano/p33.mp3','/assets/font-hash.woff2','/assets/verovio-hash.wasm','/offline.html']));
+   const code=readFileSync('public/sw.js','utf8').replace('/* PUBLIC_ASSETS */ []',JSON.stringify(['/assets/main-hash.js','/samples/piano/v8/33.mp3','/assets/font-hash.woff2','/assets/verovio-hash.wasm','/offline.html']));
    const allowed=runInNewContext(code+';allowed',{self:{location:{origin:'https://local.test'},addEventListener(){}},URL});
-   for(const path of ['/assets/main-hash.js','/samples/piano/p33.mp3','/assets/font-hash.woff2','/assets/verovio-hash.wasm']) expect(allowed({url:'https://local.test'+path,method:'GET'})).toBe(true);
+   for(const path of ['/assets/main-hash.js','/samples/piano/v8/33.mp3','/assets/font-hash.woff2','/assets/verovio-hash.wasm']) expect(allowed({url:'https://local.test'+path,method:'GET'})).toBe(true);
    for(const path of ['/','/app','/api/me','/api/auth/session','/auth/sign-in','/admin','/api/admin/usage','/invite/token','/socket.io/','/scores/one.xml','/originals/one.png','/api/ensembles/a/pieces/b/versions/hash','/assets/unlisted.js','/assets/main-hash.js?X-Amz-Signature=x','/assets/main-hash.js?token=x']) expect(allowed({url:'https://local.test'+path,method:'GET'})).toBe(false);
    expect(allowed({url:'https://other.test/assets/main-hash.js',method:'GET'})).toBe(false);
    expect(allowed({url:'https://local.test/assets/main-hash.js',method:'POST'})).toBe(false);

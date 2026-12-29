@@ -9,6 +9,8 @@ import { serverToAudioTime } from './rehearsal/client-clock';
 import type { NoteEvent, Score } from './score';
 import { getBeatMarkers } from './score';
 import { dynamicLevels } from './dynamics';
+import { heldFor, leavesGap, playingOf, strengthOf, type Touch } from './pianist';
+import { loadPiano, PLAIN_STRENGTH, playPianoKey, recordingsFor } from './pianoSamples';
 import { beatboxKit, loadBeatboxSamples } from './beatbox';
 import { loadDuSamples, playSungDu, START_TONES_BREATH_SEC, startTonePlan, startTonesLeadSec } from './startTones';
 
@@ -46,7 +48,7 @@ const COMPRESSOR_DELAY_SEC = 0.006;
 /** An audible "voice": whichever sources (oscillators, sample players) make up one note or click,
  *  sharing one gain node that controls its envelope/volume. clearSchedule() fades/stops a whole
  *  voice at once. */
-interface Voice {
+export interface Voice {
   sources: AudioScheduledSourceNode[];
   gain: GainNode;
   /** The context time by which all of its sources have stopped (see AudioEngine.forgetEnded). */
@@ -60,104 +62,36 @@ export type Sound = 'piano' | 'sung';
 // (The note functions below are exported for the sound check in the development notes; the app
 // itself only uses them through AudioEngine.)
 
-// ---- Sampled grand piano -------------------------------------------------------------------
-// Salamander Grand Piano V3 (Alexander Holm, CC BY 3.0 -- see public/samples/piano/ATTRIBUTION.txt):
-// one recording every third semitone from A1 to C7, so no note is pitch-shifted by more than one
-// and a half semitones. Loaded once per page and shared by every AudioEngine (an AudioBuffer isn't
-// tied to the context that decoded it). Until they're in -- or if they can't be loaded -- the
-// synthesized piano below plays instead.
-const SAMPLE_ROOTS = Array.from({ length: 22 }, (_, i) => 33 + i * 3);
-const SAMPLE_LEVEL = 1.5; // matched in loudness to the other sounds (six voices, with the brightening below)
-const SAMPLE_RELEASE_SEC = 0.09;
-const PIANO_AIR_HZ = 2600; // high shelf: presence and sparkle
-const PIANO_AIR_DB = 5;
-const PIANO_BODY_HZ = 180; // low shelf: a little less boom in the bass
-const PIANO_BODY_DB = -2; // time constant of the damper after note-off
-// Every recording starts with a few milliseconds of silence (and an MP3 decoder may add its own
-// padding in front), which would put each note audibly behind the light that marks it. Playback
-// starts each recording this little before its attack instead, fading in over that time: starting
-// cold on the room noise before the attack clicked, most audibly on chords.
-const SAMPLE_PREROLL_SEC = 0.004;
-type PianoSample = { root: number; buffer: AudioBuffer; onset: number };
-let sampleBuffers: Map<number, PianoSample> | null = null;
-let sampleLoad: Promise<void> | null = null;
-
-export function loadPianoSamples(ctx: BaseAudioContext): Promise<void> {
-  sampleLoad ??= (async () => {
-    const base = `${import.meta.env.BASE_URL}samples/piano/`;
-    const entries = await Promise.all(
-      SAMPLE_ROOTS.map(async (midi) => {
-        const res = await fetch(`${base}p${midi}.mp3`);
-        if (!res.ok) throw new Error(`p${midi}.mp3: ${res.status}`);
-        const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
-        return [midi, { root: midi, buffer, onset: attackOnset(buffer) }] as const;
-      }),
-    );
-    sampleBuffers = new Map(entries);
-  })().catch((err) => {
-    sampleLoad = null; // try again with the next song
-    console.warn('Piano samples unavailable, using the synthesized piano:', err);
-  });
-  return sampleLoad;
-}
-
-/** Where the recording's attack begins, in seconds (the first sample above 2% of its peak). */
-function attackOnset(buffer: AudioBuffer): number {
-  const data = buffer.getChannelData(0);
-  const scan = Math.min(data.length, Math.round(buffer.sampleRate * 0.2));
-  let peak = 0;
-  for (let i = 0; i < scan; i++) peak = Math.max(peak, Math.abs(data[i]));
-  for (let i = 0; i < scan; i++) {
-    if (Math.abs(data[i]) > peak * 0.02) return Math.max(0, i / buffer.sampleRate - SAMPLE_PREROLL_SEC);
-  }
-  return 0;
-}
-
-export function nearestSample(midi: number): PianoSample | null {
-  if (!sampleBuffers) return null;
-  const clamped = Math.min(SAMPLE_ROOTS[SAMPLE_ROOTS.length - 1], Math.max(SAMPLE_ROOTS[0], midi));
-  const root = SAMPLE_ROOTS[Math.round((clamped - SAMPLE_ROOTS[0]) / 3)];
-  return sampleBuffers.get(root) ?? null;
-}
-
-/** One note of the sampled piano: the nearest recording, re-pitched, with a damper at note-off. */
-export function playSampledNote(ctx: AudioContext, destination: AudioNode, startTime: number, duration: number, midi: number, sample: PianoSample): Voice {
-  const source = ctx.createBufferSource();
-  source.buffer = sample.buffer;
-  source.playbackRate.value = Math.pow(2, (midi - sample.root) / 12);
-  const gain = ctx.createGain();
-  const noteOff = startTime + duration;
-  gain.gain.setValueAtTime(0, startTime);
-  gain.gain.linearRampToValueAtTime(SAMPLE_LEVEL, startTime + SAMPLE_PREROLL_SEC);
-  gain.gain.setValueAtTime(SAMPLE_LEVEL, Math.max(noteOff, startTime + SAMPLE_PREROLL_SEC));
-  gain.gain.setTargetAtTime(0, noteOff, SAMPLE_RELEASE_SEC);
-  source.connect(gain).connect(destination);
-  source.start(startTime, sample.onset);
-  const stopTime = Math.min(noteOff + SAMPLE_RELEASE_SEC * 7, startTime + (sample.buffer.duration - sample.onset) / source.playbackRate.value);
-  source.stop(stopTime);
-  source.addEventListener('ended', () => {
-    try {
-      source.disconnect();
-      gain.disconnect();
-    } catch {
-      // already disconnected
-    }
-  });
-  return { sources: [source], gain, until: stopTime };
-}
-
 // ---- Room --------------------------------------------------------------------------------------
-// A small, warm room for everything but the metronome: a generated impulse response (decaying
-// noise that loses its highs as it decays, after a short pre-delay), so no file is needed.
-const REVERB_SEND = 0.2;
+// A room for everything but the metronome: a generated impulse response (decaying noise that loses its
+// highs as it decays, after a short pre-delay), so no file is needed. The voices sing in a small, warm one
+// (their recordings are close and dry); the grand piano stands in a larger one, with a few early
+// reflections from its walls. The bus compressor goes with it: the piano's strokes are to stay different.
+type Room = { send: number; impulse: (ctx: BaseAudioContext) => AudioBuffer; width: number; air: number; drums: number; compressor: { threshold: number; knee: number; ratio: number; attack: number; release: number } };
+const ROOMS: Record<Sound, Room> = {
+  sung: { send: 0.2, impulse: makeRoomImpulse, width: 0.45, air: 0, drums: 1, compressor: { threshold: -20, knee: 24, ratio: 8, attack: 0.003, release: 0.15 } },
+  // The recordings are in stereo themselves: the voices stand closer together. `air`: a little more of the hammers;
+  // `drums`: how loud percussion notes are beside it.
+  piano: { send: 0.3, impulse: makeHallImpulse, width: 0.2, air: 2, drums: 0.45, compressor: { threshold: -16, knee: 18, ratio: 2.5, attack: 0.01, release: 0.25 } },
+};
+const AIR_HZ = 2600; // high shelf
 
-export function makeRoomImpulse(ctx: BaseAudioContext): AudioBuffer {
+const impulses = new WeakMap<BaseAudioContext, Map<Room, AudioBuffer>>();
+function impulseOf(ctx: BaseAudioContext, room: Room): AudioBuffer {
+  const made = impulses.get(ctx) ?? impulses.set(ctx, new Map()).get(ctx)!;
+  return made.get(room) ?? made.set(room, room.impulse(ctx)).get(room)!;
+}
+
+function noise(seed: number): () => number {
+  return () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+}
+
+function makeRoomImpulse(ctx: BaseAudioContext): AudioBuffer {
   const seconds = 1.6;
   const rate = ctx.sampleRate;
   const length = Math.floor(rate * seconds);
   const impulse = ctx.createBuffer(2, length, rate);
-  let seed = 7;
-  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  const random = noise(7);
   for (let ch = 0; ch < 2; ch++) {
     const data = impulse.getChannelData(ch);
     let low = 0;
@@ -167,6 +101,29 @@ export function makeRoomImpulse(ctx: BaseAudioContext): AudioBuffer {
       const damping = 0.35 + 0.6 * (t / seconds);
       low += (random() - low) * (1 - damping);
       data[i] = low * Math.exp(-t * 4.2);
+    }
+  }
+  return impulse;
+}
+
+function makeHallImpulse(ctx: BaseAudioContext): AudioBuffer {
+  const rate = ctx.sampleRate;
+  const length = Math.floor(rate * 2);
+  const impulse = ctx.createBuffer(2, length, rate);
+  const random = noise(5);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = impulse.getChannelData(ch);
+    let low = 0;
+    let boom = 0;
+    for (let i = 0; i < length; i++) {
+      const t = i / rate;
+      if (t < 0.018) continue;
+      low += (random() - low) * (0.75 - 0.68 * Math.min(1, t / 1.3));
+      boom += (low - boom) * 0.02; // what is too low is left out: it would only blur the bass
+      data[i] = (low - boom) * Math.exp(-t * 3.6) * Math.min(1, (t - 0.018) / 0.02);
+    }
+    for (const t of [0.011, 0.017, 0.023, 0.031, 0.041]) {
+      data[Math.floor((t + (ch ? 0.0017 : 0) + Math.abs(random()) * 0.002) * rate)] += 0.35 * (random() > 0 ? 1 : -1) * Math.exp(-t * 20);
     }
   }
   return impulse;
@@ -535,7 +492,11 @@ export class AudioEngine {
   private metronomeEnabled = false;
   private duckedVolume = DEFAULT_DUCKED_VOLUME;
   private score: Score;
-  private pianoTone: { air: BiquadFilterNode; body: BiquadFilterNode }[] = [];
+  private partTone: { air: BiquadFilterNode; pan: StereoPannerNode; side: number }[] = [];
+  private room: ConvolverNode;
+  private roomSend: GainNode;
+  private touches: Map<NoteEvent, Touch> | null = null; // how the piano plays each note (pianist.ts), made when it first plays
+  private chosen = new Set<string>(); // the voices someone listens to alone: played as the leading ones
   private beatMarkers: ReturnType<typeof getBeatMarkers>;
   private dynamicLevel: (partId: string, beat: number) => number;
   private scheduledUpToBeat = 0; // notes/clicks with a beat before this have already been scheduled for the current play() session
@@ -549,7 +510,7 @@ export class AudioEngine {
     activeEngine = this;
     this.score = score;
     this.sound = sound;
-    void loadPianoSamples(this.ctx); // stands in for what is not sung yet, too
+    this.loadPiano(); // stands in for what is not sung yet, too
     if (sound === 'sung') void loadBeatboxSamples(this.ctx);
     void loadDuSamples(this.ctx);
     this.beatMarkers = getBeatMarkers(score);
@@ -559,11 +520,6 @@ export class AudioEngine {
 
     // Doubled/unison voices (common in choir arrangements) stack gain and can clip; compress the bus instead.
     this.compressor = this.ctx.createDynamicsCompressor();
-    this.compressor.threshold.value = -20;
-    this.compressor.knee.value = 24;
-    this.compressor.ratio.value = 8;
-    this.compressor.attack.value = 0.003;
-    this.compressor.release.value = 0.15;
     this.masterGain.connect(this.compressor);
     // A limiter last in line: many voices on one chord (or a unison) must never clip -- the old
     // synthesized sound did, measured at peaks of 1.15 with six voices.
@@ -580,11 +536,9 @@ export class AudioEngine {
 
     // The room: a reverb send from the master bus straight into the compressor. The metronome
     // bypasses it (a click in a room just smears the beat).
-    const send = this.ctx.createGain();
-    send.gain.value = REVERB_SEND;
-    const room = this.ctx.createConvolver();
-    room.buffer = makeRoomImpulse(this.ctx);
-    this.masterGain.connect(send).connect(room).connect(this.compressor);
+    this.roomSend = this.ctx.createGain();
+    this.room = this.ctx.createConvolver();
+    this.masterGain.connect(this.roomSend).connect(this.room).connect(this.compressor);
 
     this.metronomeGain = this.ctx.createGain();
     this.metronomeGain.connect(this.compressor);
@@ -594,16 +548,11 @@ export class AudioEngine {
     score.parts.forEach((part, i) => {
       const g = this.ctx.createGain();
       const pan = this.ctx.createStereoPanner();
-      pan.pan.value = score.parts.length > 1 ? -0.45 + (0.9 * i) / (score.parts.length - 1) : 0;
-      // The grand piano a little brighter: more of its hammer and overtones, a touch less boom.
       const air = this.ctx.createBiquadFilter();
       air.type = 'highshelf';
-      air.frequency.value = PIANO_AIR_HZ;
-      const body = this.ctx.createBiquadFilter();
-      body.type = 'lowshelf';
-      body.frequency.value = PIANO_BODY_HZ;
-      this.pianoTone.push({ air, body });
-      g.connect(air).connect(body).connect(pan).connect(this.masterGain);
+      air.frequency.value = AIR_HZ;
+      this.partTone.push({ air, pan, side: score.parts.length > 1 ? (2 * i) / (score.parts.length - 1) - 1 : 0 });
+      g.connect(air).connect(pan).connect(this.masterGain);
       this.partGains.set(part.id, g);
       this.mixState.set(part.id, 'normal');
     });
@@ -611,13 +560,34 @@ export class AudioEngine {
     this.applyTone();
   }
 
-  /** The brightening is for the piano only; the sung voices stay as they are. */
+  /** The room and the tone the sound is played in (ROOMS). */
   private applyTone() {
-    const piano = this.sound === 'piano';
-    for (const { air, body } of this.pianoTone) {
-      air.gain.value = piano ? PIANO_AIR_DB : 0;
-      body.gain.value = piano ? PIANO_BODY_DB : 0;
+    const room = ROOMS[this.sound];
+    for (const { air, pan, side } of this.partTone) {
+      air.gain.value = room.air;
+      pan.pan.value = side * room.width;
     }
+    for (const [name, value] of Object.entries(room.compressor)) this.compressor[name as keyof Room['compressor']].value = value;
+    this.roomSend.gain.value = room.send;
+    this.room.buffer = impulseOf(this.ctx, room);
+  }
+
+  /** How the piano plays a note (also a percussion note's weight). */
+  private touchOf(note: NoteEvent): Touch | undefined {
+    return (this.touches ??= playingOf(this.score)).get(note);
+  }
+
+  private pianoNeeds: { transpose: number; recordings: string[] } | null = null;
+  /** Fetches the recordings the piece needs in the key it is played in (asked at every Play: another piece may have pushed some out). */
+  private loadPiano(transpose = 0) {
+    if (this.pianoNeeds?.transpose !== transpose) {
+      const strokes = this.score.notes.filter((n) => !n.unpitched).map((n) => {
+        const touch = this.touchOf(n);
+        return { midi: n.midi + transpose, strength: touch ? strengthOf(touch) : PLAIN_STRENGTH };
+      });
+      this.pianoNeeds = { transpose, recordings: recordingsFor(strokes) };
+    }
+    void loadPiano(this.ctx, this.pianoNeeds.recordings);
   }
 
   setPartMixState(partId: string, state: PartMixState) {
@@ -628,14 +598,13 @@ export class AudioEngine {
   /** Plays a single short tone at the given (already-transposed) pitch, for click-to-audition. */
   previewNote(midi: number) {
     if (this.ctx.state === 'suspended') this.ctx.resume();
-    this.playNote(this.masterGain, this.ctx.currentTime, 0.5, midi);
+    this.playKey(this.masterGain, this.ctx.currentTime, 0.5, midi);
   }
 
   /** Switches the playback sound; if playing, the rest of the piece is rescheduled with it. */
   setSound(sound: Sound) {
     if (sound === this.sound) return;
     this.sound = sound;
-    void loadPianoSamples(this.ctx); // stands in for what is not sung yet, too
     if (sound === 'sung') void loadBeatboxSamples(this.ctx);
     this.applyTone();
     if (!this.canonical && this.playing && !this.isCountingIn()) this.play(this.scheduledBeat(), 60 / this.secPerBeat, this.lastTranspose);
@@ -648,18 +617,29 @@ export class AudioEngine {
     return hit ? playBeatboxHit(this.ctx, destination, start, hit, level) : playTap(this.ctx, destination, start, staffMidi, level);
   }
 
-  /** One note on the piano, also where a voice is not sung yet (synthesized until the samples are loaded). */
-  private playNote(destination: AudioNode, start: number, duration: number, midi: number, level = 1): Voice {
-    if (level !== 1) {
-      // The printed dynamic at this note (see dynamics.ts), as a fixed gain in front of the part's.
-      const dyn = this.ctx.createGain();
-      dyn.gain.value = level;
-      dyn.connect(destination);
-      destination = dyn;
-    }
-    const sample = nearestSample(midi);
-    if (sample) return playSampledNote(this.ctx, destination, start, duration, midi, sample);
-    return playPianoNote(this.ctx, destination, start, duration, midi);
+  /** One stroke on the piano (synthesized until its recordings are loaded). */
+  private playKey(destination: AudioNode, start: number, duration: number, midi: number, strength = PLAIN_STRENGTH, ringsOn = true): Voice[] {
+    return playPianoKey(this.ctx, destination, start, duration, midi, strength, ringsOn) ?? [playPianoNote(this.ctx, destination, start, duration, midi)];
+  }
+
+  private keep(voices: Voice | Voice[]) {
+    if (Array.isArray(voices)) this.scheduledVoices.push(...voices);
+    else this.scheduledVoices.push(voices);
+  }
+
+  /** One note as the pianist plays it, also where a voice is not sung yet. `joined`: the music starts in its middle. */
+  private playNote(destination: AudioNode, start: number, duration: number, midi: number, note: NoteEvent, joined: boolean): Voice[] {
+    const touch = this.touchOf(note);
+    if (!touch) return this.playKey(destination, start, duration, midi);
+    const at = Math.max(this.ctx.currentTime, joined ? start : start + touch.shift);
+    return this.playKey(destination, at, heldFor(touch, duration), midi, strengthOf(touch, this.chosen.has(note.partId)), leavesGap(touch));
+  }
+
+  /** How loud a percussion note is: the printed dynamics and, with the piano, its weight in the bar. */
+  private percussionLevel(note: NoteEvent): number {
+    const level = this.dynamicLevel(note.partId, note.startBeat) * ROOMS[this.sound].drums;
+    const touch = this.sound === 'piano' ? this.touchOf(note) : undefined;
+    return touch ? level * Math.pow(touch.shape / 64, 1.2) : level;
   }
 
   /**
@@ -817,6 +797,9 @@ export class AudioEngine {
 
   private applyMix() {
     const anySolo = Array.from(this.mixState.values()).some((s) => s === 'solo');
+    // On Solo, or left alone by muting the others.
+    const heard = [...this.mixState].filter(([, s]) => (anySolo ? s === 'solo' : s !== 'muted')).map(([id]) => id);
+    this.chosen = new Set(anySolo || heard.length === 1 ? heard : []);
     const now = this.ctx.currentTime;
     for (const [partId, gain] of this.partGains) {
       const state = this.mixState.get(partId) ?? 'normal';
@@ -910,6 +893,7 @@ export class AudioEngine {
     // whole loop).
     this.secPerBeat = Number.isFinite(bpm) && bpm > 0 ? 60 / bpm : this.secPerBeat;
     this.lastTranspose = transposeSemitones;
+    this.loadPiano(transposeSemitones);
     this.lastCountInBeats = countInBeats + startTones.length;
     const now = this.ctx.currentTime;
     if (startAtEpochMs != null) {
@@ -987,7 +971,7 @@ export class AudioEngine {
     this.previousCanonical=this.canonical;
     this.canonical={state,timing,offset,server:decision.effectiveAt,audio:at,through:0};
     this.cancelIdleRest();this.playing=decision.playing;this.waiting=this.ctx.state!=='running';
-    this.pausedBeat=decision.beat;this.lastTranspose=state.transposition;
+    this.pausedBeat=decision.beat;this.lastTranspose=state.transposition;this.loadPiano(state.transposition);
     this.metronomeEnabled=state.metronome;
     const audioAt=(server:number)=>at+(server-decision.effectiveAt)/1000;
     if(decision.startingTones && decision.startingTones.until>decision.effectiveAt){
@@ -1045,8 +1029,8 @@ export class AudioEngine {
         const start=Math.max(this.ctx.currentTime,audioAt(Math.max(beat,note.startBeat)));
         const finish=audioAt(Math.min(end,note.startBeat+note.durationBeats));
         if(finish<=start)continue;
-        const level=this.dynamicLevel(note.partId,note.startBeat);
-        this.scheduledVoices.push(note.unpitched?this.playPercussion(gain,start,note.midi,level):this.playNote(gain,start,finish-start,note.midi+s.transposition,level));
+        if(note.unpitched)this.keep(this.playPercussion(gain,start,note.midi,this.percussionLevel(note)));
+        else this.keep(this.playNote(gain,start,finish-start,note.midi+s.transposition,note,note.startBeat<beat));
       }
       if(s.metronome)for(const marker of this.beatMarkers)
         if(marker.beat>=beat && marker.beat<endBeat)this.scheduledVoices.push(playClick(this.ctx,this.metronomeGain,Math.max(this.ctx.currentTime,audioAt(marker.beat)),marker.isDownbeat));
@@ -1180,8 +1164,8 @@ export class AudioEngine {
         continue;
       }
       try {
-        const level = this.dynamicLevel(note.partId, note.startBeat);
-        this.scheduledVoices.push(note.unpitched ? this.playPercussion(gainNode, start, note.midi, level) : this.playNote(gainNode, start, dur, note.midi + this.lastTranspose, level));
+        if (note.unpitched) this.keep(this.playPercussion(gainNode, start, note.midi, this.percussionLevel(note)));
+        else this.keep(this.playNote(gainNode, start, dur, note.midi + this.lastTranspose, note, note.startBeat < this.playStartBeat));
       } catch (err) {
         console.error('Skipping a note that could not be scheduled:', note, err);
       }

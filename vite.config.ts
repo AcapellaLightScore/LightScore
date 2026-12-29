@@ -43,7 +43,8 @@ export default defineConfig({
         const clientDir=this.environment.config.build.outDir;
         const paths = readdirSync(join(clientDir,'assets')).filter(p => /^[^?]+\.(?:js|css|woff2?|ttf|zip|wasm|svg|png|mp3)$/.test(p)).map(p => '/assets/'+p);
         paths.push('/offline.html','/favicon.svg','/evening-rise.musicxml');
-        for(let midi=33;midi<=96;midi+=3) paths.push(`/samples/piano/p${midi}.mp3`);
+        // The grand piano (src/pianoSamples.ts), one folder per strength.
+        for(const folder of readdirSync('public/samples/piano',{withFileTypes:true})) if(folder.isDirectory()) paths.push(...readdirSync(`public/samples/piano/${folder.name}`).filter(f=>/^\d+\.mp3$/.test(f)).map(f=>`/samples/piano/${folder.name}/${f}`));
         // The sung starting tones (src/startTones.ts), where this machine has them: they are not in the repository.
         if(existsSync('public/samples/du')) paths.push(...readdirSync('public/samples/du').filter(f=>/^d\d+\.mp3$/.test(f)).map(f=>`/samples/du/${f}`));
         // The beatbox hits (src/beatbox.ts), as scripts/beatbox-samples.mjs listed them.
