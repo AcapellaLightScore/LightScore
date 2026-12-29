@@ -631,6 +631,26 @@ function toggleHeight() {
   if (activeView === 'staff') setStaffHeight(staffHeight === 1 ? staffHeightByHand : 1);
   else setFollow(!followPref);
 }
+/**
+ * Full screen, the whole app: the last button of the zoom control, Shift + F, or the menus. Not offered where
+ * the browser has none (an iPhone). Esc leaves it, by the browser itself, so the button goes by the event.
+ */
+const fullscreenBtn = document.querySelector<HTMLButtonElement>('#fullscreen-btn')!;
+fullscreenBtn.hidden = !document.fullscreenEnabled;
+function toggleFullscreen() {
+  if (!document.fullscreenEnabled) return;
+  const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+  done.catch(() => {}); // refused by the browser: it stays as it is
+}
+document.addEventListener('fullscreenchange', () => {
+  const on = !!document.fullscreenElement;
+  fullscreenBtn.innerHTML = icon(on ? 'fullscreenExit' : 'fullscreen');
+  updateButton(fullscreenBtn, { pressed: on });
+  fullscreenBtn.title = t(on ? 'fullscreenExitHint' : 'fullscreenHint');
+});
+function fullscreenItems(): MenuItem[] {
+  return document.fullscreenEnabled ? [{ label: t('fullscreen'), icon: 'fullscreen', checked: !!document.fullscreenElement, onSelect: toggleFullscreen }] : [];
+}
 function setFollow(on: boolean) {
   followPref = on;
   if (on) localStorage.removeItem(FOLLOW_KEY);
@@ -1124,7 +1144,7 @@ function languageItems() {
 }
 document.querySelector<HTMLButtonElement>('#lib-menu-btn')!.addEventListener('click', (e) => {
   const anchor = e.currentTarget as HTMLElement;
-  openLibraryMenu(anchor, [...appearanceItems(), ...paperItems(anchor), ...languageItems(), ...introItems('library'), {label:t('accountArea'),icon:'users',onSelect:()=>{void openAccountArea(anchor);}}], t('librarySettings'));
+  openLibraryMenu(anchor, [...fullscreenItems(), ...appearanceItems(), ...paperItems(anchor), ...languageItems(), ...introItems('library'), {label:t('accountArea'),icon:'users',onSelect:()=>{void openAccountArea(anchor);}}], t('librarySettings'));
 });
 
 /** The paper design's paper, to choose on this device (paper.ts). */
@@ -3033,6 +3053,7 @@ function openPlayerMenu(anchor: HTMLElement) {
   if (currentSong) items.push(...compareItems(currentSong));
   if (activeView === 'roll') items.push({ label: t('followMusic'), icon: 'fitHeight', checked: followPref, onSelect: () => setFollow(!followPref) });
   else items.push({ label: t('fitStaves'), icon: 'fitHeight', checked: staffHeight === 1, onSelect: toggleHeight });
+  items.push(...fullscreenItems());
   // The sheet music as a PDF, from the file (not offered for MIDI imports: no notation in them).
   if (currentSong && currentSong.format !== 'score') items.push({ label: t('exportItem'), icon: 'file', onSelect: () => openExportSheet(anchor) });
   items.push({ label: t('settings'), icon: 'gear', onSelect: () => openSettingsMenu(anchor) });
@@ -3125,6 +3146,9 @@ document.addEventListener('click', (e) => {
     case 'follow':
       toggleHeight();
       break;
+    case 'fullscreen':
+      toggleFullscreen();
+      break;
     case 'zoom-in':
       applyZoom(ZOOM_STEP);
       break;
@@ -3199,6 +3223,8 @@ window.addEventListener('keydown', (e) => {
     if (currentScore) pushState({ loopEnabled: !loopEnabled });
   } else if (e.key === 'm' || e.key === 'M') {
     if (audioEngine) pushState({ metronomeOn: !metronomeOn });
+  } else if (e.shiftKey && (e.key === 'f' || e.key === 'F')) {
+    if (!e.repeat) toggleFullscreen();
   } else if ((e.key === 'f' || e.key === 'F') && !narrowQuery.matches) {
     toggleHeight();
     if (activeView === 'roll') toast(followPref ? t('followOn') : t('followOff'));

@@ -940,6 +940,10 @@ under the pointer in place and leaves the time axis alone (it goes by `autoFill`
 the words grow only as far as the time axis has been zoomed, or they would run into each other. The height button,
 **F** and the player menu go back to filling the view, and again to the last height set by hand. Kept with the song's place.
 
+**Full screen** (since 29 Dec 2026): the last button of the zoom control (which leaves with it while playing), Shift + F
+in the player, and an entry in both menus; the whole page (`documentElement`), so it lasts from repertoire to song.
+Hidden where the browser offers none.
+
 **Tuplets** (`src/tuplets.ts`, since 29 Dec 2026): a note of a triplet sounds shorter than it looks. The parser
 keeps both: `durationBeats` is what sounds, `NoteEvent.figures` how each written note looks and which tuplet it
 belongs to (from `<time-modification>`, `<type>` and `<tuplet>`; without start and stop marks, as many notes and
