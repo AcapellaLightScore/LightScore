@@ -604,8 +604,32 @@ function followActive(): boolean {
 }
 function applyAutoFit() {
   pianoRoll?.setAutoFit(followActive());
-  document.querySelectorAll<HTMLButtonElement>('[data-action=follow]').forEach((b) => updateButton(b,{pressed:followPref}));
+  syncHeightButton();
   requestAnimationFrame(resizeCanvases);
+}
+/** The height button (key F) is lit while the height sets itself: the roll's following the music, the staves' filling the view. */
+function syncHeightButton() {
+  const staves = activeView === 'staff';
+  const label = t(staves ? 'fitStaves' : 'followMusic');
+  document.querySelectorAll<HTMLButtonElement>('[data-action=follow]').forEach((b) => {
+    updateButton(b,{pressed:staves ? staffHeight === 1 : followPref});
+    b.title = t(staves ? 'fitStavesHint' : 'followMusicHint');
+    b.setAttribute('aria-label', label);
+  });
+}
+/** The staves' height: 1 fills the view, else set by hand (a factor on that), around y (px from the top). */
+let staffHeight = 1;
+let staffHeightByHand = 1.5; // where the height button goes back to
+function setStaffHeight(factor: number, y?: number) {
+  if (!staffView) return;
+  staffHeight = staffView.setHeight(factor, y);
+  if (staffHeight !== 1) staffHeightByHand = staffHeight;
+  syncHeightButton();
+  scheduleRender();
+}
+function toggleHeight() {
+  if (activeView === 'staff') setStaffHeight(staffHeight === 1 ? staffHeightByHand : 1);
+  else setFollow(!followPref);
 }
 function setFollow(on: boolean) {
   followPref = on;
@@ -621,7 +645,7 @@ function zoomRowsByHand(factor: number, y: number) {
     pianoRoll.freezeAutoFit();
     followPref = false;
     localStorage.setItem(FOLLOW_KEY, '0');
-    document.querySelectorAll<HTMLButtonElement>('[data-action=follow]').forEach((b) => updateButton(b,{pressed:false}));
+    syncHeightButton();
     toast(t('followOff'));
   }
   pianoRoll.zoomRows(factor, y);
@@ -1837,6 +1861,7 @@ async function loadSongLocally(song: SongEntry, replaceAt?:number) {
   manualSections = score.rehearsalMarks.length ? [] : (saved?.sections ?? []).map((s) => ({ ...s, beat: saved?.played ? s.beat : playedBeat(score, s.beat) }));
   zoomOf.roll = 1;
   zoomOf.staff = 1;
+  staffHeight = 1;
   zoomValueEl.textContent = '100%';
   viewOffsetBeats = 0;
   viewGlide = null;
@@ -2559,6 +2584,7 @@ function rebuildStaffView() {
   staffView.setSwing(currentSong && swingChosen(currentSong) && canSwing(currentScore) ? swingMap(currentScore) : null);
   staffView.setTranspose(transpose);
   staffView.setZoom(zoomOf.staff);
+  syncHeightButton();
   staffView.setPartMix(partMix);
   staffView.setSections(effectiveSections());
   renderScanMarks();
@@ -3006,6 +3032,7 @@ function openPlayerMenu(anchor: HTMLElement) {
   }
   if (currentSong) items.push(...compareItems(currentSong));
   if (activeView === 'roll') items.push({ label: t('followMusic'), icon: 'fitHeight', checked: followPref, onSelect: () => setFollow(!followPref) });
+  else items.push({ label: t('fitStaves'), icon: 'fitHeight', checked: staffHeight === 1, onSelect: toggleHeight });
   // The sheet music as a PDF, from the file (not offered for MIDI imports: no notation in them).
   if (currentSong && currentSong.format !== 'score') items.push({ label: t('exportItem'), icon: 'file', onSelect: () => openExportSheet(anchor) });
   items.push({ label: t('settings'), icon: 'gear', onSelect: () => openSettingsMenu(anchor) });
@@ -3096,7 +3123,7 @@ document.addEventListener('click', (e) => {
       applyTranspose(1);
       break;
     case 'follow':
-      setFollow(!followPref);
+      toggleHeight();
       break;
     case 'zoom-in':
       applyZoom(ZOOM_STEP);
@@ -3173,8 +3200,8 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === 'm' || e.key === 'M') {
     if (audioEngine) pushState({ metronomeOn: !metronomeOn });
   } else if ((e.key === 'f' || e.key === 'F') && !narrowQuery.matches) {
-    setFollow(!followPref);
-    toast(followPref ? t('followOn') : t('followOff'));
+    toggleHeight();
+    if (activeView === 'roll') toast(followPref ? t('followOn') : t('followOff'));
   }
 });
 
@@ -3303,8 +3330,8 @@ canvas.addEventListener(
   (e) => {
     if (!pianoRoll) return;
     e.preventDefault();
-    if (e.altKey) {
-      // Alt + wheel (or Alt + trackpad pinch): the rows' height, by hand, around the pointer.
+    if (e.altKey || e.metaKey) {
+      // Alt or Cmd + wheel (or + trackpad pinch): the rows' height, by hand, around the pointer.
       // Takes over from follow-the-music, keeping its current framing as the starting point.
       const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
       zoomRowsByHand(Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0015)), e.clientY - canvas.getBoundingClientRect().top);
@@ -3981,6 +4008,7 @@ function setActiveView(view: 'roll' | 'staff', going = false) {
   viewChange.stop();
   activeView = view;
   zoomValueEl.textContent = `${Math.round(zoomOf[view] * 100)}%`;
+  syncHeightButton();
   canvas.hidden = activeView !== 'roll';
   staffCanvas.hidden = activeView !== 'staff';
   document.querySelectorAll<HTMLButtonElement>('#view-seg [data-view]').forEach((b) => updateButton(b,{pressed:b.dataset.view===view}));
@@ -3995,7 +4023,11 @@ staffCanvas.addEventListener(
   (e) => {
     if (!staffView) return;
     e.preventDefault();
-    if (e.ctrlKey) {
+    if (e.altKey || e.metaKey) {
+      // As on the roll: the height by hand, around the pointer.
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      setStaffHeight(staffHeight * Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0015)), e.clientY - staffCanvas.getBoundingClientRect().top);
+    } else if (e.ctrlKey) {
       applyZoom(Math.exp(-e.deltaY * 0.01));
     } else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
       panByBeats((e.shiftKey ? e.deltaY : e.deltaX) / staffView.getPixelsPerBeat());
@@ -4048,7 +4080,8 @@ staffCanvas.addEventListener('pointerdown', (e) => {
 staffCanvas.addEventListener('pointermove', (e) => {
   const pinchRatio = staffPinch.onPointerMove(e);
   if (pinchRatio != null) {
-    applyZoom(pinchRatio);
+    if (staffPinch.axis === 'y') setStaffHeight(staffHeight * pinchRatio, staffPinch.midY - staffCanvas.getBoundingClientRect().top);
+    else applyZoom(pinchRatio);
     return;
   }
   if (staffDragPointerId !== e.pointerId || !staffView) return;
@@ -4179,7 +4212,7 @@ type Place = {
   view: 'roll' | 'staff';
   bpm: number;
   transpose: number;
-  zoom?: { roll: number; staff: number };
+  zoom?: { roll: number; staff: number; staffHeight?: number };
   mix?: Record<string, PartMixState>; // the voices not at 'normal'
   duck?: number; // the others' volume while a voice is soloed
   last?: string | null; // the piece last opened
@@ -4225,7 +4258,7 @@ function notePlace() {
     view: activeView,
     bpm,
     transpose,
-    zoom: { ...zoomOf },
+    zoom: { ...zoomOf, staffHeight },
     mix,
     duck: duckVolume,
     last: lastOpened(),
@@ -4252,6 +4285,7 @@ function restoreSongSettings(place: Place) {
     zoomOf.staff = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, place.zoom.staff));
     pianoRoll?.setZoom(zoomOf.roll);
     staffView?.setZoom(zoomOf.staff);
+    setStaffHeight(place.zoom.staffHeight ?? 1);
     zoomValueEl.textContent = `${Math.round(zoomOf[activeView] * 100)}%`;
   }
   if (typeof place.duck === 'number') {

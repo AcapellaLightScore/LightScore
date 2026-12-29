@@ -97,6 +97,8 @@ see a change, otherwise one command per block. Design questions with pictures, n
   Decided (owner, 29 Dec, after seeing it dimmed): the ivory Play button stays fully bright while music plays.
 - D79 (light and fibre fade together, the fibre never ends): built on 26 Dec because the owner found the edge of the light in the menus
   too hard and the faces too plain; made a touch quieter on 27 Dec as asked. How quiet the rest is: `--ds-house-veil` and the veils beside it.
+- The staves' height by hand (29 Dec, asked for by the owner): Cmd or Alt + pinch or wheel in both views; see `docs/CLIENT.md`,
+  "Height by hand". Not yet tried on a real trackpad or phone.
 - Tuplets in the sheet view (29 Dec, the owner: "32stel noten werden noch merkwürdig dargestellt"; they were triplets of eighths,
   cut into sixteenths and tied thirty-seconds): engraved with their real values, number and bracket; see `docs/CLIENT.md`, "Tuplets".
 - D80 (roll to staves: the notes themselves move): built on 27 Dec, chosen by the owner from three moving drafts; answers their question
