@@ -23,6 +23,8 @@ interface MainCopy {
       | "faster"
       | "followMusic"
       | "followMusicHint"
+      | "fullscreen"
+      | "fullscreenHint"
       | "goToBar"
       | "higher"
       | "key"
@@ -71,6 +73,7 @@ interface MainCopy {
       | "fitHeight"
       | "flag"
       | "fork"
+      | "fullscreen"
       | "loop"
       | "metronome"
       | "mic"
@@ -530,6 +533,18 @@ export function createMainScreen(copy: MainCopy) {
               attrs: { "data-action": "zoom-in" },
             }),
             copy.icon("plus"),
+          ),
+          append(
+            createIconButton({
+              variant: "player-zoom",
+              label: `${copy.t("fullscreen")}`,
+              attrs: {
+                id: "fullscreen-btn",
+                "data-action": "fullscreen",
+                title: `${copy.t("fullscreenHint")}`,
+              },
+            }),
+            copy.icon("fullscreen"),
           ),
         ),
       ),

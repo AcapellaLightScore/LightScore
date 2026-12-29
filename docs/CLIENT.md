@@ -48,7 +48,7 @@ connected device — so nobody is left with music playing to an empty player.
   can be and left there while it drifts a little (`overfull`): it used to start a new glide every
   frame, which never arrived -- the roll stayed stretched (e.g. 1.34x in an SSAATTBB piece, 1.3x in
   Space Oddity) and its text soft. The lit syllables are scaled like the buffer under them (in
-  height only), so they cover their copy exactly. Scrolling by hand takes over until the next Play. **Alt + wheel** (or Alt + trackpad
+  height only), so they cover their copy exactly. Scrolling by hand takes over until the next Play. **Alt or Cmd + wheel** (or + trackpad
   pinch) sets the height by hand around the pointer (`zoomRows`, 32-64 px rows), switching
   follow-the-music off but starting from its current framing; on a phone a two-finger pinch with
   the fingers one above the other does the same (side by side it zooms time, as before). Notes are
@@ -933,6 +933,16 @@ the font's flag glyphs placed at the stem end. Accidentals and augmentation dots
 too (a dot on a line moves up into the space). Ties are slim filled crescents. Each notehead is
 nudged a few pixels right of its exact beat position (`NOTE_X_OFFSET_PX`) so a note starting on a
 barline doesn't sit on the barline itself. The final barline is a classical thin+thick double bar.
+
+**Height by hand** (since 29 Dec 2026): Cmd or Alt + pinch or wheel, on a phone two fingers one above the other,
+the same as on the roll. `StaffView.setHeight` takes a factor on the filling height (staves 0.6x to 2.6x), keeps what is
+under the pointer in place and leaves the time axis alone (it goes by `autoFill`); larger staves also move apart, and
+the words grow only as far as the time axis has been zoomed, or they would run into each other. The height button,
+**F** and the player menu go back to filling the view, and again to the last height set by hand. Kept with the song's place.
+
+**Full screen** (since 29 Dec 2026): the last button of the zoom control (which leaves with it while playing), Shift + F
+in the player, and an entry in both menus; the whole page (`documentElement`), so it lasts from repertoire to song.
+Hidden where the browser offers none.
 
 **Tuplets** (`src/tuplets.ts`, since 29 Dec 2026): a note of a triplet sounds shorter than it looks. The parser
 keeps both: `durationBeats` is what sounds, `NoteEvent.figures` how each written note looks and which tuplet it

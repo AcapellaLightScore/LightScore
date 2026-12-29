@@ -55,6 +55,11 @@ const LYRIC_LINE_STEP_PX = 16;
 const MAX_FILL_SCALE_NARROW = 1.4;
 const MAX_FILL_SCALE = 1.3;
 const FILL_BOTTOM_PX = 12;
+// The height set by hand (setHeight), as a factor on the filling one, keeps the staves within these
+// sizes; larger ones also move apart, by this much more at twice the size.
+const MIN_HAND_SCALE = 0.6;
+const MAX_HAND_SCALE = 2.6;
+const HAND_GAP_PX = 24;
 
 // The music is pre-painted (see StaffView.paintSlice): in slices of the strip this wide, kept in a
 // ring of slots a little wider than the view -- the slices on screen, these many ahead of it (painted
@@ -724,6 +729,8 @@ export class StaffView {
   // render() draws in "logical" units -- cssWidth/cssHeight/pixelsPerBeat swapped for the
   // scaled-down values -- under a ctx.scale(fill), so the drawing code itself is unchanged.
   private fill = 1;
+  private autoFill = 1; // the one that fills the height, without the hand's factor: the time axis goes by it alone
+  private height = 1; // see setHeight
   private extraGap = 0;
   // Bumped by every change of what the pre-painted music looks like (zoom, transpose, mix, size...).
   private version = 0;
@@ -841,15 +848,34 @@ export class StaffView {
     const shown = this.layouts.filter((l) => !this.hiddenParts.has(l.partId));
     const count = shown.length;
     if (!count || this.cssHeight <= 0) {
-      this.fill = 1;
+      this.fill = this.autoFill = 1;
       this.extraGap = 0;
       return;
     }
     const natural = STAFF_RULER_HEIGHT_PX + FIRST_STAFF_TOP_PX + shown.reduce((sum, l) => sum + staffSpan(l), 0) + FILL_BOTTOM_PX;
     const maxFill = this.cssWidth < mobileBreakpointPx() ? MAX_FILL_SCALE_NARROW : MAX_FILL_SCALE;
-    this.fill = clamp(this.cssHeight / natural, 1, maxFill);
-    this.extraGap = Math.max(0, (this.cssHeight / this.fill - natural) / count);
+    this.autoFill = clamp(this.cssHeight / natural, 1, maxFill);
+    this.fill = this.height === 1 ? this.autoFill : clamp(this.autoFill * this.height, MIN_HAND_SCALE, MAX_HAND_SCALE);
+    this.extraGap = Math.max(0, (this.cssHeight / this.fill - natural) / count, HAND_GAP_PX * (this.fill / this.autoFill - 1));
     this.publishRuler();
+  }
+
+  /**
+   * The staves' height by hand, as a factor on the one that fills the view (1: that one again): what is
+   * at `y` (CSS px from the canvas's top) stays there, and the time axis stays as it is. Returns the
+   * factor taken, within the sizes the staves may have.
+   */
+  setHeight(factor: number, y = this.cssHeight / 2): number {
+    const auto = this.autoFill;
+    const height = factor === 1 ? 1 : clamp(factor, MIN_HAND_SCALE / auto, MAX_HAND_SCALE / auto);
+    if (height === this.height) return height;
+    const at = (y / this.fill - STAFF_RULER_HEIGHT_PX + this.scrollY) / this.contentHeightPx();
+    this.height = height;
+    this.updateFill();
+    this.scrollY = at * this.contentHeightPx() + STAFF_RULER_HEIGHT_PX - y / this.fill;
+    this.scrollByPixels(0);
+    this.version++;
+    return height;
   }
 
   /**
@@ -872,11 +898,11 @@ export class StaffView {
   /** Runs `draw` in logical units: the drawing code sees the scaled-down size and zoom. */
   private inLogicalUnits<T>(draw: () => T): T {
     const k = this.fill;
-    if (k === 1) return draw();
+    if (k === 1 && this.autoFill === 1) return draw();
     const saved = { w: this.cssWidth, h: this.cssHeight, ppb: this.pixelsPerBeat };
     this.cssWidth = saved.w / k;
     this.cssHeight = saved.h / k;
-    this.pixelsPerBeat = saved.ppb / Math.sqrt(k);
+    this.pixelsPerBeat = (saved.ppb * Math.sqrt(this.autoFill)) / k;
     try {
       return draw();
     } finally {
@@ -967,7 +993,7 @@ export class StaffView {
 
   /** On-screen pixels per beat (the fill factor included), for converting drags into beats. */
   getPixelsPerBeat() {
-    return this.pixelsPerBeat * Math.sqrt(this.fill);
+    return this.pixelsPerBeat * Math.sqrt(this.autoFill);
   }
 
   /** Visible staves with their current stacking positions (muted voices close up). */
@@ -2351,7 +2377,9 @@ export class StaffView {
     // colour) so it stays legible against every voice colour. Skipped for dimmed (ducked) parts.
     const lyricLine = this.lyricLineOf.get(note) ?? 0;
     if (note.lyric && !dimmed && lyricLine >= 0) {
-      ctx.font = `500 12px ${this.theme.fonts['canvas-text']}`;
+      // Staves made taller by hand leave the words no more room sideways: they grow only as far as the time axis does.
+      const size = 12 * Math.min(1, (this.autoFill / this.fill) * Math.max(1, this.zoom));
+      ctx.font = `500 ${size}px ${this.theme.fonts['canvas-text']}`;
       if (lit) ctx.globalAlpha = this.lightOn(note.startBeat, note.durationBeats);
       ctx.fillStyle = paper(lit ? 1 : 0.84);
       ctx.textAlign = 'center';
