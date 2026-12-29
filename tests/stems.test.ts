@@ -54,6 +54,28 @@ describe('sung phrases', () => {
     expect(play).not.toHaveBeenCalled();
   });
 
+  it('are joined by the piano only with both at once, a little under them', () => {
+    const played = (sound: 'sung' | 'both') => {
+      const { e, starts } = engine();
+      const along: unknown[] = [], note = { partId: 'a', midi: 60, startBeat: 0, durationBeats: 1 };
+      const channel = {};
+      Object.assign(e, {
+        sound, stems: stems({ a: [seg(0)] }), alongGains: new Map(), partGains: new Map([['a', channel]]), notesInOrder: () => [note], firstNoteFrom: () => 0,
+        secondsAt: (b: number) => b / 2, playNote: (to: unknown) => { along.push(to); return []; }, scheduleMetronomeInRange() {},
+      });
+      const inside = e as unknown as { layStems(): void; scheduleNotesInRange(a: number, b: number): void };
+      inside.layStems();
+      inside.scheduleNotesInRange(0, 4);
+      return { sung: starts.length, along, channel };
+    };
+    expect(played('sung')).toMatchObject({ sung: 1, along: [] });
+    const both = played('both');
+    expect(both.sung).toBe(1);
+    expect(both.along).toHaveLength(1);
+    expect(both.along[0]).not.toBe(both.channel);                                 // through its own, softer way
+    expect((both.along[0] as GainNode).gain.value).toBeLessThan(1);
+  });
+
   it('of a voice that was not singing yet lay the playback anew from where the music is', () => {
     const { e, play } = engine();
     const first = seg(0);

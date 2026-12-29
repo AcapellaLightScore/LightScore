@@ -356,3 +356,16 @@ played by rules; "rules definitely better than Haiku". So no model is asked, not
 - *Practising comes before balance*: the voice on Solo is played as the leading one, even where it accompanies.
 - Five of the 16 strengths, and only what a piece needs in memory: more was not worth 200 MB on a phone.
 `src/pianist.ts`, `src/pianoSamples.ts`, `src/swing.ts`; `tests/pianist.test.ts`.
+
+## D84: What moves, moves: the slide of a switch is one thing
+
+The owner (29 Dec 2026): things that move should really move. The chosen half of a switch is a slide of its own that glides to the
+new choice (280 ms) instead of appearing there, and it can be taken by the hand and pulled; let go, it settles on the nearest choice.
+- *Piano | singing has a hidden third place*: laid to rest halfway, both sound at once, the piano a little under the voices. A click
+  only ever leads to one of the two, and nothing on screen says so. It is remembered like the other two.
+- *The buttons stay what they are* (`aria-pressed`, keyboard, screen readers); the slide goes by them (`src/design-system/behavior/slide.ts`)
+  and is not there for anyone who has motion reduced beyond standing at its place.
+- *Everywhere the choice changes in place*: also the invitation's language, the tempo steps, the scan's words and voices. Trays the scan
+  review draws anew at every step (`scanFix.ts`, `scanPlayer.ts`) still jump.
+- *Numbers do not roll*: not needed.
+Checked by `scripts/browser-sound-switch.mjs` and `tests/stems.test.ts`.

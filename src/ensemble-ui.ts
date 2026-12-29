@@ -1,3 +1,4 @@
+import { slideTray } from "./design-system/behavior/slide";
 import { bindRowMenu } from "./design-system/behavior";
 import { controlNoteRecipe, ensemblePanelRecipe } from "./design-system/recipes/shell";
 import { randomId } from "./uuid";
@@ -415,9 +416,9 @@ export async function membersSheet(id: string, anchor?: HTMLElement) {
     const email = field(form, pt("email"), "email");
     email.required = true;
     let language = lang;
-    const label = createToggleGroup({
+    const label = slideTray(createToggleGroup({
       variant: "segmented", label: pt("emailLanguage"), items: [], value: lang,
-    });
+    }), { grab: true });
     for (const l of ["de", "en"] as const) {
       const b = createButton({
         variant: "domain-language",

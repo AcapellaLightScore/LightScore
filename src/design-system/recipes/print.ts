@@ -88,3 +88,5 @@ export const printStyles = {
   /** Pressed, a control sinks into the paper and springs back when let go. */
   press: "tw:material-paper:[transition:var(--ds-print-press-transition)] tw:material-paper:[&:active]:[scale:var(--ds-print-press-scale)] tw:material-paper:[&:active]:[translate:var(--ds-print-press-shift)] tw:material-paper:[&:active]:[transition-duration:var(--ds-print-press-in-duration)]",
 } as const;
+/** The slide itself, as one thing moving in its tray (behavior/slide.ts); it looks like the chosen half it stands for. */
+export const trayThumbRecipe = "tw:absolute tw:top-flush tw:left-flush tw:rounded-menu tw:pointer-events-none tw:surface-player-segment-active-surface tw:elevation-player-segment-active-shadow tw:material-paper:[:root:root_&]:[background:var(--ds-print-slide-surface)] tw:material-paper:[:root:root_&]:relief-slide";

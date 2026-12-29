@@ -1,4 +1,5 @@
 import { panelPartRecipe, type PanelPart } from "../recipes";
+import { slideTray } from "../behavior/slide";
 import { createButton, createInput, type Attributes } from "./index";
 export function createPanelPart<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -13,7 +14,7 @@ export function createPanelPart<K extends keyof HTMLElementTagNameMap>(
       throw Error("Use named panel slots");
     if (value !== undefined) el.setAttribute(key, String(value));
   }
-  return el;
+  return part === "presets" ? slideTray(el) : el;
 }
 /** Printed SectionMark: label is literal user/source text, delegation remains on the native button. */
 export function createSectionMark(options: {

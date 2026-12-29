@@ -64,6 +64,23 @@
     opacity: 0;
     transition: var(--ds-house-hand);
 }
+/* Where the chosen half is a slide of its own (behavior/slide.ts), the pale tile goes with it; the tray's shade does for the rest. */
+#player [data-slide] > .seg-item::before { display: none; }
+#player .tray-thumb::before {
+    content: var(--ds-content-empty);
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(var(--ds-house-chosen), var(--ds-house-chosen)), var(--ds-house-dark);
+    box-shadow: 0 0 0 var(--ds-space-tight) var(--ds-house-dark), 0 var(--ds-space-control-dense) 0 var(--ds-space-control-dense) var(--ds-house-dark);
+    opacity: 0;
+    transition: opacity var(--ds-house-pace);
+}
+#player[data-house="down"] .tray-thumb::before { opacity: 1; }
+#player[data-house="down"] [data-slide]:is([data-held], :has(> [aria-pressed="true"]:is(:hover, :active, :focus-visible))) > .tray-thumb::before {
+    opacity: 0;
+    transition: var(--ds-house-hand);
+}
 /* What is only good to know steps back, words included. */
 .p-title,
 .p-top-r,

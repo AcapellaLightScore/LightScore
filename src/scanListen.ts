@@ -1,4 +1,5 @@
 import { AudioEngine, unlockAudio } from './audioEngine';
+import { slideTray } from './design-system/behavior';
 import { createButton, createInput, updateButton } from './design-system/dom';
 import { scanListenRecipe } from './design-system/recipes/shell';
 import { tr } from './i18n';
@@ -51,7 +52,7 @@ export class ScanListen {
     const head = el('div', recipe.head);
     head.append(this.playButton, this.place);
     this.everyone = createButton({ text: tr('allVoices'), pressed: true, variant: 'transcription-language', onClick: () => this.choose(null) });
-    const voices = el('div', recipe.voices);
+    const voices = slideTray(el('div', recipe.voices)); // one chosen: a slide; several: each shows itself
     voices.setAttribute('role', 'group');
     voices.setAttribute('aria-label', tr('voices'));
     voices.append(this.everyone);

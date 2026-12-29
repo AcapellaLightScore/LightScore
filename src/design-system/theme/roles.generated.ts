@@ -192,6 +192,7 @@ export const themeRoleNames = [
   "duration-normal",
   "duration-note-in",
   "duration-note-out",
+  "duration-slide",
   "duration-switch",
   "ease-standard",
   "ease-writing",

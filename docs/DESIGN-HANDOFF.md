@@ -97,6 +97,8 @@ see a change, otherwise one command per block. Design questions with pictures, n
   Decided (owner, 29 Dec, after seeing it dimmed): the ivory Play button stays fully bright while music plays.
 - D79 (light and fibre fade together, the fibre never ends): built on 26 Dec because the owner found the edge of the light in the menus
   too hard and the faces too plain; made a touch quieter on 27 Dec as asked. How quiet the rest is: `--ds-house-veil` and the veils beside it.
+- D84 (29 Dec): switches slide and can be pulled; piano | singing halfway = both. This touched `src/audioEngine.ts` (Sound `'both'`), the
+  singing chat's file; the balance (`ALONG`) has not been heard with real voices yet.
 - The staves' height by hand (29 Dec, asked for by the owner): Cmd or Alt + pinch or wheel in both views; see `docs/CLIENT.md`,
   "Height by hand". Not yet tried on a real trackpad or phone.
 - Tuplets in the sheet view (29 Dec, the owner: "32stel noten werden noch merkwürdig dargestellt"; they were triplets of eighths,

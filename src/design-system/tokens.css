@@ -206,6 +206,7 @@
   --ds-layer-dialog: 1100;
   --ds-layer-toast: 1200;
   --ds-duration-switch: 150ms;
+  --ds-duration-slide: 280ms;
   --ds-opacity-disabled: .4;
   --ds-opacity-disabled-auth: .6;
   --ds-opacity-disabled-offline: .45;

@@ -1,3 +1,4 @@
+import { slideTray } from "../behavior/slide";
 import {
   playerPartRecipe,
   playerGlyphRecipe,
@@ -32,7 +33,8 @@ export function createPlayerPart<K extends keyof HTMLElementTagNameMap>(
   part: PlayerPart,
   options: { attrs?: Attributes; text?: string } = {},
 ) {
-  return playerElement(tag, playerPartRecipe(part), options);
+  const el = playerElement(tag, playerPartRecipe(part), options);
+  return part === "mode-group" || part === "view-group" ? slideTray(el, { grab: true }) : el;
 }
 export function createVoiceRow(options: {
   partId: string;
@@ -86,6 +88,8 @@ export function createVoiceRow(options: {
 export function createSoundSwitch(options: {
   label: string;
   place?: "panel" | "chips" | "sheet";
+  /** The slide laid to rest halfway by hand: both at once. */
+  onBoth?: () => void;
   choices: { sound: string; label: string; icon: Node }[];
 }) {
   const group = createPlayerPart("div", options.place === "chips" ? "sound-group-chips" : "sound-group", {
@@ -103,7 +107,7 @@ export function createSoundSwitch(options: {
     button.append(icon, text);
     group.append(button);
   }
-  return group;
+  return slideTray(group, { grab: true, middle: options.onBoth });
 }
 export function createVoiceChip(options: {
   partId: string;

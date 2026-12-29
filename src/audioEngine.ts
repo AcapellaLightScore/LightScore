@@ -57,7 +57,7 @@ export interface Voice {
 
 /** The playback sound, chosen per device: the sampled grand piano, or the voices sung with
  *  their lyrics (singing.ts) -- where those aren't ready, the piano stands in. */
-export type Sound = 'piano' | 'sung';
+export type Sound = 'piano' | 'sung' | 'both'; // both: the piano plays along with the singing
 
 // (The note functions below are exported for the sound check in the development notes; the app
 // itself only uses them through AudioEngine.)
@@ -72,8 +72,11 @@ const ROOMS: Record<Sound, Room> = {
   sung: { send: 0.2, impulse: makeRoomImpulse, width: 0.45, air: 0, drums: 1, compressor: { threshold: -20, knee: 24, ratio: 8, attack: 0.003, release: 0.15 } },
   // The recordings are in stereo themselves: the voices stand closer together. `air`: a little more of the hammers;
   // `drums`: how loud percussion notes are beside it.
+  both: { send: 0.25, impulse: makeHallImpulse, width: 0.4, air: 1, drums: 1, compressor: { threshold: -18, knee: 22, ratio: 5, attack: 0.005, release: 0.2 } },
   piano: { send: 0.3, impulse: makeHallImpulse, width: 0.2, air: 2, drums: 0.45, compressor: { threshold: -16, knee: 18, ratio: 2.5, attack: 0.01, release: 0.25 } },
 };
+/** How loud the piano plays along under a sung voice ('both'): it carries, the singing leads. */
+const ALONG = 0.6;
 const AIR_HZ = 2600; // high shelf
 
 const impulses = new WeakMap<BaseAudioContext, Map<Room, AudioBuffer>>();
@@ -504,6 +507,7 @@ export class AudioEngine {
   private stems: Stems | null = null;
   private stemGains = new Map<string, GainNode>();
   private stemInputs = new Map<string, AudioNode>();
+  private alongGains = new Map<string, GainNode>(); // the piano under a sung voice ('both')
   private laidSegments = new Set<StemSegment>();
 
   constructor(score: Score, sound: Sound = 'piano') {
@@ -511,7 +515,7 @@ export class AudioEngine {
     this.score = score;
     this.sound = sound;
     this.loadPiano(); // stands in for what is not sung yet, too
-    if (sound === 'sung') void loadBeatboxSamples(this.ctx);
+    if (sound !== 'piano') void loadBeatboxSamples(this.ctx);
     void loadDuSamples(this.ctx);
     this.beatMarkers = getBeatMarkers(score);
     this.dynamicLevel = dynamicLevels(score);
@@ -605,7 +609,7 @@ export class AudioEngine {
   setSound(sound: Sound) {
     if (sound === this.sound) return;
     this.sound = sound;
-    if (sound === 'sung') void loadBeatboxSamples(this.ctx);
+    if (sound !== 'piano') void loadBeatboxSamples(this.ctx);
     this.applyTone();
     if (!this.canonical && this.playing && !this.isCountingIn()) this.play(this.scheduledBeat(), 60 / this.secPerBeat, this.lastTranspose);
   }
@@ -613,7 +617,7 @@ export class AudioEngine {
   /** A percussion note: with the sung voices a beatboxed hit (beatbox.ts) where one was recorded,
    *  otherwise the synthesized tap. */
   private playPercussion(destination: AudioNode, start: number, staffMidi: number, level: number): Voice {
-    const hit = this.sound === 'sung' ? beatboxKit()?.pick(staffMidi) : null;
+    const hit = this.sound !== 'piano' ? beatboxKit()?.pick(staffMidi) : null;
     return hit ? playBeatboxHit(this.ctx, destination, start, hit, level) : playTap(this.ctx, destination, start, staffMidi, level);
   }
 
@@ -651,7 +655,7 @@ export class AudioEngine {
     const before = this.stems;
     this.stems = stems;
     // Waiting for the sound to be allowed: play() lays everything once it is.
-    if (this.sound !== 'sung' || this.canonical || !this.playing || this.waiting) return;
+    if (this.sound === 'piano' || this.canonical || !this.playing || this.waiting) return;
     // More phrases of voices already singing: laid where the music is, nothing else touched.
     if (stems && before && [...stems.segments.keys()].every((id) => this.stemInputs.has(id) || !this.stemFor(id))) {
       this.laySegments();
@@ -665,7 +669,7 @@ export class AudioEngine {
    *  and not in a rehearsal across devices (that schedules by its own tempo map). */
   private stemFor(partId: string): readonly StemSegment[] | null {
     const s = this.stems;
-    if (this.sound !== 'sung' || !s || this.canonical) return null;
+    if (this.sound === 'piano' || !s || this.canonical) return null;
     if (Math.abs(s.bpm - 60 / this.secPerBeat) > 1e-6 || s.transpose !== this.lastTranspose) return null;
     const list = s.segments.get(partId);
     return list && list.length ? list : null;
@@ -685,7 +689,7 @@ export class AudioEngine {
    * next phrase is still being sung, that voice is silent there (its stand-in notes stay out).
    */
   private laySegments() {
-    if (this.sound !== 'sung' || !this.stems) return;
+    if (this.sound === 'piano' || !this.stems) return;
     // The place in the recordings that sounds at playStartCtxTime.
     const offset = this.stems.offsetSec + this.secondsAt(this.playStartBeat);
     for (const partId of this.stems.segments.keys()) {
@@ -725,6 +729,17 @@ export class AudioEngine {
         }
       }
     }
+  }
+
+  private alongGain(partId: string, channel: AudioNode): AudioNode {
+    let gain = this.alongGains.get(partId);
+    if (!gain) {
+      gain = this.ctx.createGain();
+      gain.gain.value = ALONG;
+      gain.connect(channel);
+      this.alongGains.set(partId, gain);
+    }
+    return gain;
   }
 
   /** A gate before a sung voice's channel: open around its notes, closed in its rests (the
@@ -1161,11 +1176,11 @@ export class AudioEngine {
         } catch (err) {
           console.error('Skipping a dynamic that could not be scheduled:', note, err);
         }
-        continue;
+        if (this.sound !== 'both') continue;
       }
       try {
         if (note.unpitched) this.keep(this.playPercussion(gainNode, start, note.midi, this.percussionLevel(note)));
-        else this.keep(this.playNote(gainNode, start, dur, note.midi + this.lastTranspose, note, note.startBeat < this.playStartBeat));
+        else this.keep(this.playNote(stemGain ? this.alongGain(note.partId, gainNode) : gainNode, start, dur, note.midi + this.lastTranspose, note, note.startBeat < this.playStartBeat));
       } catch (err) {
         console.error('Skipping a note that could not be scheduled:', note, err);
       }

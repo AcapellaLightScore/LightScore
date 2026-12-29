@@ -12,6 +12,8 @@ import {
 } from "./index";
 /** The main screen's domain shell. Musical canvases retain their original layout; every control is a primitive. */
 interface MainCopy {
+  /** The slide between piano and singing laid to rest halfway. */
+  onBoth?: () => void;
   t: (
     key:
       | "addArrangement"
@@ -150,6 +152,7 @@ export function createMainScreen(copy: MainCopy) {
     createSoundSwitch({
       label: copy.t("sound"),
       place,
+      onBoth: copy.onBoth,
       choices: [
         { sound: "piano", label: copy.t("soundPiano"), icon: copy.icon("piano") },
         { sound: "sung", label: copy.t("soundSung"), icon: copy.icon("sing") },

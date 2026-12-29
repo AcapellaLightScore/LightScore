@@ -81,6 +81,9 @@ describe('a percussion note in the engine', () => {
     const sung = engine('sung');
     sung.play(72);
     expect(nameOf(sung.started[0] as AudioBuffer)).toBe('pf');
+    const both = engine('both');
+    both.play(72);
+    expect(nameOf(both.started[0] as AudioBuffer)).toBe('pf');
     const piano = engine('piano');
     piano.play(72);
     expect(nameOf(piano.started[0] as AudioBuffer)).toBeNull(); // the noise of the synthesized tap

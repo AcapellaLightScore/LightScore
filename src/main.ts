@@ -265,7 +265,7 @@ function inPublicFolder(): boolean {
 function importEnsemble(): string {
   return currentEnsemble;
 }
-app.replaceChildren(createMainScreen({t,pt,tr,modeName,icon:libraryIcon}));
+app.replaceChildren(createMainScreen({t,pt,tr,modeName,icon:libraryIcon,onBoth:()=>void chooseSung(true)}));
 
 const libraryEl = document.querySelector<HTMLElement>('#library')!;
 const songGridEl = document.querySelector<HTMLUListElement>('#song-grid')!;
@@ -777,7 +777,8 @@ function moveItems(_song:SongEntry):MenuItem[] {return [];}
 // Piano or singing, chosen per device (not synced -- each singer may prefer another). What plays is the
 // singing only where there is one for this tempo and key (or it is being made), else the piano.
 const SOUND_KEY = 'ai-capella-sound';
-let wantsSung = localStorage.getItem(SOUND_KEY) === 'sung';
+let wantsSung = ['sung', 'both'].includes(localStorage.getItem(SOUND_KEY) ?? '');
+let wantsBoth = localStorage.getItem(SOUND_KEY) === 'both'; // the switch laid to rest halfway: the piano plays along
 let playbackSound: Sound = 'piano';
 // Light against sound, fine-adjusted per device (loudspeakers and Bluetooth differ): + = light later.
 const LIGHT_OFFSET_KEY = 'ai-capella-light-offset';
@@ -979,11 +980,12 @@ function lightOffsetLabel(ms: number): string {
   return ms === 0 ? t('lightOffsetNone') : t(ms > 0 ? 'lightOffsetLater' : 'lightOffsetEarlier', { ms: Math.abs(ms) });
 }
 
-function wantSung(on: boolean) {
+function wantSung(on: boolean, both = false) {
   // Back to the piano also stops the singing still being made; what is sung is kept, so it goes on from there.
   if (!on && singingAt) singing.cancel(singingAt.key);
   wantsSung = on;
-  localStorage.setItem(SOUND_KEY, on ? 'sung' : 'piano');
+  wantsBoth = on && both;
+  localStorage.setItem(SOUND_KEY, !on ? 'piano' : both ? 'both' : 'sung');
   updateSinging();
 }
 
@@ -1005,9 +1007,9 @@ function setSingingLanguage(language: 'de' | 'en' | undefined) {
   if (language) all[currentSong.id] = language;
   else delete all[currentSong.id];
   localStorage.setItem(SINGING_LANGUAGE_KEY, JSON.stringify(all));
-  const sung = playbackSound === 'sung';
+  const sung = playbackSound !== 'piano', both = wantsBoth;
   updateSinging();
-  if (sung) void chooseSung(); // the language is about the singing itself: sung anew in it
+  if (sung) void chooseSung(both); // the language is about the singing itself: sung anew in it
 }
 function currentSinging(): { timeline: Timeline; key: string } | null {
   if (!playedScore) return null;
@@ -1035,7 +1037,7 @@ function updateSinging() {
   let now = wantsSung && !syncEnabled() ? currentSinging() : null;
   if (now && singingAt && singingAt.song === currentSong?.id && singingAt.key !== now.key) {
     singing.cancel(singingAt.key);
-    wantsSung = false;
+    wantsSung = wantsBoth = false;
     localStorage.setItem(SOUND_KEY, 'piano');
     now = null;
   }
@@ -1043,7 +1045,7 @@ function updateSinging() {
   const entry = now ? singing.entry(now.key) : undefined;
   const there = entry?.status === 'ready' || entry?.status === 'rendering';
   audioEngine.setStems(now ? entry?.stems ?? null : null);
-  playbackSound = there ? 'sung' : 'piano';
+  playbackSound = !there ? 'piano' : wantsBoth ? 'both' : 'sung';
   audioEngine.setSound(playbackSound);
   // Made on an earlier visit: loaded from the service; still being made (asked for before the page
   // reloaded): followed again, so it can be cancelled.
@@ -1061,7 +1063,7 @@ function updateSinging() {
 function renderSoundSwitch() {
   for (const group of document.querySelectorAll<HTMLElement>('[data-sound-switch]')) {
     group.hidden = syncEnabled(); // rehearsals across devices play the piano
-    for (const b of group.querySelectorAll<HTMLButtonElement>('[data-sound]')) updateButton(b, { pressed: b.dataset.sound === playbackSound });
+    for (const b of group.querySelectorAll<HTMLButtonElement>('[data-sound]')) updateButton(b, { pressed: playbackSound === 'both' || b.dataset.sound === playbackSound });
   }
 }
 
@@ -1072,12 +1074,12 @@ singing.onChange((key, entry) => {
 });
 
 /** "Gesang": played if it is there for this tempo and key; else generated, at once. */
-async function chooseSung() {
+async function chooseSung(both = false) {
   const now = currentSinging();
   if (!now || !audioEngine) return;
   const entry = singing.entry(now.key);
   if (entry && (entry.status === 'rendering' || entry.status === 'ready')) {
-    wantSung(true);
+    wantSung(true, both);
     return;
   }
   if (!(await singing.available())) {
@@ -1095,7 +1097,7 @@ async function chooseSung() {
   // Changed meanwhile: not asked for any more.
   if (currentSinging()?.key !== now.key || !audioEngine) return;
   singing.start(now.timeline, transpose, audioEngine.context, currentSong?.title, tempoMapOf(playedScore!).steadyBeat(audioEngine.getCurrentBeat()));
-  wantSung(true);
+  wantSung(true, both);
 }
 
 /** The lyrics' language, where the service guesses wrong: in the settings, once singing is chosen. */
@@ -2617,7 +2619,7 @@ function openMixerSheet(opener: HTMLElement) {
   const wrap=createPlayerPart('div','mixer-body');
   const list=createPlayerPart('ul','voice-list');
   currentScore.parts.forEach((p,i)=>list.append(voiceRow(p.id,p.name,voiceColor(p,currentScore!))));
-  const sound=createSoundSwitch({label:t('sound'),place:'sheet',choices:[{sound:'piano',label:t('soundPiano'),icon:libraryIcon('piano')},{sound:'sung',label:t('soundSung'),icon:libraryIcon('sing')}]});
+  const sound=createSoundSwitch({label:t('sound'),place:'sheet',onBoth:()=>void chooseSung(true),choices:[{sound:'piano',label:t('soundPiano'),icon:libraryIcon('piano')},{sound:'sung',label:t('soundSung'),icon:libraryIcon('sing')}]});
   wrap.append(sound,list,createMixerVolume({id:'duck-range-sheet',label:t('othersWhileSoloing')}),createButton({text:t('reset'),variant:'library-action',layout:'tw:w-full',attrs:{'data-action':'mix-reset'}}));
   openLibrarySheet(t('voices'),wrap,opener,undefined,'player');
   renderSoundSwitch();
@@ -2756,7 +2758,7 @@ function togglePlay() {
     // Starting tones, when switched on: before every Play, including a resume.
     const startTones = startTonesOn ? distinctTones(startingPitches(fromBeat), transpose) : [];
     const extraLeadMs = (countInBeats > 0 ? countInBeats * countInPulseBeats * audioEngine.secondsPerBeatAt(fromBeat, bpm) * 1000 : 0) + startTonesLeadSec(startTones.length) * 1000;
-    const sung = playbackSound === 'sung' ? currentSinging() : null;
+    const sung = playbackSound !== 'piano' ? currentSinging() : null;
     if (sung) singing.listen(sung.key, sung.timeline, tempoMapOf(playedScore!).steadyBeat(fromBeat));
     void publishPlayingAt(fromBeat, { countInBeats, countInPulseBeats, startTones }, extraLeadMs);
   }
@@ -3316,7 +3318,7 @@ function seekToBeat(beat: number) {
   if (!audioEngine || !currentScore) return;
   const clamped = Math.max(0, Math.min(currentScore.totalBeats, beat));
   // The voices still being sung: from here on first.
-  const sung = playbackSound === 'sung' ? currentSinging() : null;
+  const sung = playbackSound !== 'piano' ? currentSinging() : null;
   if (sung) singing.listen(sung.key, sung.timeline, tempoMapOf(playedScore!).steadyBeat(clamped));
   if (audioEngine.isPlaying()) {
     // See the BPM handler's comment: explicitly zeroed so a stale count-in never reattaches.

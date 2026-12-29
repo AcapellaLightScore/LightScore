@@ -83,6 +83,33 @@ async function run(name, width, height, phone) {
   finish = true;
   await is('ready');
 
+  // The slide pulled by hand: halfway it stays, and both sound; a click only ever leads to one of the two.
+  const slide = async (to) => {
+    const thumb = await on('[data-sound-switch] .tray-thumb').boundingBox(), tray = await on('[data-sound-switch]').boundingBox();
+    const y = thumb.y + thumb.height / 2, x = thumb.x + thumb.width / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(tray.x + tray.width * to, y, { steps: 6 });
+    await page.mouse.up();
+  };
+  const plays = (sound) => page.waitForFunction((s) => window.soundHooks.state().sound === s, sound, { timeout: 8000 });
+  await slide(0.5);
+  await plays('both');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(out, `${name}-both.png`) });
+  assert.equal(await on('[data-sound-switch]').locator('[aria-pressed="true"]').count(), 2, `${name}: both are lit`);
+  await on('[data-sound="piano"]').click({ position: { x: 6, y: 10 } });
+  await sounds('piano');
+  await page.waitForTimeout(400);
+  await slide(1);
+  await sounds('sung');
+  await page.waitForTimeout(400);
+  await slide(0.1);
+  await sounds('piano');
+  await page.waitForTimeout(400);
+  await sing();
+  await sounds('sung');
+
   // Together across devices the piano plays, without the switch; alone again, it sings again.
   await page.evaluate(() => window.soundHooks.mode('ensemble'));
   assert.equal((await state()).sound, 'piano', `${name}: rehearsals play the piano`);

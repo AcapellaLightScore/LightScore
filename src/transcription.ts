@@ -1,3 +1,4 @@
+import { slideTray } from "./design-system/behavior/slide";
 import { bindRowMenu } from "./design-system/behavior";
 import { transcriptionJobRecipe } from "./design-system/recipes/shell";
 import {
@@ -387,7 +388,7 @@ export function installTranscription(options: {
     const choices = el("div", undefined, transcriptionJobRecipe().choices),
       strip = el("div", undefined, transcriptionJobRecipe().photos),
       title = createInput({ variant: "transcription" }),
-      language = el("div", undefined, transcriptionJobRecipe().language),
+      language = slideTray(el("div", undefined, transcriptionJobRecipe().language)),
       total = el("p", undefined, transcriptionJobRecipe().pencil),
       notice = el("p", tr("private"), transcriptionJobRecipe().pencil),
       errors = el("p", undefined, transcriptionJobRecipe().error);

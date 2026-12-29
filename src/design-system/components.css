@@ -43,6 +43,16 @@
 }
 /* The generated menu glow must remove its transition for reduced motion. */
 @media (prefers-reduced-motion:reduce) { .ds-menu-item::before { transition:none; } }
+/* The slide of a switch is an element of its own while one choice is on (behavior/slide.ts): the chosen button leaves its look to it. */
+[data-slide] { position:relative; }
+[data-slide="grab"] { touch-action:pan-y; }
+[data-slide] > [aria-pressed] { position:relative; z-index:1; transition:color var(--ds-duration-normal); }
+[data-slide] > [aria-pressed="true"] { background:none !important; border-image:none !important; box-shadow:none !important; }
+.tray-thumb { display:none; transition:transform var(--ds-duration-slide) var(--ds-ease-standard), width var(--ds-duration-slide) var(--ds-ease-standard); }
+[data-slide] > .tray-thumb { display:block; }
+.tray-thumb[data-still] { transition:none; }
+@media (hover:hover) { [data-slide="grab"] > [aria-pressed="true"] { cursor:grab; } [data-held],[data-held] > [aria-pressed] { cursor:grabbing !important; } }
+@media (prefers-reduced-motion:reduce) { .tray-thumb,[data-slide] > [aria-pressed] { transition:none; } }
 /* The reset boundary must preserve native hidden regardless of slot display utilities. */
 .ds-reset[hidden] { display:none !important; }
 
