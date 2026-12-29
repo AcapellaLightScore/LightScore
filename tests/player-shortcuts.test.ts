@@ -24,16 +24,15 @@ describe('player shortcut ownership', () => {
   });
   it.each(['text','email','password','search','number','checkbox','radio','range','button','submit','file','color','date','time','hidden'])('leaves every key with native input type %s', type => {
     const input = fixture(`<input type="${type}">`);
-    for (const key of shortcuts) expect(accepts(input,key)).toBe(false);
+    for (const key of shortcuts) expect(accepts(input,key)).toBe(type === 'range' && key === ' ');
   });
   it.each(['<audio controls></audio>','<video controls></video>','<textarea></textarea>','<select><option>First</option></select>','<div contenteditable><span>Editable</span></div>','<div contenteditable="plaintext-only"><span>Editable</span></div>'])('leaves editing and selection with %s', html => {
     const root = fixture(html), target = root.querySelector('span') ?? root;
     for (const key of shortcuts) expect(accepts(target,key)).toBe(false);
   });
-  it.each(['button','a href="#"','summary','div role="button" tabindex="0"','div role="link" tabindex="0"'])('keeps shortcuts after clicking %s while reserving activation', tag => {
+  it.each(['button','a href="#"','summary','div role="button" tabindex="0"','div role="link" tabindex="0"'])('keeps every shortcut, the space bar too, after clicking %s', tag => {
     const control = fixture(`<${tag}><span>Control</span></${tag.split(' ')[0]}>`).firstElementChild!;
-    for (const key of shortcuts.filter(key=>key!==' ')) expect(accepts(control,key),key).toBe(true);
-    expect(accepts(control,' ')).toBe(false);
+    for (const key of shortcuts) expect(accepts(control,key),key).toBe(true);
     expect(accepts(control,'Enter')).toBe(false);
   });
   it.each(['menuitem','menuitemcheckbox','menuitemradio','switch','checkbox','radio','slider','spinbutton','textbox','searchbox','combobox','listbox','option','treeitem','gridcell','tab','toolbar','radiogroup'])('leaves widget keys and typeahead with ARIA %s', role => {

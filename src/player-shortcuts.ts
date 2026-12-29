@@ -1,5 +1,5 @@
-// These widgets own editing, selection, navigation or typeahead. Buttons/links
-// are handled separately so rehearsal shortcuts still work after clicking them.
+// These widgets own editing, selection, navigation or typeahead. Buttons and links do not:
+// a clicked button keeps the focus, and the space bar is play and pause all the same (Enter presses it).
 const widgetRoles = new Set([
   'menuitem', 'menuitemcheckbox', 'menuitemradio', 'checkbox', 'switch', 'radio', 'radiogroup', 'textbox', 'searchbox',
   'combobox', 'listbox', 'option', 'slider', 'spinbutton', 'scrollbar',
@@ -27,6 +27,8 @@ export function shouldHandlePlayerShortcut(event: KeyboardEvent): boolean {
     for (let node: Element | null = element; node; node = node.parentElement) ancestors.add(node);
   }
   for (const node of ancestors) {
+    // A slider keeps its arrows; the space bar means nothing to it.
+    if (space && node.matches('input[type="range"]')) continue;
     if (node.matches('input, textarea, select, audio[controls], video[controls]') || (node instanceof HTMLElement && node.isContentEditable)) return false;
     // Attribute fallback also covers DOM environments without isContentEditable.
     const editable = node.closest('[contenteditable]');
@@ -36,7 +38,6 @@ export function shouldHandlePlayerShortcut(event: KeyboardEvent): boolean {
     if (node.hasAttribute('popover') && typeof (node as HTMLElement).showPopover === 'function' && node.matches(':popover-open')) return false;
     const roles = (node.getAttribute('role') ?? '').split(/\s+/);
     if (roles.some(role => widgetRoles.has(role))) return false;
-    if (space && (node.matches('button, a[href], summary') || roles.some(role => role === 'button' || role === 'link'))) return false;
   }
   return true;
 }

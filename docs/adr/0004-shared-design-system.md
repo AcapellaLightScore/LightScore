@@ -337,3 +337,10 @@ from people decided for now: function before magic. D80 stands as it was, at 0.9
 For what comes: what one uses again and again while working stays quick; wonder belongs where nobody is waiting to go on.
 The slow version is kept in the history: commit acc57ab (`PLANS` in `src/viewChange.ts`), taken back by the commit after 1676c0e. It had
 passed every check, at every zoom; `git revert` of the taking back brings it again.
+
+## D-new: The space bar is always play and pause
+
+A clicked button keeps the focus, and until now the space bar pressed it once more: after a click on M it muted again instead of
+playing. The owner expects play and pause, whatever was clicked last (29 Dec 2026). So in the player the space bar no longer belongs
+to focused buttons, links and sliders; Enter presses them, so everything stays within reach of the keyboard. Text fields, switches,
+menus and open windows keep their space bar, and so do the pages outside the player (`src/player-shortcuts.ts`).

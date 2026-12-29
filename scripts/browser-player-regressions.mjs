@@ -21,7 +21,7 @@ window.playerRegression = {
   removeVoice: () => { currentScore.parts.splice(0,1); buildVoiceControls(currentScore); },
 };`;
 const {server,base} = await ownerFixture(out,hooks);
-const browser = await chromium.launch({headless:true,args:['--no-sandbox','--disable-accelerated-2d-canvas']});
+const browser = await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-accelerated-2d-canvas']});
 const errors = [], results = [];
 async function pageFor(language='en') {
   const page = await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
@@ -152,16 +152,28 @@ try {
   }
   const link = page.locator('#keyboard-link');
   await link.focus();
-  await page.keyboard.press('Space');await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
   assert.equal((await page.evaluate(()=>playerRegression.state())).playing,false,'link activation does not play');
   const mute = page.locator('#voice-list [data-mix=muted]').first();
   await mute.focus();
   const muted = await mute.getAttribute('aria-pressed');
-  await page.keyboard.press('Space');assert.notEqual(await mute.getAttribute('aria-pressed'),muted);
+  await page.keyboard.press('Enter');assert.notEqual(await mute.getAttribute('aria-pressed'),muted);
   await page.keyboard.press('Enter');assert.equal(await mute.getAttribute('aria-pressed'),muted);
   const voice = page.locator('#voice-list [data-mix="solo"]').last();
-  await voice.focus();await page.keyboard.press('Space');assert.equal(await voice.getAttribute('aria-pressed'),'true');
-  await page.keyboard.press('Space');assert.equal(await voice.getAttribute('aria-pressed'),'false');
+  await voice.focus();await page.keyboard.press('Enter');assert.equal(await voice.getAttribute('aria-pressed'),'true');
+  await page.keyboard.press('Enter');assert.equal(await voice.getAttribute('aria-pressed'),'false');
+  // The space bar plays and pauses whatever was clicked last, and never presses it again.
+  for (const control of [play,mute,voice,page.locator('#player [data-action=metronome]:visible').first()]) {
+    await control.click();
+    const pressed = await control.getAttribute('aria-pressed'), was = (await page.evaluate(()=>playerRegression.state())).playing;
+    for (const playing of [!was,was]) {
+      await page.keyboard.press('Space');
+      await page.waitForFunction(playing=>playerRegression.state().playing===playing,playing);
+      if (control!==play) assert.equal(await control.getAttribute('aria-pressed'),pressed,'the space bar leaves the clicked button as it is');
+    }
+    await control.click();
+  }
+  assert.equal((await page.evaluate(()=>playerRegression.state())).playing,false);
   await page.evaluate(()=>{const range=document.createElement('input');range.id='keyboard-range';range.type='range';range.value='50';document.querySelector('#app').append(range);});
   const range = page.locator('#keyboard-range');
   await range.focus();
@@ -176,7 +188,7 @@ try {
   assert.equal(await page.locator('.ds-panel-export-row[data-part="P9"]').evaluate(node=>node.style.getPropertyValue('--c')),voiceColor);
   await page.keyboard.press('Escape');
   await page.screenshot({path:path.join(out,'focused-player.png')});
-  await page.close();results.push('ArrowLeft/Right and L/M/F after Play/Mute clicks; native Space/Enter and voice solo; export color after removal');
+  await page.close();results.push('ArrowLeft/Right and L/M/F after Play/Mute clicks; the space bar plays whatever was clicked, Enter presses it; export color after removal');
   assert.deepEqual(errors,[]);
   await fs.writeFile(path.join(out,'results.json'),JSON.stringify({results,errors},null,2));
   console.log('PLAYER_REGRESSIONS_PASS',results);

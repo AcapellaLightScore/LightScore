@@ -3160,11 +3160,19 @@ voiceListEl.addEventListener('dblclick', (e) => {
 });
 songTitleEl.addEventListener('dblclick', () => currentSong?.imported && editable() && void renameSong(currentSong));
 
+// A focused button is pressed when the space bar comes up again: where the player took the key, that is off.
+let spaceTaken = false;
+window.addEventListener('keyup', (e) => {
+  if (!spaceTaken || !(e.code === 'Space' || e.key === ' ')) return;
+  spaceTaken = false;
+  e.preventDefault();
+});
 window.addEventListener('keydown', (e) => {
   if (!app.classList.contains('mode-player') || !shouldHandlePlayerShortcut(e)) return;
   if (e.code === 'Space' || e.key === ' ') {
     e.preventDefault();
-    togglePlay();
+    spaceTaken = true;
+    if (!e.repeat) togglePlay();
   } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault();
     stepMeasure(e.key === 'ArrowLeft' ? -1 : 1);

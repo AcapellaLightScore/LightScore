@@ -6,7 +6,7 @@ import {chromium} from 'playwright';
 import {ownerFixture} from './owner-decisions-fixture.mjs';
 const out=path.resolve(process.env.BROWSER_EVIDENCE||'.review-evidence/owner-decisions');
 await fs.mkdir(out,{recursive:true});await fs.mkdir(path.join(out,'d43-comparison'),{recursive:true});
-const {server,base}=await ownerFixture(out),browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-accelerated-2d-canvas']});
+const {server,base}=await ownerFixture(out),browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-accelerated-2d-canvas']});
 const results=[],errors=[],baseline=process.env.OWNER_BASELINE==='1';
 try {
  for(const theme of ['night-paper'])for(const [width,height]of [[1440,900],[768,1024],[390,844]]){
@@ -47,8 +47,8 @@ try {
   if(!baseline){
   // The voice list's solo buttons; on phones, where the list is a sheet, the chips.
   const chip=page.locator('#voice-chips .chip[data-part]').last();
-  const button=(await chip.isVisible())?chip:page.locator('#voice-list [data-mix="solo"]').last();await button.focus();await page.keyboard.press('Space');
-  assert.equal(await button.getAttribute('aria-pressed'),'true');await page.keyboard.press('Space');
+  const button=(await chip.isVisible())?chip:page.locator('#voice-list [data-mix="solo"]').last();await button.focus();await page.keyboard.press('Enter');
+  assert.equal(await button.getAttribute('aria-pressed'),'true');await page.keyboard.press('Enter');
   }
   // D76: whatever key or tempo they show, the steppers' minus and plus stay under the finger.
   if(!baseline&&width===1440){
