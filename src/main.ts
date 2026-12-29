@@ -62,7 +62,7 @@ import { createPowerHint } from './powerHint';
 import { attachReorder } from './reorder';
 import type { PdfVoice } from './exportPdf';
 import { INTRO_ON, introDue, introRunning, startIntro, stopIntro } from './intro';
-import { canSwing, swingMap, swingScore } from './swing';
+import { canSwing, printsSwing, swingMap, swingScore, swingZones } from './swing';
 import { loadScriptFont } from './goldInk';
 import { closeOverlay, isNarrow, type MenuItem } from './ui';
 import * as sync from './sync';
@@ -1894,8 +1894,8 @@ async function loadSongLocally(song: SongEntry, replaceAt?:number) {
 
   // What is played (and shown in the roll): with swing, the rhythm as it sounds; the sheet view
   // keeps the notation as written.
-  const swung = swingChosen(song) && canSwing(score);
-  const played = swung ? swingScore(score) : score;
+  const swing = swingZones(score, swingChosen(song));
+  const played = swing.length ? swingScore(score, swing) : score;
   playedScore = played;
   audioEngine?.dispose();
   audioEngine = new AudioEngine(played, playbackSound);
@@ -1913,7 +1913,7 @@ async function loadSongLocally(song: SongEntry, replaceAt?:number) {
   pianoRoll.setLoopRegion(null);
   pianoRoll.setAutoFit(followActive());
   staffView = new StaffView(staffCanvas, score, partColor);
-  staffView.setSwing(swung ? swingMap(score) : null);
+  staffView.setSwing(swing.length ? swingMap(score, swing) : null);
   overview = new OverviewStrip(overviewCanvas, played, partColor);
   // MIDI imports have no real notated spelling -- only a heuristic chromatic fallback (see
   // staffView.ts) -- so the sheet-music view isn't offered for them at all. Force back to the
@@ -2601,7 +2601,8 @@ async function reloadCurrentSong() {
 function rebuildStaffView() {
   if (!currentScore || !currentPartColor) return;
   staffView = new StaffView(staffCanvas, currentScore, currentPartColor);
-  staffView.setSwing(currentSong && swingChosen(currentSong) && canSwing(currentScore) ? swingMap(currentScore) : null);
+  const swing = swingZones(currentScore, !!currentSong && swingChosen(currentSong));
+  staffView.setSwing(swing.length ? swingMap(currentScore, swing) : null);
   staffView.setTranspose(transpose);
   staffView.setZoom(zoomOf.staff);
   syncHeightButton();
@@ -3064,9 +3065,9 @@ function openPlayerMenu(anchor: HTMLElement) {
 /** The player's settings, a menu of their own: swing, light and sound, paper, languages, the introduction. */
 function openSettingsMenu(anchor: HTMLElement) {
   const items: MenuItem[] = [];
-  // Swing or straight, for this song (not in 6/8 and the like). Imported scores require
-  // permission to edit.
-  if (currentSong && currentScore && canSwing(currentScore) && (currentSong.imported ? editable() : true)) {
+  // Swing or straight, for this song (not in 6/8 and the like, nor where the score prints it itself).
+  // Imported scores require permission to edit.
+  if (currentSong && currentScore && canSwing(currentScore) && !printsSwing(currentScore) && (currentSong.imported ? editable() : true)) {
     const on = swingChosen(currentSong);
     items.push({ label: t('swingItem'), icon: 'quarter', checked: on, onSelect: () => void setSwing(!on) });
   }

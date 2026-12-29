@@ -1,6 +1,6 @@
 import { metronomeBpm, perMinuteOf } from './score';
 import { temposFromScore } from './rehearsal/timeline';
-import type { Figure, MeasureInfo, NoteEvent, PartInfo, RehearsalMark, Score, ScoreMark, SlurArc } from './score';
+import type { Figure, MeasureInfo, Articulation, NoteEvent, PartInfo, RehearsalMark, Score, ScoreMark, SlurArc } from './score';
 import { groupTuplets, tupletFor, type Written } from './tuplets';
 import { t } from './i18n';
 import { composerName } from './pieceFacts';
@@ -364,6 +364,8 @@ function readPart(partEl: Element, partId: string, plan: BarPlan[] | null, surve
                   unpitched: unpitchedEl ? true : undefined,
                   notehead: notehead === 'x' || notehead === 'cross' ? 'x' : undefined,
                 };
+                const articulations = Array.from(child.querySelectorAll(':scope > notations > articulations > *'), (el) => el.tagName as Articulation).filter((a) => ARTICULATIONS.has(a));
+                if (articulations.length) noteEvent.articulations = articulations;
                 result.notes.push(noteEvent);
                 result.noteBars.push(index);
                 if (verses) result.verses.set(noteEvent, verses);
@@ -442,6 +444,8 @@ function soundTempo(direction: Element): number | undefined {
   return Number.isFinite(bpm) && bpm > 0 && !garbled ? bpm : undefined;
 }
 
+const ARTICULATIONS = new Set<Articulation>(['accent', 'strong-accent', 'staccato', 'staccatissimo', 'tenuto', 'breath-mark']);
+
 /** A <direction>'s rehearsal mark, dynamics, hairpin, tempo or words, into `result`. */
 function readDirection(el: Element, partId: string, beat: number, result: PartResult, openWedges: Map<number, ScoreMark>) {
   const types = Array.from(el.querySelectorAll(':scope > direction-type'));
@@ -489,8 +493,20 @@ function readDirection(el: Element, partId: string, beat: number, result: PartRe
   const text = words.join(' ');
   const isTempo = !!metronome || !!el.querySelector(':scope > sound[tempo]') || TEMPO_WORDS.test(text);
   const tempoBpm = soundTempo(el);
-  if (isTempo && (text || metronome || tempoBpm)) result.marks.push({ kind: 'tempo', partId, beat, text, metronome, tempoBpm });
-  else if (text) result.marks.push({ kind: 'words', partId, beat, text, below: below || undefined });
+  const swing = soundSwing(el);
+  if (isTempo && (text || metronome || tempoBpm)) result.marks.push({ kind: 'tempo', partId, beat, text, metronome, tempoBpm, ...(swing && { swing }) });
+  else if (text) result.marks.push({ kind: 'words', partId, beat, text, below: below || undefined, ...(swing && { swing }) });
+}
+
+/** A direction's <sound><swing>: which notes go in pairs (eighths or sixteenths) and how much of the pair the first takes. */
+function soundSwing(direction: Element): ScoreMark['swing'] {
+  const swing = direction.querySelector(':scope > sound > swing');
+  if (!swing) return undefined;
+  if (swing.querySelector(':scope > straight')) return 'straight';
+  const first = Number(swing.querySelector(':scope > first')?.textContent);
+  const second = Number(swing.querySelector(':scope > second')?.textContent);
+  if (!(first > 0 && second > 0)) return undefined;
+  return { unit: swing.querySelector(':scope > swing-type')?.textContent?.trim() === '16th' ? 0.5 : 1, long: Math.min(0.8, Math.max(0.5, first / (first + second))) };
 }
 
 /**

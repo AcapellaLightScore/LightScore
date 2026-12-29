@@ -61,6 +61,8 @@ export interface NoteEvent {
   // A percussion note (MusicXML <unpitched>: a clap, a stamp, a drum): `midi`/`step`/`octave` are
   // only where it's printed on the staff, not a pitch -- it isn't transposed, and sounds as a tap.
   unpitched?: boolean;
+  // What is printed at it that says how it is played (MusicXML <articulations>), for the pianist (pianist.ts).
+  articulations?: Articulation[];
   // Its notehead when not the usual oval: 'x' (a cross, as for claps and cymbals).
   notehead?: 'x';
   // Its beams as engraved (<beam>), per written note -- one entry per tie segment (one for an untied
@@ -72,6 +74,8 @@ export interface NoteEvent {
   // view only: the lengths above are what sounds.
   figures?: (Figure | undefined)[];
 }
+
+export type Articulation = 'accent' | 'strong-accent' | 'staccato' | 'staccatissimo' | 'tenuto' | 'breath-mark';
 
 /** A written note's look, see NoteEvent.figures. */
 export interface Figure {
@@ -126,6 +130,7 @@ export interface ScoreMark {
   tempoBpm?: number; // MusicXML sound tempo, already in quarter units
   metronome?: { unit: string; dots: number; perMinute: string }; // tempo: e.g. quarter = 76
   below?: boolean; // printed below the staff in the source (words only)
+  swing?: { unit: 1 | 0.5; long: number } | 'straight'; // what its "Swing" means, as MusicXML <sound><swing> says it (swing.ts)
 }
 
 export interface Score {
@@ -161,6 +166,8 @@ export interface Score {
   tempoChanges?: { beat: number; bpm: number }[];
   // Dynamics, hairpins, tempo and other printed directions (MusicXML only), sorted by beat.
   marks?: ScoreMark[];
+  // The notes are moved onto a swung grid already (swing.ts swingScore).
+  swung?: boolean;
 }
 
 export interface BeatMarker {
