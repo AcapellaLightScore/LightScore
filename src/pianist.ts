@@ -1,3 +1,4 @@
+import { ownDynamics } from './dynamics';
 import type { Articulation, MeasureInfo, NoteEvent, Score, ScoreMark } from './score';
 
 // The pianist: how the grand piano plays a score. Written notes are all alike; a player leans on the heavy
@@ -13,10 +14,15 @@ export interface Touch {
   balance: number; // ... and what that place adds: the leading voice forward, the accompanying ones back
   shift: number; // seconds after its place (negative: before)
   release: Release;
+  /** How surely this voice has the melody here: 1 printed, or text over "doo"; less where all sing alike; 0 it accompanies. */
+  leads: number;
+  /** The lowest voice sounding (and not the leading one). */
+  bass: boolean;
 }
 export type Release = 'staccato' | 'staccatissimo' | 'hold' | 'breath' | 'bass' | 'plucked' | 'dabbed' | 'phrase-end' | 'repeated' | 'slurred' | 'leap' | 'joined';
 
 const LEADING = 6.5;
+const LIKELY = 0.6;
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(high, x));
 
 /** How hard the note is struck (MIDI velocity). A voice someone practises (`chosen`) is played as the leading one. */
@@ -186,7 +192,7 @@ function phrasesOf(notes: readonly NoteEvent[], place: (beat: number) => Place):
 type Voice = { id: string; name: string; notes: NoteEvent[] };
 
 /** Which voice leads at a beat: read from two bars at a time -- text before sounds, then movement, then height -- and smoothed. */
-function leaderOf(voices: readonly Voice[], measures: readonly MeasureInfo[], total: number, sounds: Set<NoteEvent>): (beat: number) => number {
+function leaderOf(voices: readonly Voice[], measures: readonly MeasureInfo[], total: number, sounds: Set<NoteEvent>): (beat: number) => { voice: number; sure: boolean } {
   const size = (measures[0] ? (measures[0].beats * 4) / measures[0].beatType : 4) * 2;
   const named = voices.findIndex((v) => /\b(mel|melod\w*|lead|solo\w*|cantus firmus)\b/i.test(v.name));
   const count = Math.max(1, Math.ceil(total / size - 1e-6));
@@ -205,19 +211,19 @@ function leaderOf(voices: readonly Voice[], measures: readonly MeasureInfo[], to
   const scores = Array.from({ length: count }, (_, w) => {
     const row = windows.map((cells) => cells[w]);
     const alive = row.filter((c) => c.n);
-    if (!alive.length) return voices.map(() => 0);
+    if (!alive.length) return { sure: false, row: voices.map(() => 0) };
     const highest = Math.max(...alive.map((c) => c.sum / c.n));
     const most = Math.max(...alive.map((c) => c.pitches.size));
     const texted = (c: (typeof row)[number]) => c.lyrics > 0 && c.words / c.lyrics > 0.5;
     const mixed = alive.some(texted) && alive.some((c) => c.lyrics > 0 && !texted(c));
-    return row.map((c, i) => (!c.n ? -99 : (i === named ? 3 : 0) + (mixed ? (texted(c) ? 4 : -2) : 0) + (1.2 * c.pitches.size) / most + 2 * clamp(1 - (highest - c.sum / c.n) / 12, -1, 1)));
+    return { sure: mixed || named >= 0, row: row.map((c, i) => (!c.n ? -99 : (i === named ? 3 : 0) + (mixed ? (texted(c) ? 4 : -2) : 0) + (1.2 * c.pitches.size) / most + 2 * clamp(1 - (highest - c.sum / c.n) / 12, -1, 1))) };
   });
   const leaders = scores.map((_, w) => {
     const means = voices.map((_, i) => {
       let sum = 0;
       let weight = 0;
       for (const d of [-1, 0, 1]) {
-        const s = scores[w + d]?.[i];
+        const s = scores[w + d]?.row[i];
         if (s === undefined || s <= -90) continue;
         const share = d ? 0.5 : 1;
         sum += s * share;
@@ -225,7 +231,7 @@ function leaderOf(voices: readonly Voice[], measures: readonly MeasureInfo[], to
       }
       return weight ? sum / weight : -99;
     });
-    return means.indexOf(Math.max(...means));
+    return { voice: means.indexOf(Math.max(...means)), sure: scores[w].sure };
   });
   return (beat) => leaders[clamp(Math.floor(beat / size + 1e-6), 0, count - 1)];
 }
@@ -271,7 +277,7 @@ export function playingOf(score: Score): Map<NoteEvent, Touch> {
   for (const n of playable) {
     if (!n.unpitched) continue;
     const p = place(n.startBeat);
-    touches.set(n, { shape: (p.length === 4 && Math.abs((p.at % 2) - 1) < 0.02 ? 72 : p.weight > 0 ? 64 : 52) + accentOf(n), balance: 0, shift: 0, release: 'hold' });
+    touches.set(n, { shape: (p.length === 4 && Math.abs((p.at % 2) - 1) < 0.02 ? 72 : p.weight > 0 ? 64 : 52) + accentOf(n), balance: 0, shift: 0, release: 'hold', leads: 0, bass: false });
   }
   const all = voices.flatMap((v) => v.notes);
   if (!all.length) return touches;
@@ -313,8 +319,8 @@ export function playingOf(score: Score): Map<NoteEvent, Touch> {
   const crowd = clamp((voices.length - 4) * -0.8, -6, 0);
 
   voices.forEach((voice, index) => {
-    const own = marks.filter((m) => m.partId === voice.id && (m.kind === 'dynamic' || m.kind === 'wedge'));
-    const level = own.length ? levelCurve(own) : shared;
+    const own = ownDynamics(marks.filter((m) => m.partId === voice.id && (m.kind === 'dynamic' || m.kind === 'wedge')));
+    const level = own ? levelCurve(own) : shared;
     const struck = marks.filter((m) => m.partId === voice.id && m.kind === 'dynamic' && STRUCK.has(m.text.toLowerCase())).map((m) => m.beat);
     const centre = voice.notes.reduce((sum, n) => sum + n.midi, 0) / voice.notes.length;
     let previousEnd = -9;
@@ -359,7 +365,9 @@ export function playingOf(score: Score): Map<NoteEvent, Touch> {
         } else if (!n.lyric && sung.length) text = -3; // further notes on the same syllable run on
         const length = clamp(Math.log2(Math.max(0.5, (n.durationBeats * secPerBeat) / 0.45)) * 2, -2, 4);
 
-        const leads = (printed?.(n.startBeat) ?? guessed(n.startBeat)) === index;
+        const told = printed?.(n.startBeat) ?? null;
+        const guess = guessed(n.startBeat);
+        const leads = (told ?? guess.voice) === index;
         const bass = !leads && n.midi < 60 && n.midi <= (sounding.get(n.startBeat)?.low ?? 0);
         const doubled = unison.get(at(n)) ?? 1;
         const accent = accentOf(n) + (struck.some((beat) => n.startBeat >= beat - 0.02 && n.startBeat < beat + 0.2) ? 14 : 0);
@@ -375,6 +383,8 @@ export function playingOf(score: Score): Map<NoteEvent, Touch> {
           balance,
           // Hammers struck hard arrive earlier; the bass a touch before the others.
           shift: 0.012 - (clamp(shape + balance, 16, 118) / 120) * 0.018 + drift - (bass ? 0.003 : 0),
+          leads: !leads ? 0 : told !== null || guess.sure ? 1 : LIKELY,
+          bass,
           release: releaseOf(n, next, { word, sound, bass, groove, sung: sung.length > 0, seconds: (end - n.startBeat) * secPerBeat }),
         });
       });

@@ -19,6 +19,7 @@ window.soundHooks = {
   key: (by) => applyTranspose(by),
   mode: (m) => { sessionMode = m; renderModeControls(); updateSinging(); },
   toggle: () => togglePlay(),
+  settings: () => openSettingsMenu(document.body),
   state: () => ({ sound: playbackSound, playing: !!audioEngine?.isPlaying(), status: singing.entry(currentSinging()?.key)?.status }),
 };`);
 const xml = await fs.readFile('public/evening-rise.musicxml', 'utf8');
@@ -33,7 +34,7 @@ const wav = (() => {
 const browser = await chromium.launch({ args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'], ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) });
 async function run(name, width, height, phone) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: phone, isMobile: phone });
-  const errors = [], sung = [], stopped = [], jobs = new Map();
+  const errors = [], sung = [], expressive = [], stopped = [], jobs = new Map();
   let looks = 0, finish = false;
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('http://127.0.0.1:8765/**', async (route) => {
@@ -45,9 +46,10 @@ async function run(name, width, height, phone) {
     if (url.endsWith('.wav')) return route.fulfill({ headers, contentType: 'audio/wav', body: wav });
     if (url === '/v1/jobs' && method === 'GET') return json([]);
     if (url === '/v1/jobs') {
-      const { transpose, dryRun } = JSON.parse(request.postData());
+      const { transpose, dryRun, timeline } = JSON.parse(request.postData());
       if (dryRun) { looks++; return json({ estimateSec: 170, cached: !!jobs.get(transpose)?.done, active: null }); }
       sung.push(transpose);
+      expressive.push(timeline.parts.every((p) => p.notes.every((n) => 'sing' in n)));
       const job = jobs.get(transpose) ?? { id: (jobs.size + 10).toString(16), transpose };
       jobs.set(transpose, job);
       return json({ id: job.id });
@@ -116,6 +118,21 @@ async function run(name, width, height, phone) {
   assert.equal(await page.locator('[data-sound-switch]').filter({ visible: true }).count(), 0, `${name}: no switch in a rehearsal`);
   await page.evaluate(() => window.soundHooks.mode('solo'));
   await sounds('sung');
+
+  // Without expression, and with it again: another singing, at once (the settings say which); the switch stays where it is.
+  const expression = async () => {
+    await page.evaluate(() => window.soundHooks.settings());
+    await page.getByText('Sing with expression').filter({ visible: true }).first().click();
+  };
+  assert.deepEqual(expressive, [true], `${name}: sung with expression`);
+  await expression();
+  await sounds('sung');
+  await page.waitForTimeout(300);
+  assert.deepEqual(expressive, [true, false], `${name}: and without, once chosen`);
+  await expression();
+  await sounds('sung');
+  assert.deepEqual(expressive, [true, false], `${name}: what is there is not sung again`);
+  sung.length = 1;
 
   // Another key: the piano plays on, silently for the service, and stays, back in the first key too.
   const before = looks;

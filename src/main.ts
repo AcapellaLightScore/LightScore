@@ -992,7 +992,7 @@ function wantSung(on: boolean, both = false) {
 // The singing (singing.ts) for what is open now: the played score at the chosen tempo, in the
 // chosen key. The key is kept until one of those changes (it hashes the whole timeline).
 let playedScore: Score | null = null;
-let singingMemo: { score: Score; bpm: number; transpose: number; language?: 'de' | 'en'; timeline: Timeline; key: string } | null = null;
+let singingMemo: { score: Score; bpm: number; transpose: number; language?: 'de' | 'en'; expressive: boolean; timeline: Timeline; key: string } | null = null;
 // The lyrics' language per piece, chosen on this device (unset: the render service guesses).
 const SINGING_LANGUAGE_KEY = 'ai-capella-singing-language';
 function singingLanguages(): Record<string, 'de' | 'en'> {
@@ -1011,12 +1011,22 @@ function setSingingLanguage(language: 'de' | 'en' | undefined) {
   updateSinging();
   if (sung) void chooseSung(both); // the language is about the singing itself: sung anew in it
 }
+// Sung with expression (interpreter.ts), or every phrase just as the voices sing it: a setting of this device.
+const EXPRESSION_KEY = 'ai-capella-singing-expression';
+let singingExpression = localStorage.getItem(EXPRESSION_KEY) !== 'off';
+function setSingingExpression(on: boolean) {
+  singingExpression = on;
+  localStorage.setItem(EXPRESSION_KEY, on ? 'on' : 'off');
+  const sung = playbackSound !== 'piano', both = wantsBoth;
+  updateSinging();
+  if (sung) void chooseSung(both); // like the language: sung anew, or there from before
+}
 function currentSinging(): { timeline: Timeline; key: string } | null {
   if (!playedScore) return null;
   const m = singingMemo, language = singingLanguage();
-  if (m && m.score === playedScore && m.bpm === bpm && m.transpose === transpose && m.language === language) return m;
-  const timeline = timelineOf(playedScore, bpm, language);
-  singingMemo = { score: playedScore, bpm, transpose, language, timeline, key: singingKey(timeline, transpose) };
+  if (m && m.score === playedScore && m.bpm === bpm && m.transpose === transpose && m.language === language && m.expressive === singingExpression) return m;
+  const timeline = timelineOf(playedScore, bpm, language, singingExpression);
+  singingMemo = { score: playedScore, bpm, transpose, language, expressive: singingExpression, timeline, key: singingKey(timeline, transpose) };
   return singingMemo;
 }
 
@@ -1100,8 +1110,8 @@ async function chooseSung(both = false) {
   wantSung(true, both);
 }
 
-/** The lyrics' language, where the service guesses wrong: in the settings, once singing is chosen. */
-function singingLanguageItems(): MenuItem[] {
+/** With expression or without, and the lyrics' language, where the service guesses wrong: in the settings, once singing is chosen. */
+function singingItems(): MenuItem[] {
   if (!wantsSung || !currentSong) return [];
   const language = singingLanguage();
   const options = [
@@ -1109,7 +1119,7 @@ function singingLanguageItems(): MenuItem[] {
     { label: t('singingLanguageDe'), checked: language === 'de', onSelect: () => setSingingLanguage('de') },
     { label: t('singingLanguageEn'), checked: language === 'en', onSelect: () => setSingingLanguage('en') },
   ];
-  return [{ label: t('singingLanguage'), icon: 'sing', value: options.find((o) => o.checked)?.label ?? '', options, onSelect: () => {} }];
+  return [{ label: t('singingExpression'), icon: 'sing', checked: singingExpression, onSelect: () => setSingingExpression(!singingExpression) }, { label: t('singingLanguage'), icon: 'sing', value: options.find((o) => o.checked)?.label ?? '', options, onSelect: () => {} }];
 }
 
 /**
@@ -3073,7 +3083,7 @@ function openSettingsMenu(anchor: HTMLElement) {
     const on = swingChosen(currentSong);
     items.push({ label: t('swingItem'), icon: 'quarter', checked: on, onSelect: () => void setSwing(!on) });
   }
-  items.push({label:t('outputLatency'),icon:'metronome',onSelect:()=>openOutputLatencySheet(anchor)}, { label: t('lightOffset'), icon: 'metronome', onSelect: () => openLightOffsetSheet(anchor) }, ...appearanceItems(), ...paperItems(anchor), ...singingLanguageItems(), ...languageItems(), ...introItems('player'));
+  items.push({label:t('outputLatency'),icon:'metronome',onSelect:()=>openOutputLatencySheet(anchor)}, { label: t('lightOffset'), icon: 'metronome', onSelect: () => openLightOffsetSheet(anchor) }, ...appearanceItems(), ...paperItems(anchor), ...singingItems(), ...languageItems(), ...introItems('player'));
   openLibraryMenu(anchor, items, t('settings'));
 }
 

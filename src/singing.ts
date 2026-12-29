@@ -1,3 +1,4 @@
+import { interpretationOf, type Singing } from './interpreter';
 import type { Score } from './score';
 import { tempoMapOf } from './tempoMap';
 
@@ -26,7 +27,7 @@ export function singingServiceUrl(): string {
   }
 }
 
-export interface TimelineNote { start: number; dur: number; midi: number; lyric?: string; join?: boolean }
+export interface TimelineNote { start: number; dur: number; midi: number; lyric?: string; join?: boolean; sing?: Singing }
 export interface Timeline { bpm: number; language?: 'de' | 'en'; parts: { id: string; name: string; notes: TimelineNote[] }[] }
 
 const round = (x: number) => Math.round(x * 1e6) / 1e6;
@@ -34,8 +35,10 @@ const round = (x: number) => Math.round(x * 1e6) / 1e6;
 /**
  * The played score's sung notes, per voice, in quarter-note beats, at `bpm`. The service knows one tempo
  * per piece: where the score changes it, the notes are written as long as they sound (steadyBeat).
+ * `expressive`: with how each note is to be sung (interpreter.ts).
  */
-export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en'): Timeline {
+export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en', expressive = false): Timeline {
+  const how = expressive ? interpretationOf(score) : null;
   const map = tempoMapOf(score);
   const parts = score.parts.map((p) => ({
     id: p.id,
@@ -47,6 +50,7 @@ export function timelineOf(score: Score, bpm: number, language?: 'de' | 'en'): T
         dur: round(map.steady ? n.durationBeats : map.steadyBeat(n.startBeat + n.durationBeats) - map.steadyBeat(n.startBeat)),
         midi: n.midi,
         ...(n.lyric ? { lyric: n.lyric, join: !!n.lyricJoin } : {}),
+        ...(how ? { sing: how.get(n) ?? {} } : {}),
       })),
   }));
   return { bpm, ...(language ? { language } : {}), parts: parts.filter((p) => p.notes.length) };
@@ -112,6 +116,8 @@ export interface Stems {
   /** The tempo and key it was sung at: played only at exactly these. */
   bpm: number;
   transpose: number;
+  /** Sung with expression: the voices at one level, where the engine sets the melody apart (interpreter.ts). */
+  interpreted?: boolean;
   /**
    * Per part, its phrases as the service sings them, in the order of the music (a part the service
    * had finished before: one segment, the whole part, at 0). A phrase keeps its object as more arrive.
@@ -138,6 +144,7 @@ interface JobStatus {
   state: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   progress: number;
   offsetSec: number;
+  interpreted?: boolean; // absent: a service from before the interpreter, which sings as it always did
   parts: Record<string, { name: string; state: string; url?: string; segments?: { start: number; url: string }[] }>;
   error?: string;
 }
@@ -311,7 +318,7 @@ export class SingingStore {
         }
         if (run.stopped) return;
         const stems = segments.size
-          ? { offsetSec: job.offsetSec, bpm: timeline.bpm, transpose, segments: new Map([...segments].map(([id, list]) => [id, [...list]])) }
+          ? { offsetSec: job.offsetSec, bpm: timeline.bpm, transpose, interpreted: !!job.interpreted, segments: new Map([...segments].map(([id, list]) => [id, [...list]])) }
           : null;
         // Cancelled elsewhere (another tab, or for a new piece): as if cancelled here.
         if (job.state === 'cancelled') return this.set(key, { status: 'cancelled', progress: 0, stems: null });
