@@ -471,6 +471,18 @@ awaiting the owner's ear (samples schritte-20/10 sent) before it becomes the def
   Profile before/after (roll-dense-voice, staff-demo, x4, 3 runs): same within noise, no audio stalls;
   the profile has no sung scenario, so the new path is covered by tests/stems.test.ts only.
 
+## Held vowels fell silent (2026-12-29)
+The owner heard it in "sweet love doth now invite" (Dowland, trailer): "now" not sung through, in all voices. Durations were right
+(1.3 s of en/aw); the variance model let the voicing drop from -24 to about -80 dB inside the vowel and kept it there, and the
+acoustic model followed. By chance (its noise), so other takes break elsewhere. Of 36 vowels held 1.4 s (12 words, three voices), 12 had a
+gap: mostly en/iy, en/uw, de/aw, de/iː, de/uː; alt1 least.
+- **Renderer:** `held_voice()` in `render.py` carries voicing, breathiness and tension across such a gap. After: 0 of 36, and "now" sung
+  through in all four voices of the Dowland. VERSION raised, so pieces already sung are sung again.
+- **Training, for the next run:** the likely cause is in the data. en/aw is rare (149 in all three voices, 20 longer than 0.8 s), and 2 to 3 %
+  of the time labelled as a vowel is silence (alt1's exercises: up to 1.3 s in one iː; Matteo's vowel sheets), so silence inside a long vowel
+  was taught as singing. Before training: turn silences over 0.12 s inside a vowel into SP (split the label) in `prepare.py`, and have new
+  singers hold au, i, u, ei, eu for 2 s and longer.
+
 ## Next steps
 0. Owner wants a setup script to run the rendering on their Mac (setup_mac.sh: brew espeak-ng ffmpeg,
    Python deps, hf download of bucket lightscore-stimme bass-v1/onnx + vocoder-v1/vocoder, DiffSinger

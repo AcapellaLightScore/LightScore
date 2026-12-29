@@ -902,6 +902,33 @@ class RenderGroups(unittest.TestCase):
         soft = r.silence(mel, [d])                                               # --voiced-dip 6: 6 dB quieter
         self.assertTrue(np.allclose(soft[d[0]:d[1]], 5.0 - 6 / 20 * np.log(10)))
 
+    def test_a_held_vowel_stays_sung(self):
+        import numpy as np
+        import render as r
+        seq, dur = ['SP', 'en/n', 'en/aw', 'en/ih', 'en/n', 'SP'], np.array([25, 8, 112, 20, 6, 30])
+        n, a = int(dur.sum()), 33
+        whole = np.full((1, n), -24.0, np.float32)
+        whole[0][:25] = whole[0][-30:] = -90.0
+        curves = lambda v: {'voicing': v, 'breathiness': v - 25, 'tension': np.zeros_like(v)}  # noqa: E731
+        broken = whole.copy()
+        broken[0][a + 10:a + 80] = -80.0                                   # "now", gone after 0.1 s
+        out = r.held_voice(curves(broken), seq, dur)
+        self.assertTrue((np.abs(out['voicing'][0][a:a + 112] + 24) < 1).all())
+        self.assertTrue((np.abs(out['breathiness'][0][a:a + 112] + 49) < 1).all())
+        self.assertTrue((out['voicing'][0][:25] == -90).all())              # rests stay silent
+        silent = whole.copy()
+        silent[0][a:a + 112] = -80.0                                        # no level of its own: the voice's usual one
+        self.assertTrue((np.abs(r.held_voice(curves(silent), seq, dur)['voicing'][0][a:a + 112] + 24) < 1).all())
+        # A swell, a short sound and the fade before a rest are the singer's own.
+        swell = whole.copy()
+        swell[0][a:a + 112] = np.linspace(-32, -24, 112)
+        fade = np.full((1, 160), -24.0, np.float32)
+        fade[0][100:130] = np.linspace(-24, -60, 30)
+        fade[0][130:] = -90.0
+        for v, s, d in ((swell, seq, dur), (fade, ['SP', 'en/aw', 'SP'], np.array([0, 130, 30])),
+                        (broken, ['SP'] + ['en/ih'] * 8 + ['SP'], np.array([25] + [18] * 8 + [32]))):
+            self.assertTrue((r.held_voice(curves(v), s, d)['voicing'] == v).all())
+
     def test_readings_as_sung(self):
         g = self.g
         self.assertEqual(g.word('wind', 'en')[0], ['w', 'ih1', 'n', 'd'])            # the wind, not to wind

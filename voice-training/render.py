@@ -357,7 +357,7 @@ class Singer:
             raise ValueError(f'speaker {speaker}: unknown (there are {", ".join(known)})')
         return {'spk_embed': np.tile(known[speaker], (1, length, 1))}
 
-    def coloured(self, style: dict, enc, ph_dur, pitch, speaker) -> dict:
+    def coloured(self, style: dict, enc, ph_dur, pitch, speaker, seq=()) -> dict:
         """The acoustic model's breathiness, voicing and tension: as predicted for this voice and line, moved
         by the style. Empty for a model that never learnt them."""
         if self.curves is None:
@@ -371,7 +371,7 @@ class Singer:
             'encoder_out': enc, 'ph_dur': ph_dur[None].astype(np.int64), 'pitch': pitch.astype(np.float32), **blank,
             'retake': np.ones((1, n, len(blank)), bool), 'steps': np.array(self.a.steps, np.int64),
             **self.singer_input('variance', speaker, n)})
-        predicted = dict(zip(blank, out))
+        predicted = held_voice(dict(zip(blank, out)), seq, ph_dur)
         return {c: np.clip(predicted[c] + style.get(name, 0) * most, low, high).astype(np.float32)
                 for name, (c, most, low, high) in CURVES.items()}
 
@@ -447,7 +447,7 @@ class Singer:
             # gender: 1 = the formants 5 semitones up (measured: 0.4 moves them up by 2.05).
             'gender': np.full((1, n_frames), 0.4 * style.get('tone', 0), np.float32),
             'velocity': np.full((1, n_frames), 2 ** (0.5 * style.get('consonants', 0)), np.float32),
-            **self.coloured(style, enc, ph_dur, pitch, speaker),
+            **self.coloured(style, enc, ph_dur, pitch, speaker, seq),
             'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64),
             **self.singer_input('acoustic', speaker, n_frames)})[0]
         mel[0] = silence(mel[0], quiet)
@@ -746,6 +746,72 @@ def short_codas(ph_dur: np.ndarray, seq, word_div, held=(), cap: float = 0.15) -
                     out[vs[-1]] += out[i] - lim
                     out[i] = lim
         k += n
+    return out
+
+
+# Sounds a singer holds: vowels, hums and l.
+HELD_SOUNDS = {'m', 'n', 'ŋ', 'ng', 'l'}
+
+
+def held_voice(curves: dict, seq, ph_dur, shortest: float = 0.3, fall: float = 9.0, edge: float = 0.08) -> dict:
+    """A held sound stays sung. The variance model at times lets the voice of a long vowel fall silent
+    halfway (voicing from -24 to -80 dB, and there it stays) and the acoustic model follows: "now" on a dotted
+    half was gone after 0.1 s of 1.3 s, in three voices at once. By chance, so another take breaks elsewhere;
+    most often on sounds with few long examples (en aw) and on closed vowels (i, u) of bass and tenor.
+
+    Where a vowel, hum or l of at least `shortest` s has the voicing more than `fall` dB below its own level for
+    longer than `edge` s, voicing, breathiness and tension go on from the sung part before to the one after.
+    A swell or a slow fade within `fall` dB, short sounds and a fade in the last third before a rest stay."""
+    if 'voicing' not in curves:
+        return curves
+    out = {c: np.array(v, copy=True) for c, v in curves.items()}
+    voice = curves['voicing'][0]
+    starts = np.concatenate([[0], np.cumsum(ph_dur)]).astype(int)
+    held = [i for i, p in enumerate(seq) if ph_dur[i] >= fr(shortest) and (vowel(p) or _ph(p) in HELD_SOUNDS)]
+    if not held:
+        return out
+    sounds = held + [i for i, p in enumerate(seq) if vowel(p) and fr(0.06) <= ph_dur[i] < fr(shortest)]
+    top = {i: float(np.percentile(voice[starts[i]:starts[i + 1]], 90)) for i in sounds}
+    usual = float(np.percentile(list(top.values()), 50, method='higher'))
+    side = fr(0.06)                                 # the slope into the gap belongs to the gap
+    for i in held:
+        a, b = int(starts[i]), int(starts[i + 1])
+        n = b - a
+        # A sound silent from its start has no level of its own: what this voice usually sings.
+        level = max(top[i], usual - 6)
+        low = voice[a:b] < level - fall
+        gaps, k = [], 0
+        while k < n:
+            if not low[k]:
+                k += 1
+                continue
+            e = k
+            while e < n and low[e]:
+                e += 1
+            fade = e == n and i + 1 < len(seq) and seq[i + 1] in ('SP', 'AP') and k >= n - max(n // 3, fr(edge))
+            if e - k > fr(edge) and not fade:
+                gaps.append((k, e))
+            k = e
+        if not gaps:
+            continue
+        good = ~low
+        for k, e in gaps:
+            good[max(0, k - side):min(n, e + side)] = False
+        x = np.arange(n)
+        for c in out:
+            y = curves[c][0][a:b]
+            if good.sum() >= 3:
+                # Anchored on the middle of what is sung on either side, not on single frames.
+                smooth = np.array([np.median(y[max(0, j - 5):j + 6][good[max(0, j - 5):j + 6]]) if good[j] else 0.0 for j in x])
+                fill = np.interp(x, x[good], smooth[good])
+            else:
+                sung = [np.median(curves[c][0][starts[j]:starts[j + 1]][voice[starts[j]:starts[j + 1]] > top[j] - fall])
+                        for j in sounds if top[j] > usual - 6]
+                fill = np.full(n, np.median(sung))
+            mend = np.zeros(n)
+            for k, e in gaps:
+                mend[max(0, k - side):min(n, e + side)] = 1.0
+            out[c][0][a:b] = y * (1 - mend) + fill * mend
     return out
 
 
