@@ -9,6 +9,7 @@ import { serverToAudioTime } from './rehearsal/client-clock';
 import type { NoteEvent, Score } from './score';
 import { getBeatMarkers } from './score';
 import { dynamicLevels } from './dynamics';
+import { standingOut } from './interpreter';
 import { heldFor, leavesGap, playingOf, strengthOf, type Touch } from './pianist';
 import { loadPiano, PLAIN_STRENGTH, playPianoKey, recordingsFor } from './pianoSamples';
 import { beatboxKit, loadBeatboxSamples } from './beatbox';
@@ -78,6 +79,8 @@ const ROOMS: Record<Sound, Room> = {
 /** Both at once ('both'): how loud the piano plays beside a voice, and the voice beside it (alone, each is 1). */
 const ALONG = 1.15;
 const SUNG_ALONG = 0.75;
+/** Voices sung with expression (interpreter.ts) are at one level already: a gentle hand, so that loud and soft stay apart. */
+const GENTLE: Room['compressor'] = { threshold: -14, knee: 18, ratio: 2.5, attack: 0.01, release: 0.25 };
 const AIR_HZ = 2600; // high shelf
 
 const impulses = new WeakMap<BaseAudioContext, Map<Room, AudioBuffer>>();
@@ -572,7 +575,8 @@ export class AudioEngine {
       air.gain.value = room.air;
       pan.pan.value = side * room.width;
     }
-    for (const [name, value] of Object.entries(room.compressor)) this.compressor[name as keyof Room['compressor']].value = value;
+    const compressor = this.sound !== 'piano' && this.stems?.interpreted ? GENTLE : room.compressor;
+    for (const [name, value] of Object.entries(compressor)) this.compressor[name as keyof Room['compressor']].value = value;
     this.roomSend.gain.value = room.send;
     this.room.buffer = impulseOf(this.ctx, room);
   }
@@ -655,6 +659,7 @@ export class AudioEngine {
     if (stems === this.stems) return;
     const before = this.stems;
     this.stems = stems;
+    if (!!before?.interpreted !== !!stems?.interpreted) this.applyTone();
     // Waiting for the sound to be allowed: play() lays everything once it is.
     if (this.sound === 'piano' || this.canonical || !this.playing || this.waiting) return;
     // More phrases, or another voice: laid where the music is (the piano standing in there makes way), nothing else touched.
@@ -664,6 +669,13 @@ export class AudioEngine {
     }
     // The singing went, or is another one: laid anew from here.
     if (!this.waiting && !this.isCountingIn()) this.play(this.scheduledBeat(), 60 / this.secPerBeat, this.lastTranspose);
+  }
+
+  /** How loud a sung voice is from this note on: the printed dynamics and, sung with expression, its place among the voices. */
+  private stemLevel(note: NoteEvent): number {
+    const level = this.dynamicLevel(note.partId, note.startBeat);
+    const touch = this.stems?.interpreted ? this.touchOf(note) : undefined;
+    return touch && !note.unpitched ? level * standingOut(this.chosen.has(note.partId) ? 1 : touch.leads, touch.bass) : level;
   }
 
   /** Whether this part plays its sung recording: only at exactly the tempo and key it was sung at,
@@ -702,7 +714,9 @@ export class AudioEngine {
       const gain = this.stemGains.get(partId) ?? this.ctx.createGain();
       try {
         if (!input) {
-          gain.gain.value = this.sungLevel(partId, Math.max(0, this.playStartBeat, this.scheduledBeat()));
+          const from = Math.max(0, this.playStartBeat, this.scheduledBeat());
+          const sounding = this.notesInOrder().findLast((n) => n.partId === partId && n.startBeat <= from + 1e-6);
+          gain.gain.value = this.besidePiano(sounding ? this.stemLevel(sounding) : this.dynamicLevel(partId, from));
           gain.connect(destination);
           input = this.stemGate(partId, gain);
           this.stemGains.set(partId, gain);
@@ -734,8 +748,9 @@ export class AudioEngine {
     }
   }
 
-  private sungLevel(partId: string, beat: number): number {
-    return this.dynamicLevel(partId, beat) * (this.sound === 'both' ? SUNG_ALONG : 1);
+  /** A voice's level, a little less where the piano plays along. */
+  private besidePiano(level: number): number {
+    return level * (this.sound === 'both' ? SUNG_ALONG : 1);
   }
 
   /** Whether a phrase in hand sings this note. */
@@ -1192,9 +1207,9 @@ export class AudioEngine {
       if (!gainNode) continue;
       const stemGain = this.stemGains.get(note.partId);
       if (stemGain) {
-        // A sung voice plays its recording; its notes only carry the printed dynamics to it.
+        // A sung voice plays its recording; its notes only carry their level to it.
         try {
-          stemGain.gain.setTargetAtTime(this.sungLevel(note.partId, note.startBeat), start, 0.05);
+          stemGain.gain.setTargetAtTime(this.besidePiano(this.stemLevel(note)), start, 0.05);
         } catch (err) {
           console.error('Skipping a dynamic that could not be scheduled:', note, err);
         }

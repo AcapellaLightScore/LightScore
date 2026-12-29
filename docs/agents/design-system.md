@@ -316,7 +316,7 @@ The guard is local AST analysis with the limitations above, not an interprocedur
 | D80 (owner, 27 Dec) | From roll to staves the notes move, sheets do not cross-fade. A new thing drawn in either view must also know its `bare` state (`Showing` in `src/viewChange.ts`): paper, lamp and staves stay, music goes. If where a bar or head lies changes, `placeOf` changes with it. |
 | D81 (owner, 27 Dec, confirms D80) | Function before magic: what is used again and again while working stays quick. The change between roll and staves takes 0.9 s; the slow one with the voices' threads was taken back for now (commit acc57ab). |
 | D84 (owner, 29 Dec) | The chosen half of a switch is one slide that glides and can be pulled: `slideTray` (`behavior/slide.ts`), built into `createSoundSwitch`, `mode-group`, `view-group` and `presets`; it reads the buttons' `aria-pressed`. A new switch of this kind gets it too, never a transition of its own. Halfway between piano and singing both sound (hand only, not hinted at). |
-| D85 (owner, 29 Dec) | Choosing the singing only switches: finished singing is fetched ahead, the switch answers at once, and no gap in the music. No progress on or in the switch (the owner turned down a filling word), no spinner. |
+| D86 (owner, 29 Dec) | Choosing the singing only switches: finished singing is fetched ahead, the switch answers at once, and no gap in the music. No progress on or in the switch (the owner turned down a filling word), no spinner. |
 
 Retained compatibility role names preserve consumer APIs, not independently authored palettes.
 Category feedback colors remain pending their separate owner review. Material

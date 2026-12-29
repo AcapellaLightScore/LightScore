@@ -12,6 +12,17 @@ const MAX_LEVEL = 1.36;
 const CRESC_STEP = 1.2;
 const DIM_STEP = 0.83;
 
+/** Accents printed as dynamics: they strike a note, they are not the level a voice goes on at. */
+const STRUCK = /^(s?fp|sf+z?|fz|rfz|sffz)$/i;
+/**
+ * A voice's own dynamics -- unless all it has are accents, with the levels printed at another voice for both
+ * (a sfp for the melody over a staff of two): then null, and it follows the ones printed for all.
+ */
+export function ownDynamics<M extends { kind: string; text: string }>(marks: readonly M[]): readonly M[] | null {
+  const levels = marks.filter((m) => m.kind === 'dynamic');
+  return !marks.length || (levels.length && levels.every((m) => STRUCK.test(m.text))) ? null : marks;
+}
+
 type Point = { beat: number; level: number; ramp?: boolean }; // ramp: reached gradually from the point before
 
 /** A per-part loudness curve read from the score's dynamics and hairpins: level(partId, beat)
@@ -49,7 +60,10 @@ export function dynamicLevels(score: Score): (partId: string, beat: number) => n
     byPart.get(m.partId)!.push(m);
   }
   const shared = build(marks.filter((m, i) => marks.findIndex((o) => o.kind === m.kind && o.text === m.text && Math.abs(o.beat - m.beat) < 1e-6) === i));
-  for (const [id, own] of byPart) curves.set(id, build(own));
+  for (const [id, marks] of byPart) {
+    const own = ownDynamics(marks);
+    if (own) curves.set(id, build([...own]));
+  }
   return (partId, beat) => {
     const points = curves.get(partId) ?? shared;
     let level = 1;

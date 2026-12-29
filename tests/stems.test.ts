@@ -75,6 +75,21 @@ describe('sung phrases', () => {
     expect(both.along[0]).not.toBe(both.channel);
   });
 
+  it('sung with expression: the melody ahead, and a voice on Solo at once', () => {
+    const at = (interpreted: boolean, chosen: string[] = []) => {
+      const { e } = engine();
+      const note = (partId: string) => ({ partId, midi: 60, startBeat: 0, durationBeats: 1 });
+      Object.assign(e, { stems: { ...stems({ a: [seg(0)] }), interpreted }, chosen: new Set(chosen), dynamicLevel: () => 0.8, touchOf: (n: { partId: string }) => ({ leads: n.partId === 'a' ? 1 : 0, bass: false }) });
+      const level = (e as unknown as { stemLevel(n: unknown): number }).stemLevel.bind(e);
+      return [level(note('a')), level(note('b'))];
+    };
+    expect(at(false)).toEqual([0.8, 0.8]);
+    const [a, b] = at(true);
+    expect(b).toBe(0.8);
+    expect(a / b).toBeGreaterThan(1.5);
+    expect(at(true, ['b'])).toEqual([a, a]);
+  });
+
   it('of a voice that was not singing yet join without a break, and the piano standing in makes way', () => {
     const { e, play, starts } = engine();
     const first = seg(0), way: [number, number][] = [];

@@ -98,8 +98,9 @@ see a change, otherwise one command per block. Design questions with pictures, n
 - D79 (light and fibre fade together, the fibre never ends): built on 26 Dec because the owner found the edge of the light in the menus
   too hard and the faces too plain; made a touch quieter on 27 Dec as asked. How quiet the rest is: `--ds-house-veil` and the veils beside it.
 - D84 (29 Dec): switches slide and can be pulled; piano | singing halfway = both. This touched `src/audioEngine.ts` (Sound `'both'`), the
-  singing chat's file; D85 then made the change to singing instant and
-  changed `src/singing.ts` and the laying of phrases too: the singing chat should read D85 before its next merge.
+  singing chat's file; D86 then made the change to singing instant and
+  changed `src/singing.ts` and the laying of phrases too: the singing chat should read D86 before its next merge.
+  `scripts/browser-playback-schedule.mjs` has failed since the full grand piano (356 sources for 330 notes), not since this.
 - The staves' height by hand (29 Dec, asked for by the owner): Cmd or Alt + pinch or wheel in both views; see `docs/CLIENT.md`,
   "Height by hand". Not yet tried on a real trackpad or phone.
 - Tuplets in the sheet view (29 Dec, the owner: "32stel noten werden noch merkwürdig dargestellt"; they were triplets of eighths,
