@@ -299,7 +299,7 @@ const { server, base } = await ownerFixture(out, hooks);
 const demo = await fs.readFile('public/evening-rise.musicxml', 'utf8');
 const dense = denseScore();
 const dynamics = denseScore({ dynamics: true });
-const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--enable-blink-features=AudioContextPlaybackStats,AudioRenderCapacity', ...(args.gpu ? ['--enable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [])] });
+const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--enable-blink-features=AudioContextPlaybackStats,AudioRenderCapacity', ...(args.gpu ? ['--enable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [])] });
 const results = {};
 try {
   for (const name of chosen) {

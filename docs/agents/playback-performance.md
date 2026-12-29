@@ -100,3 +100,5 @@ hairpins in every voice, which the light follows).
   fixture and compare the screenshots; step the view forward first (rendering beat after beat) to
   exercise painting ahead and swapping. Check the comparison against itself first (two runs of the
   old checkout): a few pixels of the player's chrome differ from run to run.
+- **The full piano costs the page nothing measurable** (D83, 29 Dec): 96 instead of 87 ms of laying notes in 10 s of eight dense voices.
+  The ringing strings after a note are a second source, so they are only laid where a gap follows (`leavesGap`).

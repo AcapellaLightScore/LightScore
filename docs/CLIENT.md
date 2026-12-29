@@ -197,7 +197,9 @@ tempo, key and sections as the song's default is not in it: on a laptop it is th
 bottom right, beside *Tonart* (`.t-save`).
 
 ### Swing or straight
-The player's ⋯ menu → **Einstellungen** has **Swing (Achtel lang–kurz)** for songs whose beat is a quarter or half note
+Where the score prints swing ("Swing", "Shuffle", up to "Straight"; "16ths" for sixteenths, with the file's own ratio from
+MusicXML `<sound><swing>`), it is played as printed (`swingZones`) and there is nothing to choose. Otherwise the
+player's ⋯ menu → **Einstellungen** has **Swing (Achtel lang–kurz)** for songs whose beat is a quarter or half note
 (not 6/8, 12/8, 3/8). With swing each beat's eighths are played long-short, 2:1 -- the triplet feel
 (`swing.ts`): every position within a beat is mapped piecewise-linearly so the half-beat falls at
 two thirds; on-beat positions and triplet positions (thirds) stay where they are; beats are counted
@@ -614,19 +616,29 @@ only. (Tried in the piano roll too, and dropped there: too much over the lit not
 
 Two playback sounds, chosen per device in the player ⋯ menu (`ai-capella-sound`, not synced):
 - **Grand piano** (default): recorded samples of the **Salamander Grand Piano V3** (Alexander Holm,
-  Yamaha C5, CC BY 3.0 — credited in `public/samples/piano/ATTRIBUTION.txt`), velocity layer 8 of
-  16, one note every third semitone from A1 to C7 (22 files, 1.7 MB: leading silence removed,
-  shortened to 5–8 s with a fade, mono, 96 kbit/s MP3, named by MIDI number). Each note plays the
-  nearest recording re-pitched by at most 1.5 semitones, with a damper at note-off. Loaded once per
-  page and shared by every engine; the service worker stores them for offline use. Until they're
-  loaded (or if they can't be), the earlier synthesized piano plays — triangle + sines with a
-  sweeping lowpass and an attack/decay/release envelope.
+  Yamaha C5, CC BY 3.0 — credited in `public/samples/piano/ATTRIBUTION.txt`), in stereo, one note every third semitone
+  from A1 to C7, each struck in **five strengths** (layers 6, 8, 10, 12, 14 of 16, folders `v6`…`v14`), plus `off`, the key
+  coming back up with the strings still ringing (132 files, 8.5 MB; made by `scripts/piano-samples.mjs`). All strengths of a
+  note are equally loud in the files; how loud it sounds is the pianist's, the strength is its colour. Each note plays the
+  nearest recording re-pitched by at most 1.5 semitones, with a damper at note-off (`src/pianoSamples.ts`). Decoded, all of it
+  would take over 200 MB: only what a piece plays is loaded, at most 48 recordings, each pitch once before its other strengths;
+  what is missing is played from the nearest one there. Shared by every engine; the service worker stores all files for offline
+  use. Until the first are loaded (or if they can't be), the earlier synthesized piano plays — triangle + sines with a sweeping
+  lowpass and an attack/decay/release envelope.
+- **The pianist** (`src/pianist.ts`) decides how each note is struck, by rule from the score, the same every time and on every
+  device: which voice leads ("Mel."/"Solo" printed over it, else text before "doo", movement, height), phrases that grow toward
+  their highest note, heavy beats and syncopations, little words lighter than the ones after them, printed dynamics, accents and
+  staccato (`NoteEvent.articulations`), "doo"/"ba" dabbed, a bass that carries where there is a groove (drums, swing, many
+  syncopations: two and four count then). A voice on Solo, or left alone by muting the others, is played as the leading one.
+  Notes come at most about 10 ms off their place and **the tempo is never bent**: the light and the other devices run on it.
+  Percussion notes get their weight in the bar. The rules run once per score (5–25 ms).
 - **Voice (oo)**: a sustained sung tone for long notes, where a piano dies away — two slightly
   detuned sawtooth sources through the "u" vowel formants of the starting-tone "du" (darker for low
   voices), vibrato fading in on longer notes.
-- **Mix**: voices stand across the stereo field like a choir seen from the front (first voice left,
-  last right); a small generated room (convolution with a noise impulse that darkens as it decays,
-  1.6 s) on everything but the metronome; bus compressor, then a limiter — measured over a six-voice
+- **Mix** (`ROOMS`): voices stand across the stereo field like a choir seen from the front (first voice left,
+  last right; closer together with the piano, whose recordings are in stereo themselves); a generated room (convolution with a
+  noise impulse that darkens as it decays: small, 1.6 s, for the voices; larger, 2 s with early reflections, for the piano) on
+  everything but the metronome; a bus compressor (gentler for the piano, so its strokes stay different), then a limiter — measured over a six-voice
   passage, the old synthesized sound peaked at 1.15 (clipping), now every sound stays below 0.95 at
   matched loudness.
 - **The light follows what is heard.** The context's clock runs ahead of the loudspeaker by the

@@ -344,3 +344,15 @@ A clicked button keeps the focus, and until now the space bar pressed it once mo
 playing. The owner expects play and pause, whatever was clicked last (29 Dec 2026). So in the player the space bar no longer belongs
 to focused buttons, links and sliders; Enter presses them, so everything stays within reach of the keyboard. Text fields, switches,
 menus and open windows keep their space bar, and so do the pages outside the player (`src/player-shortcuts.ts`).
+
+## D83: A full grand piano, played by rules
+
+The owner asked for a livelier piano and compared by ear (28-29 Dec 2026): the single recording as it was, a physically modelled piano
+(Open Grand), the full recorded grand, and each of them played by rules or by a small language model. By far the best was the full grand
+played by rules; "rules definitely better than Haiku". So no model is asked, nothing is paid per piece, and every device plays the same.
+- *The rules are tuned on what is sung here*: pop and jazz a cappella as well as choral pieces (lead over "doo", swing, backbeat, "Mel.").
+- *The tempo is never bent.* A player would; the light and the shared rehearsals run on it.
+- *Printed swing is played without asking*; the choice per song stays for scores that say nothing.
+- *Practising comes before balance*: the voice on Solo is played as the leading one, even where it accompanies.
+- Five of the 16 strengths, and only what a piece needs in memory: more was not worth 200 MB on a phone.
+`src/pianist.ts`, `src/pianoSamples.ts`, `src/swing.ts`; `tests/pianist.test.ts`.
