@@ -412,3 +412,16 @@ one there?" Five of nine of their pieces have such places, up to a fifth of the 
 - *Who sings what* is told by the score (`src/singers.ts`): stems up and down, else a chord from the top. The first singer sings the voice all the way
   through; the others only where it divides, with whole words, on the words printed for them or else on the first singer's.
 - *The same person twice*: both sing with the voice of the part. The second is a little softer.
+
+## D87: A scan finds its melody in the title screen's lights (amends D57)
+
+The owner (30 Dec 2026): the lines feeling their way on looked like tentacles; what the picture is about is melodies being found and put
+together. Three other pictures (loose notes, a sheet under a reading light, a constellation) were turned down: no new elements, the title
+screen's own lights instead.
+- *Out of a golden point, into a golden point.* Small lights fly across the window all the time, each trailing its voice's colour.
+- *Where it is read, they always take the same way*; it lies there as paint. Beyond it they play: they swing out, loop, circle each other in
+  pairs; some come loose, wind themselves up and end in nothing, some reach the golden point, which warms as they land.
+- The more is read, the less they stray. As before, paint never runs ahead of what is really read, and a finished scan shows the piece's own
+  lines, now gathered in the golden points at both ends like the title screen's.
+- Waiting, the lights are fainter and calmer; stopped, they go out and what was read stays. Reduced motion: one still picture.
+`src/scanGrowth.ts`; `growthOf` no longer says how far pages are being read, only how far they are.

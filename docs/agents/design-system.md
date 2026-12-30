@@ -317,6 +317,7 @@ The guard is local AST analysis with the limitations above, not an interprocedur
 | D81 (owner, 27 Dec, confirms D80) | Function before magic: what is used again and again while working stays quick. The change between roll and staves takes 0.9 s; the slow one with the voices' threads was taken back for now (commit acc57ab). |
 | D84 (owner, 29 Dec) | The chosen half of a switch is one slide that glides and can be pulled: `slideTray` (`behavior/slide.ts`), built into `createSoundSwitch`, `mode-group`, `view-group` and `presets`; it reads the buttons' `aria-pressed`. A new switch of this kind gets it too, never a transition of its own. Halfway between piano and singing both sound (hand only, not hinted at). |
 | D86 (owner, 29 Dec) | Choosing the singing only switches: finished singing is fetched ahead, the switch answers at once, and no gap in the music. No progress on or in the switch (the owner turned down a filling word), no spinner. |
+| D87 (owner, 30 Dec, amends D57) | A scan's progress is drawn with the title screen's lights (`src/scanGrowth.ts`): they fly from a golden point to a golden point, always the same way where the music has been read (it lies there as paint), playing, looping and coming loose beyond it. Everything follows from the time and the light's number, nothing is kept between frames. |
 
 Retained compatibility role names preserve consumer APIs, not independently authored palettes.
 Category feedback colors remain pending their separate owner review. Material

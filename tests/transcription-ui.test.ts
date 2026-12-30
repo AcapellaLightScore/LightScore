@@ -16,20 +16,20 @@ for(const language of ['de','en'] as const){
 }
 test('a scan grows only over pages that are really read',()=>{
  const grown=(state:string,pages:string[],stage='reading')=>growthOf(job({state,stage,pages:pages.map((s,i)=>({page_number:i,source_page:i+1,state:s,object_id:'o',content_type:'image/png'}))}));
- expect(grown('queued',['queued','queued'])).toMatchObject({solid:0,front:0,mood:'waiting'});
- expect(grown('running',['completed','running','queued','queued'])).toMatchObject({solid:.25,front:.5,mood:'growing'});
- expect(grown('running',['running','running'])).toMatchObject({solid:0,front:1,mood:'growing'});
- expect(grown('running',['completed','skipped'],'assembling')).toMatchObject({solid:.94,front:1,mood:'growing'});
- expect(grown('failed',['completed','failed'])).toMatchObject({solid:.5,front:.5,mood:'stopped'});
- expect(grown('completed',['completed','completed'])).toMatchObject({solid:1,front:1,mood:'done'});
+ expect(grown('queued',['queued','queued'])).toMatchObject({solid:0,mood:'waiting'});
+ expect(grown('running',['completed','running','queued','queued'])).toMatchObject({solid:.25,mood:'growing'});
+ expect(grown('running',['running','running'])).toMatchObject({solid:0,mood:'growing'});
+ expect(grown('running',['completed','skipped'],'assembling')).toMatchObject({solid:.94,mood:'growing'});
+ expect(grown('failed',['completed','failed'])).toMatchObject({solid:.5,mood:'stopped'});
+ expect(grown('completed',['completed','completed'])).toMatchObject({solid:1,mood:'done'});
 });
 test('an engine that reads all pages at once grows by the share it has read',()=>{
  const grown=(read:number|null|undefined,state='running',page='running')=>growthOf(job({state,read,pages:[0,1].map(i=>({page_number:i,source_page:i+1,state:page,object_id:'o',content_type:'image/png'}))}));
- expect(grown(null)).toMatchObject({solid:0,front:1,mood:'growing'});
- expect(grown(.4)).toMatchObject({solid:.4,front:1,mood:'growing'});
- expect(grown(1)).toMatchObject({solid:.94,front:1,mood:'growing'}); // checking is still to come
- expect(grown(.4,'failed','failed')).toMatchObject({solid:.4,front:.4,mood:'stopped'});
- expect(grown(.4,'running','queued')).toMatchObject({solid:0,front:0,mood:'waiting'}); // before another try
+ expect(grown(null)).toMatchObject({solid:0,mood:'growing'});
+ expect(grown(.4)).toMatchObject({solid:.4,mood:'growing'});
+ expect(grown(1)).toMatchObject({solid:.94,mood:'growing'}); // checking is still to come
+ expect(grown(.4,'failed','failed')).toMatchObject({solid:.4,mood:'stopped'});
+ expect(grown(.4,'running','queued')).toMatchObject({solid:0,mood:'waiting'}); // before another try
  const both=job({state:'running',pages:[0,1].map(i=>({page_number:i,source_page:i+1,state:'running',object_id:'o',content_type:'image/png'}))});
  expect(jobPresentation(both,'de').text).toBe('Alle 2 Seiten werden gelesen');expect(jobPresentation({...both,pages:both.pages.slice(0,1)},'de').text).toBe('Seite 1 von 1 wird gelesen');
 });

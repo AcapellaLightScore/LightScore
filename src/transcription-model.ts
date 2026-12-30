@@ -12,19 +12,19 @@ export function jobPresentation(job:TranscriptionJob,language?:Lang) {
  const key=job.imported_piece_id?'imported':job.stage==='processing_paused'?'paused':['uploading','assembling','validating'].includes(job.stage)?job.stage:job.state==='completed'?'ready':job.state==='failed'?'failed':job.state==='cancelled'?'cancelled':together?'readingAll':running?'reading':job.pages.length&&job.pages.every(p=>['completed','skipped'].includes(p.state))?'assembling':'queued';
  return {text:say(key,{reason:say(job.failure_reason??'infrastructure_error'),n:(running?.page_number??0)+1,total:job.pages.length}),segments:job.pages.map(p=>p.state==='completed'?'completed':p.state==='skipped'?'skipped':p.state==='running'?'running':['failed','cancelled'].includes(p.state)?'failed':'queued')};
 }
-/** How far a scan has grown: `solid` is read for certain, up to `front` it is being read (0..1). */
-export interface Growth {solid:number;front:number;mood:'waiting'|'growing'|'resting'|'stopped'|'done';pages:string[]}
+/** How far a scan has grown: `solid` (0..1) is read for certain. */
+export interface Growth {solid:number;mood:'waiting'|'growing'|'resting'|'stopped'|'done';pages:string[]}
 export function growthOf(job:TranscriptionJob):Growth {
  const pages=jobPresentation(job).segments,total=Math.max(1,pages.length);
- if(job.imported_piece_id||job.state==='completed')return {solid:1,front:1,mood:'done',pages};
+ if(job.imported_piece_id||job.state==='completed')return {solid:1,mood:'done',pages};
  const byPage=pages.filter(s=>s==='completed'||s==='skipped').length/total,reading=pages.filter(s=>s==='running').length/total;
  // Waiting for another try, what the last one had read counts no more.
  const read=pages.includes('queued')?byPage:Math.max(byPage,job.read??0);
  // Putting the pages together is work too: until it is done the last bit isn't solid.
  const solid=Math.min(read,.94);
- if(['failed','cancelled'].includes(job.state))return {solid,front:solid,mood:'stopped',pages};
- if(job.stage==='processing_paused')return {solid,front:solid,mood:'resting',pages};
- return {solid,front:Math.min(1,read+reading),mood:read||reading?'growing':'waiting',pages};
+ if(['failed','cancelled'].includes(job.state))return {solid,mood:'stopped',pages};
+ if(job.stage==='processing_paused')return {solid,mood:'resting',pages};
+ return {solid,mood:read||reading?'growing':'waiting',pages};
 }
 /** Round a measure or one staff of it, in fractions of the original page: top left, middle, right, bottom right, middle, left. */
 export type Shape=[number,number][];
