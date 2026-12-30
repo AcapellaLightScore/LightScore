@@ -68,7 +68,7 @@ see a change, otherwise one command per block. Design questions with pictures, n
   between the floors on and off instead; the owner may still want the disc set off more clearly.
 - D57 (scan progress as growing lines) gets real progress from the scan engine since 24 Dec (`TRANSCRIPTION_ENGINE=scaneval`):
   `read` on a job is the share of systems read, the model's reading and the second reader's counting alike; `growthOf` uses it
-  as `solid`. Checking comes after it, so the last bit sets only with the result. Before the first system is read (finding the
+  as `found`: each step is a stretch drawn as light, and nothing is firm (paint) before someone takes the scan over (D88). Before the first system is read (finding the
   systems, one model call) the lines only search. With all pages read at once the card says "Alle n Seiten werden gelesen".
 - Checking a scan: decided as D60 and built (24 Dec). Next there: settling a place (choice, small edits), then the lines on the
   scan's card that waver until it is checked (owner's wish, not built).

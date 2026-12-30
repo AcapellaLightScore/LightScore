@@ -427,3 +427,21 @@ screen's own lights instead.
   lines, now gathered in the golden points at both ends like the title screen's.
 - Waiting, the lights are fainter and calmer; stopped, they go out and what was read stays. Reduced motion: one still picture.
 `src/scanLights.ts` (their life, no drawing), `src/scanGrowth.ts` (the picture); `growthOf` no longer says how far pages are being read, only how far they are.
+
+## D88: What is read is found, not yet firm; firm is what someone said yes to (amends D57 and D87)
+
+The owner (30 Dec 2026): the progress has to follow, roughly, what really happens in the background, stretch by stretch, with a picture for a
+stretch becoming firm; and at the end it must not be quite firm, because it is still being checked. Firm is only what has been confirmed, and
+that needs a moment of its own. Four states of the same lines, no new elements:
+- *Looked for* (D87): the lights fly and search.
+- *Found*, stretch by stretch: the reader reports every line of music it has read (`read` on a job). Then one light a voice is called to the
+  edge, the others make room, and together they draw that stretch as a line of light. It glows for a moment, and sways.
+- *Checked*: all is read (`checking`; the card says "Validating notation"). The lines reach from golden point to golden point, lights run along
+  them, and they sway. Read and ready, they still do, more calmly, until someone says yes.
+- *Firm*: "Add to repertoire". Once the service has said yes too, the lines draw taut like strings and ring out, gold runs along them and leaves
+  the paint of a song card behind; then the piece opens. Just under two seconds; none where the card isn't in sight or motion is reduced. If
+  it can't be taken over, nothing becomes firm.
+A stretch's place is its share, not its place in the score: the readers finish lines of music out of order. The clock now also runs, about 30
+pictures a second, while a scan that is ready is in sight.
+`growthOf` in `src/transcription-model.ts`, `src/scanGrowth.ts`, `src/scanLights.ts`, `take` in `src/transcription.ts`;
+`scripts/browser-scan-growth.mjs`, `tests/scan-lights.test.ts`, `tests/transcription-ui.test.ts`.

@@ -16,22 +16,23 @@ for(const language of ['de','en'] as const){
 }
 test('a scan grows only over pages that are really read',()=>{
  const grown=(state:string,pages:string[],stage='reading')=>growthOf(job({state,stage,pages:pages.map((s,i)=>({page_number:i,source_page:i+1,state:s,object_id:'o',content_type:'image/png'}))}));
- expect(grown('queued',['queued','queued'])).toMatchObject({solid:0,mood:'waiting'});
- expect(grown('running',['completed','running','queued','queued'])).toMatchObject({solid:.25,mood:'growing'});
- expect(grown('running',['running','running'])).toMatchObject({solid:0,mood:'growing'});
- expect(grown('running',['completed','skipped'],'assembling')).toMatchObject({solid:.94,mood:'growing'});
- expect(grown('failed',['completed','failed'])).toMatchObject({solid:.5,mood:'stopped'});
- expect(grown('completed',['completed','completed'])).toMatchObject({solid:1,mood:'done'});
+ expect(grown('queued',['queued','queued'])).toMatchObject({found:0,mood:'waiting'});
+ expect(grown('running',['completed','running','queued','queued'])).toMatchObject({found:.25,mood:'reading'});
+ expect(grown('running',['running','running'])).toMatchObject({found:0,mood:'reading'});
+ expect(grown('running',['completed','skipped'],'assembling')).toMatchObject({found:1,mood:'checking'});
+ expect(grown('failed',['completed','failed'])).toMatchObject({found:.5,mood:'stopped'});
+ expect(grown('completed',['completed','completed'])).toMatchObject({found:1,mood:'ready'});
 });
 test('an engine that reads all pages at once grows by the share it has read',()=>{
  const grown=(read:number|null|undefined,state='running',page='running')=>growthOf(job({state,read,pages:[0,1].map(i=>({page_number:i,source_page:i+1,state:page,object_id:'o',content_type:'image/png'}))}));
- expect(grown(null)).toMatchObject({solid:0,mood:'growing'});
- expect(grown(.4)).toMatchObject({solid:.4,mood:'growing'});
- expect(grown(1)).toMatchObject({solid:.94,mood:'growing'}); // checking is still to come
- expect(grown(.4,'failed','failed')).toMatchObject({solid:.4,mood:'stopped'});
- expect(grown(.4,'running','queued')).toMatchObject({solid:0,mood:'waiting'}); // before another try
+ expect(grown(null)).toMatchObject({found:0,mood:'reading'});
+ expect(grown(.4)).toMatchObject({found:.4,mood:'reading'});
+ expect(grown(1)).toMatchObject({found:1,mood:'checking'}); // found, not firm
+ expect(grown(.4,'failed','failed')).toMatchObject({found:.4,mood:'stopped'});
+ expect(grown(.4,'running','queued')).toMatchObject({found:0,mood:'waiting'}); // before another try
+ expect(growthOf(job({state:'completed',imported_piece_id:'piece'}))).toMatchObject({found:1,mood:'kept'});
  const both=job({state:'running',pages:[0,1].map(i=>({page_number:i,source_page:i+1,state:'running',object_id:'o',content_type:'image/png'}))});
- expect(jobPresentation(both,'de').text).toBe('Alle 2 Seiten werden gelesen');expect(jobPresentation({...both,pages:both.pages.slice(0,1)},'de').text).toBe('Seite 1 von 1 wird gelesen');
+ expect(jobPresentation(both,'de').text).toBe('Alle 2 Seiten werden gelesen');expect(jobPresentation({...both,read:1},'de').text).toBe('Wird geprüft');expect(jobPresentation({...both,pages:both.pages.slice(0,1)},'de').text).toBe('Seite 1 von 1 wird gelesen');
 });
 test('page segments preserve source order and reading number',()=>{const j=job({state:'running',pages:['completed','skipped','running','failed','cancelled','queued'].map((state,i)=>({page_number:i,source_page:i+1,object_id:'source',content_type:'image/png',state}))});expect(jobPresentation(j,'en')).toEqual({text:'Reading page 3 of 6',segments:['completed','skipped','running','failed','failed','queued']});expect(jobPresentation({...j,imported_piece_id:'piece'},'en').text).toBe('Added to repertoire');});
 test('reordering is immutable, supports both directions and bounds',()=>{const list=['a','b','c'];expect(reorderPhotos(list,0,2)).toEqual(['b','c','a']);expect(reorderPhotos(list,2,0)).toEqual(['c','a','b']);expect(reorderPhotos(list,-1,0)).toEqual(list);expect(reorderPhotos(list,0,3)).toEqual(list);expect(list).toEqual(['a','b','c']);});

@@ -59,4 +59,22 @@ describe("the lights looking for a scan's melody", () => {
     a.live(1 / 30, world(16, { right: 314, h: 76 }));
     for (const l of a.all) for (const p of [l, ...l.trail]) if (l.mood !== 'resting' || l.trail.length) expect(p.x <= 314.1 && p.y <= 76).toBe(true);
   });
+
+  it('come together, one a voice, when a stretch is read, draw it along its way and part again', () => {
+    const lights = new Lights(5);
+    frames(lights, 3, world(200));
+    expect(lights.met).toBe(false);
+    let set = 200, waited = 0;
+    while (!lights.met && waited < 6) frames(lights, 1 / 30, world(set, { calling: true }), () => (waited += 1 / 30));
+    expect(lights.met).toBe(true);
+    const drawing = () => lights.all.filter((l) => l.mood === 'riding');
+    expect(new Set(drawing().map((l) => l.voice)).size).toBe(drawing().length);
+    for (; set < 320; set += 2) {
+      const at = world(set, { calling: true });
+      lights.live(1 / 30, at);
+      for (const l of drawing()) expect(Math.abs(l.x - set) + Math.abs(l.y - at.way(l.voice, l.x))).toBeLessThan(12);
+    }
+    frames(lights, 0.5, world(320));
+    expect(drawing()).toHaveLength(0);
+  });
 });

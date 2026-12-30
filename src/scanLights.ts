@@ -18,6 +18,8 @@ export interface World {
   way(voice: number, x: number): number;
   /** How far they stray (0..1). */
   wild: number;
+  /** A stretch has been read: one light a voice comes to its edge, and they draw it out together. */
+  calling?: boolean;
 }
 
 interface Dance { x: number; y: number; angle: number; spin: number; until: number }
@@ -28,7 +30,7 @@ export interface Light extends Spot {
   vy: number;
   /** Where it has been, oldest first; `at` in the lights' own seconds. */
   trail: { x: number; y: number; at: number }[];
-  mood: 'resting' | 'on its way' | 'darting' | 'looking' | 'dancing' | 'home' | 'giving up';
+  mood: 'resting' | 'on its way' | 'darting' | 'looking' | 'dancing' | 'home' | 'giving up' | 'called' | 'riding';
   until: number; // when this mood ends
   goal: Spot;
   last: Spot; // what it looked at before
@@ -53,6 +55,8 @@ export class Lights {
   private seed: number;
   private size: { left: number; right: number; h: number } | null = null;
   private launched = 0;
+  /** Those that were called are all at the edge. */
+  met = false;
 
   constructor(seed: number) {
     this.seed = seed >>> 0;
@@ -99,13 +103,15 @@ export class Lights {
     const cruise = Math.max(30, (world.right - world.left) / 12);
     const small = between(world.h / 110, 0.6, 1);
     const room = Math.round(between((world.right - world.left) / 60, 6, COUNT)); // fewer in a small window
+    this.call(world);
     for (const [index, light] of this.all.entries()) {
       while (light.trail.length && this.now - light.trail[0].at > TRAIL_SEC) light.trail.shift();
       if (light.mood === 'resting') {
         if (index < room && this.now >= light.until && !light.trail.length) this.launch(light, world, cruise);
         continue;
       }
-      if (light.x < world.set || light.mood === 'on its way') this.follow(light, world, cruise, dt);
+      if (light.mood === 'called' || light.mood === 'riding') this.join(light, world, cruise, dt);
+      else if (light.x < world.set || light.mood === 'on its way') this.follow(light, world, cruise, dt);
       else this.search(light, world, cruise, small, dt);
       const end = light.trail[light.trail.length - 1];
       if (light.glow > 0 && (!end || this.now - end.at > 0.03)) light.trail.push({ x: light.x, y: light.y, at: this.now });
@@ -118,6 +124,61 @@ export class Lights {
     light.patience = this.some(4, 11);
     light.faithful = this.chance() < 0.6;
     light.shy = this.now + 1.5;
+  }
+
+  /** Calls one light a voice, the nearest; lets them go again when the stretch is drawn. */
+  private call(world: World) {
+    const called = this.all.filter((l) => l.mood === 'called' || l.mood === 'riding');
+    if (!world.calling) {
+      this.met = false;
+      for (const light of called) {
+        light.fresh = true;
+        if (light.x >= world.right - 3) this.arrive(light);
+        else this.notice(light, world);
+      }
+      return;
+    }
+    for (let voice = 0; voice < world.voices; voice++) {
+      if (called.some((l) => l.voice === voice)) continue;
+      const near = this.all.filter((l) => l.voice === voice && l.glow > 0.5 && l.mood !== 'giving up').sort((a, b) => Math.abs(a.x - world.set) - Math.abs(b.x - world.set))[0];
+      if (!near) continue;
+      Object.assign(near, { mood: 'called', dance: null });
+      called.push(near);
+    }
+    // The others make room, further on.
+    const small = between(world.h / 110, 0.6, 1);
+    for (const light of this.all) {
+      const searching = light.mood === 'darting' || light.mood === 'looking' || light.mood === 'dancing';
+      if (!searching || light.x > world.set + 70 * small || (light.mood === 'darting' && light.goal.x > world.set + 90 * small)) continue;
+      light.fresh = true;
+      this.notice(light, world);
+      light.goal.x = Math.max(light.goal.x, Math.min(world.right - 18, world.set + this.some(110, 260) * small));
+      light.pace = Math.max(light.pace, 2);
+    }
+    this.met = called.length > 0 && called.every((l) => l.mood === 'riding');
+  }
+
+  /** It has heard: straight to the edge of what is read, and then along with it. */
+  private join(light: Light, world: World, cruise: number, dt: number) {
+    const before = { x: light.x, y: light.y };
+    const far = Math.hypot(world.set - light.x, world.way(light.voice, world.set) - light.y);
+    if (light.mood === 'called' && far < 9) light.mood = 'riding';
+    if (light.mood === 'riding') {
+      light.x += (world.set - light.x) * (1 - Math.exp(-dt * 14));
+      light.y += (world.way(light.voice, light.x) - light.y) * (1 - Math.exp(-dt * 14));
+    } else if (light.x < world.set - 9) {
+      light.x += Math.min(cruise * 4, (world.set - light.x) * 3 + 20) * dt;
+      light.y += (world.way(light.voice, light.x) - light.y) * (1 - Math.exp(-dt * 9));
+    } else {
+      const speed = Math.min(cruise * 3.4, far * 3.4 + 30), grip = 1 - Math.exp(-dt * 6);
+      light.vx += (((world.set - light.x) / far) * speed - light.vx) * grip;
+      light.vy += (((world.way(light.voice, world.set) - light.y) / far) * speed - light.vy) * grip;
+      light.x = between(light.x + light.vx * dt, world.left, world.right);
+      light.y = between(light.y + light.vy * dt, world.h * 0.09, world.h * 0.91);
+      return;
+    }
+    light.vx = (light.x - before.x) / dt;
+    light.vy = (light.y - before.y) / dt;
   }
 
   /** Where it is read: along the voice's own way, always the same. */

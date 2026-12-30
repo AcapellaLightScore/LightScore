@@ -151,6 +151,7 @@ export function installTranscription(options: {
   const jobMenus: (() => void)[] = [];
   // Each scan's lines keep growing while its card is built anew.
   const growths = new Map<string, ScanGrowth>();
+  const confirming = new Set<string>(); // taken over just now: the card stays until its lines are firm
   function growthFor(job: TranscriptionJob) {
     let growth = growths.get(job.id);
     if (!growth) {
@@ -249,7 +250,7 @@ export function installTranscription(options: {
   function renderJobs() {
     jobMenus.splice(0).forEach((dispose) => dispose());
     host.replaceChildren();
-    const visible = jobs.filter((j) => !j.imported_piece_id);
+    const visible = jobs.filter((j) => !j.imported_piece_id || confirming.has(j.id));
     endGrowths((id) => visible.some((j) => j.id === id));
     host.hidden = !canTranscribe(scope) || !visible.length;
     if (!visible.length) return;
@@ -283,6 +284,7 @@ export function installTranscription(options: {
         if (canEditPieces(scope)) {
           const use = button(tr("import"), () => {
             updateButton(use, { busy: true });
+            status.textContent = p.text; // (an earlier try's trouble)
             void take(j, title).catch((e) => {
               updateButton(use, { busy: false });
               status.textContent = errorText(e);
@@ -698,8 +700,16 @@ export function installTranscription(options: {
   async function take(job: TranscriptionJob, title: string, known?: string) {
     const path = `/ensembles/${scope}/transcriptions/${job.id}`;
     const xml = known ?? (await (await resource(path + "/result")).text());
-    const piece = await api<{ id: string }>(path + "/import", "POST");
-    dialog?.close();
+    confirming.add(job.id);
+    let piece: { id: string };
+    try {
+      piece = await api<{ id: string }>(path + "/import", "POST");
+      dialog?.close();
+      // The moment it becomes firm (D88).
+      await growths.get(job.id)?.confirm();
+    } finally {
+      confirming.delete(job.id);
+    }
     await refresh();
     await options.open(xml, title, piece.id);
   }
