@@ -5,6 +5,7 @@ import { NIGHT_PAPER, paintPaper, STILL } from './paper';
 import { broadNib, type Pt } from './pen';
 import { gouache, paintsGouache } from './printMaterial';
 import { withAlpha } from './theme';
+import { Lights, type World } from './scanLights';
 import type { Growth } from './transcription-model';
 
 // A scan's progress in the title screen's lights (owner, 30 Dec 2026): out of a golden point small lights
@@ -12,27 +13,28 @@ import type { Growth } from './transcription-model';
 // been read they always take the same way, which lies there as paint, like the lines on a song card. Beyond
 // it they play: they swing out, loop, circle each other; some come loose and end in nothing, some reach
 // the golden point. So the melody is found bit by bit. Paint never runs ahead of the pages that are really
-// read. When the scan is done, the lines settle into the piece's own.
+// read (scanLights.ts has their little lives). When the scan is done, the lines settle into the piece's own.
 
 const SAMPLES = 64; // per line, as the covers have
 const STAND_IN = 4; // voices drawn while nobody knows how many there are
 const FEATHER = 44; // px over which light sets into paint
 const SETTLE_SEC = 2.6; // the lines becoming the piece's own
 const MARGIN = 16;
-const FLIGHT = 12; // seconds from one golden point to the other
-const PAUSE = 3.5; // ... and until the same light sets off again
-const TRAIL = 0.17; // how long a light's trail is, as a share of its flight
-const LIGHTS = 14; // about so many under way
 
 /** Lines as heights 0 (bottom) .. 1 (top) at SAMPLES + 1 even steps, the highest voice first. */
 type Lines = number[][];
 
 const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
-/** The same few calm lines for the same scan, every time it is shown. */
-function standIn(id: string): Lines {
+function seedOf(id: string): number {
   let seed = 7;
   for (const c of id) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
+  return seed;
+}
+
+/** The same few calm lines for the same scan, every time it is shown. */
+function standIn(id: string): Lines {
+  let seed = seedOf(id);
   const next = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
   return Array.from({ length: STAND_IN }, (_, i) => {
     const waves = [2.2, 4.6, 8.3].map((f, k) => ({ f: f * (0.8 + next() * 0.5), phase: next() * 7, size: [0.1, 0.075, 0.04][k] }));
@@ -108,14 +110,6 @@ function paint(ctx: CanvasRenderingContext2D, w: number, h: number, lines: Lines
   return canvas;
 }
 
-/** 0..1, the same for the same light on the same flight. */
-function chance(...of: number[]): number {
-  let x = 2166136261;
-  for (const n of of) x = Math.imul(x ^ (n + 101), 16777619);
-  x = Math.imul(x ^ (x >>> 15), 2246822507);
-  return ((x ^ (x >>> 13)) >>> 0) / 2 ** 32;
-}
-
 /** A golden point: where the lights set out, and where they arrive (`warm`: one has just come in). */
 function goldenPoint(ctx: CanvasRenderingContext2D, x: number, h: number, light: number, warm: number) {
   const theme = readTheme();
@@ -135,120 +129,71 @@ function goldenPoint(ctx: CanvasRenderingContext2D, x: number, h: number, light:
   ctx.fill();
 }
 
-/** The lights under way. Returns how much the golden point they fly to is lit by those that have just arrived. */
-function drawLights(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, g: GrowthPicture): number {
-  const theme = readTheme();
+/** The window as the lights know it. */
+export function worldOf(w: number, h: number, g: GrowthPicture): World {
   const ways = gather(g.lines);
-  const count = ways.length;
   const run = w - 2 * MARGIN;
+  return {
+    left: MARGIN,
+    right: w - MARGIN,
+    h,
+    set: MARGIN + (g.from ? 0 : g.solid) * run, // (while the lines settle, the lights just play on and go out)
+    voices: ways.length,
+    way: (voice, x) => wayAt(ways[voice % ways.length], (x - MARGIN) / run, h),
+    wild: g.life * (1 - 0.5 * g.solid), // the more is found, the less they stray
+  };
+}
+
+/** The lights and their trails. */
+function drawLights(ctx: CanvasRenderingContext2D, h: number, lights: Lights, g: GrowthPicture) {
+  const theme = readTheme();
+  const count = g.lines.length;
   const small = Math.min(1, h / 110);
-  const each = Math.max(1, Math.round(LIGHTS / count));
-  // The more is found, the less they stray.
-  const wild = g.life * (1 - 0.35 * g.solid);
-  // Fast enough round to close its loops while it flies on, however wide the window.
-  const round = Math.min(6, Math.max(2.6, ((run / FLIGHT) * 2) / (h * 0.17)));
-  let warm = 0;
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (let slot = 0; slot < each; slot++) {
-    for (let i = 0; i < count; i++) {
-      // Neighbours may fly as a pair: they set out together and circle each other.
-      const pair = i >> 1;
-      const other = i ^ 1;
-      const clock = t / (FLIGHT + PAUSE) + slot / each + pair * 0.61803;
-      const together = other < count && chance(pair, slot, Math.floor(clock)) < 0.4;
-      const own = together ? clock : clock + (i % 2) * 0.23;
-      const flight = Math.floor(own);
-      const at = ((own - flight) * (FLIGHT + PAUSE)) / FLIGHT; // 1: arrived; beyond: the trail comes in
-      if (at > 1 + TRAIL * 1.4) continue;
-      const luck = (k: number) => chance(i, slot, flight, k);
-      const loose = !together && luck(1) < 0.42;
-      const loops = !together && luck(2) < 0.6;
-      const turn = luck(3) * 7;
-      const spin = luck(4) < 0.5 ? -1 : 1;
-      const end = g.solid + (1 - g.solid) * (0.35 + 0.55 * luck(5)); // where a loose one goes out
-      const pairTurn = chance(pair, slot, flight, 9) * 7;
-
-      const place = (f: number): Pt => {
-        const u = Math.min(1, Math.max(0, f));
-        const way = wayAt(ways[i], u, h);
-        const x = MARGIN + u * run;
-        const free = smooth(((u - g.solid) * run) / (110 * small + 30)) * wild;
-        if (free <= 0) return [x, way];
-        const home = loose ? 1 : 1 - smooth((u - 0.74) / 0.26);
-        const sec = u * FLIGHT;
-        let dx = 0;
-        let y = way;
-        if (together) {
-          const middle = (way + wayAt(ways[other], u, h)) / 2 + Math.sin(sec * 0.8 + pairTurn) * h * 0.14 * home;
-          const angle = sec * round + pairTurn + (i % 2) * Math.PI;
-          const r = h * 0.17 * home * (0.8 + 0.2 * Math.sin(sec * 0.9 + pairTurn));
-          dx = Math.cos(angle) * r;
-          y = middle + Math.sin(angle) * r;
-        } else {
-          const swing = Math.sin(sec * 0.95 + turn) * 0.24 + Math.sin(sec * 1.9 + turn * 1.7) * 0.1;
-          y += swing * h * home;
-          if (loops || loose) {
-            // A loose one winds itself up, ever tighter, until it is gone.
-            const tight = loose ? 1 - smooth((u - g.solid) / Math.max(0.01, end - g.solid)) : 1;
-            const r = h * 0.17 * home * (loose ? 0.35 + 0.65 * tight : Math.max(0, Math.sin(sec * 0.75 + turn)));
-            const angle = spin * sec * round * (loose ? 1.15 : 1) + turn;
-            dx = Math.cos(angle) * r;
-            y += Math.sin(angle) * r;
-          }
-        }
-        // They turn back before the window's edge.
-        const off = (y - h / 2) / (h * 0.37);
-        return [Math.max(MARGIN, x + dx * free), way + (h / 2 + (h * 0.37 * off) / (1 + off ** 4) ** 0.25 - way) * free];
-      };
-
-      const gone = loose ? smooth((at - (end - 0.13)) / 0.13) * smooth((end - g.solid) * 20) : 0;
-      if (!loose && at > 0.97) warm = Math.max(warm, smooth((at - 0.97) / 0.03) * (1 - smooth((at - 1) / (TRAIL * 1.2))));
-      const alpha = g.light * (1 - gone);
-      if (alpha < 0.01) continue;
-      const steps = 52;
-      const pts = Array.from({ length: steps + 1 }, (_, k) => place(at - TRAIL * (1 - k / steps)));
-      const color = colorForPart(i, count);
-      const from = (k: number) => {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const { voice, trail, glow, x, y } of lights.all) {
+    const color = colorForPart(voice % count, count);
+    if (trail.length > 1) {
+      /** The trail as far back as `share` of its time, through the middles between its points. */
+      const strokeFrom = (share: number, width: number, alpha: number) => {
+        let k = trail.findIndex((p) => lights.now - p.at < lights.trailSec * share);
+        if (k < 0) return;
+        k = Math.max(0, k - 1);
+        if (k >= trail.length - 1) return;
         ctx.beginPath();
-        for (let j = k; j <= steps; j++) (j > k ? ctx.lineTo : ctx.moveTo).call(ctx, pts[j][0], pts[j][1]);
+        ctx.moveTo(trail[k].x, trail[k].y);
+        for (let j = k + 1; j < trail.length - 1; j++) ctx.quadraticCurveTo(trail[j].x, trail[j].y, (trail[j].x + trail[j + 1].x) / 2, (trail[j].y + trail[j + 1].y) / 2);
+        if (glow) ctx.lineTo(x, y);
+        else ctx.lineTo(trail[trail.length - 1].x, trail[trail.length - 1].y);
+        ctx.strokeStyle = withAlpha(color, alpha * g.light);
+        ctx.lineWidth = width;
+        ctx.stroke();
       };
-      ctx.globalCompositeOperation = 'lighter';
-      // The trail: ever shorter pieces of it on top of each other, so that it swells toward the light.
-      for (let k = 0; k < 8; k++) {
-        from(Math.round((k / 8.6) * steps));
-        ctx.strokeStyle = withAlpha(color, 0.15 * alpha);
-        ctx.lineWidth = (0.7 + k * 0.24) * (0.7 + 0.3 * small);
-        ctx.stroke();
-      }
-      for (const [k, width, strength] of [[12, 7, 0.07], [24, 13, 0.05]] as const) {
-        from(k);
-        ctx.strokeStyle = withAlpha(color, strength * alpha);
-        ctx.lineWidth = width * small;
-        ctx.stroke();
-      }
-      if (at < 1) {
-        const [px, py] = pts[steps];
-        const r = 11 * (0.6 + 0.4 * small);
-        const spot = ctx.createRadialGradient(px, py, 0, px, py, r);
-        spot.addColorStop(0, withAlpha(color, Number(theme.roles['ribbon-spot-alpha']) * alpha));
-        spot.addColorStop(1, withAlpha(color, 0));
-        ctx.fillStyle = spot;
-        ctx.fillRect(px - r, py - r, 2 * r, 2 * r);
-        ctx.fillStyle = theme.color('ribbon-nib').rgba(Number(theme.roles['ribbon-nib-alpha']) * alpha);
-        ctx.beginPath();
-        ctx.arc(px, py, 1 + 0.6 * small, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // Ever shorter pieces of it on top of each other, so that it swells toward the light.
+      for (let k = 0; k < 9; k++) strokeFrom(1 - k / 9.6, (0.6 + k * 0.23) * (0.7 + 0.3 * small), 0.135);
+      strokeFrom(0.7, 7 * small, 0.06);
+      strokeFrom(0.4, 13 * small, 0.05);
     }
+    const alpha = glow * g.light;
+    if (alpha < 0.01) continue;
+    const r = 11 * (0.6 + 0.4 * small);
+    const spot = ctx.createRadialGradient(x, y, 0, x, y, r);
+    spot.addColorStop(0, withAlpha(color, Number(theme.roles['ribbon-spot-alpha']) * alpha));
+    spot.addColorStop(1, withAlpha(color, 0));
+    ctx.fillStyle = spot;
+    ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+    ctx.fillStyle = theme.color('ribbon-nib').rgba(Number(theme.roles['ribbon-nib-alpha']) * alpha);
+    ctx.beginPath();
+    ctx.arc(x, y, 1 + 0.6 * small, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
-  return warm * g.light;
 }
 
-/** One picture at time t (seconds). */
-export function drawGrowth(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, g: GrowthPicture) {
+/** One picture. */
+export function drawGrowth(ctx: CanvasRenderingContext2D, w: number, h: number, lights: Lights, g: GrowthPicture) {
   const theme = readTheme();
   ctx.clearRect(0, 0, w, h);
   paintPaper(ctx, 0, 0, w, h, STILL, 'surface', NIGHT_PAPER);
@@ -289,9 +234,9 @@ export function drawGrowth(ctx: CanvasRenderingContext2D, w: number, h: number, 
     }
   }
   if (g.lines.length) {
-    const warm = g.light > 0 ? drawLights(ctx, w, h, t, g) : 0;
+    if (g.light > 0) drawLights(ctx, h, lights, g);
     goldenPoint(ctx, MARGIN, h, g.light, 0);
-    goldenPoint(ctx, w - MARGIN, h, g.light, warm);
+    goldenPoint(ctx, w - MARGIN, h, g.light, lights.warm * g.light);
   }
   if (Number(theme.roles['print-relief'])) cutWindow(ctx, w, h);
 }
@@ -343,7 +288,8 @@ export class ScanGrowth {
   private known = false; // its own lines are here, or can't be had
   private growth: Growth | null = null;
   private solid = 0;
-  private t = 12;
+  private readonly lights: Lights;
+  private pass = 0; // seconds the lights still have to live through
   private life = 0;
   private light = 0;
   private seen = false;
@@ -355,6 +301,7 @@ export class ScanGrowth {
 
   constructor(readonly canvas: HTMLCanvasElement, id: string) {
     this.lines = standIn(id);
+    this.lights = new Lights(seedOf(id));
     this.sight = new IntersectionObserver((entries) => {
       this.seen = entries[entries.length - 1].isIntersecting;
       if (!this.seen) return;
@@ -419,7 +366,7 @@ export class ScanGrowth {
     const toward = (from: number, to: number, sec: number) => to + (from - to) * Math.exp(-dt / sec);
     this.life = toward(this.life, LIFE[g.mood], 1.2);
     this.light = toward(this.light, LIGHT[g.mood], 1);
-    this.t += dt * (0.35 + 0.65 * this.life);
+    this.pass += dt * (0.35 + 0.65 * this.life);
     if (this.from) {
       this.solid += dt / SETTLE_SEC;
       if (this.solid >= 1) this.from = null;
@@ -440,14 +387,17 @@ export class ScanGrowth {
     if (!this.growth) return;
     const ready = prepareCanvas(this.canvas);
     if (!ready) return;
-    drawGrowth(ready.ctx, ready.w, ready.h, this.t, {
+    const picture: GrowthPicture = {
       lines: this.watched || this.known ? this.lines : [],
       from: this.from,
       solid: this.solid,
       life: this.life,
       light: this.light,
       pages: this.growth.mood === 'done' ? [] : this.growth.pages,
-    });
+    };
+    if (picture.lines.length && this.light > 0) this.lights.live(this.pass, worldOf(ready.w, ready.h, picture));
+    this.pass = 0;
+    drawGrowth(ready.ctx, ready.w, ready.h, this.lights, picture);
   }
 }
 

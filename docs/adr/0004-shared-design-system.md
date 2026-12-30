@@ -419,9 +419,11 @@ The owner (30 Dec 2026): the lines feeling their way on looked like tentacles; w
 together. Three other pictures (loose notes, a sheet under a reading light, a constellation) were turned down: no new elements, the title
 screen's own lights instead.
 - *Out of a golden point, into a golden point.* Small lights fly across the window all the time, each trailing its voice's colour.
-- *Where it is read, they always take the same way*; it lies there as paint. Beyond it they play: they swing out, loop, circle each other in
-  pairs; some come loose, wind themselves up and end in nothing, some reach the golden point, which warms as they land.
+- *Where it is read, they always take the same way*; it lies there as paint. Beyond it each has a little life of its own (the owner liked best
+  the one that seemed to say "what is this? ah no, here"): weight and momentum, something it notices, darts to, looks at and leaves again,
+  another light it circles with for a while. Some give up, wind themselves up and end in nothing, some reach the golden point, which
+  warms as they land. Trails stay 3.6 s.
 - The more is read, the less they stray. As before, paint never runs ahead of what is really read, and a finished scan shows the piece's own
   lines, now gathered in the golden points at both ends like the title screen's.
 - Waiting, the lights are fainter and calmer; stopped, they go out and what was read stays. Reduced motion: one still picture.
-`src/scanGrowth.ts`; `growthOf` no longer says how far pages are being read, only how far they are.
+`src/scanLights.ts` (their life, no drawing), `src/scanGrowth.ts` (the picture); `growthOf` no longer says how far pages are being read, only how far they are.
