@@ -9,6 +9,9 @@ from 2026-12-14. Earlier singing work happened in "Acapella App Stimmtraining" (
 model, first app version) and "Set up local voice rendering on this Mac" (setup_mac.sh, done); their
 results are in this file and in docs/PLAN.md ("Singing voice in the app").
 
+**Voice care (places a voice still sings oddly):** a chat of its own since 2026-12-31, notes in
+`voice-training/VOICE-CARE.md`.
+
 ## Repos and branches (fork: github.com/AcapellaLightScore/lightscore)
 - `unsere-version`: everything for the one big PR to Daniel later this week (only when the owner says).
   It contains D50–D54 (voice display, Druck & Papier, ensemble heading, light and paper, voice light).
