@@ -36,6 +36,18 @@ Does it happen with every voice (1 to 4) or with one (5, or its settings)? Sing 
 | `alt1` | A3 to G4 | fades below G3, hardly recorded above C#5; strong breath or tension turns strange there; kept steadier by `style` |
 
 ## Open
+First list for `voices-v3` (owner, 31 Dec 2026; rebuilt from screenshots, tempo guessed at 100 to 116). Tried, before/after sent, **not in
+`render.py` yet: waiting for the owner's ear**. "Reads" = what the phone recogniser of `align.py` writes down for several takes; nobody listened here.
+- [ ] Crowded short syllables lose a sound (alt1: s of "das" before f, r of "nervös", "uns" between two words). Tried: in a syllable under 0.2 s, or
+      before a word-final fricative that meets a consonant, minimum lengths (vowel 0.06 s, final s/f/ch 0.085, other 0.045), missing time from the
+      phones that have more, then up to 0.045 s from before the syllable. Reads: "das" + f 0 of 3 -> 5 of 5, the r 0 of 3 -> 4 of 5, "uns" 0 of 3 -> 3 of 4.
+- [ ] "durch" loses its ch before z (alt1). Tried: 0.025 s of silence at the start of a z/t/k/p after a fricative. Reads: a ch 0 of 3 -> 5 of 5.
+- [ ] "durch" loses its ch, bass and all voices, slower: not reproduced (the ch is there and reads, but is much softer than the vowel). Tried: at
+      least 0.11 s and 5 dB louder in the spectrogram.
+- [ ] "pheonix" (score's misspelling) read letter by letter: to be read as "phoenix".
+- [ ] "flattern" with a long a (all voices). Tried: after a short vowel over 0.2 s the t inside the word 0.11 s instead of 0.06. Uncertain by measurement.
+- [ ] b of "back" lost after k (bass): one take of four. Tried: b, d, g after p, t, k at least 0.085 s.
+
 Heard by the owner earlier, on older models; hear again before working on them:
 - [ ] Fast syllables slur into each other (all voices).
 - [ ] T at the start of a word sounds like D (English above all).
