@@ -918,6 +918,52 @@ class RenderGroups(unittest.TestCase):
         out = r.onset_room(dur, ['SP', 'en/hh', 'en/aw', 'en/l', 'en/ay', 'SP'], self.marks({1, 3}))
         self.assertEqual((out[2], out[3], out[4]), (36 + 22 - fr(0.1), fr(0.1), 15))
 
+    def test_crowded_syllables_keep_every_sound(self):
+        r, fr = self.render, self.render.fr
+        # das viel on a sixteenth: the s grows, the i stays on its beat; before the a the rest gives a little.
+        seq = ['SP', 'de/d', 'de/a', 'de/s', 'de/f', 'de/iː', 'de/l', 'SP']
+        dur = np.array([60, 4, 5, 4, 4, 20, 9, 30])
+        out = r.crowded_syllables(dur, seq, self.marks({1, 4}, ends={3, 6}))
+        self.assertEqual(out[3], fr(0.085))
+        self.assertGreaterEqual(out[2], fr(0.06))
+        self.assertEqual((out[:5].sum(), out[5], out.sum()), (dur[:5].sum(), 20, dur.sum()))
+        self.assertLessEqual(dur[0] - out[0], fr(0.045))
+        # After a rest never earlier than the app lets the voice in.
+        dur = np.array([60, 10, 5, 4, 4, 20, 9, 30])
+        out = r.crowded_syllables(dur, seq, self.marks({1, 4}, ends={3, 6}))
+        self.assertLessEqual(dur[0] - out[0] + 10, max(10, fr(r.GATE_EARLY)))
+        # A syllable with time enough stays as it is.
+        dur = np.array([60, 4, 30, 10, 6, 20, 9, 30])
+        self.assertTrue(np.array_equal(r.crowded_syllables(dur, seq, self.marks({1, 4}, ends={3, 6})), dur))
+
+    def test_clear_consonants_only_where_meant(self):
+        r, fr = self.render, self.render.fr
+        # music back: the b grows; und der (t, d: one closure) does not.
+        dur = np.array([30, 12, 5, 5, 40, 30])
+        out = r.clear_consonants(dur, ['SP', 'en/ih', 'en/k', 'en/b', 'en/ae', 'SP'], self.marks({3}, ends={2}))
+        self.assertEqual((out[3], out[4], out.sum()), (fr(0.085), 40, dur.sum()))
+        same = r.clear_consonants(dur, ['SP', 'de/ʊ', 'de/t', 'de/d', 'de/eː', 'SP'], self.marks({3}, ends={2}))
+        self.assertTrue(np.array_equal(same, dur))
+        # flattern: a longer t after a long held short a; spa-ter (long vowel) stays.
+        dur = np.array([30, 30, 5, 17, 30])
+        fast = np.array([30, 20, 5, 13, 30])                                 # faster: less of it
+        self.assertLess(r.clear_consonants(fast, ['SP', 'de/a', 'de/t', 'de/ɐ', 'SP'], self.marks())[2], fr(0.1))
+        self.assertEqual(r.clear_consonants(dur, ['SP', 'de/a', 'de/t', 'de/ɐ', 'SP'], self.marks())[2], fr(0.11))
+        self.assertEqual(r.clear_consonants(dur, ['SP', 'de/ɛː', 'de/t', 'de/ɐ', 'SP'], self.marks())[2], 5)
+
+    def test_gap_between_ch_and_z_only(self):
+        r = self.render
+        dur = np.array([30, 5, 7, 9, 6, 20, 30])
+        seq = ['SP', 'de/ʊ', 'de/ʁ', 'de/ç', 'de/ts', 'de/iː', 'SP']
+        marks = self.marks({4}, ends={3})
+        self.assertEqual(r.word_gaps(seq, dur, marks), [(51, 53, None)])
+        out = r.clear_consonants(dur, seq, marks)
+        self.assertEqual((out[4], out[5], out.sum()), (8, 20, dur.sum()))
+        for before, start in (('de/s', 'de/ts'), ('de/ç', 'de/t'), ('de/ʃ', 'de/t')):      # das Zelt, durch Tau
+            other = seq[:3] + [before, start] + seq[5:]
+            self.assertEqual(r.word_gaps(other, dur, marks), [])
+        self.assertEqual(r.word_gaps(seq, dur, self.marks({4})), [])                       # inside a word
+
     def test_consonants_neither_lost_nor_drawn_out(self):
         r, fr = self.render, self.render.fr
         # fürs er-: the s of 0.035 s gets 0.06 s, from the glide and the ü (the glide keeps a little).

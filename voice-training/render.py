@@ -307,6 +307,8 @@ def options(argv=None):
                     help='the acoustic model: onnx (default; measured on an M5 Pro with loaded workers, '
                          'PyTorch on the GPU was no faster); auto = PyTorch on the Apple GPU when there is '
                          'one and torch_acoustic.py prepare has run, else ONNX; torch = PyTorch (GPU or CPU)')
+    ap.add_argument('--clear', action=argparse.BooleanOptionalAction, default=False,
+                    help='clearer consonants in crowded syllables and between words (on trial, VOICE-CARE.md)')
     ap.add_argument('--threads', type=int, default=0, help='CPU threads per voice model (default: one per core)')
     ap.add_argument('--spin', action='store_true', help='idle threads wait busily, as before (for check_speed.py)')
     ap.add_argument('--cache', default=os.path.expanduser('~/.cache/lightscore-voice'))
@@ -422,6 +424,9 @@ class Singer:
         ph_dur = held_hums(ph_dur, seq, word_div, marks.hums)
         ph_dur = onset_room(ph_dur, seq, marks)
         ph_dur = consonant_room(ph_dur, seq, marks)
+        if a.clear:
+            ph_dur = crowded_syllables(ph_dur, seq, marks)
+            ph_dur = clear_consonants(ph_dur, seq, marks)
         n_frames = int(ph_dur.sum())
         nm = np.array([[f for f in filled]], np.float32)
         rest = np.array([[n is None for n in note_midi]], bool)
@@ -436,6 +441,8 @@ class Singer:
         # Silence before a word's stop (zu Taube, fast dm dm): made on the spectrogram, after timing and pitch
         # (the closure's time comes from the vowel before it, so what precedes it keeps its length).
         ph_dur, quiet = stop_closures(seq, ph_dur, marks)
+        if a.clear:
+            quiet += word_gaps(seq, ph_dur, marks)
         # The lead-in rest silent up to the first word: before a voiced stop (d, b, g) the voice hummed
         # through it, 0.15 s nearly as loud as the singing -- heard where a phrase starts right after the
         # one before ("down | day": a dull extra syllable after "down"). Made silent with the quietest
@@ -451,6 +458,8 @@ class Singer:
             'depth': np.array(a.depth, np.float32), 'steps': np.array(a.steps, np.int64),
             **self.singer_input('acoustic', speaker, n_frames)})[0]
         mel[0] = silence(mel[0], quiet)
+        if a.clear:
+            mel[0] = louder_ch(mel[0], seq, ph_dur, marks)
         if lead > 0:
             floor = mel[0].min(axis=0)
             mel[0][:lead] = floor
@@ -633,6 +642,142 @@ def consonant_room(ph_dur: np.ndarray, seq, marks) -> np.ndarray:
               and i - 1 not in marks.glides and out[i] > fr(0.09)):
             out[i - 1] += out[i] - fr(0.09)
             out[i] = fr(0.09)
+    return out
+
+
+def _final_before_consonant(seq, i: int, marks) -> bool:
+    """A word's last sound with the next word's consonant straight after it (das | viel)."""
+    return i in marks.ends and i + 1 in marks.onsets
+
+
+def crowded_syllables(ph_dur: np.ndarray, seq, marks, early: float = 0.045, final: float = 0.085,
+                      swallowed: int = 2) -> np.ndarray:
+    """Room for every sound of a crowded syllable. On a sixteenth the closing consonants and the next word's
+    first share 0.15 s with the vowel, and one of them is not heard: the s of "das viel", the r of "nervös",
+    the whole "un" of "was uns noch".
+
+    Looked at: syllables whose vowel is `swallowed` (two frames or less), and those whose word ends on s, f, sch, ch
+    before a consonant. (All syllables under 0.2 s: alt1 then read worse in fast German.) Each sound
+    has a least length (such an ending `final`, a vowel or other fricative 0.06 s, the rest 0.045 s, stops as they
+    are); what is missing comes first from the syllable's own longer sounds, then from what is before it: the
+    syllable starts up to `early` s before its note. Not where the app would cut that off (it lets the voice in
+    0.15 s before a consonant after a rest, 0.04 s before a vowel) or dip in it (vowel after vowel).
+    German only: English lines read no better with it (18 lines, 0.15 s a syllable), so they stay as they are."""
+    out = ph_dur.copy()
+    n = len(seq)
+    syllable = lambda k: vowel(seq[k]) and k not in marks.glides  # noqa: E731
+    for v in [k for k in range(n) if syllable(k)]:
+        e = v + 1
+        while e < n and seq[e] not in ('SP', 'AP') and not syllable(e):
+            e += 1
+        idx = range(v, e)
+        ending = [k for k in idx if _ph(seq[k]) in FRICATIVES and _final_before_consonant(seq, k, marks)]
+        if len(idx) < 3 or not seq[v].startswith('de/') or not (ending or out[v] <= swallowed):
+            continue
+        least = {}
+        for k in idx:
+            ph = _ph(seq[k])
+            least[k] = (int(out[k]) if ph in STOPS else fr(final) if k in ending
+                        else fr(0.06) if k == v or ph in FRICATIVES else fr(0.045))
+
+        def shortest():
+            """The sound missing most of its least length, or None."""
+            short = [k for k in idx if out[k] < least[k]]
+            return min(short, key=lambda k: out[k] / least[k]) if short else None
+
+        q = shortest()
+        while q is not None:
+            d = max(idx, key=lambda k: out[k] - least[k])
+            if out[d] <= least[d]:
+                break
+            out[d] -= 1
+            out[q] += 1
+            q = shortest()
+        if q is None:
+            continue
+        b = v - 1
+        while b in marks.onsets:
+            b -= 1
+        if b < 0:
+            continue
+        left = fr(early)
+        if seq[b] in ('SP', 'AP'):
+            left = min(left, fr(GATE_EARLY) - int(out[b + 1:v].sum()) if b < v - 1 else fr(0.03))
+            givers = [b]
+        elif b == v - 1 and vowel(seq[b]):
+            continue
+        else:
+            givers = _donors(seq, b, marks)
+        while left > 0 and q is not None:
+            d = next((k for k in givers if out[k] > fr(0.06)), None)
+            if d is None:
+                break
+            out[d] -= 1
+            out[q] += 1
+            left -= 1
+            q = shortest()
+    return out
+
+
+# Stops made elsewhere in the mouth: "und der" (t, d: one closure) flows on as before.
+OTHER_STOPS = {'b': ('t', 'k'), 'd': ('p', 'k'), 'g': ('p', 't'), 'ɡ': ('p', 't')}
+SHORT_VOWELS = {'a', 'ɛ', 'ɪ', 'ɔ', 'ʊ', 'œ', 'ʏ'}
+
+
+def _soft_ch(seq, i: int, marks) -> bool:
+    """The ch of "durch" before a consonant: after an R, much softer than the vowel."""
+    return (seq[i] == 'de/ç' and i > 0 and _ph(seq[i - 1]) in ('ʁ', 'ɐ') and _final_before_consonant(seq, i, marks))
+
+
+def clear_consonants(ph_dur: np.ndarray, seq, marks) -> np.ndarray:
+    """Longer, their time from the vowel before (no note moves):
+    - the ch of "durch" before a consonant (0.11 s);
+    - a b, d, g that starts a word right after another word's p, t, k of another place (music back: 0.085 s);
+    - a z after another word's ch, two frames for its closure (word_gaps);
+    - in German a p, t, k after a short vowel held over 0.2 s (flattern: up to 0.11 s, else heard "flaatern")."""
+    out = ph_dur.copy()
+    for i in range(1, len(seq)):
+        ph = _ph(seq[i])
+        want, donors, keep = 0.0, [], 0.06
+        if _z_after_ch(seq, i, marks):
+            out[i] += _borrow(out, seq, _donors(seq, i - 2, marks), 2, 0.045)
+            continue
+        if _soft_ch(seq, i, marks):
+            want, donors = 0.11, _donors(seq, i - 1, marks)
+        elif i in marks.onsets and i - 1 in marks.ends and _ph(seq[i - 1]) in OTHER_STOPS.get(ph, ()):
+            want, donors = 0.085, _donors(seq, i - 2, marks)
+        elif (ph in ('p', 't', 'k') and seq[i].startswith('de/') and i not in marks.onsets and i + 1 < len(seq)
+              and vowel(seq[i + 1]) and _ph(seq[i - 1]) in SHORT_VOWELS and out[i - 1] > fr(0.2)):
+            want = min(0.11, 0.28 * float(out[i - 1] + out[i]) * FRAME)      # faster: shorter, or it reads "flatsern"
+            donors, keep = [i - 1], 0.15
+        need = fr(want) - int(out[i]) if want else 0
+        if need > 0:
+            out[i] += _borrow(out, seq, donors, need, keep)
+    return out
+
+
+def _z_after_ch(seq, i: int, marks) -> bool:
+    return _ph(seq[i]) == 'ts' and _ph(seq[i - 1]) in ('ç', 'x') and _final_before_consonant(seq, i - 1, marks)
+
+
+def word_gaps(seq, ph_dur: np.ndarray, marks) -> list:
+    """Two frames of silence as the closure of a z that starts a word right after another word's ch ("durch
+    ziehn": ch and z were one hiss, heard "dur-ziehn"); clear_consonants gives the z that time. After s, sch, f, and
+    before t, k, p it did harm: "das Zelt" read as "Welt", "Tal" as "Dal"."""
+    starts = [int(ph_dur[:i].sum()) for i in range(1, len(seq)) if _z_after_ch(seq, i, marks) and ph_dur[i] > 3]
+    return [(a, a + 2, None) for a in starts]
+
+
+def louder_ch(mel: np.ndarray, seq, ph_dur: np.ndarray, marks, db: float = 5.0) -> np.ndarray:
+    """The ch of "durch" before a consonant `db` louder, its first and last frame half of that."""
+    out = mel.copy()
+    for i in range(len(seq)):
+        if _soft_ch(seq, i, marks) and ph_dur[i] > 0:
+            a = int(ph_dur[:i].sum())
+            gain = np.full(int(ph_dur[i]), db / 20 * np.log(10))
+            gain[0] /= 2
+            gain[-1] /= 2
+            out[a:a + len(gain)] += gain[:, None]
     return out
 
 

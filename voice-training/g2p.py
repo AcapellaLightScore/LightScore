@@ -39,6 +39,9 @@ ENGLISH_SUNG = {
     'tears': ['t', 'ih1', 'r', 'z'],
 }
 
+# English words often misspelt in scores: read as meant (pheonix came out as fe-o-nix).
+ENGLISH_MISSPELT = {'pheonix': 'phoenix'}
+
 # Aspiration and the palatal allophones of k/g are not separate sounds for a singer.
 ASPIRATED = {'pʰ': 'p', 'tʰ': 't', 'kʰ': 'k', 'cʰ': 'k', 'c': 'k', 'ɟ': 'ɡ'}
 SYLLABIC = {'n̩': ['ə', 'n'], 'm̩': ['ə', 'm'], 'l̩': ['ə', 'l']}
@@ -188,6 +191,7 @@ class G2P:
         bare = re.fullmatch(r'([bdtgk])([mn])', word)
         if bare:
             return [bare.group(1), 'ah1', bare.group(2)], 'vocable'
+        word = ENGLISH_MISSPELT.get(word, word)
         if word in self.cmu:
             variants = [[p.lower() for p in v] for v in self.cmu[word]]
             if word in ENGLISH_SUNG:
