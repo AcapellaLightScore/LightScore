@@ -37,8 +37,8 @@ Does it happen with every voice (1 to 4) or with one (5, or its settings)? Sing 
 
 ## Open
 First list for `voices-v3` (owner, 31 Dec 2026; rebuilt from screenshots at a guessed 100 to 116 bpm; the owner: all ten better,
-the tempo is 100). **In `render.py` behind `--clear`, off; to do: `CLEAR = True` in `render_service.py`
-and raise `VERSION` with his word.** "Reads" = what the phone recogniser of `align.py` writes down for several takes; nobody listened here.
+the tempo is 100). **Switched on 1 Jan 2027 with the owner's word: `CLEAR = True`, `VERSION` 2027.01.01.** Left open here until the owner has heard them in the app.
+"Reads" = what the phone recogniser of `align.py` writes down for several takes; nobody listened here.
 - [ ] Crowded short syllables lose a sound: s of "das" before f, r of "nervös", "uns" between two words (alt1): `crowded_syllables`. At 130 bpm the s
       is better, the r and "uns" still go: 0.115 s hold no more.
 - [ ] "durch" before z: `word_gaps`, `clear_consonants`. Before other consonants: a little longer and 5 dB louder (`louder_ch`).

@@ -52,10 +52,10 @@ from balance import asked
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCAL = os.path.join(HERE, '.local')
 # Bump when the rendered audio for the same request changes (renderer or converter behaviour).
-VERSION = '2026.12.29'
+VERSION = '2027.01.01'
 # Clearer consonants (render.py --clear) and English passages in German pieces read as English (g2p.mark_english):
-# on trial, VOICE-CARE.md. To switch on: True here, and a new VERSION.
-CLEAR = False
+# on since 2027.01.01 (the owner heard them, VOICE-CARE.md). Switching it needs a new VERSION.
+CLEAR = True
 OFFSET_SEC = 0.4          # render.py starts every voice with this much silence before beat 0
 MAX_BODY = 20 * 1024 * 1024
 # speaker: the singer's name in the model. sung: what the training recordings cover (1st and 99th
