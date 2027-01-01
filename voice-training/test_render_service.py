@@ -798,20 +798,22 @@ class TorchAcousticParity(unittest.TestCase):
 
 class EnglishInGerman(unittest.TestCase):
     class Dictionaries:
-        cmu = dict.fromkeys("that's how i feel love you so in am was man will the hand we find dab song baby".split())
-        de = dict.fromkeys('ich so in am was man will hand der song baby i love you how the find'.split())
+        import cmudict
+        cmu = cmudict.dict()
 
     def marked(self, text):
         from g2p import mark_english
         lines = ['de 60', 'rest 1'] + [f'{w} A3 1' for w in text.split()]
         return ' '.join(l.split()[0] for l in mark_english(lines, self.Dictionaries())[2:])
 
-    def test_passages_are_marked(self):
+    def test_english_is_marked(self):
         self.assertEqual(self.marked("Freund that's how I feel heute"), "Freund that's@en how@en I@en feel@en heute")
         self.assertEqual(self.marked('we will find you sagt er'), 'we@en will@en find@en you@en sagt er')
+        self.assertEqual(self.marked('mein Job ist amazing und easy'), 'mein Job@en ist amazing@en und easy@en')
 
-    def test_german_stays_german(self):
-        for text in ('ich war so in dich', 'am was man will so in der hand', 'baby song baby song', 'dab dab dab dab', 'love you ich'):
+    def test_german_and_scat_stay(self):
+        for text in ('ich war so in dich', 'am was man will so in der hand', 'Baby Song Team', 'ich find dich so', 'des is red net',
+                     'der Tag am See', 'dub dub dub', 'ba be bi bo bu', 'we wi wo', 'Tick tack'):
             self.assertEqual(self.marked(text), text)
 
 

@@ -45,12 +45,14 @@ and raise `VERSION` with his word.** "Reads" = what the phone recogniser of `ali
 - [ ] "flattern" with a long a; b of "back" after k: `clear_consonants`.
 - [ ] "mm" on high notes (alt1, A4) still more open than her recorded hums: needs recordings (short "mm mm mm" on changing notes; so far 39 s in
       five long single notes).
-- [ ] Second list (1 Jan 2027, 164 bpm): t inside a word sung as d (klimatisiert, Latein, Orientierung; alt1 most). Cause: in quick singing the
+- [ ] Second list (1 Jan 2027, 164 bpm; the owner: much better): t inside a word sung as d (klimatisiert, Latein, Orientierung; alt1 most). Cause: in quick singing the
       variance model leaves the voicing on through the t (-20 dB, where a good t has -65). `voiceless_stops` lowers that curve for p, t, k and
       nothing else. Reads (alt1, 3 takes of 11 words): "heute" 0 -> 3 of 3, "Vater" 0 -> 3, "klimatisiert" 0 -> 3. It should help "T at the start
       of a word sounds like D" too. Over 42 lines, three voices: p and t lost 28 -> 17 times, all consonants 44 % -> 43 %, nothing worse.
-- [ ] English passages in a German piece read as English: `mark_english` in `g2p.py`, used by the service with `CLEAR`. Three English words in a row or
-      more; none of 1,900 words of our German texts is taken for English. Shorter ones stay German.
+- [ ] English words in a German piece read as English, single ones too, where German has no such word (owner, 1 Jan 2027): `mark_english` in `g2p.py`
+      with `english_words.txt`, used by the service with `CLEAR`. Loanwords stay German unless the dictionary misreads them (cool, Job, Hit).
+      Of 1,900 words of our German texts one is marked, rightly ("Groove"). Other languages (Latin, Italian, French) have no voice of
+      their own: the voices only know German and English sounds.
 - [x] "Fiesta" over three notes has three syllables (`g2p.py`, not behind the switch). "Flecken" with a long e: as "flattern", `clear_consonants`.
 - [x] "pheonix" (misspelt in a score) is read as "phoenix" (`g2p.py`, not behind the switch).
 

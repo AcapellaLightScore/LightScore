@@ -234,42 +234,63 @@ more just only now then show rock here there again away tonight forever together
 # Of these the ones that are German words as well say nothing by themselves (am, was, man, die Hand, so, in).
 BOTH = {'am', 'was', 'man', 'hand', 'her', 'he', 'do', 'may', 'an', 'all', 'war', 'will', 'bad', 'here', 'star', 'stars', 'song', 'baby',
         'light', 'so', 'in', 'on', 'no', 'not', 'hold', 'live', 'just', 'sing'}
+# Alone they may be German after all: dialect and shortened verbs (i hob, des is, ich find, red net), voice exercises (be, go).
+NOT_ALONE = {'i', 'is', 'us', 'at', 'find', 'red', 'net', 'ham', 'send', 'sink', 'wart', 'wander', 'mid', 'men', 'let', 'may', 'mum',
+             'be', 'we', 'me', 'he', 'she', 'go', 'do', 'to', 'my', 'no', 'or', 'up', 'of', 'by', 'if', 'ma', 'rock', 'show', 'did', 'then',
+             'see', 'end', 'kiss'}
+# Scat and sounds, however English.
+SOUNDS = {'dub', 'duh', 'dui', 'ding', 'dong', 'bang', 'tack', 'dang', 'ting'}
+# Never inside an English passage, though the English dictionary lists them (names, loans).
+GERMAN_ONLY = set('und ich du der das ist ein mein dein sein nicht mit von zu auf im am um er es wir ihr sie dich mich dir mir sich wie wo ja'.split())
+# Loanwords Germans say the English way and the German dictionary misreads (cool: uːl, Job: joːp, Hit: çɪt).
+ENGLISH_LOANS = set('cool job jobs boy boys cowboy cowboys jeans jazz hit hits weekend lady'.split())
 ENGLISH_MARK = '@en'
 
 
-def mark_english(lines: list[str], g2p: G2P) -> list[str]:
-    """The lines of a German render.py score (word, notes, beats) with English passages marked word by word
-    (how@en), to be read as English: read as German "that's how I feel" comes out as "tats hoff ie fehl".
+def english_words() -> set[str]:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'english_words.txt'), encoding='utf-8') as f:
+        return {l.strip() for l in f if l.strip() and not l.startswith('#')}
 
-    A passage is at least three words in a row (rests between them do not matter) that are all in the English
-    dictionary, two of them common English ones that are not German. Single words (Baby, Song, Show) stay as the German
-    dictionary reads them, and so does scat (the English dictionary knows dab, duh, tiki)."""
+
+def mark_english(lines: list[str], g2p: G2P) -> list[str]:
+    """The lines of a German render.py score (word, notes, beats) with English words marked (how@en), to be read as
+    English: read as German "that's how I feel" comes out as "tats hoff ie fehl".
+
+    A word is English where German has none of its own (owner, 2027-01-01): english_words.txt and a few loanwords.
+    Others that German knows (Baby, Song, Team) stay as Germans say them, and scat stays scat. Words of both languages
+    (so, in, all, hand) are English only within a passage: three words in a row or more, rests between them or not, all
+    in the English dictionary and two of them surely English; at its ends they are left to the German around it."""
+    listed = english_words()
     out = list(lines)
     words = [(k, words_of(l.split()[0])) for k, l in enumerate(lines) if k and l.split() and l.split()[0] not in ('rest', 'breath', 'dyn')]
-    only = lambda w: w in ENGLISH_ONLY and w not in BOTH  # noqa: E731
-    contraction = lambda w: "'" in w and w not in g2p.de  # noqa: E731  (that's, don't)
+
+    def sure(w):
+        if w in BOTH or w in SOUNDS or w not in g2p.cmu:
+            return False
+        return w in ENGLISH_ONLY or ((w in listed or w.removesuffix("'s") in listed) and not (VOCABLE.match(w) or HUM.match(w)))
+
+    marked = {k for k, ws in words if len(ws) == 1 and ((sure(ws[0]) and ws[0] not in NOT_ALONE) or ws[0] in ENGLISH_LOANS)}
     run: list = []
 
     def close():
-        # Words of both languages at the ends are left to the German around them.
-        sure = lambda w: only(w) or contraction(w)  # noqa: E731
         while run and not sure(run[0][1]):
             run.pop(0)
         while run and not sure(run[-1][1]):
             run.pop()
-        if len(run) >= 3 and sum(only(w) for _, w in run) >= 2:
-            for k, _ in run:
-                first, _, rest = out[k].partition(' ') if ' ' in out[k] else out[k].partition('\t')
-                out[k] = f'{first}{ENGLISH_MARK} {rest}'
+        if len(run) >= 3 and sum(sure(w) for _, w in run) >= 2:
+            marked.update(k for k, _ in run)
         run.clear()
 
     for k, ws in words:
         w = ws[0] if len(ws) == 1 else ''
-        if w in g2p.cmu and not (VOCABLE.match(w) and w not in ENGLISH_ONLY):
+        if w in g2p.cmu and w not in GERMAN_ONLY and (sure(w) or not VOCABLE.match(w)):
             run.append((k, w))
         else:
             close()
     close()
+    for k in marked:
+        first, rest = out[k].split(None, 1)
+        out[k] = f'{first}{ENGLISH_MARK} {rest}'
     return out
 
 
