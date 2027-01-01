@@ -36,13 +36,17 @@ Does it happen with every voice (1 to 4) or with one (5, or its settings)? Sing 
 | `alt1` | A3 to G4 | fades below G3, hardly recorded above C#5; strong breath or tension turns strange there; kept steadier by `style` |
 
 ## Open
-First list for `voices-v3` (owner, 31 Dec 2026; rebuilt from screenshots at a guessed 100 to 116 bpm; the owner: all ten better, the
-real tempo is probably higher). **In `render.py` behind `--clear`, off by default; to do: owner hears it at 130 bpm, then switch the default on
+First list for `voices-v3` (owner, 31 Dec 2026; rebuilt from screenshots at a guessed 100 to 116 bpm; the owner: all ten better,
+the tempo is 100). **In `render.py` behind `--clear`, off by default; to do: switch the default on
 and raise `VERSION` with his word.** "Reads" = what the phone recogniser of `align.py` writes down for several takes; nobody listened here.
 - [ ] Crowded short syllables lose a sound: s of "das" before f, r of "nervös", "uns" between two words (alt1): `crowded_syllables`. At 130 bpm the s
       is better, the r and "uns" still go: 0.115 s hold no more.
 - [ ] "durch" before z: `word_gaps`, `clear_consonants`. Before other consonants: a little longer and 5 dB louder (`louder_ch`).
 - [ ] "flattern" with a long a; b of "back" after k: `clear_consonants`.
+- [ ] "mm" in a German piece sung as "ah-m" (alt1, clearest; bass and matteo a little): not `--clear`, which is off. `glossary.json` respells m, mm,
+      mmm, mmmm as "ämmm" (ticked in December, with the first bass model). A plain "mm" reads and measures as a hum for bass and matteo, mostly
+      for alt1 (on A4 more open than her recorded hums). To do with the owner's word: say "mm" in the glossary; his Mac's own ticks win over it, so
+      there in the lab too. Only pieces with such syllables are sung anew, no `VERSION`. alt1 recorded 39 s of hums, five long single notes.
 - [x] "pheonix" (misspelt in a score) is read as "phoenix" (`g2p.py`, not behind the switch).
 
 Side effects looked for (own texts, three voices, 0.11 to 0.5 s a syllable, without and with):
