@@ -796,6 +796,25 @@ class TorchAcousticParity(unittest.TestCase):
         self.assertLess(float(np.abs(mel - ref).max()), 1e-3)
 
 
+class EnglishInGerman(unittest.TestCase):
+    class Dictionaries:
+        cmu = dict.fromkeys("that's how i feel love you so in am was man will the hand we find dab song baby".split())
+        de = dict.fromkeys('ich so in am was man will hand der song baby i love you how the find'.split())
+
+    def marked(self, text):
+        from g2p import mark_english
+        lines = ['de 60', 'rest 1'] + [f'{w} A3 1' for w in text.split()]
+        return ' '.join(l.split()[0] for l in mark_english(lines, self.Dictionaries())[2:])
+
+    def test_passages_are_marked(self):
+        self.assertEqual(self.marked("Freund that's how I feel heute"), "Freund that's@en how@en I@en feel@en heute")
+        self.assertEqual(self.marked('we will find you sagt er'), 'we@en will@en find@en you@en sagt er')
+
+    def test_german_stays_german(self):
+        for text in ('ich war so in dich', 'am was man will so in der hand', 'baby song baby song', 'dab dab dab dab', 'love you ich'):
+            self.assertEqual(self.marked(text), text)
+
+
 class HumsAndScat(unittest.TestCase):
     """Hums, however they are written, are one held nasal (espeak spelt "mmmm" as "em em em em");
     "nga" and "ngga" give a voiced, soft g to try."""
@@ -963,6 +982,21 @@ class RenderGroups(unittest.TestCase):
             other = seq[:3] + [before, start] + seq[5:]
             self.assertEqual(r.word_gaps(other, dur, marks), [])
         self.assertEqual(r.word_gaps(seq, dur, self.marks({4})), [])                       # inside a word
+
+    def test_voiceless_stops_lose_their_voice_only(self):
+        r = self.render
+        seq = ['SP', 'de/ɔʏ', 'de/t', 'de/ə', 'de/d', 'de/a', 'SP']
+        dur = np.array([5, 10, 5, 10, 5, 10, 5])
+        curves = {'voicing': np.full((1, 50), -20.0, np.float32), 'breathiness': np.full((1, 50), -45.0, np.float32)}
+        out = r.voiceless_stops(curves, seq, dur)
+        self.assertTrue((out['voicing'][0, 15:20] <= -45).all())
+        rest = np.r_[0:15, 20:50]
+        self.assertTrue((out['voicing'][0, rest] == -20).all())                   # vowels and the d as they were
+        self.assertIs(out['breathiness'], curves['breathiness'])
+        self.assertTrue((curves['voicing'] == -20).all())
+        # water: Americans voice that t.
+        water = r.voiceless_stops(curves, ['SP', 'en/ao', 'en/t', 'en/er', 'en/d', 'en/aa', 'SP'], dur)
+        self.assertTrue((water['voicing'] == -20).all())
 
     def test_consonants_neither_lost_nor_drawn_out(self):
         r, fr = self.render, self.render.fr

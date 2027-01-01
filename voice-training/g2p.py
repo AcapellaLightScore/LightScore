@@ -31,6 +31,9 @@ GERMAN_FIXES = {
     'nem': ['n', 'ə', 'm'],
 }
 
+# German words written over more notes than the dictionary gives them syllables: (word, notes): phones.
+GERMAN_BY_NOTES = {('fiesta', 3): ['f', 'iː', 'ɛ', 's', 't', 'a']}          # the dictionary: fiːsta
+
 # English words read two ways: the one songs mean (the wind blows, tears are cried). The dictionary
 # lists the verb first; to wind, to tear are rare in lyrics.
 ENGLISH_SUNG = {
@@ -212,9 +215,62 @@ class G2P:
             phones, src = self.english(word, syllables)
             phones = one_vowel(phones, 'en')
             return phones, [arpa_tokens(p) for p in phones], src
-        phones, src = self.german(word)
+        if (word, syllables) in GERMAN_BY_NOTES:
+            phones, src = list(GERMAN_BY_NOTES[word, syllables]), 'fixed'
+        else:
+            phones, src = self.german(word)
         phones = one_vowel(phones, 'de')
         return phones, [german_tokens(p) for p in phones], src
+
+
+# English words that the German dictionary knows too (from song titles and names), but German lyrics do not mean.
+ENGLISH_ONLY = set("""the i you your my me we he she they them her our this that these those what when where why who how which
+is are am be been was were do does did have has had can could will would shall should may might must not don't
+and or but if of to for from with at by on up down out into over about all every some no yes never always ever
+love baby heart night day time life world home way girl boy man people god lord soul eye eyes hand hands sky sun moon star
+stars light dream dreams fire rain sea river road call know see say tell come go get let make take give want need feel
+think look like keep hold run walk sing song dance play live believe remember wait stay leave good bad little big new old
+more just only now then show rock here there again away tonight forever together one two three four""".split())
+# Of these the ones that are German words as well say nothing by themselves (am, was, man, die Hand, so, in).
+BOTH = {'am', 'was', 'man', 'hand', 'her', 'he', 'do', 'may', 'an', 'all', 'war', 'will', 'bad', 'here', 'star', 'stars', 'song', 'baby',
+        'light', 'so', 'in', 'on', 'no', 'not', 'hold', 'live', 'just', 'sing'}
+ENGLISH_MARK = '@en'
+
+
+def mark_english(lines: list[str], g2p: G2P) -> list[str]:
+    """The lines of a German render.py score (word, notes, beats) with English passages marked word by word
+    (how@en), to be read as English: read as German "that's how I feel" comes out as "tats hoff ie fehl".
+
+    A passage is at least three words in a row (rests between them do not matter) that are all in the English
+    dictionary, two of them common English ones that are not German. Single words (Baby, Song, Show) stay as the German
+    dictionary reads them, and so does scat (the English dictionary knows dab, duh, tiki)."""
+    out = list(lines)
+    words = [(k, words_of(l.split()[0])) for k, l in enumerate(lines) if k and l.split() and l.split()[0] not in ('rest', 'breath', 'dyn')]
+    only = lambda w: w in ENGLISH_ONLY and w not in BOTH  # noqa: E731
+    contraction = lambda w: "'" in w and w not in g2p.de  # noqa: E731  (that's, don't)
+    run: list = []
+
+    def close():
+        # Words of both languages at the ends are left to the German around them.
+        sure = lambda w: only(w) or contraction(w)  # noqa: E731
+        while run and not sure(run[0][1]):
+            run.pop(0)
+        while run and not sure(run[-1][1]):
+            run.pop()
+        if len(run) >= 3 and sum(only(w) for _, w in run) >= 2:
+            for k, _ in run:
+                first, _, rest = out[k].partition(' ') if ' ' in out[k] else out[k].partition('\t')
+                out[k] = f'{first}{ENGLISH_MARK} {rest}'
+        run.clear()
+
+    for k, ws in words:
+        w = ws[0] if len(ws) == 1 else ''
+        if w in g2p.cmu and not (VOCABLE.match(w) and w not in ENGLISH_ONLY):
+            run.append((k, w))
+        else:
+            close()
+    close()
+    return out
 
 
 def one_vowel(phones: list[str], lang: str) -> list[str]:

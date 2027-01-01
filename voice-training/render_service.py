@@ -53,6 +53,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LOCAL = os.path.join(HERE, '.local')
 # Bump when the rendered audio for the same request changes (renderer or converter behaviour).
 VERSION = '2026.12.29'
+# Clearer consonants (render.py --clear) and English passages in German pieces read as English (g2p.mark_english):
+# on trial, VOICE-CARE.md. To switch on: True here, and a new VERSION.
+CLEAR = False
 OFFSET_SEC = 0.4          # render.py starts every voice with this much silence before beat 0
 MAX_BODY = 20 * 1024 * 1024
 # speaker: the singer's name in the model. sung: what the training recordings cover (1st and 99th
@@ -722,6 +725,13 @@ class Service:
         return out.getvalue()
 
     def score_text(self, job: Job, pid: str, tmp: str, xml: str) -> str:
+        text = self.converted(job, pid, tmp, xml)
+        if CLEAR and job.language == 'de':
+            from g2p import mark_english
+            text = '\n'.join(mark_english(text.splitlines(), self.g2p)) + '\n'
+        return text
+
+    def converted(self, job: Job, pid: str, tmp: str, xml: str) -> str:
         """The voice as a render.py score: from the app's timeline, or converted from MusicXML."""
         r = job.req
         if r.get('timeline') is not None:
@@ -747,7 +757,7 @@ class Worker:
     def command(self):
         a = self.service.a
         return [sys.executable, os.path.join(HERE, 'render.py'), '--serve', '--model', a.model,
-                '--vocoder', a.vocoder, '--diffsinger', a.diffsinger]
+                '--vocoder', a.vocoder, '--diffsinger', a.diffsinger] + (['--clear'] if CLEAR else [])
 
     def warm(self):
         try:

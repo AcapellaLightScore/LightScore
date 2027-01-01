@@ -37,7 +37,7 @@ Does it happen with every voice (1 to 4) or with one (5, or its settings)? Sing 
 
 ## Open
 First list for `voices-v3` (owner, 31 Dec 2026; rebuilt from screenshots at a guessed 100 to 116 bpm; the owner: all ten better,
-the tempo is 100). **In `render.py` behind `--clear`, off by default; to do: switch the default on
+the tempo is 100). **In `render.py` behind `--clear`, off; to do: `CLEAR = True` in `render_service.py`
 and raise `VERSION` with his word.** "Reads" = what the phone recogniser of `align.py` writes down for several takes; nobody listened here.
 - [ ] Crowded short syllables lose a sound: s of "das" before f, r of "nervös", "uns" between two words (alt1): `crowded_syllables`. At 130 bpm the s
       is better, the r and "uns" still go: 0.115 s hold no more.
@@ -45,6 +45,13 @@ and raise `VERSION` with his word.** "Reads" = what the phone recogniser of `ali
 - [ ] "flattern" with a long a; b of "back" after k: `clear_consonants`.
 - [ ] "mm" on high notes (alt1, A4) still more open than her recorded hums: needs recordings (short "mm mm mm" on changing notes; so far 39 s in
       five long single notes).
+- [ ] Second list (1 Jan 2027, 164 bpm): t inside a word sung as d (klimatisiert, Latein, Orientierung; alt1 most). Cause: in quick singing the
+      variance model leaves the voicing on through the t (-20 dB, where a good t has -65). `voiceless_stops` lowers that curve for p, t, k and
+      nothing else. Reads (alt1, 3 takes of 11 words): "heute" 0 -> 3 of 3, "Vater" 0 -> 3, "klimatisiert" 0 -> 3. It should help "T at the start
+      of a word sounds like D" too. Over 42 lines, three voices: p and t lost 28 -> 17 times, all consonants 44 % -> 43 %, nothing worse.
+- [ ] English passages in a German piece read as English: `mark_english` in `g2p.py`, used by the service with `CLEAR`. Three English words in a row or
+      more; none of 1,900 words of our German texts is taken for English. Shorter ones stay German.
+- [x] "Fiesta" over three notes has three syllables (`g2p.py`, not behind the switch). "Flecken" with a long e: as "flattern", `clear_consonants`.
 - [x] "pheonix" (misspelt in a score) is read as "phoenix" (`g2p.py`, not behind the switch).
 
 Side effects looked for (own texts, three voices, 0.11 to 0.5 s a syllable, without and with):

@@ -18,7 +18,7 @@ import onnxruntime as ort
 import soundfile as sf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from g2p import G2P, VOCABLE, fetch_german_dict, words_of  # noqa: E402
+from g2p import ENGLISH_MARK, G2P, VOCABLE, fetch_german_dict, words_of  # noqa: E402
 from phones import is_vowel  # noqa: E402
 from phrases import gain_curve  # noqa: E402
 
@@ -128,7 +128,11 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
     group(['SP'], frames(0.4), None)
     sung = [k for k, it in enumerate(items) if it[0] not in ('rest', 'breath', 'dyn')]
     loudness = []
+    piece_lang = lang
     for idx, (word, ns, secs) in enumerate(items):
+        # An English passage in a German piece (g2p.mark_english).
+        lang = 'en' if word.endswith(ENGLISH_MARK) else piece_lang
+        word = word.removesuffix(ENGLISH_MARK)
         if word == 'dyn':
             loudness.append((clock[0], ns, secs))
             continue
@@ -147,7 +151,7 @@ def build(lang: str, items, g2p: G2P, ph_map: dict):
         phones = [p for w in ws for p in g2p.word(w, lang, len(ns) if len(ws) == 1 else None)[0]]
         # English "the" before a vowel is "thee" (the only, the act).
         if lang == 'en' and ws == ['the']:
-            nxt = next((items[k][0] for k in sung if k > idx), None)
+            nxt = next((items[k][0].removesuffix(ENGLISH_MARK) for k in sung if k > idx), None)
             first = g2p.word(words_of(nxt)[0], lang)[0][:1] if nxt and words_of(nxt) else []
             if first and is_vowel(lang, first[0].rstrip('012').lower()):
                 phones = ['dh', 'iy0']
@@ -374,6 +378,8 @@ class Singer:
             'retake': np.ones((1, n, len(blank)), bool), 'steps': np.array(self.a.steps, np.int64),
             **self.singer_input('variance', speaker, n)})
         predicted = held_voice(dict(zip(blank, out)), seq, ph_dur)
+        if self.a.clear:
+            predicted = voiceless_stops(predicted, seq, ph_dur)
         return {c: np.clip(predicted[c] + style.get(name, 0) * most, low, high).astype(np.float32)
                 for name, (c, most, low, high) in CURVES.items()}
 
@@ -779,6 +785,23 @@ def louder_ch(mel: np.ndarray, seq, ph_dur: np.ndarray, marks, db: float = 5.0) 
             gain[-1] /= 2
             out[a:a + len(gain)] += gain[:, None]
     return out
+
+
+def voiceless_stops(curves: dict, seq, ph_dur: np.ndarray, less: float = 30.0, most: float = -45.0) -> dict:
+    """p, t, k sung without voice. In quick singing the variance model often lets the voice sound on through them
+    (voicing -20 dB in the t of "heute", -65 in that of "Latein"), alt1 most, and the t is heard as d (klimatisiert:
+    "klimadisiert"). Only that curve is lowered: no length, note or spectrogram is touched. Not an English t
+    between two vowels (water), which Americans do voice."""
+    if 'voicing' not in curves:
+        return curves
+    voice = np.array(curves['voicing'], copy=True)
+    ends = np.cumsum(ph_dur).astype(int)
+    for i, p in enumerate(seq):
+        if _ph(p) not in ('p', 't', 'k') or (p == 'en/t' and 0 < i < len(seq) - 1 and vowel(seq[i - 1]) and vowel(seq[i + 1])):
+            continue
+        a, b = int(ends[i] - ph_dur[i]), int(ends[i])
+        voice[0, a:b] = np.maximum(-96.0, np.minimum(voice[0, a:b] - less, most))
+    return {**curves, 'voicing': voice}
 
 
 def held_hums(ph_dur: np.ndarray, seq, word_div, hums, vowel_max: float = 0.25) -> np.ndarray:
