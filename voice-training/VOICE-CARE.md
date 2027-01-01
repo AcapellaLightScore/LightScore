@@ -43,10 +43,8 @@ and raise `VERSION` with his word.** "Reads" = what the phone recogniser of `ali
       is better, the r and "uns" still go: 0.115 s hold no more.
 - [ ] "durch" before z: `word_gaps`, `clear_consonants`. Before other consonants: a little longer and 5 dB louder (`louder_ch`).
 - [ ] "flattern" with a long a; b of "back" after k: `clear_consonants`.
-- [ ] "mm" in a German piece sung as "ah-m" (alt1, clearest; bass and matteo a little): not `--clear`, which is off. `glossary.json` respells m, mm,
-      mmm, mmmm as "ämmm" (ticked in December, with the first bass model). A plain "mm" reads and measures as a hum for bass and matteo, mostly
-      for alt1 (on A4 more open than her recorded hums). To do with the owner's word: say "mm" in the glossary; his Mac's own ticks win over it, so
-      there in the lab too. Only pieces with such syllables are sung anew, no `VERSION`. alt1 recorded 39 s of hums, five long single notes.
+- [ ] "mm" on high notes (alt1, A4) still more open than her recorded hums: needs recordings (short "mm mm mm" on changing notes; so far 39 s in
+      five long single notes).
 - [x] "pheonix" (misspelt in a score) is read as "phoenix" (`g2p.py`, not behind the switch).
 
 Side effects looked for (own texts, three voices, 0.11 to 0.5 s a syllable, without and with):
@@ -69,3 +67,5 @@ Heard by the owner earlier, on older models; hear again before working on them:
 
 ## Done
 (date, place, voice, cause, change, what the owner said)
+- 2027-01-01, "mm" in German pieces, all voices, alt1 clearest: sung "ah-m". `glossary.json` respelt m, mm, mmm, mmmm as "ämmm" (ticked in December
+  with the first bass model); now "mm". Owner: take the plain mm (before/after heard with alt1 and bass). Ticks in the lab on his Mac win over the list.
